@@ -60,7 +60,7 @@ self.addEventListener('fetch', (e) => {
   const same = url.origin === self.location.origin;
   if (same) {
     const p = url.pathname;
-    if (p.startsWith('/crm') || p.startsWith('/api/modules/crm') || p.startsWith('/admin') || p.startsWith('/cms') || p.startsWith('/hrm') || p.startsWith('/dashboard') || p.startsWith('/api/admin') || p.startsWith('/api/auth') || p === '/sw.js') return;
+    if (p.startsWith('/admin') || p.startsWith('/cms') || p.startsWith('/hrm') || p.startsWith('/dashboard') || p.startsWith('/api/admin') || p.startsWith('/api/auth') || p === '/sw.js') return;
     if (req.mode === 'navigate') { e.respondWith(networkFirst(req, SHELL, 5000).catch(() => caches.match('/'))); return; }
     if (p.startsWith('/api/public/')) {
       if (p.startsWith('/api/public/version')) return; // luôn hỏi máy chủ
