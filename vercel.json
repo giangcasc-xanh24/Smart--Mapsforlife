@@ -1,7 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm --prefix frontend ci && npm --prefix frontend run build",
-  "outputDirectory": "web",
   "functions": {
     "api/index.py": {
       "includeFiles": "{server/**,web/**,frontend/dist/**}"
@@ -9,19 +8,9 @@
   },
   "routes": [
     {
-      "src": "/download/?",
-      "dest": "/downloads/Xanh24-Kiosk.apk",
-      "headers": {
-        "Content-Disposition": "attachment; filename=\"Xanh24-Kiosk.apk\""
-      }
-    },
-    {
-      "src": "/downloads/(.*)",
-      "dest": "/downloads/$1"
-    },
-    {
       "src": "/(.*)",
-      "dest": "/api/index.py?__p=$1"
+      "dest": "/api/index.py?__p=/$1"
     }
   ]
 }
+
