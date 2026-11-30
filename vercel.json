@@ -10,7 +10,10 @@
   "routes": [
     {
       "src": "/download/?",
-      "dest": "/download.html"
+      "dest": "/downloads/Xanh24-Kiosk.apk",
+      "headers": {
+        "Content-Disposition": "attachment; filename=\"Xanh24-Kiosk.apk\""
+      }
     },
     {
       "src": "/downloads/(.*)",
