@@ -71,6 +71,14 @@ DOWNLOAD_APPS = (
         "size": 1608323,
         "drive_id": "1tT1yFbIZkpHeTgCT1CKqwFQgQjqp4RZf",
     },
+    {
+        "id": "xanh24-kiosk-1.0.0",
+        "name": "Xanh24-Kiosk.apk",
+        "title": "Xanh24 Kiosk",
+        "version": "1.0.0",
+        "size": 82741,
+        "drive_id": "1lF4M5TwnuqEdv-uGk8qaILqf59-LwQrE",
+    },
 )
 
 POI_FIELDS = ["name", "name_en", "category", "ward_slug", "address", "phone", "website", "hours", "description",
