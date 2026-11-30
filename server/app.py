@@ -73,7 +73,7 @@ DOWNLOAD_APPS = (
     },
     {
         "id": "xanh24-kiosk-1.0.0",
-        "name": "Xanh24-Kiosk.apk",
+        "name": "Xanh24-KioskMap.apk",
         "title": "Xanh24 Kiosk",
         "version": "1.0.0",
         "size": 82741,
