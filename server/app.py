@@ -1631,6 +1631,7 @@ def create_app():
         or bool(os.environ.get("VERCEL")),
     )
     # Postgres: khoá tư vấn để nhiều tiến trình khởi động cùng lúc (VD: Vercel) không tạo dữ liệu mẫu trùng
+    _t0 = time.time()
     if IS_PG:
         ex("SELECT pg_advisory_lock(2424)")
     try:
@@ -1644,6 +1645,8 @@ def create_app():
     finally:
         if IS_PG:
             ex("SELECT pg_advisory_unlock(2424)")
+    if IS_PG:
+        print(f"  (khởi tạo CSDL Postgres xong trong {time.time() - _t0:.1f}s)")
     return app
 
 
