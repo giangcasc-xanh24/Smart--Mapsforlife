@@ -65,7 +65,7 @@ CITY_DATA = os.environ.get("XANH24_M4L_CITY_DATA", os.path.join(os.path.dirname(
 
 def _columns(conn, table):
     if IS_PG:
-        return {r["name"] for r in conn.execute("SELECT column_name AS name FROM information_schema.columns WHERE table_name=?", (table,)).fetchall()}
+        return {r["name"] for r in conn.execute("SELECT column_name AS name FROM information_schema.columns WHERE table_name=? AND table_schema=current_schema()", (table,)).fetchall()}
     return {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
 
 

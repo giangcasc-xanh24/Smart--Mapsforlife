@@ -304,6 +304,14 @@ def _find_db_url():
 DATABASE_URL = _find_db_url()
 IS_PG = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 
+# Schema Postgres riêng cho ứng dụng (VD: Supabase — tránh để bảng nằm ở `public`, nơi API tự sinh có thể lộ ra).
+# Đặt XANH24_PG_SCHEMA=app. Dùng kết nối dạng "session" hoặc trực tiếp (KHÔNG dùng transaction pooler cổng 6543),
+# vì SET search_path và khoá tư vấn của khởi động đều cần cùng một phiên.
+_schema_env = os.environ.get("XANH24_PG_SCHEMA", "").strip()
+PG_SCHEMA = _schema_env if re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", _schema_env) else ""
+if _schema_env and not PG_SCHEMA:
+    print(f"(XANH24_PG_SCHEMA không hợp lệ, bỏ qua: {_schema_env!r})")
+
 # Bảng lưu tệp tải lên trong CSDL — dùng khi chạy Postgres (VD: Vercel, ổ đĩa không bền)
 MEDIA_SCHEMA = """
 CREATE TABLE IF NOT EXISTS media_files(
@@ -387,6 +395,10 @@ class _PgConn:
         import psycopg  # pip install "psycopg[binary]"
         # prepare_threshold=None: tương thích PgBouncer / pooler của Neon, Supabase, Vercel Postgres
         self.c = psycopg.connect(DATABASE_URL, autocommit=True, prepare_threshold=None, connect_timeout=15)
+        if PG_SCHEMA:
+            with self.c.cursor() as cur:
+                cur.execute(f'CREATE SCHEMA IF NOT EXISTS "{PG_SCHEMA}"')
+                cur.execute(f'SET search_path TO "{PG_SCHEMA}", public')
 
     def execute(self, sql, args=()):
         s = sql.strip()
