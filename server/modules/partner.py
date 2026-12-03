@@ -20,6 +20,19 @@ def _dsn():
     return v if v.startswith(("postgres://", "postgresql://")) else ""
 
 
+def _log_error(where, e, dsn):
+    """Ghi lý do lỗi vào log máy chủ để chẩn đoán, KHÔNG lộ mật khẩu/chuỗi kết nối."""
+    msg = (str(e).strip().splitlines() or [""])[0]
+    try:
+        from urllib.parse import urlsplit, unquote
+        pw = urlsplit(dsn).password
+        for secret in filter(None, {pw, unquote(pw) if pw else None, dsn}):
+            msg = msg.replace(secret, "***")
+    except Exception:
+        msg = ""
+    print(f"    (partner: {where} lỗi {type(e).__name__}: {msg[:200]})")
+
+
 def _connect(dsn):
     import psycopg  # đã có trong requirements.txt
     # prepare_threshold=None: tương thích pooler (PgBouncer/Supavisor)
@@ -40,6 +53,7 @@ def register(app, ctx):
                 cur.execute("SELECT version FROM partner.schema_migrations ORDER BY applied_at")
                 versions = [r[0] for r in cur.fetchall()]
         except Exception as e:  # không lộ chi tiết kết nối ra ngoài
+            _log_error("health", e, dsn)
             return jsonify(ok=False, error=type(e).__name__), 503
         return jsonify(ok=True, migrations=versions)
 
@@ -52,6 +66,7 @@ def register(app, ctx):
                             "FROM partner.packages WHERE active ORDER BY sort, id")
                 cols = [d.name for d in cur.description]
                 items = [dict(zip(cols, r)) for r in cur.fetchall()]
-        except Exception:
+        except Exception as e:
+            _log_error("packages", e, dsn)
             return jsonify(error="Dịch vụ tạm thời không khả dụng"), 503
         return jsonify(items=items)
