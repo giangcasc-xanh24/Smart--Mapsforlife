@@ -49,6 +49,27 @@ r = c.get("/api/partner/me", headers={"Authorization": "Bearer " + tok})
 check(r.status_code == 503, "có đăng nhập nhưng Postgres hỏng → 503, không lộ chi tiết")
 check("127.0.0.1" not in r.get_data(as_text=True), "phản hồi không lộ thông tin kết nối")
 
+
+# API quản lý gói (Admin S0): kiểm tra đầu vào chạy trước khi chạm Postgres
+al = c.post("/api/auth/login", json={"username": "admin", "password": "Admin@2026x"})
+check(al.status_code == 200, "đăng nhập admin S0")
+H = {"Authorization": "Bearer " + al.get_json()["token"]}
+good_pkg = {"code": "vip", "name": "VIP", "description": "Gói VIP", "unit": "plays_per_day", "quantity": 50, "duration_days": 7, "price_vnd": 1000, "benefits": ["A", "B"], "image_url": "https://example.com/a.jpg"}
+for bad, frag in (({"code": "A B"}, "Mã gói"), ({"name": ""}, "Tên gói"), ({"unit": "xyz"}, "Đơn vị"), ({"quantity": 0}, "Số lượng"),
+                  ({"duration_days": "abc"}, "Thời hạn"), ({"price_vnd": -5}, "Giá"), ({"image_url": "javascript:alert(1)"}, "Ảnh"),
+                  ({"image_url": "http://example.com/a.jpg"}, "Ảnh"), ({"benefits": ["x"] * 13}, "Quyền lợi")):
+    r = c.post("/api/modules/partner/admin/packages", json={**good_pkg, **bad}, headers=H)
+    check(r.status_code == 400 and frag in r.get_json()["error"], f"tạo gói: từ chối {list(bad)[0]} sai")
+r = c.post("/api/modules/partner/admin/packages", json=good_pkg, headers=H)
+check(r.status_code == 503, "tạo gói hợp lệ nhưng Postgres hỏng → 503 (đã qua kiểm tra đầu vào)")
+r = c.put("/api/modules/partner/admin/packages/vip", json={"price_vnd": "abc"}, headers=H)
+check(r.status_code == 400, "sửa gói: giá sai bị từ chối")
+r = c.put("/api/modules/partner/admin/packages/vip", json={}, headers=H)
+check(r.status_code == 400, "sửa gói: không có gì để cập nhật")
+r = c.put("/api/modules/partner/admin/packages/vip", json={"benefits": "dòng 1\ndòng 2"}, headers=H)
+check(r.status_code == 503, "quyền lợi dạng chuỗi nhiều dòng được chấp nhận")
+check(c.delete("/api/modules/partner/admin/packages/vip").status_code == 401, "xoá gói cần đăng nhập")
+
 # Vai trò khác USER không vào cổng đối tác
 a = c.post("/api/cms/login", json={"username": "admin", "password": "Admin@2026x", "section": "admin"})
 if a.status_code == 200:

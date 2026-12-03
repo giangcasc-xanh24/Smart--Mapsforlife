@@ -7,7 +7,9 @@ không đặt thì không đăng ký route nào và ứng dụng chạy như cũ
 Lưu ý tên biến: cố ý KHÔNG kết thúc bằng `_URL` để hàm tìm CSDL chính trong db.py không nhặt nhầm.
 Lược đồ: server/migrations_partner/*.sql (chạy thủ công/qua công cụ migrate, không tự chạy khi khởi động).
 """
+import json
 import os
+import re
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -74,7 +76,7 @@ def register(app, ctx):
         """Danh sách gói đang bán (chỉ gói có giá và được bật)."""
         try:
             with _connect(dsn) as c, c.cursor() as cur:
-                cur.execute("SELECT code, name, description, unit, quantity, duration_days, price_vnd "
+                cur.execute("SELECT code, name, description, unit, quantity, duration_days, price_vnd, image_url, benefits "
                             "FROM partner.packages WHERE active ORDER BY sort, id")
                 cols = [d.name for d in cur.description]
                 items = [dict(zip(cols, r)) for r in cur.fetchall()]
@@ -415,54 +417,150 @@ def register(app, ctx):
     def admin_packages():
         try:
             with tx() as cur:
-                cur.execute("SELECT code, name, description, unit, quantity, duration_days, price_vnd, active, sort "
+                cur.execute("SELECT code, name, description, unit, quantity, duration_days, price_vnd, active, sort, image_url, benefits, "
+                            "(SELECT count(*) FROM partner.orders o WHERE o.package_id=partner.packages.id) AS order_count "
                             "FROM partner.packages ORDER BY sort, id")
                 items = rows(cur)
         except Exception as e:
             return db_failure("admin_packages", e)
         return jsonify(items=items)
 
+    UNITS = ("plays_per_day", "plays_total", "days")
+
+    def clean_package(d, creating):
+        """Kiểm tra và chuẩn hoá dữ liệu gói. Trả về (dict cột→giá trị, lỗi)."""
+        out = {}
+        def text(f, limit, required=False):
+            if f in d:
+                v = " ".join(str(d[f] or "").split()) if f != "description" else str(d[f] or "").strip()
+                if required and not v:
+                    return f"{f} không được trống"
+                out[f] = v[:limit]
+            elif creating and required:
+                return f"Thiếu {f}"
+        for f, lim, req in (("name", 120, True), ("description", 1000, False)):
+            e = text(f, lim, req)
+            if e:
+                return None, e.replace("name", "Tên gói").replace("description", "Mô tả")
+        if "unit" in d or creating:
+            if d.get("unit", "plays_per_day") not in UNITS:
+                return None, "Đơn vị gói không hợp lệ"
+            out["unit"] = d.get("unit", "plays_per_day")
+        for f, label in (("quantity", "Số lượng"), ("duration_days", "Thời hạn (ngày)")):
+            if f in d or creating:
+                try:
+                    v = int(d.get(f))
+                except (TypeError, ValueError):
+                    return None, f"{label} không hợp lệ"
+                if not 0 < v <= 1000000:
+                    return None, f"{label} phải từ 1 đến 1.000.000"
+                out[f] = v
+        if "price_vnd" in d:
+            try:
+                v = None if d["price_vnd"] in (None, "") else int(d["price_vnd"])
+            except (TypeError, ValueError):
+                return None, "Giá không hợp lệ"
+            if v is not None and not 0 <= v <= 100_000_000_000:
+                return None, "Giá không hợp lệ"
+            out["price_vnd"] = v
+        if "sort" in d:
+            try:
+                out["sort"] = int(d["sort"])
+            except (TypeError, ValueError):
+                return None, "Thứ tự không hợp lệ"
+        if "active" in d:
+            out["active"] = bool(d["active"])
+        if "image_url" in d:
+            u = str(d["image_url"] or "").strip()
+            if u and not (u.startswith("https://") or u.startswith("/uploads/")) or len(u) > 500 or any(c in u for c in " \"'<>"):
+                return None, "Ảnh phải là địa chỉ https:// hoặc /uploads/…"
+            out["image_url"] = u
+        if "benefits" in d:
+            b = d["benefits"]
+            if isinstance(b, str):
+                b = b.splitlines()
+            if not isinstance(b, list) or len(b) > 12:
+                return None, "Quyền lợi tối đa 12 dòng"
+            b = [" ".join(str(x or "").split())[:200] for x in b]
+            out["benefits"] = [x for x in b if x]
+        return out, None
+
+    def pkg_sql_values(cols):
+        names, ph, args = [], [], []
+        for k, v in cols.items():
+            names.append(k)
+            if k == "benefits":
+                ph.append("%s::jsonb")
+                args.append(json.dumps(v, ensure_ascii=False))
+            else:
+                ph.append("%s")
+                args.append(v)
+        return names, ph, args
+
+    @app.route(f"/api/modules/{KEY}/admin/packages", methods=["POST"], endpoint=f"mod_{KEY}_admin_package_create")
+    @ctx.require("users.manage")
+    def admin_package_create():
+        d = body()
+        code = str(d.get("code") or "").strip().lower()
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,39}", code):
+            return err("Mã gói gồm 2–40 ký tự a-z, 0-9, dấu gạch ngang")
+        cols, problem = clean_package(d, creating=True)
+        if problem:
+            return err(problem)
+        cols["code"] = code
+        names, ph, args = pkg_sql_values(cols)
+        try:
+            with tx() as cur:
+                cur.execute(f"INSERT INTO partner.packages({', '.join(names)}) VALUES ({', '.join(ph)}) RETURNING code", args)
+                cur.fetchone()
+        except Exception as e:
+            msg = str(e)
+            if "packages_code_key" in msg or "duplicate key" in msg:
+                return err("Mã gói đã tồn tại", 409)
+            if "packages_active_needs_price" in msg:
+                return err("Chỉ bật bán khi gói đã có giá", 409)
+            return db_failure("admin_package_create", e)
+        ctx.audit("partner.package_create", "partner_package", code, {"price_vnd": cols.get("price_vnd")})
+        return jsonify(ok=True, code=code), 201
+
     @app.route(f"/api/modules/{KEY}/admin/packages/<code>", methods=["PUT"], endpoint=f"mod_{KEY}_admin_package_put")
     @ctx.require("users.manage")
     def admin_package_put(code):
-        d = body()
-        sets, args = [], []
-        for f, kind in (("name", "t"), ("description", "t"), ("quantity", "i"), ("duration_days", "i"), ("price_vnd", "i0"),
-                        ("sort", "i0"), ("active", "b")):
-            if f not in d:
-                continue
-            v = d[f]
-            try:
-                if kind == "t":
-                    v = str(v).strip()[:500]
-                    if f == "name" and not v:
-                        return err("Tên gói không được trống")
-                elif kind == "b":
-                    v = bool(v)
-                elif kind == "i":
-                    v = int(v)
-                    if v <= 0:
-                        return err(f"{f} phải > 0")
-                else:
-                    v = None if v in (None, "") else int(v)
-                    if v is not None and v < 0:
-                        return err(f"{f} không được âm")
-            except (TypeError, ValueError):
-                return err(f"{f} không hợp lệ")
-            sets.append(f"{f}=%s")
-            args.append(v)
-        if not sets:
+        cols, problem = clean_package(body(), creating=False)
+        if problem:
+            return err(problem)
+        if not cols:
             return err("Không có gì để cập nhật")
+        names, ph, args = pkg_sql_values(cols)
         try:
             with tx() as cur:
-                cur.execute(f"UPDATE partner.packages SET {', '.join(sets)}, updated_at=now() WHERE code=%s RETURNING code", (*args, code))
+                cur.execute(f"UPDATE partner.packages SET {', '.join(n + '=' + p for n, p in zip(names, ph))}, updated_at=now() "
+                            "WHERE code=%s RETURNING code", (*args, code))
                 if not cur.fetchone():
                     return err("Không tìm thấy gói", 404)
         except Exception as e:
             if "packages_active_needs_price" in str(e):
                 return err("Chỉ bật bán khi gói đã có giá", 409)
             return db_failure("admin_package_put", e)
-        ctx.audit("partner.package_update", "partner_package", code, {k: d[k] for k in d if k in ("price_vnd", "active")})
+        ctx.audit("partner.package_update", "partner_package", code, {k: cols[k] for k in cols if k in ("price_vnd", "active")})
+        return jsonify(ok=True)
+
+    @app.route(f"/api/modules/{KEY}/admin/packages/<code>", methods=["DELETE"], endpoint=f"mod_{KEY}_admin_package_delete")
+    @ctx.require("users.manage")
+    def admin_package_delete(code):
+        try:
+            with tx() as cur:
+                cur.execute("SELECT id FROM partner.packages WHERE code=%s FOR UPDATE", (code,))
+                r = cur.fetchone()
+                if not r:
+                    return err("Không tìm thấy gói", 404)
+                cur.execute("SELECT count(*) FROM partner.orders WHERE package_id=%s", (r[0],))
+                if cur.fetchone()[0]:
+                    return err("Gói đã có đơn hàng nên không xoá được, hãy tắt bán", 409)
+                cur.execute("DELETE FROM partner.packages WHERE id=%s", (r[0],))
+        except Exception as e:
+            return db_failure("admin_package_delete", e)
+        ctx.audit("partner.package_delete", "partner_package", code, {})
         return jsonify(ok=True)
 
     SETTING_KEYS = ("bank_name", "account_number", "account_holder")

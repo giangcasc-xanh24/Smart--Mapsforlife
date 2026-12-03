@@ -38,12 +38,16 @@ Giai đoạn 0: khung dữ liệu và module. Giai đoạn 1 (cuối tài liệu
 ### API
 Đối tác (Bearer token CMS, vai trò USER, đã có hồ sơ): `GET /api/partner/me`, `GET|POST /api/partner/orders`, `GET /api/partner/orders/<id>`, `POST …/submit`, `POST …/cancel`, `POST …/refund-request`.
 
-Admin S0 (token trang quản trị): `GET /api/modules/partner/admin/orders?status=`, `POST …/orders/<id>/confirm-payment` (`bank_ref`, `amount_vnd`), `POST …/orders/<id>/refund` (`reason`), `GET /api/modules/partner/admin/packages`, `PUT …/packages/<code>`, `GET|PUT …/settings` (`bank_name`, `account_number`, `account_holder`).
+Admin S0 (token trang quản trị): `GET /api/modules/partner/admin/orders?status=`, `POST …/orders/<id>/confirm-payment` (`bank_ref`, `amount_vnd`), `POST …/orders/<id>/refund` (`reason`), `GET|POST /api/modules/partner/admin/packages`, `PUT|DELETE …/packages/<code>` (xoá chỉ khi gói chưa có đơn), `GET|PUT …/settings` (`bank_name`, `account_number`, `account_holder`).
+
+Giao diện: trang quản trị `/admin/` → Vận hành → **Cổng đối tác** (3 tab: Gói quảng cáo, Đơn hàng, Tài khoản nhận tiền). Chỉ Admin S0 thấy tab này.
+
+Gói có các trường: tên, mô tả, đơn vị + số lượng + thời hạn, giá (đồng), thứ tự, ảnh minh hoạ (địa chỉ `https://…` hoặc `/uploads/…`), danh sách quyền lợi (tối đa 12 dòng), bật/tắt bán. Lưu ý: tệp tải lên ở Vercel nằm trong `/tmp` nên mất khi hàm khởi động lại; dùng ảnh có địa chỉ `https://` cho tới khi có kho lưu trữ đối tượng.
 
 ### Việc cần làm trước khi mở cho đối tác
-1. Áp `server/migrations_partner/0002_partner_portal_p1.sql` (đã áp cho `MAPSFORLIFE`).
-2. Nhập thông tin tài khoản nhận tiền: `PUT /api/modules/partner/admin/settings`. Chưa nhập thì đối tác không gửi được đơn (trả 409).
-3. Chốt giá thật cho 3 gói và bật bán: `PUT /api/modules/partner/admin/packages/<code>` với `price_vnd` và `active: true`.
+1. Áp `0002_partner_portal_p1.sql` và `0003_package_content.sql` (đã áp cho `MAPSFORLIFE`).
+2. Nhập thông tin tài khoản nhận tiền ở tab *Tài khoản nhận tiền* (đã nhập ngày 2026-12-03 trực tiếp vào CSDL, không lưu trong mã nguồn). Chưa nhập thì đối tác không gửi được đơn (trả 409).
+3. Giá 3 gói mẫu là giá tạm (1.000.000 / 2.500.000 / 4.500.000 đồng), đã bật bán. Sửa giá và nội dung ở tab *Gói quảng cáo*.
 
 ### Kiểm thử
 `python3 tests/test_partner_logic.py` (logic thuần), `python3 tests/test_partner_routes.py` (xác thực, kiểm tra đầu vào, hoàn tác tài khoản mồ côi khi Postgres lỗi). Phần SQL được thử trên Supabase trong giao dịch có hoàn tác.
