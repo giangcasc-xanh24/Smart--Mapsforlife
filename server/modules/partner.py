@@ -583,3 +583,10 @@ def register(app, ctx):
         if request.method == "PUT":
             ctx.audit("partner.settings_update", "partner_settings", "", {"keys": [k for k in SETTING_KEYS if k in body()]})
         return jsonify(**{k: s.get(k, "") for k in SETTING_KEYS})
+
+    # ---- thanh toán tự động (VNPay / MoMo / VietQR + webhook ngân hàng)
+    import types
+    import partner_pay_routes
+    partner_pay_routes.register(app, ctx, types.SimpleNamespace(
+        tx=tx, err=err, body=body, event=event, settings_map=settings_map, partner_required=partner_required,
+        own_order=own_order, db_failure=db_failure, log=lambda where, e: _log_error(where, e, dsn)))

@@ -51,3 +51,24 @@ Gói có các trường: tên, mô tả, đơn vị + số lượng + thời h�
 
 ### Kiểm thử
 `python3 tests/test_partner_logic.py` (logic thuần), `python3 tests/test_partner_routes.py` (xác thực, kiểm tra đầu vào, hoàn tác tài khoản mồ côi khi Postgres lỗi). Phần SQL được thử trên Supabase trong giao dịch có hoàn tác.
+
+## Thanh toán tự động (VNPay / MoMo / VietQR)
+
+Mã nguồn: `server/partner_payments/` (không phụ thuộc Flask/DB/hosting) + `server/partner_pay_routes.py`.
+Cổng chỉ xuất hiện khi đủ biến môi trường; không cấu hình thì chỉ còn chuyển khoản + admin đối soát tay (như cũ).
+
+| Cổng | Biến môi trường | Ghi chú |
+|---|---|---|
+| VNPay | `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL` (mặc định sandbox), `VNPAY_BANK_CODE` (mặc định `VNPAYQR`) | Trang VNPay hiện QR động đúng số tiền; VNPay đối soát rồi chuyển về BIDV theo hợp đồng. Chữ ký HMAC-SHA512, v2.1.0 |
+| MoMo | `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY`, `MOMO_ENDPOINT` (mặc định sandbox) | captureWallet, HMAC-SHA256 |
+| VietQR | dùng tài khoản trong Admin → Cổng đối tác → Ngân hàng (BIN suy ra từ tên, BIDV=970418; có thể thêm `bank_bin` vào `partner.settings`) | Sinh QR EMVCo + CRC16 cục bộ, không gọi mạng, không cần khoá |
+| Webhook ngân hàng | `BANK_WEBHOOK_KEY` | Để VietQR tự xác nhận: dịch vụ như SePay/Casso gọi `POST /api/public/partner/webhook/bank` với `Authorization: Apikey <khoá>`; hệ thống tách mã `X24xxxxxx` trong nội dung |
+| Chung | `XANH24_PUBLIC_URL` (vd `https://xanh24.com`) | Tạo URL return/IPN công khai |
+
+Endpoint: `GET /api/partner/payment-methods`, `POST /api/partner/orders/<id>/pay {method}` (đối tác);
+`GET /api/public/partner/pay/vnpay/ipn`, `POST /api/public/partner/pay/momo/ipn`, `…/return` (cổng gọi); đăng ký các URL IPN này trong trang quản trị của VNPay/MoMo.
+
+An toàn: chỉ IPN/webhook đã xác thực chữ ký + khớp số tiền mới chuyển đơn sang `in_review` (hạn duyệt 4 giờ làm việc);
+trang return chỉ hiển thị. Idempotent nhờ `UNIQUE(provider, provider_txn_id)`. Tiền đến khi đơn đã huỷ/hoàn → không tự đổi trạng thái, ghi sự kiện “CẦN XỬ LÝ”.
+Thêm cổng mới: tạo lớp `Gateway` và thêm vào `gateways()`.
+Cần làm trước khi chạy thật: có tài khoản merchant sandbox rồi thử đầu-cuối; chưa có giao diện chọn cổng trong `/partner/` (API đã sẵn).
