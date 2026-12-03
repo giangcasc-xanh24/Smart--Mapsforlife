@@ -84,7 +84,7 @@ function passwordModal(force = false) {
 const NAV = [
   ['Tổng quan', [['dashboard', 'Bảng điều khiển', 'chart', 'stats.read']]],
   ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read']]],
-  ['Vận hành', [['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read']]],
+  ['Vận hành', [['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
   ['Hệ thống', [['users', 'Người dùng', 'user', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
 ];
 async function start() {
@@ -622,6 +622,79 @@ PAGES.modules = async () => {
   };
   $('#mdNew') && ($('#mdNew').onclick = () => edit());
   $$('[data-md]').forEach(b => b.onclick = () => edit(d.items.find(x => x.key === b.dataset.md)));
+};
+
+// ---- Cổng đối tác (gói quảng cáo, đơn hàng, tài khoản nhận tiền)
+const VND = (n) => n == null ? '—' : Number(n).toLocaleString('vi-VN') + ' đ';
+const isoTime = (t) => t ? new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
+const PARTNER_UNITS = { plays_per_day: 'lượt phát/ngày', plays_total: 'lượt phát (tổng)', days: 'ngày' };
+const ORDER_STATUS = { draft: 'Nháp', pending_payment: 'Chờ chuyển khoản', paid: 'Đã nhận tiền', in_review: 'Chờ duyệt nội dung', approved: 'Đã duyệt', scheduled: 'Đã lên lịch', live: 'Đang chạy', completed: 'Hoàn tất', refunded: 'Đã hoàn tiền', cancelled: 'Đã huỷ' };
+const PARTNER_API = '/api/modules/partner/admin';
+PAGES.partner = async (tab) => {
+  tab = String(tab || '').split('?')[0]; if (!['packages', 'orders', 'bank'].includes(tab)) tab = 'packages';
+  setHead('Cổng đối tác', 'Gói quảng cáo, đơn hàng và tài khoản nhận tiền', tab === 'packages' ? `<button class="btn pri sm" id="pkNew">${icon('plus', 16)} Thêm gói</button>` : '');
+  const tabs = `<div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">${[['packages', 'Gói quảng cáo'], ['orders', 'Đơn hàng'], ['bank', 'Tài khoản nhận tiền']].map(([k, l]) => `<a class="btn ${k === tab ? 'pri' : 'sec'} sm" href="#/partner/${k}">${l}</a>`).join('')}
+    <a class="btn sec sm" href="/partner/" target="_blank" style="margin-left:auto">${icon('link', 16)} Mở trang đối tác</a></div>`;
+  const off = (e) => { $('#page').innerHTML = tabs + `<div class="note warn">${/not found|404/i.test(e.message) ? 'Cổng đối tác chưa được bật trên máy chủ này (thiếu biến môi trường <code>DATABASE_URL_PARTNER</code>).' : esc(e.message)}</div>`; };
+  try {
+    if (tab === 'packages') {
+      const d = await api(PARTNER_API + '/packages');
+      $('#page').innerHTML = tabs + `<div class="note info" style="margin-bottom:16px">Chỉ gói đang <b>bật bán</b> mới hiện cho đối tác. Gói đã có đơn hàng thì không xoá được, hãy tắt bán. Ảnh gói dùng địa chỉ <code>https://…</code>.</div>
+        <div class="card"><table class="tbl"><thead><tr><th>Gói</th><th>Giá trị</th><th>Nội dung gói</th><th>Đơn</th><th>Bán</th><th></th></tr></thead><tbody>
+        ${d.items.map(p => `<tr><td><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.code)} · thứ tự ${p.sort}</div></td><td><b>${VND(p.price_vnd)}</b></td>
+          <td class="sub">${p.quantity} ${esc(PARTNER_UNITS[p.unit] || p.unit)} · ${p.duration_days} ngày<br>${(p.benefits || []).length} quyền lợi${p.image_url ? ' · có ảnh' : ''}</td><td>${p.order_count}</td>
+          <td><span class="switch ${p.active ? 'on' : ''}" data-tg="${esc(p.code)}"></span></td><td style="text-align:right"><button class="btn sec sm" data-pk="${esc(p.code)}">${icon('edit', 16)} Sửa</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Chưa có gói</td></tr>'}</tbody></table></div>`;
+      $$('[data-tg]').forEach(sw => sw.onclick = async () => { const p = d.items.find(x => x.code === sw.dataset.tg); try { await api(PARTNER_API + '/packages/' + p.code, { method: 'PUT', body: { active: !p.active } }); PAGES.partner('packages'); } catch (e) { fail(e); } });
+      const edit = (p = { code: '', name: '', description: '', unit: 'plays_per_day', quantity: 100, duration_days: 30, price_vnd: '', sort: (d.items.length + 1) * 10, active: false, image_url: '', benefits: [], order_count: 0 }) => {
+        const isNew = !p.code;
+        modal(`<div class="mh"><h3>${isNew ? 'Thêm gói quảng cáo' : 'Sửa gói: ' + esc(p.name)}</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
+          <div class="row2"><div class="field"><label>Mã gói</label><input class="in" id="k_code" value="${esc(p.code)}" ${isNew ? 'placeholder="vd: premium"' : 'disabled'}><span class="hint">a-z, 0-9, gạch ngang. Không đổi được sau khi tạo.</span></div><div class="field"><label>Tên gói</label><input class="in" id="k_name" value="${esc(p.name)}"></div></div>
+          <div class="field"><label>Nội dung / mô tả</label><textarea class="in" id="k_desc" rows="3">${esc(p.description)}</textarea></div>
+          <div class="row3"><div class="field"><label>Đơn vị</label><select class="in" id="k_unit">${Object.entries(PARTNER_UNITS).map(([k, l]) => opt(k, l, p.unit)).join('')}</select></div><div class="field"><label>Số lượng</label><input class="in" type="number" min="1" id="k_qty" value="${p.quantity}"></div><div class="field"><label>Thời hạn (ngày)</label><input class="in" type="number" min="1" id="k_days" value="${p.duration_days}"></div></div>
+          <div class="row2"><div class="field"><label>Giá trị / giá bán (đồng)</label><input class="in" type="number" min="0" id="k_price" value="${p.price_vnd ?? ''}"></div><div class="field"><label>Thứ tự hiển thị</label><input class="in" type="number" id="k_sort" value="${p.sort}"></div></div>
+          <div class="field"><label>Ảnh minh hoạ (địa chỉ https://…)</label><input class="in" id="k_img" value="${esc(p.image_url)}" placeholder="https://…"></div>
+          <div class="field"><label>Quyền lợi (mỗi dòng một quyền lợi, tối đa 12)</label><textarea class="in" id="k_ben" rows="5">${esc((p.benefits || []).join('\n'))}</textarea></div>
+          <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="k_act" ${p.active ? 'checked' : ''}> Bật bán (cần có giá)</label></div>
+          <div class="mf">${!isNew && !p.order_count ? '<button class="btn no" id="k_del" style="margin-right:auto">Xoá gói</button>' : ''}<button class="btn sec" data-close>Huỷ</button><button class="btn pri" id="k_save">Lưu</button></div>`);
+        $('#k_save').onclick = async () => {
+          const body = { name: $('#k_name').value, description: $('#k_desc').value, unit: $('#k_unit').value, quantity: +$('#k_qty').value, duration_days: +$('#k_days').value, price_vnd: $('#k_price').value, sort: +$('#k_sort').value, image_url: $('#k_img').value.trim(), benefits: $('#k_ben').value.split('\n'), active: $('#k_act').checked };
+          if (isNew) body.code = $('#k_code').value;
+          try { await api(PARTNER_API + '/packages' + (isNew ? '' : '/' + p.code), { method: isNew ? 'POST' : 'PUT', body }); closeModal(); toast('Đã lưu gói', 'ok'); PAGES.partner('packages'); } catch (e) { fail(e); }
+        };
+        $('#k_del') && ($('#k_del').onclick = async () => { if (await confirmBox('Xoá gói', `Xoá gói <b>${esc(p.name)}</b>? Không hoàn tác được.`, { danger: true, okText: 'Xoá' }) === null) return; try { await api(PARTNER_API + '/packages/' + p.code, { method: 'DELETE' }); closeModal(); PAGES.partner('packages'); } catch (e) { fail(e); } });
+      };
+      $('#pkNew').onclick = () => edit(); $$('[data-pk]').forEach(b => b.onclick = () => edit(d.items.find(x => x.code === b.dataset.pk)));
+    } else if (tab === 'orders') {
+      const status = new URLSearchParams(location.hash.split('?')[1] || '').get('s') || '';
+      const d = await api(PARTNER_API + '/orders' + (status ? '?status=' + encodeURIComponent(status) : ''));
+      $('#page').innerHTML = tabs + `<div class="toolbar"><select class="in" id="oFilter" style="max-width:240px">${opt('', 'Tất cả trạng thái', status)}${Object.entries(ORDER_STATUS).map(([k, l]) => opt(k, l, status)).join('')}</select></div>
+        <div class="card"><table class="tbl"><thead><tr><th>Mã đơn</th><th>Đối tác</th><th>Gói</th><th>Số tiền</th><th>Trạng thái</th><th>Hạn duyệt</th><th></th></tr></thead><tbody>
+        ${d.items.map(o => `<tr><td><b>${esc(o.code || '')}</b><div class="sub">${isoTime(o.created_at)}</div></td><td><div class="name">${esc(o.company_name || '—')}</div><div class="sub">${esc(o.phone || '')} ${esc(o.email || '')}</div></td><td>${esc(o.package_name)}</td><td>${VND(o.amount_vnd)}</td>
+          <td><span class="tag ${['paid', 'in_review', 'approved', 'live', 'completed'].includes(o.status) ? 'green' : (o.status === 'pending_payment' ? 'amber' : (['refunded', 'cancelled'].includes(o.status) ? 'red' : ''))}">${esc(ORDER_STATUS[o.status] || o.status)}</span>${o.refund_requests > 0 && ['paid', 'in_review'].includes(o.status) ? ' <span class="tag red">Yêu cầu hoàn tiền</span>' : ''}</td>
+          <td class="sub">${o.review_due_at && o.status === 'in_review' ? isoTime(o.review_due_at) : '—'}</td>
+          <td style="text-align:right;white-space:nowrap">${o.status === 'pending_payment' ? `<button class="btn pri sm" data-cf="${esc(o.id)}">Xác nhận đã nhận tiền</button>` : ''}${['paid', 'in_review'].includes(o.status) ? `<button class="btn no sm" data-rf="${esc(o.id)}">Hoàn tiền</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Chưa có đơn</td></tr>'}</tbody></table></div>`;
+      $('#oFilter').onchange = (e) => { location.hash = '#/partner/orders' + (e.target.value ? '?s=' + e.target.value : ''); };
+      $$('[data-cf]').forEach(b => b.onclick = () => { const o = d.items.find(x => x.id === b.dataset.cf);
+        modal(`<div class="mh"><h3>Xác nhận đã nhận tiền</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
+          <div class="note info" style="margin-bottom:12px">Đối chiếu sao kê ngân hàng: nội dung chuyển khoản phải là <b>${esc(o.code)}</b>, số tiền <b>${VND(o.amount_vnd)}</b>.</div>
+          <div class="field"><label>Mã giao dịch ngân hàng</label><input class="in" id="c_ref" placeholder="VD: FT26337xxxxxxx"></div>
+          <div class="field"><label>Số tiền đã nhận (đồng)</label><input class="in" type="number" id="c_amt" value="${o.amount_vnd}"></div></div>
+          <div class="mf"><button class="btn sec" data-close>Huỷ</button><button class="btn pri" id="c_ok">Xác nhận</button></div>`);
+        $('#c_ok').onclick = async () => { try { const r = await api(PARTNER_API + '/orders/' + o.id + '/confirm-payment', { method: 'POST', body: { bank_ref: $('#c_ref').value, amount_vnd: +$('#c_amt').value } }); closeModal(); toast('Đã xác nhận. Hạn duyệt: ' + isoTime(r.review_due_at), 'ok'); PAGES.partner('orders'); } catch (e) { fail(e); } }; });
+      $$('[data-rf]').forEach(b => b.onclick = async () => { const o = d.items.find(x => x.id === b.dataset.rf);
+        const reason = await confirmBox('Hoàn tiền 100%', `Đơn <b>${esc(o.code)}</b> — hoàn <b>${VND(o.amount_vnd)}</b> cho <b>${esc(o.company_name || '')}</b>. Hệ thống chỉ ghi nhận; bạn phải chuyển khoản hoàn lại ngoài hệ thống.`, { input: 'Lý do (không bắt buộc)', okText: 'Ghi nhận hoàn tiền', danger: true });
+        if (reason === null) return; try { await api(PARTNER_API + '/orders/' + o.id + '/refund', { method: 'POST', body: { reason } }); toast('Đã ghi nhận hoàn tiền', 'ok'); PAGES.partner('orders'); } catch (e) { fail(e); } });
+    } else {
+      const s = await api(PARTNER_API + '/settings');
+      $('#page').innerHTML = tabs + `<div class="card" style="max-width:640px"><div class="card-h"><h3>Tài khoản nhận tiền</h3></div><div class="card-b">
+        <p class="muted" style="margin-top:0;font-size:.85rem">Hiển thị cho đối tác khi họ gửi đơn. Nội dung chuyển khoản là mã đơn, hệ thống tự sinh.</p>
+        <div class="field"><label>Ngân hàng</label><input class="in" id="b_bank" value="${esc(s.bank_name)}"></div>
+        <div class="field"><label>Số tài khoản</label><input class="in" id="b_num" value="${esc(s.account_number)}"></div>
+        <div class="field"><label>Chủ tài khoản (người hưởng lợi)</label><input class="in" id="b_holder" value="${esc(s.account_holder)}"></div>
+        <button class="btn pri" id="b_save">Lưu</button></div></div>`;
+      $('#b_save').onclick = async () => { try { await api(PARTNER_API + '/settings', { method: 'PUT', body: { bank_name: $('#b_bank').value, account_number: $('#b_num').value, account_holder: $('#b_holder').value } }); toast('Đã lưu', 'ok'); } catch (e) { fail(e); } };
+    }
+  } catch (e) { off(e); }
 };
 
 // ---- Users

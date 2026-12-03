@@ -26,6 +26,7 @@ button:disabled{opacity:.55;cursor:wait}
 .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .pk .card{margin:0;display:flex;flex-direction:column}.price{font-size:24px;font-weight:800;color:var(--navy)}
+.pimg{width:100%;height:120px;object-fit:cover;border-radius:10px;margin-bottom:10px;background:#eaf0fa}.ben{margin:0 0 12px;padding-left:18px;flex:1}.ben li{margin-bottom:4px}
 .msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-size:14px}.msg.err{background:#fdecec;color:#9b1c1c}.msg.ok{background:#e6f6ef;color:#0b5c3e}
 .pay{background:var(--warn);border:1px solid #f0d98a;border-radius:12px;padding:14px;margin-top:10px}
 .pay dt{font-size:13px;color:var(--mut)}.pay dd{margin:0 0 8px;font-weight:700;word-break:break-all}
@@ -95,11 +96,15 @@ function enter(){api("/api/partner/me").then(function(){show(true);loadPackages(
 function loadPackages(){var box=$("packages");api("/api/public/partner/packages").then(function(j){box.replaceChildren();
   if(!j.items.length){box.appendChild(el("p",{"class":"mut",text:"Hiện chưa có gói nào mở bán. Vui lòng quay lại sau."}));return}
   j.items.forEach(function(p){var btn=el("button",{"class":"pri",text:"Chọn gói này"});btn.addEventListener("click",function(){order(p.code,btn)});
-    box.appendChild(el("div",{"class":"card"},[el("h2",{text:p.name}),el("div",{"class":"price",text:money(p.price_vnd)}),
-      el("p",{"class":"mut",text:p.quantity+" "+(UNIT[p.unit]||p.unit)+" · "+p.duration_days+" ngày"}),el("p",{text:p.description}),btn]))})}).catch(function(e){note($("pkMsg"),e.message)})}
+    var kids=[];
+    if(/^(https:\/\/|\/uploads\/)/.test(p.image_url||""))kids.push(el("img",{src:p.image_url,alt:p.name,loading:"lazy","class":"pimg"}));
+    kids.push(el("h2",{text:p.name}),el("div",{"class":"price",text:money(p.price_vnd)}),
+      el("p",{"class":"mut",text:p.quantity+" "+(UNIT[p.unit]||p.unit)+" · "+p.duration_days+" ngày"}),el("p",{text:p.description}));
+    if((p.benefits||[]).length)kids.push(el("ul",{"class":"ben"},p.benefits.map(function(b){return el("li",{text:b})})));
+    kids.push(btn);box.appendChild(el("div",{"class":"card"},kids))})}).catch(function(e){note($("pkMsg"),e.message)})}
 function order(code,btn){lock(btn,true);note($("orderMsg"));
   api("/api/partner/orders",{method:"POST",body:{package_code:code}}).then(function(j){return api("/api/partner/orders/"+j.order.id+"/submit",{method:"POST"})})
-  .then(function(j){loadOrders(j.order.id);note($("orderMsg"),"Đã tạo đơn "+j.order.code+". Hãy chuyển khoản theo hướng dẫn bên dưới.",true)}).catch(function(e){note($("orderMsg"),e.message)}).then(function(){lock(btn,false)})}
+  .then(function(j){loadOrders(j.order.id);note($("orderMsg"),"Đã tạo đơn "+j.order.code+". Chọn cách thanh toán bên dưới.",true)}).catch(function(e){note($("orderMsg"),e.message)}).then(function(){lock(btn,false)})}
 function act(id,what,msg){if(!confirm(msg))return;note($("orderMsg"));
   api("/api/partner/orders/"+id+"/"+what,{method:"POST",body:{}}).then(function(j){loadOrders();note($("orderMsg"),j.message||"Đã cập nhật đơn",true)}).catch(function(e){note($("orderMsg"),e.message)})}
 function payBox(p){var dl=el("dl",{"class":"pay"});[["Ngân hàng",p.bank_name],["Số tài khoản",p.account_number],["Chủ tài khoản",p.account_holder],["Số tiền",money(p.amount_vnd)],["Nội dung chuyển khoản (bắt buộc ghi đúng)",p.transfer_content]].forEach(function(r){dl.appendChild(el("dt",{text:r[0]}));dl.appendChild(el("dd",{text:r[1]}))});return dl}
@@ -113,8 +118,28 @@ function loadOrders(openId){var box=$("orders");api("/api/partner/orders").then(
       var c=el("button",{"class":"sec",text:"Huỷ đơn"});c.addEventListener("click",function(){act(o.id,"cancel","Huỷ đơn "+o.code+"?")});actions.appendChild(c)}
     if(o.status==="paid"||o.status==="in_review"){var r=el("button",{"class":"sec",text:"Yêu cầu hoàn tiền"});r.addEventListener("click",function(){act(o.id,"refund-request","Gửi yêu cầu hoàn tiền 100% cho đơn "+o.code+"? (chỉ hoàn được khi nội dung chưa được duyệt)")});actions.appendChild(r)}
     row.appendChild(actions);box.appendChild(row);if(o.id===openId)detail(o.id,row)})}).catch(function(e){box.replaceChildren();note($("orderMsg"),e.message)})}
-function detail(id,row){api("/api/partner/orders/"+id).then(function(j){var old=row.querySelector(".pay");if(old)old.remove();if(j.payment)row.appendChild(payBox(j.payment))}).catch(function(e){note($("orderMsg"),e.message)})}
-if(TOKEN)enter();else show(false);
+var METHOD_NOTE={vnpay:"Mở trang VNPay: quét mã QR đúng số tiền hoặc dùng thẻ/app ngân hàng",momo:"Mở ví MoMo để thanh toán",vietqr:"Hiện mã QR chuyển khoản đúng số tiền và nội dung"};
+function safeUrl(u){return /^https:\/\//.test(u||"")||/^momo:\/\//.test(u||"")}
+function methodsBox(id,row){var box=el("div",{"class":"pay"},[el("b",{text:"Thanh toán nhanh"})]);var out=el("div",{"class":"qr"});
+  api("/api/partner/payment-methods").then(function(j){
+    if(!j.items.length){box.remove();return}
+    j.items.forEach(function(m){var b=el("button",{"class":"sec",text:m.label,title:METHOD_NOTE[m.name]||""});b.style.margin="8px 8px 0 0";
+      b.addEventListener("click",function(){lock(b,true);note($("orderMsg"));out.replaceChildren();
+        api("/api/partner/orders/"+id+"/pay",{method:"POST",body:{method:m.name}}).then(function(r){
+          if(m.name==="vietqr"){if(safeUrl(r.qr_url))out.appendChild(el("img",{src:r.qr_url,alt:"Mã QR chuyển khoản",width:"240",height:"240",style:"max-width:100%;background:#fff;border-radius:10px;margin-top:10px"}));
+            out.appendChild(el("p",{"class":"mut",text:"Quét bằng app ngân hàng, giữ nguyên số tiền và nội dung "+r.transfer_content+". Đơn tự cập nhật sau khi ngân hàng báo có (nếu chưa tự cập nhật, quản trị sẽ đối soát)."}));watch(id)}
+          else if(safeUrl(r.pay_url)){location.href=r.pay_url}
+          else note($("orderMsg"),"Cổng không trả về liên kết thanh toán")}).catch(function(e){note($("orderMsg"),e.message)}).then(function(){lock(b,false)})});
+      box.appendChild(b)});box.appendChild(out)}).catch(function(){box.remove()});return box}
+var watching=0;
+function watch(id){clearInterval(watching);var n=0;watching=setInterval(function(){n++;if(n>60){clearInterval(watching);return}
+  api("/api/partner/orders/"+id).then(function(j){if(j.order.status!=="pending_payment"){clearInterval(watching);loadOrders();note($("orderMsg"),"Đã nhận thanh toán cho đơn "+j.order.code+". Đơn chuyển sang bước duyệt nội dung.",true)}}).catch(function(){})},5000)}
+function detail(id,row){api("/api/partner/orders/"+id).then(function(j){row.querySelectorAll(".pay").forEach(function(x){x.remove()});if(j.payment){row.appendChild(methodsBox(id,row));row.appendChild(payBox(j.payment));watch(id)}}).catch(function(e){note($("orderMsg"),e.message)})}
+(function(){var q=new URLSearchParams(location.search),r=q.get("pay"),c=(q.get("order")||"").replace(/[^A-Za-z0-9]/g,"").slice(0,9);
+  if(!r)return;history.replaceState(null,"",location.pathname);
+  var m={ok:"Cổng thanh toán báo giao dịch thành công cho đơn "+c+". Hệ thống đang xác nhận, trạng thái sẽ tự cập nhật trong giây lát.",fail:"Giao dịch cho đơn "+c+" chưa thành công hoặc đã bị huỷ. Bạn có thể thử lại hoặc chuyển khoản.",unverified:"Không xác minh được kết quả giao dịch. Vui lòng kiểm tra lại trạng thái đơn bên dưới."}[r];
+  window.__payMsg=[m,r==="ok"]})();
+if(TOKEN){enter();if(window.__payMsg)setTimeout(function(){note($("orderMsg"),window.__payMsg[0],window.__payMsg[1])},600)}else show(false);
 })();
 </script>
 </body>
