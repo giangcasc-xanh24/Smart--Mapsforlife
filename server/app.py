@@ -288,6 +288,15 @@ def cms_portal_page():
     return send_from_directory(os.path.join(LEGACY_WEB_DIR, "cms"), "index.html")
 
 
+@app.route("/partner")
+@app.route("/partner/")
+def partner_portal_page():
+    response = send_from_directory(os.path.join(LEGACY_WEB_DIR, "partner"), "index.html")
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Robots-Tag"] = "noindex"
+    return response
+
+
 @app.route("/dashboard/user")
 def user_dashboard_page():
     return send_from_directory(os.path.join(LEGACY_WEB_DIR, "user"), "index.html")

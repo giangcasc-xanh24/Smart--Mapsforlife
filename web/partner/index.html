@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#12396b">
+<title>Cổng đối tác · Xanh24 Maps for Life</title>
+<link rel="icon" href="/assets/favicon.png">
+<style>
+:root{--navy:#12396b;--green:#17a673;--bg:#f4f7fb;--ink:#1c2a3f;--mut:#5b6b82;--line:#dbe3ee;--warn:#fff7e0}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px}
+header img{height:34px;background:#fff;border-radius:8px;padding:3px}header b{font-size:17px}header .sp{flex:1}
+header button{background:transparent;color:#fff;border:1px solid #ffffff66;border-radius:8px;padding:6px 12px;cursor:pointer}
+main{max-width:860px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+h1{font-size:22px;margin:4px 0 6px}h2{font-size:18px;margin:0 0 10px}p.mut{color:var(--mut);margin:0 0 12px}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+input,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:620px){.row{grid-template-columns:1fr}}
+button.pri{background:var(--green);color:#fff;border:0;border-radius:10px;padding:11px 18px;font-weight:700;cursor:pointer;margin-top:14px}
+button.sec{background:#fff;color:var(--navy);border:1px solid var(--navy);border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;padding:10px;border:1px solid var(--line);background:#fff;border-radius:10px;font-weight:700;cursor:pointer}
+.tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.pk .card{margin:0;display:flex;flex-direction:column}.price{font-size:24px;font-weight:800;color:var(--navy)}
+.msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-size:14px}.msg.err{background:#fdecec;color:#9b1c1c}.msg.ok{background:#e6f6ef;color:#0b5c3e}
+.pay{background:var(--warn);border:1px solid #f0d98a;border-radius:12px;padding:14px;margin-top:10px}
+.pay dt{font-size:13px;color:var(--mut)}.pay dd{margin:0 0 8px;font-weight:700;word-break:break-all}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:700;background:#eaf0fa;color:var(--navy)}
+.o{border-top:1px solid var(--line);padding:12px 0}.o:first-child{border-top:0}.o .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><img src="/assets/logo.png" alt="Xanh24"><b>Cổng đối tác</b><span class="sp"></span><button id="logout" hidden>Đăng xuất</button></header>
+<main>
+  <section id="auth">
+    <div class="card">
+      <h1>Đặt quảng cáo trên màn hình Xanh24</h1>
+      <p class="mut">Đăng ký tài khoản đối tác, chọn gói, chuyển khoản và theo dõi đơn hàng. Nội dung được duyệt trong vòng 4 giờ làm việc sau khi chúng tôi nhận được tiền.</p>
+      <div class="tabs"><button id="tabReg" class="on">Đăng ký</button><button id="tabLog">Đăng nhập</button></div>
+      <form id="regForm">
+        <div class="row"><div><label for="r_company">Tên doanh nghiệp / cá nhân kinh doanh *</label><input id="r_company" required maxlength="200"></div>
+        <div><label for="r_tax">Mã số thuế (nếu có)</label><input id="r_tax" inputmode="numeric" maxlength="14" placeholder="10 hoặc 13 chữ số"></div></div>
+        <div class="row"><div><label for="r_name">Người liên hệ *</label><input id="r_name" required maxlength="150"></div>
+        <div><label for="r_phone">Điện thoại *</label><input id="r_phone" type="tel" required maxlength="25"></div></div>
+        <label for="r_email">Email *</label><input id="r_email" type="email" required maxlength="200">
+        <div class="row"><div><label for="r_user">Tên đăng nhập *</label><input id="r_user" required minlength="3" maxlength="40" autocomplete="username" placeholder="a-z, 0-9, . _ -"></div>
+        <div><label for="r_pass">Mật khẩu *</label><input id="r_pass" type="password" required autocomplete="new-password"></div></div>
+        <div id="regMsg"></div><button class="pri" type="submit">Tạo tài khoản đối tác</button>
+      </form>
+      <form id="logForm" hidden>
+        <label for="l_user">Tên đăng nhập</label><input id="l_user" required autocomplete="username">
+        <label for="l_pass">Mật khẩu</label><input id="l_pass" type="password" required autocomplete="current-password">
+        <div id="logMsg"></div><button class="pri" type="submit">Đăng nhập</button>
+      </form>
+    </div>
+  </section>
+  <section id="portal" hidden>
+    <div class="card"><h2>Chọn gói quảng cáo</h2><div id="pkMsg"></div><div id="packages" class="pk"></div></div>
+    <div class="card"><h2>Đơn hàng của bạn</h2><div id="orderMsg"></div><div id="orders"><p class="mut">Đang tải…</p></div></div>
+  </section>
+</main>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var TOKEN=""; try{TOKEN=sessionStorage.getItem("x24_partner_token")||""}catch(e){}
+var SRC=(new URLSearchParams(location.search).get("src")||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,40);
+var STATUS={draft:"Nháp",pending_payment:"Chờ chuyển khoản",paid:"Đã nhận tiền",in_review:"Đang duyệt nội dung",approved:"Đã duyệt",scheduled:"Đã lên lịch",live:"Đang chạy",completed:"Hoàn tất",refunded:"Đã hoàn tiền",cancelled:"Đã huỷ"};
+var UNIT={plays_per_day:"lượt phát/ngày",plays_total:"lượt phát",days:"ngày"};
+var money=function(n){return Number(n).toLocaleString("vi-VN")+" đ"};
+function el(tag,attrs,kids){var e=document.createElement(tag);for(var k in (attrs||{})){if(k==="text")e.textContent=attrs[k];else if(k==="on")for(var ev in attrs.on)e.addEventListener(ev,attrs.on[ev]);else e.setAttribute(k,attrs[k])}(kids||[]).forEach(function(c){e.appendChild(c)});return e}
+function note(box,text,ok){box.replaceChildren();if(text)box.appendChild(el("div",{"class":"msg "+(ok?"ok":"err"),text:text,role:"alert"}))}
+function api(path,opt){opt=opt||{};var h={"Content-Type":"application/json"};if(TOKEN)h.Authorization="Bearer "+TOKEN;
+  return fetch(path,{method:opt.method||"GET",headers:h,body:opt.body?JSON.stringify(opt.body):undefined}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok){var e=new Error(j.error||"Có lỗi xảy ra");e.status=r.status;e.data=j;throw e}return j})})}
+function setToken(t){TOKEN=t||"";try{t?sessionStorage.setItem("x24_partner_token",t):sessionStorage.removeItem("x24_partner_token")}catch(e){}}
+function show(loggedIn){$("auth").hidden=loggedIn;$("portal").hidden=!loggedIn;$("logout").hidden=!loggedIn}
+$("tabReg").onclick=function(){$("regForm").hidden=false;$("logForm").hidden=true;$("tabReg").className="on";$("tabLog").className=""};
+$("tabLog").onclick=function(){$("regForm").hidden=true;$("logForm").hidden=false;$("tabLog").className="on";$("tabReg").className=""};
+$("logout").onclick=function(){setToken("");show(false)};
+function lock(btn,on){btn.disabled=on}
+$("regForm").onsubmit=function(ev){ev.preventDefault();var b=ev.target.querySelector("button[type=submit]");lock(b,true);note($("regMsg"));
+  api("/api/public/partner/register",{method:"POST",body:{company_name:$("r_company").value,tax_id:$("r_tax").value,contact_name:$("r_name").value,phone:$("r_phone").value,email:$("r_email").value,username:$("r_user").value,password:$("r_pass").value,source:SRC}})
+  .then(function(j){setToken(j.token);enter()}).catch(function(e){note($("regMsg"),e.message)}).then(function(){lock(b,false)})};
+$("logForm").onsubmit=function(ev){ev.preventDefault();var b=ev.target.querySelector("button[type=submit]");lock(b,true);note($("logMsg"));
+  api("/api/cms/login",{method:"POST",body:{username:$("l_user").value,password:$("l_pass").value,section:"user"}})
+  .then(function(j){setToken(j.token);enter()}).catch(function(e){note($("logMsg"),e.message)}).then(function(){lock(b,false)})};
+function enter(){api("/api/partner/me").then(function(){show(true);loadPackages();loadOrders()}).catch(function(e){
+  if(e.status===403&&e.data&&e.data.need_register){setToken("");show(false);note($("logMsg"),"Tài khoản này chưa đăng ký làm đối tác. Hãy dùng tab Đăng ký với tên đăng nhập mới.")}
+  else{setToken("");show(false);note($("logMsg"),e.status===401?"Phiên đăng nhập đã hết hạn":e.message)}})}
+function loadPackages(){var box=$("packages");api("/api/public/partner/packages").then(function(j){box.replaceChildren();
+  if(!j.items.length){box.appendChild(el("p",{"class":"mut",text:"Hiện chưa có gói nào mở bán. Vui lòng quay lại sau."}));return}
+  j.items.forEach(function(p){var btn=el("button",{"class":"pri",text:"Chọn gói này"});btn.addEventListener("click",function(){order(p.code,btn)});
+    box.appendChild(el("div",{"class":"card"},[el("h2",{text:p.name}),el("div",{"class":"price",text:money(p.price_vnd)}),
+      el("p",{"class":"mut",text:p.quantity+" "+(UNIT[p.unit]||p.unit)+" · "+p.duration_days+" ngày"}),el("p",{text:p.description}),btn]))})}).catch(function(e){note($("pkMsg"),e.message)})}
+function order(code,btn){lock(btn,true);note($("orderMsg"));
+  api("/api/partner/orders",{method:"POST",body:{package_code:code}}).then(function(j){return api("/api/partner/orders/"+j.order.id+"/submit",{method:"POST"})})
+  .then(function(j){loadOrders(j.order.id);note($("orderMsg"),"Đã tạo đơn "+j.order.code+". Hãy chuyển khoản theo hướng dẫn bên dưới.",true)}).catch(function(e){note($("orderMsg"),e.message)}).then(function(){lock(btn,false)})}
+function act(id,what,msg){if(!confirm(msg))return;note($("orderMsg"));
+  api("/api/partner/orders/"+id+"/"+what,{method:"POST",body:{}}).then(function(j){loadOrders();note($("orderMsg"),j.message||"Đã cập nhật đơn",true)}).catch(function(e){note($("orderMsg"),e.message)})}
+function payBox(p){var dl=el("dl",{"class":"pay"});[["Ngân hàng",p.bank_name],["Số tài khoản",p.account_number],["Chủ tài khoản",p.account_holder],["Số tiền",money(p.amount_vnd)],["Nội dung chuyển khoản (bắt buộc ghi đúng)",p.transfer_content]].forEach(function(r){dl.appendChild(el("dt",{text:r[0]}));dl.appendChild(el("dd",{text:r[1]}))});return dl}
+function loadOrders(openId){var box=$("orders");api("/api/partner/orders").then(function(j){box.replaceChildren();
+  if(!j.items.length){box.appendChild(el("p",{"class":"mut",text:"Bạn chưa có đơn nào."}));return}
+  j.items.forEach(function(o){var top=el("div",{"class":"top"},[el("b",{text:o.code||""}),el("span",{"class":"badge",text:STATUS[o.status]||o.status}),el("span",{text:o.package_name+" · "+money(o.amount_vnd)})]);
+    var row=el("div",{"class":"o"},[top]);
+    if(o.status==="in_review"&&o.review_due_at)row.appendChild(el("p",{"class":"mut",text:"Hạn duyệt dự kiến: "+new Date(o.review_due_at).toLocaleString("vi-VN")}));
+    var actions=el("div",{"class":"top"});
+    if(o.status==="pending_payment"){var s=el("button",{"class":"sec",text:"Xem hướng dẫn chuyển khoản"});s.addEventListener("click",function(){detail(o.id,row)});actions.appendChild(s);
+      var c=el("button",{"class":"sec",text:"Huỷ đơn"});c.addEventListener("click",function(){act(o.id,"cancel","Huỷ đơn "+o.code+"?")});actions.appendChild(c)}
+    if(o.status==="paid"||o.status==="in_review"){var r=el("button",{"class":"sec",text:"Yêu cầu hoàn tiền"});r.addEventListener("click",function(){act(o.id,"refund-request","Gửi yêu cầu hoàn tiền 100% cho đơn "+o.code+"? (chỉ hoàn được khi nội dung chưa được duyệt)")});actions.appendChild(r)}
+    row.appendChild(actions);box.appendChild(row);if(o.id===openId)detail(o.id,row)})}).catch(function(e){box.replaceChildren();note($("orderMsg"),e.message)})}
+function detail(id,row){api("/api/partner/orders/"+id).then(function(j){var old=row.querySelector(".pay");if(old)old.remove();if(j.payment)row.appendChild(payBox(j.payment))}).catch(function(e){note($("orderMsg"),e.message)})}
+if(TOKEN)enter();else show(false);
+})();
+</script>
+</body>
+</html>

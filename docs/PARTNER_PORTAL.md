@@ -1,6 +1,6 @@
-# Cổng đối tác — giai đoạn 0 (khung kỹ thuật)
+# Cổng đối tác
 
-Trạng thái: khung dữ liệu và module; chưa có giao diện đối tác, chưa có thanh toán.
+Giai đoạn 0: khung dữ liệu và module. Giai đoạn 1 (cuối tài liệu): đăng ký bằng QR, chọn gói, đơn hàng, chuyển khoản đối soát tay, hoàn tiền. Chưa có: tải nội dung quảng cáo, duyệt nội dung, lên lịch, proof-of-play (giai đoạn 2).
 
 ## Thành phần
 - Lược đồ Postgres `partner` (Supabase project `MAPSFORLIFE`): `server/migrations_partner/0001_partner_schema.sql`.
@@ -19,3 +19,31 @@ Trạng thái: khung dữ liệu và module; chưa có giao diện đối tác, 
 
 ## Ghi chú
 - 2026-12-03: commit thử kiểm tra Vercel tự build sau khi nối lại Git.
+
+
+## Giai đoạn 1 — đăng ký, gói, đơn hàng, chuyển khoản
+
+### Quyết định đã chốt (2026-12-03)
+- Thu tiền: chuyển khoản, admin xác nhận đã nhận tiền (đối soát tay). Chưa nối cổng online; bảng `payments` đã có sẵn chỗ cho VNPay/MoMo sau này.
+- Hoàn tiền: 100% nếu chưa duyệt nội dung (đơn ở `paid`/`in_review`); đã duyệt thì không hoàn. Hoàn tiền thực tế do admin chuyển khoản ngoài hệ thống, hệ thống chỉ ghi nhận.
+- Hạn duyệt nội dung: 4 giờ làm việc kể từ lúc xác nhận nhận tiền. Giờ làm việc đang giả định 08:00–17:00 thứ Hai–thứ Sáu (giờ Việt Nam, chưa tính ngày lễ), chỉnh ở `server/partner_logic.py` (`WORK_START`, `WORK_END`).
+- Gói mẫu: Cơ bản / Nổi bật / Cao cấp với giá tạm, đang TẮT. Admin sửa giá rồi bật.
+
+### Luồng
+1. Đối tác quét QR → `/partner/?src=<mã kiosk>` → đăng ký (`POST /api/public/partner/register`). Tài khoản là `cms_accounts` vai trò `USER`; thông tin doanh nghiệp ở `partner.profiles`. Đăng nhập dùng `POST /api/cms/login` với `section: "user"`.
+2. Chọn gói → tạo đơn nháp → gửi đơn: `draft` → `pending_payment`, nhận mã đơn (nội dung chuyển khoản) và thông tin tài khoản nhận tiền.
+3. Admin đối soát sao kê, gọi xác nhận: `pending_payment` → `in_review`, ghi `paid_at` và `review_due_at`.
+4. Đối tác huỷ được đơn nháp/chờ thanh toán; đơn đã trả thì gửi yêu cầu hoàn tiền, admin xử lý.
+
+### API
+Đối tác (Bearer token CMS, vai trò USER, đã có hồ sơ): `GET /api/partner/me`, `GET|POST /api/partner/orders`, `GET /api/partner/orders/<id>`, `POST …/submit`, `POST …/cancel`, `POST …/refund-request`.
+
+Admin S0 (token trang quản trị): `GET /api/modules/partner/admin/orders?status=`, `POST …/orders/<id>/confirm-payment` (`bank_ref`, `amount_vnd`), `POST …/orders/<id>/refund` (`reason`), `GET /api/modules/partner/admin/packages`, `PUT …/packages/<code>`, `GET|PUT …/settings` (`bank_name`, `account_number`, `account_holder`).
+
+### Việc cần làm trước khi mở cho đối tác
+1. Áp `server/migrations_partner/0002_partner_portal_p1.sql` (đã áp cho `MAPSFORLIFE`).
+2. Nhập thông tin tài khoản nhận tiền: `PUT /api/modules/partner/admin/settings`. Chưa nhập thì đối tác không gửi được đơn (trả 409).
+3. Chốt giá thật cho 3 gói và bật bán: `PUT /api/modules/partner/admin/packages/<code>` với `price_vnd` và `active: true`.
+
+### Kiểm thử
+`python3 tests/test_partner_logic.py` (logic thuần), `python3 tests/test_partner_routes.py` (xác thực, kiểm tra đầu vào, hoàn tác tài khoản mồ côi khi Postgres lỗi). Phần SQL được thử trên Supabase trong giao dịch có hoàn tác.
