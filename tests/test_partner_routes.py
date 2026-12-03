@@ -78,4 +78,15 @@ if a.status_code == 200:
 r = c.get("/partner/")
 check(r.status_code == 200 and "Cổng đối tác" in r.get_data(as_text=True), "trang /partner/ được phục vụ")
 check(r.headers.get("X-Robots-Tag") == "noindex", "trang đối tác không cho công cụ tìm kiếm lập chỉ mục")
+
+# Thanh toán tự động
+for method, path in (("get", "/api/partner/payment-methods"), ("post", "/api/partner/orders/x/pay")):
+    check(getattr(c, method)(path).status_code in (401, 403), f"{path} cần đăng nhập đối tác")
+r = c.get("/api/public/partner/pay/vnpay/ipn?vnp_TxnRef=X&vnp_SecureHash=bad")
+check(r.get_json() == {"RspCode": "97", "Message": "Invalid signature"}, "IPN VNPay sai chữ ký → RspCode 97")
+check(c.post("/api/public/partner/pay/momo/ipn", json={"orderId": "x", "signature": "bad"}).status_code == 400, "IPN MoMo sai chữ ký → 400")
+check(c.post("/api/public/partner/webhook/bank", json={"content": "X24ABC234", "transferAmount": 1}).status_code == 401, "webhook ngân hàng không khoá → 401")
+check(c.get("/api/public/partner/pay/vnpay/return?vnp_TxnRef=X24ABC234ZZ").headers["Location"].startswith("/partner/?pay=unverified"), "return không chữ ký → unverified")
+html = c.get("/partner/").get_data(as_text=True)
+check("payment-methods" in html and "/pay" in html, "trang đối tác có nút chọn cổng thanh toán")
 print("OK")
