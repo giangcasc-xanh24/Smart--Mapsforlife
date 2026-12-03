@@ -16,3 +16,6 @@ Trạng thái: khung dữ liệu và module; chưa có giao diện đối tác, 
 - Tài khoản đối tác, thiết bị, chiến dịch gốc ở CSDL chính; schema `partner` chỉ giữ gói, đơn, thanh toán, nội dung, proof-of-play. Tham chiếu giữa hai CSDL là mềm (không có khoá ngoại chéo).
 - Giá gói để trống tới khi có quyết định; gói chỉ bán khi `price_vnd` có giá và `active = true`.
 - Không lưu số thẻ hay mật khẩu; cột `payments.raw` chỉ chứa bản ghi gốc từ cổng thanh toán đã lược bỏ dữ liệu thẻ.
+
+## Ghi chú
+- 2026-12-03: commit thử kiểm tra Vercel tự build sau khi nối lại Git.
