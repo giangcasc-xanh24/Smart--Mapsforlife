@@ -20,17 +20,26 @@ def _dsn():
     return v if v.startswith(("postgres://", "postgresql://")) else ""
 
 
+def _dsn_shape(dsn):
+    """Mô tả hình dạng chuỗi kết nối để chẩn đoán, KHÔNG gồm mật khẩu."""
+    import re
+    m = re.match(r"^(postgres(?:ql)?)://([^:/@]*):(.*)@([^@/?#]*?)(?::(\d+))?(/[^?]*)?(\?.*)?$", dsn, re.S)
+    if not m:
+        return "dsn không khớp dạng user:mật-khẩu@host:cổng/db"
+    scheme, user, pw, host, port, db, _q = m.groups()
+    special = "".join(sorted({ch for ch in pw if ch in "[]@#/?: %\"'\\"}))
+    return (f"user={user} host={host} port={port} db={(db or '')[1:]} "
+            f"pw_len={len(pw)} pw_ky_tu_dac_biet={special or 'không'}")
+
+
 def _log_error(where, e, dsn):
     """Ghi lý do lỗi vào log máy chủ để chẩn đoán, KHÔNG lộ mật khẩu/chuỗi kết nối."""
-    msg = (str(e).strip().splitlines() or [""])[0]
-    try:
-        from urllib.parse import urlsplit, unquote
-        pw = urlsplit(dsn).password
-        for secret in filter(None, {pw, unquote(pw) if pw else None, dsn}):
-            msg = msg.replace(secret, "***")
-    except Exception:
-        msg = ""
-    print(f"    (partner: {where} lỗi {type(e).__name__}: {msg[:200]})")
+    import re
+    msg = " ".join(str(e).split())
+    m = re.match(r"^postgres(?:ql)?://[^:/@]*:(.*)@", dsn, re.S)
+    for secret in filter(None, {dsn, m.group(1) if m else None}):
+        msg = msg.replace(secret, "***")
+    print(f"    (partner: {where} lỗi {type(e).__name__}: {msg[:300]!r} | {_dsn_shape(dsn)})")
 
 
 def _connect(dsn):
