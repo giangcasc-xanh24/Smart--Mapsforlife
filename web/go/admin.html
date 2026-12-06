@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Xanh24 Go! — Duyệt chiến dịch</title>
+<style>
+:root{--bg:#0e1116;--cd:#171b22;--bd:#2a313c;--tx:#eef1f5;--mu:#9aa5b4;--gr:#3BD671;--yl:#FFD23F;--rd:#ff6b7a;--ac:#00E5D1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--bg);z-index:5}
+header h1{font-size:18px;margin:0;flex:1}main{padding:16px;max-width:1100px;margin:auto}
+button,input,select,textarea{font:inherit;color:inherit}a{color:inherit;text-decoration:none}
+input,textarea{background:#0b0e13;border:1px solid var(--bd);border-radius:8px;padding:9px 11px;width:100%}
+button{background:var(--cd);border:1px solid var(--bd);border-radius:9px;padding:8px 14px;cursor:pointer}
+button.p{background:var(--gr);color:#062a14;border-color:var(--gr);font-weight:600}button.d{border-color:var(--rd);color:var(--rd)}button:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tabs button.on{background:var(--ac);color:#04302b;border-color:var(--ac);font-weight:600}
+.card{background:var(--cd);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:grid;grid-template-columns:200px 1fr;gap:16px}@media(max-width:720px){.row{grid-template-columns:1fr}}
+.pv{width:200px;aspect-ratio:9/16;border:0;border-radius:10px;background:#000;display:block}
+.mu{color:var(--mu)}.sm{font-size:13px}.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;border:1px solid var(--bd)}
+.ok{color:var(--gr)}.warn{color:var(--yl)}.bad{color:var(--rd)}
+dl{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;margin:8px 0}dt{color:var(--mu)}dd{margin:0;word-break:break-word}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#msg{min-height:22px;margin-bottom:8px}.login{max-width:360px;margin:12vh auto;display:grid;gap:10px}
+</style>
+</head>
+<body>
+<header><h1>Xanh24 Go! — Duyệt chiến dịch</h1><span id="who" class="mu sm"></span><button id="out" hidden>Đăng xuất</button></header>
+<main id="m"></main>
+<script>
+"use strict";
+var TK="x24_admin_token",TOKEN="";try{TOKEN=localStorage.getItem(TK)||""}catch(e){}
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+var money=function(n){return Number(n).toLocaleString("vi-VN")+"đ"};
+var VN="Asia/Ho_Chi_Minh";
+function dt(i){return i?new Date(i).toLocaleString("vi-VN",{timeZone:VN,day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—"}
+function api(p,o){o=o||{};var h={"Content-Type":"application/json"};if(TOKEN)h.Authorization="Bearer "+TOKEN;
+  return fetch(p,{method:o.method||"GET",headers:h,body:o.body?JSON.stringify(o.body):undefined,cache:"no-store"}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok){var e=new Error(j.error||"Có lỗi xảy ra");e.status=r.status;throw e}return j})})}
+function say(t,c){var m=$("msg");if(m){m.textContent=t||"";m.className=c||""}}
+function login(msg){$("out").hidden=true;$("who").textContent="";$("m").innerHTML='<form class="login card" id="lf"><h2 style="margin:0">Đăng nhập quản trị</h2><input id="u" placeholder="Tên đăng nhập" autocomplete="username" required><input id="p" type="password" placeholder="Mật khẩu" autocomplete="current-password" required><div id="msg" class="bad sm" role="alert">'+esc(msg||"")+'</div><button class="p">Đăng nhập</button></form>';
+  $("lf").onsubmit=function(e){e.preventDefault();api("/api/auth/login",{method:"POST",body:{username:$("u").value,password:$("p").value}}).then(function(j){TOKEN=j.token;try{localStorage.setItem(TK,TOKEN)}catch(x){}start()}).catch(function(x){say(x.message,"bad")})}}
+$("out").onclick=function(){TOKEN="";try{localStorage.removeItem(TK)}catch(e){}login()};
+var TAB="in_review",TABS=[["in_review","Chờ duyệt nội dung"],["draft","Chờ thanh toán"],["scheduled","Đã lên lịch"],["live","Đang phát"],["ended","Đã phát xong"],["rejected","Đã từ chối"],["all","Tất cả"]];
+function start(){if(!TOKEN)return login();api("/api/auth/me").then(function(j){$("who").textContent=(j.user&&j.user.username)||"";$("out").hidden=false;shell()}).catch(function(e){TOKEN="";login(e.status===401?"":e.message)})}
+function shell(){$("m").innerHTML='<div class="tabs" id="tb"></div><div id="msg" role="status"></div><div id="ls"></div>';
+  $("tb").innerHTML=TABS.map(function(t){return'<button data-t="'+t[0]+'" class="'+(t[0]===TAB?"on":"")+'">'+t[1]+'</button>'}).join("");
+  $("tb").onclick=function(e){var b=e.target.closest("button");if(!b)return;TAB=b.dataset.t;shell()};load()}
+function load(){$("ls").innerHTML='<p class="mu">Đang tải…</p>';
+  api("/api/modules/partner/admin/go/campaigns?status="+TAB).then(function(j){draw(j.items||[])}).catch(function(e){if(e.status===401||e.status===403){TOKEN="";login(e.status===403?"Tài khoản này không có quyền quản trị":"")}else $("ls").innerHTML='<p class="bad">'+esc(e.message)+"</p>"})}
+function draw(items){var ls=$("ls");if(!items.length){ls.innerHTML='<p class="mu">Không có chiến dịch ở mục này.</p>';return}
+  ls.innerHTML=items.map(function(c){var ct=c.content||{},p=c.partner||{},o=c.order||{};
+    var scr=(c.screen_info||[]).map(function(s){return esc(s.name.replace(" — Công viên Cầu Giấy",""))}).join(", ");
+    var txt=[ct.a,ct.b,ct.h,ct.sub].concat(Object.keys(ct.lay||{}).map(function(k){return ct.lay[k]})).filter(Boolean).map(esc).join(" • ");
+    var pend=c.order_status==="pending_payment",rev=c.status==="in_review"&&c.order_status==="in_review";
+    return'<div class="card" data-c="'+c.id+'"><div class="row"><div><iframe class="pv" src="/go/play/'+c.id+'?admin=1" title="Xem trước" loading="lazy"></iframe></div><div>'+
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:17px">'+esc(c.name)+'</b><span class="pill">'+esc(c.status)+" / "+esc(c.order_status)+'</span><span class="pill">'+(c.mode==="custom"?"Chữ tự viết hoặc ảnh riêng":"Lời chúc mẫu")+(c.play_now?" • Phát ngay":"")+'</span></div>'+
+    '<dl><dt>Khách</dt><dd>'+esc(p.company||"")+" — "+esc(p.contact||"")+" — "+esc(p.phone||"")+" — "+esc(p.email||"")+'</dd><dt>Nội dung chữ</dt><dd>'+txt+'</dd><dt>Đơn</dt><dd>'+esc(o.code)+" • "+money(o.amount_vnd)+" • thanh toán: "+dt(o.paid_at)+(o.review_due_at?" • hạn duyệt: "+dt(o.review_due_at):"")+'</dd>'+
+    '<dt>Lịch</dt><dd>'+esc(c.starts_on)+" → "+esc(c.ends_on)+(c.play_now?" (phát ngay)":" • khung: "+esc((c.slot_keys||[]).join(", ")))+" • "+c.dur_sec+" giây/lượt</dd><dt>Màn hình ("+c.screens.length+")</dt><dd>"+scr+"</dd>"+(c.review_note?'<dt>Ghi chú duyệt</dt><dd>'+esc(c.review_note)+"</dd>":"")+'</dl>'+
+    '<div class="act">'+(rev?'<button class="p" data-a="approve">Duyệt và lên lịch</button><button class="d" data-a="reject">Từ chối và hoàn tiền</button>':"")+(pend?'<button data-a="pay">Xác nhận đã nhận tiền</button>':"")+'<a href="/go/play/'+c.id+'?admin=1" target="_blank" rel="noopener"><button type="button">Xem toàn màn hình</button></a></div></div></div></div>'}).join("");
+  ls.onclick=function(e){var b=e.target.closest("button[data-a]");if(!b)return;var card=b.closest("[data-c]"),id=card.dataset.c,a=b.dataset.a,c=items.filter(function(x){return String(x.id)===id})[0];act(a,c,b)}}
+function act(a,c,b){var run=function(p,body,okMsg){b.disabled=true;say("Đang xử lý…");api(p,{method:"POST",body:body}).then(function(){say(okMsg,"ok");load()}).catch(function(e){say(e.message,"bad");b.disabled=false})};
+  if(a==="approve"){if(!confirm("Duyệt nội dung và lên lịch phát cho: "+c.name+"?"))return;run("/api/modules/partner/admin/go/campaigns/"+c.id+"/review",{decision:"approve",note:""},"Đã duyệt, lịch phát đã tạo")}
+  else if(a==="reject"){var n=prompt("Lý do từ chối (khách sẽ đọc được và được hoàn 100%):");if(!n)return;run("/api/modules/partner/admin/go/campaigns/"+c.id+"/review",{decision:"reject",note:n},"Đã từ chối và hoàn tiền")}
+  else if(a==="pay"){var r=prompt("Nhập mã giao dịch ngân hàng để đối soát (số tiền cần "+money(c.order.amount_vnd)+", nội dung "+c.order.code+"):");if(!r)return;run("/api/modules/partner/admin/orders/"+c.order.id+"/confirm-payment",{bank_ref:r,amount_vnd:c.order.amount_vnd},"Đã xác nhận thanh toán")}}
+start();
+</script>
+</body>
+</html>

@@ -32,6 +32,7 @@ def register(app, ctx, h):
             cur.execute("UPDATE partner.orders SET status='in_review', paid_at=now(), review_due_at=%s, updated_at=now() WHERE id=%s", (due, oid))
             h.event(cur, oid, "pending_payment", "paid", f"gateway:{via}", f"Đã nhận tiền qua {via}, mã GD {ref}")
             h.event(cur, oid, "paid", "in_review", "system", "Chờ duyệt nội dung (hạn 4 giờ làm việc)")
+            h.after_paid(cur, oid)
         else:  # thanh toán đến muộn (đơn đã huỷ/hoàn...) -> không tự đổi trạng thái, báo admin xử lý
             h.event(cur, oid, status, status, f"gateway:{via}", f"CẦN XỬ LÝ: nhận tiền ({ref}) khi đơn ở trạng thái {status}, hoàn tiền thủ công")
 
