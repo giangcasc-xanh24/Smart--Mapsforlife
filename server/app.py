@@ -291,7 +291,7 @@ def cms_portal_page():
 @app.route("/partner")
 @app.route("/partner/")
 def partner_portal_page():
-    response = send_from_directory(os.path.join(LEGACY_WEB_DIR, "partner"), "index.html")
+    response = send_from_directory(os.path.join(LEGACY_WEB_DIR, "go"), "app.html")
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Robots-Tag"] = "noindex"
     return response
