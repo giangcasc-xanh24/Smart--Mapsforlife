@@ -14,7 +14,7 @@ import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from flask import Response, g, jsonify, request, send_from_directory
+from flask import Response, g, jsonify, redirect, request, send_from_directory
 
 import go_logic as gl
 import partner_logic as pl
@@ -514,7 +514,9 @@ def register(app, ctx, h, web_dir):
     @app.route("/go/app", endpoint=f"mod_{KEY}_go_page_app")
     @app.route("/go/app/", endpoint=f"mod_{KEY}_go_page_app2")
     def page_app():
-        return page("app.html")
+        # Cổng đặt quảng cáo đã gộp vào /partner; giữ link cũ (kèm ?screen=...)
+        qs = request.query_string.decode()
+        return redirect("/partner/" + ("?" + qs if qs else ""), 302)
 
     @app.route("/go/play/<int:cid>", endpoint=f"mod_{KEY}_go_page_play")
     def page_play(cid):
