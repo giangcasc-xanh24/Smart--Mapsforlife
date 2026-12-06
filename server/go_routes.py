@@ -504,6 +504,221 @@ def register(app, ctx, h, web_dir):
 
     h.unschedule = unschedule
 
+    # ------------------------------------------------------------------ studio: ảnh gốc + mẫu động (admin)
+    SPEC_ENUM = {
+        "ratio": ("9/16", "16/9", "1/1", "4/5"), "motion": ("zin", "zout", "panl", "panr", "drift"),
+        "layout": ("top", "bottom", "mid", "topleft", "botleft", "ribbon", "frame"), "font": ("mont", "lora", "anton", "fira"),
+        "tone": ("light", "dark"), "fx": ("none", "hearts", "sparkle", "snow", "petal", "bokeh", "confetti"),
+    }
+    TAGS = ("sang", "tinh", "sn", "le", "kt", "food", "fit", "beauty", "sale", "sk")
+
+    def clean_spec(d):
+        """Chỉ giữ các trường bộ render biết; chặn nguồn ảnh lạ (chỉ asset:<uuid> hoặc pid:pNN)."""
+        if not isinstance(d, dict):
+            return None
+        src = str(d.get("src") or "")
+        m = re.match(r"^(asset:[0-9a-f-]{36}|pid:p\d{2})$", src)
+        if not m:
+            return None
+        out = {"v": 1, "src": src}
+        for k, vals in SPEC_ENUM.items():
+            v = d.get(k)
+            out[k] = v if v in vals else vals[0]
+        f = d.get("focus")
+        out["focus"] = [round(gl._num(f[0], 0, 1, .5), 3), round(gl._num(f[1], 0, 1, .5), 3)] if isinstance(f, list) and len(f) == 2 else [.5, .5]
+        out["accent"] = d.get("accent") if re.match(r"^#[0-9a-fA-F]{6}$", str(d.get("accent") or "")) else "#ff4d8d"
+        out["shine"] = bool(d.get("shine"))
+        out["dur"] = gl._num(d.get("dur"), 4, 20, 10)
+        out["seed"] = int(gl._num(d.get("seed"), 0, 2**31, 1))
+        out["size"] = gl._num(d.get("size"), .5, 1.6, 1)
+        t = d.get("text") if isinstance(d.get("text"), dict) else {}
+        out["text"] = {k: gl._txt(t.get(k), 140) for k in ("title", "sub", "sig")}
+        if isinstance(d.get("zone"), str) and d["zone"] in ("top", "mid", "bot"):
+            out["zone"] = d["zone"]
+        return out
+
+    def src_view(r):
+        return {"id": r[0], "asset": str(r[1]), "url": f"/api/public/go/asset/{r[1]}", "name": r[2], "tag": r[3], "focus": r[4],
+                "copy": r[5] or {}, "active": r[6], "w": r[7], "h": r[8], "templates": r[9]}
+
+    def tpl_view(r):
+        return {"id": 50000 + r[0], "db_id": r[0], "source_id": r[1], "name": r[2], "tag": r[3], "kw": list(r[4] or []),
+                "spec": r[5], "active": r[6], "sort": r[7], "kind": "anim", "ratio": (r[5] or {}).get("ratio", "9/16")}
+
+    @app.route(f"/api/modules/{KEY}/admin/go/sources", methods=["GET"], endpoint=f"mod_{KEY}_go_src_list")
+    @ctx.require("users.manage")
+    def src_list():
+        try:
+            with tx() as cur:
+                cur.execute("SELECT s.id, s.asset_id, s.name, s.tag, s.focus, s.copy, s.active, a.width, a.height, "
+                            "(SELECT count(*) FROM partner.go_templates t WHERE t.source_id=s.id) "
+                            "FROM partner.go_sources s JOIN partner.assets a ON a.id=s.asset_id ORDER BY s.id DESC")
+                items = [src_view(r) for r in cur.fetchall()]
+        except Exception as e:
+            return h.db_failure("go_src_list", e)
+        return jsonify(items=items)
+
+    @app.route(f"/api/modules/{KEY}/admin/go/sources", methods=["POST"], endpoint=f"mod_{KEY}_go_src_add")
+    @ctx.require("users.manage")
+    def src_add():
+        if request.content_length and request.content_length > MAX_IMG * 1.5:
+            return err("Ảnh quá lớn (tối đa ~900KB sau nén)", 413)
+        d = body()
+        m = re.match(r"^data:image/[a-z+]+;base64,(.+)$", str(d.get("data") or ""), re.S)
+        if not m:
+            return err("Cần ảnh dạng data URL")
+        try:
+            raw = base64.b64decode(m.group(1), validate=False)
+        except Exception:
+            return err("Không đọc được ảnh")
+        mime = _sniff(raw)
+        if not mime or not 1000 < len(raw) <= MAX_IMG:
+            return err("Ảnh phải là JPEG/PNG/WebP, tối đa 900KB")
+        w, hh = int(gl._num(d.get("w"), 16, 6000, 0)), int(gl._num(d.get("h"), 16, 6000, 0))
+        if not w or not hh:
+            return err("Thiếu kích thước ảnh")
+        name = gl._txt(d.get("name"), 80) or "Ảnh gốc"
+        tag = d.get("tag") if d.get("tag") in TAGS else "le"
+        c = d.get("copy") if isinstance(d.get("copy"), dict) else {}
+        copy = {k: gl._txt(c.get(k), 140) for k in ("title", "sub", "sig")}
+        f = d.get("focus")
+        focus = [round(gl._num(f[0], 0, 1, .5), 3), round(gl._num(f[1], 0, 1, .5), 3)] if isinstance(f, list) and len(f) == 2 else None
+        try:
+            with tx() as cur:
+                cur.execute("INSERT INTO partner.assets(account_id, mime, width, height, data, status) VALUES (0,%s,%s,%s,%s,'approved') RETURNING id",
+                            (mime, w, hh, raw))
+                aid = cur.fetchone()[0]
+                cur.execute("INSERT INTO partner.go_sources(asset_id, name, tag, focus, copy, created_by) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+                            (aid, name, tag, json.dumps(focus) if focus else None, json.dumps(copy), f"admin:{g.user['username']}"))
+                sid = cur.fetchone()[0]
+        except Exception as e:
+            return h.db_failure("go_src_add", e)
+        ctx.audit("partner.go_source_add", "go_source", str(sid), {"name": name})
+        return jsonify(ok=True, id=sid, asset=str(aid), url=f"/api/public/go/asset/{aid}"), 201
+
+    @app.route(f"/api/modules/{KEY}/admin/go/sources/<int:sid>", methods=["PATCH", "DELETE"], endpoint=f"mod_{KEY}_go_src_one")
+    @ctx.require("users.manage")
+    def src_one(sid):
+        try:
+            with tx() as cur:
+                if request.method == "DELETE":
+                    cur.execute("SELECT count(*) FROM partner.go_templates WHERE source_id=%s", (sid,))
+                    if cur.fetchone()[0]:
+                        return err("Ảnh này còn mẫu đang dùng — xoá mẫu trước (hoặc tắt ảnh để ẩn)", 409)
+                    cur.execute("DELETE FROM partner.go_sources WHERE id=%s RETURNING asset_id", (sid,))
+                    r = cur.fetchone()
+                    if not r:
+                        return err("Không tìm thấy", 404)
+                    cur.execute("DELETE FROM partner.assets WHERE id=%s AND account_id=0", (r[0],))
+                else:
+                    d = body()
+                    sets, args = [], []
+                    if "name" in d:
+                        sets.append("name=%s"); args.append(gl._txt(d.get("name"), 80) or "Ảnh gốc")
+                    if d.get("tag") in TAGS:
+                        sets.append("tag=%s"); args.append(d["tag"])
+                    if "active" in d:
+                        sets.append("active=%s"); args.append(bool(d["active"]))
+                    if isinstance(d.get("copy"), dict):
+                        sets.append("copy=%s"); args.append(json.dumps({k: gl._txt(d["copy"].get(k), 140) for k in ("title", "sub", "sig")}))
+                    if "focus" in d:
+                        f = d.get("focus")
+                        ok = isinstance(f, list) and len(f) == 2
+                        sets.append("focus=%s"); args.append(json.dumps([round(gl._num(f[0], 0, 1, .5), 3), round(gl._num(f[1], 0, 1, .5), 3)]) if ok else None)
+                    if not sets:
+                        return err("Không có gì để sửa")
+                    cur.execute(f"UPDATE partner.go_sources SET {', '.join(sets)} WHERE id=%s", (*args, sid))
+                    if not cur.rowcount:
+                        return err("Không tìm thấy", 404)
+        except Exception as e:
+            return h.db_failure("go_src_one", e)
+        return jsonify(ok=True)
+
+    TPL_COLS = "id, source_id, name, tag, kw, spec, active, sort"
+
+    @app.route(f"/api/modules/{KEY}/admin/go/templates", methods=["GET"], endpoint=f"mod_{KEY}_go_tpl_list")
+    @ctx.require("users.manage")
+    def tpl_list():
+        try:
+            with tx() as cur:
+                cur.execute(f"SELECT {TPL_COLS} FROM partner.go_templates ORDER BY sort, id DESC")
+                items = [tpl_view(r) for r in cur.fetchall()]
+        except Exception as e:
+            return h.db_failure("go_tpl_list", e)
+        return jsonify(items=items)
+
+    @app.route(f"/api/modules/{KEY}/admin/go/templates", methods=["POST"], endpoint=f"mod_{KEY}_go_tpl_add")
+    @ctx.require("users.manage")
+    def tpl_add():
+        d = body()
+        lst = d.get("items") if isinstance(d.get("items"), list) else []
+        if not 0 < len(lst) <= 12:
+            return err("Gửi 1–12 mẫu mỗi lần")
+        sid = d.get("source_id")
+        sid = int(sid) if isinstance(sid, (int, float)) and sid > 0 else None
+        made = []
+        try:
+            with tx() as cur:
+                for it in lst:
+                    spec = clean_spec(it.get("spec"))
+                    if not spec:
+                        return err("Mẫu không hợp lệ (nguồn ảnh hoặc cấu hình)")
+                    tag = it.get("tag") if it.get("tag") in TAGS else "le"
+                    kw = [gl._txt(x, 40) for x in (it.get("kw") or [])[:12] if isinstance(x, str)]
+                    cur.execute("INSERT INTO partner.go_templates(source_id, name, tag, kw, spec, created_by) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+                                (sid, gl._txt(it.get("name"), 90) or "Mẫu động", tag, kw, json.dumps(spec), f"admin:{g.user['username']}"))
+                    made.append(50000 + cur.fetchone()[0])
+        except Exception as e:
+            return h.db_failure("go_tpl_add", e)
+        ctx.audit("partner.go_template_add", "go_template", ",".join(map(str, made)), {"n": len(made)})
+        return jsonify(ok=True, ids=made), 201
+
+    @app.route(f"/api/modules/{KEY}/admin/go/templates/<int:tid>", methods=["PATCH", "DELETE"], endpoint=f"mod_{KEY}_go_tpl_one")
+    @ctx.require("users.manage")
+    def tpl_one(tid):
+        tid = tid - 50000 if tid >= 50000 else tid
+        try:
+            with tx() as cur:
+                if request.method == "DELETE":
+                    cur.execute("DELETE FROM partner.go_templates WHERE id=%s", (tid,))
+                else:
+                    d = body()
+                    sets, args = [], []
+                    if "active" in d:
+                        sets.append("active=%s"); args.append(bool(d["active"]))
+                    if "name" in d:
+                        sets.append("name=%s"); args.append(gl._txt(d.get("name"), 90) or "Mẫu động")
+                    if d.get("tag") in TAGS:
+                        sets.append("tag=%s"); args.append(d["tag"])
+                    if "sort" in d:
+                        sets.append("sort=%s"); args.append(int(gl._num(d.get("sort"), -9999, 9999, 0)))
+                    if "spec" in d:
+                        sp = clean_spec(d["spec"])
+                        if not sp:
+                            return err("Cấu hình mẫu không hợp lệ")
+                        sets.append("spec=%s"); args.append(json.dumps(sp))
+                    if not sets:
+                        return err("Không có gì để sửa")
+                    cur.execute(f"UPDATE partner.go_templates SET {', '.join(sets)} WHERE id=%s", (*args, tid))
+                if not cur.rowcount:
+                    return err("Không tìm thấy", 404)
+        except Exception as e:
+            return h.db_failure("go_tpl_one", e)
+        return jsonify(ok=True)
+
+    @app.route("/api/public/go/templates", endpoint=f"mod_{KEY}_go_tpl_public")
+    def tpl_public():
+        try:
+            with tx() as cur:
+                cur.execute(f"SELECT {TPL_COLS} FROM partner.go_templates ORDER BY active DESC, sort, id DESC LIMIT 600")
+                items = [tpl_view(r) for r in cur.fetchall()]
+        except Exception:
+            return jsonify(items=[])
+        resp = jsonify(items=items)
+        resp.headers["Cache-Control"] = "public, max-age=60"
+        return resp
+
+
     # ------------------------------------------------------------------ trang web
     def page(name):
         resp = send_from_directory(web_dir, name)
@@ -526,3 +741,20 @@ def register(app, ctx, h, web_dir):
     @app.route("/go/review/", endpoint=f"mod_{KEY}_go_page_review2")
     def page_review():
         return page("admin.html")
+
+    @app.route("/go/studio", endpoint=f"mod_{KEY}_go_page_studio")
+    @app.route("/go/studio/", endpoint=f"mod_{KEY}_go_page_studio2")
+    def page_studio():
+        return page("studio.html")
+
+    @app.route("/go/render.js", endpoint=f"mod_{KEY}_go_render_js")
+    def go_render_js():
+        resp = send_from_directory(web_dir, "render.js")
+        resp.headers["Cache-Control"] = "public, max-age=300"
+        return resp
+
+    @app.route("/go/fonts.css", endpoint=f"mod_{KEY}_go_fonts_css")
+    def go_fonts_css():
+        resp = send_from_directory(web_dir, "fonts.css")
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
