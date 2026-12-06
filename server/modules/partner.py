@@ -132,6 +132,13 @@ def register(app, ctx):
         cur.execute("INSERT INTO partner.order_events(order_id, from_status, to_status, actor, reason) VALUES (%s,%s,%s,%s,%s)",
                     (order_id, frm, to, actor, reason[:500]))
 
+    after_paid_hooks = []
+
+    def after_paid(cur, oid):
+        """Gọi sau khi đơn chuyển sang in_review (đã nhận tiền) — dùng cho Xanh24 Go! (tự duyệt lời chúc mẫu)."""
+        for f in after_paid_hooks:
+            f(cur, oid)
+
     def settings_map(cur):
         cur.execute("SELECT key, value FROM partner.settings")
         return {k: v for k, v in cur.fetchall()}
@@ -383,6 +390,7 @@ def register(app, ctx):
                             (due, oid_u))
                 event(cur, oid_u, "pending_payment", "paid", actor(), f"Đã nhận tiền, mã GD {bank_ref}")
                 event(cur, oid_u, "paid", "in_review", "system", "Chờ duyệt nội dung (hạn 4 giờ làm việc)")
+                after_paid(cur, oid_u)
         except Exception as e:
             return db_failure("confirm_payment", e)
         ctx.audit("partner.confirm_payment", "partner_order", str(oid_u), {"bank_ref": bank_ref})
@@ -589,4 +597,12 @@ def register(app, ctx):
     import partner_pay_routes
     partner_pay_routes.register(app, ctx, types.SimpleNamespace(
         tx=tx, err=err, body=body, event=event, settings_map=settings_map, partner_required=partner_required,
-        own_order=own_order, db_failure=db_failure, log=lambda where, e: _log_error(where, e, dsn)))
+        own_order=own_order, db_failure=db_failure, log=lambda where, e: _log_error(where, e, dsn),
+        after_paid=after_paid, after_paid_hooks=after_paid_hooks, ser=ser, rows=rows))
+
+    # ---- Xanh24 Go!: chiến dịch, lịch phát, ảnh, trình phát kiosk, duyệt nội dung
+    import go_routes
+    go_routes.register(app, ctx, types.SimpleNamespace(
+        tx=tx, err=err, body=body, event=event, partner_required=partner_required, db_failure=db_failure,
+        after_paid_hooks=after_paid_hooks, ser=ser, rows=rows),
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "web", "go"))
