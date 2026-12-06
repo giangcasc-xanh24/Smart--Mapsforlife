@@ -26,7 +26,8 @@ img{display:block;max-width:100%}
 .kiosk input{user-select:text}
 
 /* ---------------- layout */
-.app{position:fixed;inset:0;display:grid;grid-template-rows:var(--top-h) 1fr var(--foot-h)}
+.app{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--top-h) minmax(0,1fr) var(--foot-h);overflow:hidden}
+.app>*{min-width:0}
 .topbar{display:flex;align-items:center;gap:18px;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--line);position:relative;z-index:20}
 .topbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--grad);opacity:.9}
 .brand{height:54px;flex:none;display:flex;align-items:center}
@@ -51,7 +52,7 @@ img{display:block;max-width:100%}
 .chip-btn.partner-link:active{background:var(--navy);opacity:.85}
 @media (max-width:699px){.chip-btn.partner-link{height:36px;padding:0 10px;font-size:.78rem}.topbar-right .clock{display:none}}
 
-.stage{position:relative;display:grid;grid-template-columns:var(--panel-w) 1fr;min-height:0}
+.stage{position:relative;display:grid;grid-template-columns:var(--panel-w) minmax(0,1fr);min-height:0;min-width:0}
 .panel{position:relative;background:var(--surface);border-right:1px solid var(--line);min-height:0;display:flex;flex-direction:column;z-index:10;box-shadow:4px 0 18px rgba(16,36,80,.05)}
 .sheet-handle{display:none}
 .panel-body{flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
@@ -107,7 +108,7 @@ img{display:block;max-width:100%}
 .sec{margin:22px 0 10px;display:flex;align-items:center;justify-content:space-between}
 .sec h3{margin:0;font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
 .sec .link{font-size:.85rem;color:var(--blue);font-weight:700}
-.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .cat{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px;border-radius:var(--r-lg);background:var(--surface-2);border:1px solid var(--line);text-align:left;min-height:108px;position:relative;transition:transform .1s}
 .cat:active{transform:scale(.97);background:var(--sky)}
 .cat .ci{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;background:var(--c)}
@@ -127,7 +128,7 @@ img{display:block;max-width:100%}
 .fcard .fb{padding:12px}
 .fcard b{display:block;font-size:.9rem;line-height:1.3;color:var(--text);margin-bottom:4px}
 .fcard small{color:var(--muted);font-size:.78rem}
-.mods{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .mod{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px;border-radius:var(--r-md);text-align:center;font-size:.76rem;font-weight:700;color:var(--text)}
 .mod:active{background:var(--sky)}
 .mod .mi{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;color:#fff;background:var(--c)}
@@ -329,11 +330,18 @@ mark{background:#FFF2B8;color:inherit;border-radius:3px;padding:0 1px}
 /* ---------------- portrait kiosk (màn dọc) */
 @media (orientation:portrait) and (min-width:700px){
   :root{--top-h:88px}
-  .stage{grid-template-columns:1fr;grid-template-rows:52% 48%}
+  .stage{grid-template-columns:minmax(0,1fr);grid-template-rows:52% 48%}
+  .panel{min-width:0}
+  .cats,.mods{min-width:0}
   .panel{grid-row:2;border-right:0;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(16,36,80,.06)}
   .mapwrap{grid-row:1}
-  .cats{grid-template-columns:repeat(4,1fr)}
-  .mods{grid-template-columns:repeat(6,1fr)}
+  .cats{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .mods{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+/* ---------------- máy tính bảng dọc: thanh trên gọn lại để không tràn */
+@media (max-width:900px){
+  .topbar{gap:12px;padding:0 14px}
+  .topbar-title,.clock{display:none}
 }
 /* ---------------- large kiosk screens */
 @media (min-width:1600px) and (min-height:900px){
