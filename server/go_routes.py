@@ -16,10 +16,13 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Response, g, jsonify, redirect, request, send_from_directory
 
+import geocode
+import geoutil
 import go_logic as gl
+import go_qr
 import go_sched as gs
 import partner_logic as pl
-from db import ex as main_ex, now as main_now, q as main_q
+from db import all_settings, ex as main_ex, now as main_now, q as main_q
 
 KEY = "partner"
 MAX_IMG = 900_000
@@ -574,6 +577,11 @@ def register(app, ctx, h, web_dir):
         c = dict(r[1] or {})
         out = {"id": cid, "tid": c.get("tid"), "dur_sec": r[2], "art": {k: c[k] for k in (
             "a", "b", "h", "sub", "font", "color", "size", "fx", "blink", "pcol", "lay") if k in c}, "tpl": None, "photo": None}
+        if c.get("qr"):
+            try:
+                out["qr"] = {"url": c["qr"], "m": go_qr.encode(c["qr"])}
+            except ValueError:
+                pass
         if c.get("utpl") and c.get("asset"):
             cur.execute("SELECT width, height FROM partner.assets WHERE id=%s", (uuid.UUID(c["asset"]),))
             wh = cur.fetchone()
@@ -684,6 +692,61 @@ def register(app, ctx, h, web_dir):
                     return r
         return None
 
+    def _norm(s):
+        import unicodedata
+        s = unicodedata.normalize("NFD", str(s or "").lower().replace("đ", "d"))
+        return re.sub(r"[^a-z0-9 ]+", " ", "".join(ch for ch in s if unicodedata.category(ch) != "Mn")).strip()
+
+    def screen_points(codes):
+        rows_ = main_q("SELECT code,lat,lng FROM devices WHERE active=1 AND code LIKE 'CG-%' AND lat IS NOT NULL")
+        pts = [(r["lat"], r["lng"]) for r in rows_ if not codes or r["code"] in codes]
+        return pts or [(r["lat"], r["lng"]) for r in rows_]
+
+    def nearest_place(name, codes=None):
+        """Chi nhánh/địa điểm của thương hiệu gần màn hình nhất (tìm theo tên, chọn điểm có khoảng cách nhỏ nhất đến một màn hình)."""
+        pts = screen_points(codes)
+        name = gl._txt(name, 60)
+        if not pts or len(name) < 2:
+            return None
+        clat = sum(p[0] for p in pts) / len(pts)
+        clng = sum(p[1] for p in pts) / len(pts)
+        try:
+            res = geocode.search(all_settings(), name, clat, clng, "vi", 10)
+        except Exception:
+            res = []
+        key = _norm(name).split(" ")[0] if _norm(name) else ""
+        best = None
+        for it in res:
+            if not it.get("address") and not it.get("name"):
+                continue
+            if key and key not in _norm((it.get("name") or "") + " " + (it.get("address") or "")):
+                continue
+            dist = min(geoutil.haversine_m(p[0], p[1], it["lat"], it["lng"]) for p in pts)
+            if best is None or dist < best[0]:
+                best = (dist, it)
+        if not best or best[0] > 8000:
+            return None
+        addr = gl._txt(best[1].get("address") or best[1].get("name"), 80)
+        if not addr or gl.has_contact(addr):
+            return None
+        return {"address": addr, "dist_m": int(round(best[0], -1)), "name": gl._txt(best[1].get("name"), 60)}
+
+    @app.route("/api/go/near", methods=["POST"], endpoint=f"mod_{KEY}_go_near")
+    @h.partner_required
+    def near():
+        d = body()
+        codes = [str(c)[:20] for c in (d.get("dev") or [])[:12]] if isinstance(d.get("dev"), list) else []
+        return jsonify(ok=True, near=nearest_place(d.get("name"), codes))
+
+    @app.route("/api/go/qr", methods=["POST"], endpoint=f"mod_{KEY}_go_qr")
+    @h.partner_required
+    def qr_matrix():
+        """Ma trận mã QR cho bản xem trước ở trình duyệt (trình phát của trạm nhận sẵn ma trận trong creative)."""
+        url, e = gl.clean_qr(body().get("url"))
+        if e or not url:
+            return err(e or "Chưa có link")
+        return jsonify(ok=True, url=url, m=go_qr.encode(url))
+
     @app.route("/api/go/link-import", methods=["POST"], endpoint=f"mod_{KEY}_go_link_import")
     @h.partner_required
     def link_import():
@@ -728,7 +791,13 @@ def register(app, ctx, h, web_dir):
             addr = ", ".join(str(addr.get(x)) for x in ("streetAddress", "addressLocality", "addressRegion") if addr.get(x))
         addr = gl._txt(addr if isinstance(addr, str) else m.get("business:contact_data:street_address") or m.get("og:street-address") or "", 90)
         clean = lambda v, n: "" if gl.has_contact(v) else gl._txt(v, n)
-        out = {"name": clean(name, 30), "title": clean(gl._txt(title, 80), 40), "desc": clean(desc, 60), "address": clean(addr, 60), "image": None, "url": final[:300]}
+        import urllib.parse as _up
+        fu = _up.urlparse(final)
+        home = final if fb else f"{fu.scheme}://{fu.netloc}/"
+        out = {"name": clean(name, 30), "title": clean(gl._txt(title, 80), 40), "desc": clean(desc, 140), "address": clean(addr, 60), "image": None,
+               "url": final[:300], "home": home[:140], "near": None}
+        codes = [str(c)[:20] for c in (d.get("dev") or [])[:12]] if isinstance(d.get("dev"), list) else []
+        out["near"] = nearest_place(out["name"] or out["title"], codes)
         img = m.get("og:image") or m.get("twitter:image") or ""
         if img:
             import urllib.parse

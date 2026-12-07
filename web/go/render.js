@@ -108,13 +108,15 @@
     var acc0 = opt.accent ? [opt.accent].concat(ACC) : ACC, out = [];
     for (var i = 0; i < n; i++) {
       var zone = zones[i % 2 === 0 ? 0 : ((zones[1] !== "mid" && meta.energy[zones[1]] < meta.energy[zones[0]] * 2.2) || meta.energy[zones[1]] < meta.energy[zones[0]] * 1.3 ? 1 : 0)];
-      var lay = LZ[zone][Math.floor(i / 2) % 3];
+      var lay = LZ[zone][Math.floor(i / 2) % 3], cont = meta.w && meta.h && (meta.w / meta.h > .75 || meta.w / meta.h < .4);
+      if (cont && lay === "mid") lay = "bottom";
       var lum = meta.lum[zone], dark = lum > .62;
       out.push({
         v: 1, ratio: opt.ratio || "9/16", src: opt.src || "", focus: meta.focus.slice(),
         motion: motions[(i + Math.floor(R() * 3)) % motions.length], layout: lay, font: fonts[i % fonts.length],
         tone: dark ? "dark" : "light", accent: acc0[(i + Math.floor(R() * 2)) % acc0.length],
         fx: fxs[(i + 1) % fxs.length], shine: i % 2 === 0, dur: 10,
+        fit: (meta.w && meta.h && (meta.w / meta.h > .75 || meta.w / meta.h < .4)) ? "contain" : "cover",
         text: { title: copy.title || "", sub: copy.sub || "", sig: copy.sig || "" }, zone: zone
       });
     }
@@ -155,10 +157,10 @@
   }
   var TCACHE = {};
   function layoutText(ctx, spec, W, H, tx, scale) {
-    var key = [spec.layout, spec.font, W, H, tx.title, tx.sub, tx.sig, scale].join("|");
+    var key = [spec.layout, spec.font, W, H, tx.title, tx.sub, tx.sig, scale, spec.qr ? 1 : 0].join("|");
     if (TCACHE[key]) return TCACHE[key];
     var L = LAYOUT[spec.layout] || LAYOUT.bottom, F = FONT[spec.font] || FONT.mont, pad = L.plate ? W * .05 : 0;
-    var bx = L.x * W + pad, by = L.y * H, bw = L.w * W - pad * 2, bh = L.h * H - (L.plate ? W * .06 : 0);
+    var up = spec.qr && L.y + L.h > .8 ? (L.y + L.h - .8) * H : 0, bx = L.x * W + pad, by = L.y * H - up, bw = L.w * W - pad * 2, bh = L.h * H - (L.plate ? W * .06 : 0);
     var tt = tokens(tx.title), st = tokens(tx.sub), gt = tokens(tx.sig);
     var tmax = L.tmax * W * (scale || 1), tmin = W * .045, best = null, px;
     for (px = tmax; px >= tmin; px *= .94) {
@@ -184,7 +186,7 @@
     addLines(best.A, F, best.px, F.lh, "t", 0);
     addLines(best.sB, SUBFONT, best.spx, 1.28, "s", best.sB.lines.length ? best.px * .28 : 0);
     addLines(best.gB, SUBFONT, best.gpx, 1.2, "g", best.gB.lines.length ? best.px * .34 : 0);
-    var res = { items: items, box: { x: bx - pad, y: L.y * H, w: L.w * W, h: L.h * H }, textBox: { x: bx, y: y0, w: bw, h: best.hh }, plate: !!L.plate };
+    var res = { items: items, box: { x: bx - pad, y: L.y * H - up, w: L.w * W, h: L.h * H }, textBox: { x: bx, y: y0, w: bw, h: best.hh }, plate: !!L.plate };
     TCACHE[key] = res; var ks = Object.keys(TCACHE); if (ks.length > 80) delete TCACHE[ks[0]];
     return res;
   }
@@ -241,7 +243,30 @@
   }
 
   /* ---------------- vẽ một khung hình ---------------- */
+  /* Ảnh không đứng (ngang, vuông, logo dài): giữ nguyên cả ảnh, không cắt. Nền là chính ảnh đó làm mờ và tối đi. */
+  function blurOf(img) {
+    if (img.__x24bg) return img.__x24bg;
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, c = document.createElement("canvas"), x, b;
+    c.width = 18; c.height = 32; x = c.getContext("2d"); b = Math.max(18 / iw, 32 / ih);
+    x.drawImage(img, (18 - iw * b) / 2, (32 - ih * b) / 2, iw * b, ih * b);
+    try { img.__x24bg = c; } catch (e) {}
+    return c;
+  }
+  function contain(ctx, img, W, H, spec, t, dur) {
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, u = (1 - Math.cos(t / dur * TAU)) / 2, m = spec.motion || "zin";
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(blurOf(img), 0, 0, W, H);
+    ctx.fillStyle = "rgba(0,0,0,.38)"; ctx.fillRect(0, 0, W, H);
+    var L = LAYOUT[spec.layout] || LAYOUT.bottom, up = spec.qr && L.y + L.h > .8 ? L.y + L.h - .8 : 0, ty = L.y - up, tb = L.y + L.h - up;
+    var aT = .04, aB = ty - .02, bT = tb + .02, bB = .86, useTop = (aB - aT) >= (bB - bT), z0 = (useTop ? aT : bT) * H, z1 = (useTop ? aB : bB) * H;
+    var s = m === "zout" ? 1.05 - .05 * u : 1 + .05 * u, k = Math.min(W * .9 / iw, (z1 - z0) * .95 / ih) * s, w = iw * k, h = ih * k, cy = (z0 + z1) / 2;
+    var dx = m === "panl" ? (u - .5) * W * .03 : m === "panr" ? (.5 - u) * W * .03 : 0, x0 = (W - w) / 2 + dx, y0 = cy - h / 2;
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = W * .04; ctx.shadowOffsetY = W * .012;
+    rr(ctx, x0, y0, w, h, W * .025); ctx.fillStyle = "#000"; ctx.fill(); ctx.restore();
+    ctx.save(); rr(ctx, x0, y0, w, h, W * .025); ctx.clip(); ctx.drawImage(img, x0, y0, w, h); ctx.restore();
+  }
   function cover(ctx, img, W, H, spec, t, dur) {
+    if (spec.fit === "contain") return contain(ctx, img, W, H, spec, t, dur);
     var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, base = Math.max(W / iw, H / ih);
     var u = (1 - Math.cos(t / dur * TAU)) / 2, k = .13, m = spec.motion || "zin", s, px = 0, py = 0;
     var fx = (spec.focus && spec.focus[0] != null) ? spec.focus[0] : .5, fy = (spec.focus && spec.focus[1] != null) ? spec.focus[1] : .5;

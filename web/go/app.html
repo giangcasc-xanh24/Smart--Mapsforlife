@@ -91,6 +91,7 @@ input::placeholder,textarea::placeholder{color:#6b6b6b}
 .sa h4{margin:0;line-height:1.05;letter-spacing:0;word-break:normal;overflow-wrap:anywhere}
 .sa p{font-size:6.2cqw;line-height:1.3;opacity:.92;max-width:90%}
 .sa .lg{width:16cqw;height:16cqw;object-fit:contain;border-radius:3cqw;background:#fff2;margin-bottom:1cqw}
+.sa .qrb{position:absolute;right:4cqw;bottom:4cqw;width:22cqw;box-sizing:border-box;background:#fff;border-radius:2.2cqw;padding:2cqw 2cqw 1.3cqw;display:flex;flex-direction:column;align-items:center;gap:.9cqw;box-shadow:0 .6cqw 2.4cqw rgba(0,0,0,.35);z-index:4}.sa .qrb svg{width:100%;aspect-ratio:1;display:block}.sa .qrb span{font:700 2.9cqw/1 system-ui,sans-serif;color:#111;letter-spacing:0;white-space:nowrap}
 .sa .wm{position:absolute;left:0;right:0;bottom:2.5cqw;text-align:center;font-size:4.6cqw;font-weight:700;letter-spacing:.04em;color:#fff;opacity:.5;text-transform:uppercase}
 .f-dam{font-family:"X24 Display",Impact,sans-serif;text-transform:uppercase;font-weight:400;letter-spacing:.01em!important}
 .f-mem{font-weight:500;text-shadow:0 .6cqw 2cqw rgba(0,0,0,.25)}
@@ -384,15 +385,18 @@ function animTexts(t,o){const L={};(t.layers||[]).forEach(l=>L[l.k]=l);return{ti
 /* mẫu động: canvas X24R (render.js) — 1 hộp chữ tự co cỡ, không bao giờ đè nhau */
 function animArt(t,o){const mode=o.anim?"loop":(o.thumb?"hover":"still");
  return `<div class="sa" style="aspect-ratio:${o.ratio||t.ratio};background:#111;position:relative"><div style="position:absolute;inset:0"><x24-anim data-mode="${mode}" data-spec="${esc(JSON.stringify(t.spec))}" data-texts="${esc(JSON.stringify(animTexts(t,o)))}"></x24-anim></div>${o.wm?'<div class="wm">Xem trước · Xanh24 Go!</div>':""}</div>`}
-function artHTML(t,o){o=o||{};if(t.kind==="photo")return t.spec?animArt(t,o):photoArt(t,o);const head=o.h!=null?o.h:fmtH(t.head,o.a!=null?o.a:(t.type==="biz"?"Cà phê Mộc":"Minh"),o.b!=null?o.b:"Lan"),sub=o.sub!=null?o.sub:fmtH(t.sub,o.a!=null?o.a:"Cà phê Mộc",o.b),col=o.color||t.col,f=o.font||t.font,len=[...head].length,fs=(len<=9?14:len<=16?10.5:len<=24?8:6.5)*(o.size||100)/100;
+function artHTML0(t,o){o=o||{};if(t.kind==="photo")return t.spec?animArt(t,o):photoArt(t,o);const head=o.h!=null?o.h:fmtH(t.head,o.a!=null?o.a:(t.type==="biz"?"Cà phê Mộc":"Minh"),o.b!=null?o.b:"Lan"),sub=o.sub!=null?o.sub:fmtH(t.sub,o.a!=null?o.a:"Cà phê Mộc",o.b),col=o.color||t.col,f=o.font||t.font,len=[...head].length,fs=(len<=9?14:len<=16?10.5:len<=24?8:6.5)*(o.size||100)/100;
  return `<div class="sa${o.anim?" an":""}${o.blink?" bk":""}" style="aspect-ratio:${o.ratio||t.ratio};background:${o.bg||t.bg}">${o.photo?`<div class="ph" style="background-image:url(${o.photo})"></div>`:""}<div class="fxl">${o.fx!==undefined?(o.fx==="none"?"":fxHTML(o.fx)):fxHTML(t.fx)}</div><div class="ct">${o.logo?`<img class="lg" src="${o.logo}" alt="">`:""}<div class="em">${t.emoji}</div><h4 class="f-${f}" style="font-size:${fs}cqw;color:${col}">${esc(head)}</h4><p style="color:${col}">${esc(sub)}</p></div>${o.wm?'<div class="wm">Xem trước · Xanh24 Go!</div>':""}</div>`}
+function qrHTML(q){const m=q.m,n=m.length;let d="";for(let y=0;y<n;y++){let x=0;while(x<n){if(m[y][x]==="1"){let e=x;while(e<n&&m[y][e]==="1")e++;d+=`M${x} ${y}h${e-x}v1h-${e-x}z`;x=e}else x++}}
+ return `<div class="qrb"><svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="Mã QR"><path d="${d}" fill="#000"/></svg><span>Quét để xem</span></div>`}
+function artHTML(t,o){o=o||{};const q=o.qr&&o.qr.m&&o.qr.m.length?o.qr:null;if(q&&t.spec)t=Object.assign({},t,{spec:Object.assign({},t.spec,{qr:1})});const h=artHTML0(t,o);return q?h.replace(/<\/div>\s*$/,qrHTML(q)+"</div>"):h}
 /* ---------- modal helpers ---------- */
 let MOD=null;function modal(h,cls,onClose){closeModal();const o=el(`<div class="ov" role="dialog" aria-modal="true"><div class="md ${cls||""}"><button class="x" aria-label="Đóng">✕</button>${h}</div></div>`);o.onclick=e=>{if(e.target===o)closeModal()};o.querySelector(".x").onclick=closeModal;document.body.appendChild(o);document.body.style.overflow="hidden";MOD={o,onClose};return o}
 function closeModal(){if(!MOD)return;const m=MOD;MOD=null;m.o.remove();document.body.style.overflow="";if(m.onClose)m.onClose()}
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(MOD)closeModal();else{closeSb();closeGuide()}}});
 /* ---------- state: studio ---------- */
 let S=null;
-function newS(tid){const t=T(tid||1);return{tid:t.id,a:t.type==="biz"?(t.brand||ST.brand.name||"Cà phê Mộc"):"Minh",b:"Lan",h:null,sub:null,font:t.font,color:t.col,size:100,blink:false,fx:t.fx,music:false,musicT:"Lãng mạn",voice:false,voiceT:"Nữ ấm",dur:15,pts:[PRESEL],pack:"",date:defDate(),dpick:"",slots:defSlots(),days:1,photo:"",logo:"",bg:null,blocks:["b1","b2","b3"],lay:{},pcol:null,mode:t.user?"custom":"pre",bad:false,col:{},hold:false,name:"",camp:null}}
+function newS(tid){const t=T(tid||1);return{tid:t.id,a:t.type==="biz"?(t.brand||ST.brand.name||"Cà phê Mộc"):"Minh",b:"Lan",h:null,sub:null,font:t.font,color:t.col,size:100,blink:false,fx:t.fx,music:false,musicT:"Lãng mạn",voice:false,voiceT:"Nữ ấm",dur:15,pts:[PRESEL],pack:"",date:defDate(),dpick:"",slots:defSlots(),days:1,photo:"",logo:"",bg:null,blocks:["b1","b2","b3"],lay:{},pcol:null,mode:t.user?"custom":"pre",bad:false,col:{},hold:false,name:"",camp:null,qr:t.qr||""}}
 const SLOTS=[["som","Sáng sớm 5–7h"],["sang","Sáng 7–9h"],["trua","Trưa 11–13h"],["chieu","Chiều 17–19h"],["toi","Tối 19–22h"]],FONTS=[["dam","Đậm"],["mem","Mềm"],["bay","Bay bổng"],["neo","Neon"]],COLS=[["#FF6B2B","Cam"],["#00E5D1","Cyan"],["#FFFFFF","Trắng"],["#FF5CA8","Hồng"],["#FFD23F","Vàng"]],FXN=[["heart","Tim bay"],["conf","Pháo giấy"],["beat","Trái tim đập"],["spark","Lấp lánh"],["bub","Bong bóng"],["petal","Hoa rơi"]];
 const PROMO=.5;
 function pricing(s){return pricingLocal(s)}
@@ -532,21 +536,21 @@ VIEWS.studio=function(arg){
  const t0=T(S.tid);
  $("view").innerHTML=`<div class="sth"><h1>Tạo chiến dịch</h1><div class="vb2">Chưa rõ? <button id="sv60">▶ Xem Mai hướng dẫn</button></div></div>
  <ol class="stp4" id="stp4"><li class="ok">1. Chọn mẫu</li><li class="on">2. Soạn nội dung</li><li data-go="b3" tabindex="0" role="button">3. Chọn trạm và giờ</li><li data-go="pay" tabindex="0" role="button">4. Thanh toán</li></ol>
- <div class="stg"><div><div class="card tsel" id="tsel"></div><div id="blks"></div><div class="addb"><button data-add="photo">＋ Thêm Block Ảnh/Video</button><button data-add="logo">＋ Thêm Block Logo thương hiệu</button></div></div>
- <div class="str"><div class="card pvw"><div class="kf wait" id="pvk"><div id="pvA"></div><div class="msm"><span class="mav">M</span>Nhìn đẹp quá!</div><div class="kqr"><img src="data:image/webp;base64,UklGRrYAAABXRUJQVlA4TKkAAAAvJ8FJAA8w//M///MfeIDktpEkif//tA4R1T1zmpgNiOj/BPRPrz2VVPZ7aCq0al4EEkok3IYjqUKHMVWSpHkQe17Zz+FVxqd/4aBkQyEXUbIVqXQPlchaLe/ewKwgRHERyV4UhHOIns1GncRMklKic1AqRZGo3INhRnk+h2dRpZLuwd4uGQ6iOaSo9PYRYEiVNc5CSUrmaVBIdBDzibYOYg+hynoO/+kCAA==" alt="">Quét để gửi lời nhắn</div></div>
+ <div class="stg"><div><div class="card tsel" id="tsel"></div><div id="blks"></div><div class="card" id="qrc" style="margin-top:12px"></div><div class="addb"><button data-add="photo">＋ Thêm Block Ảnh/Video</button><button data-add="logo">＋ Thêm Block Logo thương hiệu</button></div></div>
+ <div class="str"><div class="card pvw"><div class="kf wait" id="pvk"><div id="pvA"></div><div class="msm"><span class="mav">M</span>Nhìn đẹp quá!</div></div>
  <div class="hot2"><div class="sm"><b>Độ hot: 87%</b> người xem đã lên sóng</div><div class="hbar"><i style="width:87%"></i></div></div>
  <div class="rw2"><button class="btn g s" id="fp">⛶ Xem trước toàn màn hình</button><button class="btn g s" id="mk2">Xem Mockup thật</button></div></div>
  <div class="card sum" id="sum"></div></div></div><button class="btn p flo" id="flo"></button>`;
  $("sv60").onclick=()=>videoMai(0);
- tselRender();blocksRender();pvBuild();sumRender();
+ tselRender();blocksRender();qrRender();pvBuild();sumRender();
  $("flo").onclick=()=>pay();$("fp").onclick=fullPrev;$("mk2").onclick=()=>mockup(S.tid,{art:pvOpts(false),useCb:()=>{}});
  document.querySelector(".addb").onclick=e=>{const b=e.target.closest("[data-add]");if(!b)return;const ty=b.dataset.add;S.blocks.push((ty==="photo"?"p":"l")+Date.now()%100000);blocksRender();pvBuild();toast(ty==="photo"?"Đã thêm Block Ảnh/Video":"Đã thêm Block Logo")};
  onLeave(()=>{const h=$("hold");if(h)h.remove();clearTimeout(HT)})};
 let HT=null;
 function tselRender(){const t=T(S.tid);$("tsel").innerHTML=`<div class="th">${artHTML(t,{ratio:"9/16",a:S.a,b:S.b})}</div><div style="flex:1;min-width:0"><b>${esc(t.name)}</b><div class="mu sm">${t.type==="biz"?"Mẫu doanh nghiệp":"Mẫu cá nhân"} • ${t.fmt==="video"?(t.spec?"Video động":"Video 15 giây"):"Ảnh tĩnh"}</div></div><button class="btn g s" id="chg">Đổi mẫu</button>`;$("chg").onclick=()=>go("home")}
-function pvOpts(wm){const t=T(S.tid);return{a:S.a,b:S.b,h:S.h,sub:S.sub,font:S.font,color:S.color,size:S.size,blink:S.blink,fx:S.fx,photo:S.photo,logo:S.logo,bg:S.bg||undefined,lay:S.lay,pcol:S.pcol,anim:true,wm:wm,ratio:"9/16"}}
+function pvOpts(wm){const t=T(S.tid);return{a:S.a,b:S.b,h:S.h,sub:S.sub,font:S.font,color:S.color,size:S.size,blink:S.blink,fx:S.fx,photo:S.photo,logo:S.logo,bg:S.bg||undefined,lay:S.lay,pcol:S.pcol,qr:qrOf(S.qr),anim:true,wm:wm,ratio:"9/16"}}
 let PVK="";
-function pvBuild(){const o=pvOpts(true),k=[S.tid,S.fx,S.photo?1:0,S.logo?1:0,S.bg,S.blink].join("|"),t=T(S.tid);
+function pvBuild(){const o=pvOpts(true),k=[S.tid,S.fx,S.photo?1:0,S.logo?1:0,S.bg,S.blink,S.qr&&qrOf(S.qr)?S.qr:""].join("|"),t=T(S.tid);
  if(t.kind==="photo"&&t.spec){const h=$("pvA").querySelector("x24-anim");if(k===PVK&&h&&h.__x24)h.__x24.setTexts(animTexts(t,o));else{PVK=k;$("pvA").innerHTML=artHTML(t,o)}return}
  if(t.kind==="photo"){if(k===PVK&&$("pvA").querySelector(".pb")){o.anim=false;o.noan=true;const n=el(artHTML(t,o));$("pvA").querySelector(".pb").replaceWith(n.querySelector(".pb"))}else{PVK=k;$("pvA").innerHTML=artHTML(t,o)}return}if(k!==PVK||!$("pvA").firstChild){PVK=k;$("pvA").innerHTML=artHTML(t,o)}else{const h=$("pvA").querySelector("h4"),p=$("pvA").querySelector("p"),sa=$("pvA").querySelector(".sa");const head=S.h!=null?S.h:fmtH(t.head,S.a,S.b),sub=S.sub!=null?S.sub:fmtH(t.sub,S.a,S.b);h.textContent=head;p.textContent=sub;const len=[...head].length;h.style.fontSize=((len<=9?14:len<=16?10.5:len<=24?8:6.5)*S.size/100)+"cqw";h.style.color=S.color;p.style.color=S.color;h.className="f-"+S.font}}
 function sumRender(){const p=pricing(S);$("sum").innerHTML=`<h3 style="font-size:20px;margin-bottom:8px">Tóm tắt</h3><div class="r"><span>Gói</span><b>${p.now?"Phát ngay":p.n<=1?"1 điểm":p.n<=3?"3 điểm":p.n<=5?"5 điểm":p.n+" điểm"}</b></div><div class="r"><span>Số màn hình</span><b>${p.n}</b></div><div class="r"><span>Thời lượng</span><b>${S.date==="now"?30:S.dur} giây</b></div><div class="r"><span>Số ngày</span><b>${S.date==="now"?1:S.days}</b></div><div class="r"><span>Khung giờ</span><b>${S.date==="now"?"Trong 5 phút tới":S.slots.length?S.slots.map(x=>SLOTS.find(s=>s[0]===x)[1]).join(", "):"Chưa chọn"}</b></div>${p.plays?`<div class="r"><span>Lượt phát dự kiến</span><b>~${num(p.plays)} lượt</b></div>`:""}${p.factor&&p.factor!==1?`<div class="r"><span>Hệ số giá giờ vàng / độ kín</span><b>×${String(p.factor).replace(".",",")}</b></div>`:""}
@@ -906,13 +910,15 @@ document.addEventListener("click",e=>{const x=e.target.closest("#stp4 li[data-go
     var acc0 = opt.accent ? [opt.accent].concat(ACC) : ACC, out = [];
     for (var i = 0; i < n; i++) {
       var zone = zones[i % 2 === 0 ? 0 : ((zones[1] !== "mid" && meta.energy[zones[1]] < meta.energy[zones[0]] * 2.2) || meta.energy[zones[1]] < meta.energy[zones[0]] * 1.3 ? 1 : 0)];
-      var lay = LZ[zone][Math.floor(i / 2) % 3];
+      var lay = LZ[zone][Math.floor(i / 2) % 3], cont = meta.w && meta.h && (meta.w / meta.h > .75 || meta.w / meta.h < .4);
+      if (cont && lay === "mid") lay = "bottom";
       var lum = meta.lum[zone], dark = lum > .62;
       out.push({
         v: 1, ratio: opt.ratio || "9/16", src: opt.src || "", focus: meta.focus.slice(),
         motion: motions[(i + Math.floor(R() * 3)) % motions.length], layout: lay, font: fonts[i % fonts.length],
         tone: dark ? "dark" : "light", accent: acc0[(i + Math.floor(R() * 2)) % acc0.length],
         fx: fxs[(i + 1) % fxs.length], shine: i % 2 === 0, dur: 10,
+        fit: (meta.w && meta.h && (meta.w / meta.h > .75 || meta.w / meta.h < .4)) ? "contain" : "cover",
         text: { title: copy.title || "", sub: copy.sub || "", sig: copy.sig || "" }, zone: zone
       });
     }
@@ -953,10 +959,10 @@ document.addEventListener("click",e=>{const x=e.target.closest("#stp4 li[data-go
   }
   var TCACHE = {};
   function layoutText(ctx, spec, W, H, tx, scale) {
-    var key = [spec.layout, spec.font, W, H, tx.title, tx.sub, tx.sig, scale].join("|");
+    var key = [spec.layout, spec.font, W, H, tx.title, tx.sub, tx.sig, scale, spec.qr ? 1 : 0].join("|");
     if (TCACHE[key]) return TCACHE[key];
     var L = LAYOUT[spec.layout] || LAYOUT.bottom, F = FONT[spec.font] || FONT.mont, pad = L.plate ? W * .05 : 0;
-    var bx = L.x * W + pad, by = L.y * H, bw = L.w * W - pad * 2, bh = L.h * H - (L.plate ? W * .06 : 0);
+    var up = spec.qr && L.y + L.h > .8 ? (L.y + L.h - .8) * H : 0, bx = L.x * W + pad, by = L.y * H - up, bw = L.w * W - pad * 2, bh = L.h * H - (L.plate ? W * .06 : 0);
     var tt = tokens(tx.title), st = tokens(tx.sub), gt = tokens(tx.sig);
     var tmax = L.tmax * W * (scale || 1), tmin = W * .045, best = null, px;
     for (px = tmax; px >= tmin; px *= .94) {
@@ -982,7 +988,7 @@ document.addEventListener("click",e=>{const x=e.target.closest("#stp4 li[data-go
     addLines(best.A, F, best.px, F.lh, "t", 0);
     addLines(best.sB, SUBFONT, best.spx, 1.28, "s", best.sB.lines.length ? best.px * .28 : 0);
     addLines(best.gB, SUBFONT, best.gpx, 1.2, "g", best.gB.lines.length ? best.px * .34 : 0);
-    var res = { items: items, box: { x: bx - pad, y: L.y * H, w: L.w * W, h: L.h * H }, textBox: { x: bx, y: y0, w: bw, h: best.hh }, plate: !!L.plate };
+    var res = { items: items, box: { x: bx - pad, y: L.y * H - up, w: L.w * W, h: L.h * H }, textBox: { x: bx, y: y0, w: bw, h: best.hh }, plate: !!L.plate };
     TCACHE[key] = res; var ks = Object.keys(TCACHE); if (ks.length > 80) delete TCACHE[ks[0]];
     return res;
   }
@@ -1039,7 +1045,30 @@ document.addEventListener("click",e=>{const x=e.target.closest("#stp4 li[data-go
   }
 
   /* ---------------- vẽ một khung hình ---------------- */
+  /* Ảnh không đứng (ngang, vuông, logo dài): giữ nguyên cả ảnh, không cắt. Nền là chính ảnh đó làm mờ và tối đi. */
+  function blurOf(img) {
+    if (img.__x24bg) return img.__x24bg;
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, c = document.createElement("canvas"), x, b;
+    c.width = 18; c.height = 32; x = c.getContext("2d"); b = Math.max(18 / iw, 32 / ih);
+    x.drawImage(img, (18 - iw * b) / 2, (32 - ih * b) / 2, iw * b, ih * b);
+    try { img.__x24bg = c; } catch (e) {}
+    return c;
+  }
+  function contain(ctx, img, W, H, spec, t, dur) {
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, u = (1 - Math.cos(t / dur * TAU)) / 2, m = spec.motion || "zin";
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(blurOf(img), 0, 0, W, H);
+    ctx.fillStyle = "rgba(0,0,0,.38)"; ctx.fillRect(0, 0, W, H);
+    var L = LAYOUT[spec.layout] || LAYOUT.bottom, up = spec.qr && L.y + L.h > .8 ? L.y + L.h - .8 : 0, ty = L.y - up, tb = L.y + L.h - up;
+    var aT = .04, aB = ty - .02, bT = tb + .02, bB = .86, useTop = (aB - aT) >= (bB - bT), z0 = (useTop ? aT : bT) * H, z1 = (useTop ? aB : bB) * H;
+    var s = m === "zout" ? 1.05 - .05 * u : 1 + .05 * u, k = Math.min(W * .9 / iw, (z1 - z0) * .95 / ih) * s, w = iw * k, h = ih * k, cy = (z0 + z1) / 2;
+    var dx = m === "panl" ? (u - .5) * W * .03 : m === "panr" ? (.5 - u) * W * .03 : 0, x0 = (W - w) / 2 + dx, y0 = cy - h / 2;
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = W * .04; ctx.shadowOffsetY = W * .012;
+    rr(ctx, x0, y0, w, h, W * .025); ctx.fillStyle = "#000"; ctx.fill(); ctx.restore();
+    ctx.save(); rr(ctx, x0, y0, w, h, W * .025); ctx.clip(); ctx.drawImage(img, x0, y0, w, h); ctx.restore();
+  }
   function cover(ctx, img, W, H, spec, t, dur) {
+    if (spec.fit === "contain") return contain(ctx, img, W, H, spec, t, dur);
     var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, base = Math.max(W / iw, H / ih);
     var u = (1 - Math.cos(t / dur * TAU)) / 2, k = .13, m = spec.motion || "zin", s, px = 0, py = 0;
     var fx = (spec.focus && spec.focus[0] != null) ? spec.focus[0] : .5, fy = (spec.focus && spec.focus[1] != null) ? spec.focus[1] : .5;
@@ -1283,7 +1312,7 @@ function slotsGone(){return S.date==="today"&&S.slots.length&&S.slots.every(k=>!
 function dayStart(){const n=new Date(nowMs()+7*3600e3);let d=n;if(S.date==="tomorrow")d=new Date(n.getTime()+86400e3);if(S.date==="pick"&&S.dpick)return S.dpick;return d.toISOString().slice(0,10)}
 function prepImg(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{let L=1280,q=.84;const run=()=>{const s=Math.min(1,L/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(16,Math.round(im.width*s));c.height=Math.max(16,Math.round(im.height*s));c.getContext("2d").drawImage(im,0,0,c.width,c.height);let u=c.toDataURL("image/webp",q);if(!u.startsWith("data:image/webp"))u=c.toDataURL("image/jpeg",q);const bytes=(u.length-u.indexOf(",")-1)*.75;if(bytes>850e3&&(q>.45||L>640)){if(q>.5)q-=.12;else L=Math.round(L*.8);return run()}ok({data:u,w:c.width,h:c.height})};run()};im.onerror=()=>no(new Error("Không đọc được ảnh"));im.src=src})}
 async function buildBody(){const t=T(S.tid),b={tid:S.tid,mode:S.mode,a:S.a,b:S.b,font:S.font,color:S.color,size:S.size,fx:S.fx,blink:S.blink,pcol:S.pcol,music:S.music,musicT:S.musicT,voice:S.voice,voiceT:S.voiceT,date:S.date==="now"?"now":"later",start:dayStart(),slots:S.slots,days:S.days,dur:S.dur,screens:S.pts.map(codeOf),bid:S.date==="now"?(S.bid||0):0,name:S.name||(S.h!=null?S.h:fmtH(t.head,S.a,S.b))||undefined};
- if(S.mode==="custom"){b.h=S.h;b.sub=S.sub;b.lay=S.lay}
+ b.qr=S.qr||"";if(S.mode==="custom"){b.h=S.h;b.sub=S.sub;b.lay=S.lay}
  if(t.user){const u=(ST.uimg||[]).find(x=>x.pid===t.pid);if(!u)throw new Error("Không còn ảnh của mẫu này, hãy tải ảnh lên lại ở mục Ảnh của bạn");const im=await prepImg(u.src);const a=await API("/api/go/assets",{method:"POST",body:{data:im.data,w:im.w,h:im.h}});b.asset=a.id;b.utpl={name:t.name,brand:t.brand,layers:t.layers.map(l=>({k:l.k,label:l.label,text:l.text})),spec:t.spec?Object.assign({},t.spec,{src:undefined}):undefined};b.mode="custom"}
  return b}
 let PAYING=false;
@@ -1433,25 +1462,26 @@ VIEWS.report=function(){const v=$("view");let tick=0;v.innerHTML='<div class="st
 VIEWS.url=function(){const pre=sessionStorage.getItem("x24url")||"";sessionStorage.removeItem("x24url");
  $("view").innerHTML=`<h1 class="hero1" style="margin-top:0">Link thành video</h1><p class="mu" style="margin-bottom:16px">Dán link Facebook hoặc website của quán. Mai đọc tên, ảnh, địa chỉ công khai trên trang đó rồi dựng video ngắn có chữ chuyển động.</p>
  <div class="rw2" style="margin-bottom:14px"><input type="text" id="ul" value="${esc(pre)}" placeholder="https://facebook.com/ten-quan-cua-ban" aria-label="Link quán" style="flex:1;min-width:240px"><button class="btn p" id="ug">Tạo video</button></div>
- <div class="tg2" id="ur" hidden><div><ul class="urs" id="us"></ul><div id="ue" hidden style="margin-top:14px;display:grid;gap:12px"><div><label class="lb" for="un">Tên quán</label><input type="text" id="un" maxlength="30"></div><div><label class="lb" for="uh">Dòng chữ chính</label><input type="text" id="uh" maxlength="40"></div><div><label class="lb" for="ud">Dòng phụ</label><input type="text" id="ud" maxlength="60"></div><div><label class="lb" for="ua">Địa chỉ</label><input type="text" id="ua" maxlength="60"></div><button class="btn p" id="uu">Dùng video này</button></div></div>
+ <div class="tg2" id="ur" hidden><div><ul class="urs" id="us"></ul><div id="ue" hidden style="margin-top:14px;display:grid;gap:12px"><div><label class="lb" for="un">Tên quán</label><input type="text" id="un" maxlength="30"></div><div><label class="lb" for="uh">Dòng chữ chính</label><input type="text" id="uh" maxlength="40"></div><div><label class="lb" for="ud">Dòng phụ</label><input type="text" id="ud" maxlength="60"></div><div><label class="lb" for="ua">Địa chỉ gần màn hình nhất</label><input type="text" id="ua" maxlength="60"><p class="mu sm" id="uan" style="margin-top:4px"></p></div><div><label class="lb" for="uq">Link mã QR (tùy chọn)</label><input type="text" id="uq" maxlength="140" placeholder="https://"><p class="mu sm" style="margin-top:4px">Mặc định là trang chủ của quán. Có thể đổi sang link khuyến mãi, hoặc xoá để không gắn mã.</p></div><button class="btn p" id="uu">Dùng video này</button></div></div>
  <div class="card" style="display:grid;place-items:center"><div class="kf" style="width:min(220px,70%)"><div id="sls" style="height:100%"></div></div><p class="mu sm" style="margin-top:8px" id="unote"></p></div></div>`;
  let D=null,TP=null,rt=0;const bad=x=>BADRX.test(x||"");
  const tpl=()=>{const t=TP;t.layers[0].text=D.h;t.layers[1].text=D.d;t.layers[2].text=D.a;t.brand=D.n;return t};
- const prev=()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!$("sls")||!TP)return;$("sls").innerHTML=artHTML(tpl(),{ratio:"9/16",a:D.n,anim:true})},250)};
+ const prev=()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!$("sls")||!TP)return;$("sls").innerHTML=artHTML(tpl(),{ratio:"9/16",a:D.n,anim:true,qr:qrOf(D.q)})},250)};
  const stepsUI=(L,done)=>{$("us").innerHTML=L.map((x,i)=>`<li class="${i<done?"d":""}">${x}</li>`).join("")};
  $("ug").onclick=async function(){const u=$("ul").value.trim();if(!/^https?:\/\/.+\..+/i.test(u)){toast("Hãy dán một link bắt đầu bằng http:// hoặc https://");return}
   const btn=this;btn.disabled=true;$("ur").hidden=false;$("ue").hidden=true;$("sls").innerHTML="";$("unote").textContent="";stepsUI(["Đang mở trang của quán…","Đang lấy tên, địa chỉ và ảnh…","Đang dựng video…"],0);
   try{const j=await API("/api/go/link-import",{method:"POST",body:{url:u}});stepsUI(["Đã mở trang của quán","Đã lấy "+[j.name||j.title?"tên":"",j.address?"địa chỉ":"",j.image?"ảnh":""].filter(Boolean).join(", "),"Đang dựng video…"],2);
-   const nm=(j.name||j.title||"Quán của bạn").slice(0,28);D={n:nm,h:(nm+" mời bạn ghé").slice(0,40),d:(j.desc||"").slice(0,60),a:(j.address||"Gần Công viên Cầu Giấy, Hà Nội").slice(0,60)};
+   const nm=(j.name||j.title||"Quán của bạn").slice(0,28),nr=j.near,shortD=(s,n)=>{s=(s||"").trim().split(/[.!?]\s/)[0];if(s.length<=n)return s.replace(/[\s,;:–-]+$/,"");let c=s.slice(0,n+1),k=c.lastIndexOf(",");if(k<n*.5)k=c.lastIndexOf(" ");c=(k>n*.5?c.slice(0,k):s.slice(0,n));return c.replace(/(\s+(with|and|of|the|in|at|to|for|a|an|và|của|với|cho|tại|ở|là))+$/i,"").replace(/[\s,;:–.-]+$/,"")};D={n:nm,h:(nm+" mời bạn ghé").slice(0,40),d:shortD(j.desc,48),a:(nr?nr.address.replace(/,\s*(Hà Nội|Việt Nam)\s*$/i,""):j.address||"Gần Công viên Cầu Giấy, Hà Nội").slice(0,60),q:j.home||"",near:nr};qrGet(D.q).then(prev).catch(()=>{});
    let pid=null,im2=null;if(j.image){pid="u"+(Date.now()%1e7);im2=await new Promise(ok=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>ok(null);im.src=j.image});if(im2){const sc=Math.min(1,1280/Math.max(im2.width,im2.height)),c=document.createElement("canvas");c.width=Math.round(im2.width*sc);c.height=Math.round(im2.height*sc);c.getContext("2d").drawImage(im2,0,0,c.width,c.height);const src=c.toDataURL("image/jpeg",.84);PH[pid]=src;DATA.photos[pid]={w:c.width,h:c.height};ST.uimg=(ST.uimg||[]).concat([{pid,src,w:c.width,h:c.height}]).slice(-3);const keep=new Set(ST.uimg.map(x=>x.pid));ST.utpl=(ST.utpl||[]).filter(x=>keep.has(x.pid));im2.src=src;await new Promise(ok=>{if(im2.complete&&im2.naturalWidth)ok();else im2.onload=ok})}}
    if(!im2){stepsUI(["Đã mở trang của quán","Đã lấy thông tin chữ, không có ảnh dùng được","Dùng mẫu Khai trương"],3);TP=null;$("unote").textContent="Trang này không có ảnh công khai. Bạn vẫn có thể dùng mẫu Khai trương với tên quán, hoặc tải ảnh ở mục Ảnh của bạn."}
    else{await X24R.fontsReady();const meta=X24R.analyze(im2),sp=X24R.variants(meta,{title:D.h,sub:D.d,sig:D.a},{tag:"biz",n:1,ratio:"9/16",src:"pid:"+pid,seed:(Date.now()%97)+1})[0];ST.uid=(ST.uid||9000)+1;TP={id:ST.uid,key:pid+"-link",name:"Từ link của quán",base:0,v:0,tag:"sk",type:"biz",fmt:"video",ratio:"9/16",bg:"#222",col:"#fff",font:"dam",emoji:"📸",head:"{a}",sub:"",fx:"none",kw:[],saves:0,runs:0,created:"",kind:"photo",pid,spec:sp,layers:[{k:"t1",label:"Tiêu đề",text:D.h},{k:"t2",label:"Dòng phụ",text:D.d},{k:"sig",label:"Địa chỉ",text:D.a}],filt:"",user:true,brand:D.n,nw:false,hot:false,slot:false};stepsUI(["Đã mở trang của quán","Đã lấy tên, địa chỉ và ảnh","Đã dựng video"],3);prev();$("unote").textContent="Video lấy ảnh công khai từ trang của quán. Nội dung được duyệt trước khi lên sóng."}
-   $("ue").hidden=false;$("un").value=D.n;$("uh").value=D.h;$("ud").value=D.d;$("ua").value=D.a}
+   $("ue").hidden=false;$("un").value=D.n;$("uh").value=D.h;$("ud").value=D.d;$("ua").value=D.a;$("uq").value=D.q||"";$("uan").textContent=D.near?"Chi nhánh gần màn hình nhất, cách khoảng "+(D.near.dist_m>=1000?(D.near.dist_m/1000).toFixed(1).replace(".",",")+" km":D.near.dist_m+" m")+". Bạn có thể sửa.":"Chưa tìm được chi nhánh gần màn hình. Hãy kiểm tra địa chỉ trước khi dùng."}
   catch(e){$("ur").hidden=true;toast(e.message)}finally{btn.disabled=false}};
- const bind=(id,k)=>{$(id).oninput=function(){D[k]=this.value;prev()}};bind("un","n");bind("uh","h");bind("ud","d");bind("ua","a");
+ const bind=(id,k)=>{$(id).oninput=function(){D[k]=this.value;prev()}};bind("un","n");bind("uh","h");bind("ud","d");bind("ua","a");$("uq").oninput=function(){D.q=this.value.trim();clearTimeout(rt);rt=setTimeout(()=>{qrGet(D.q).then(prev).catch(()=>prev());prev()},400)};
  $("uu").onclick=()=>{if([D.n,D.h,D.d,D.a].some(bad)){toast("Có số điện thoại hoặc link trong nội dung. Hãy bỏ phần đó");return}
-  if(TP){const t=tpl();ST.utpl=(ST.utpl||[]).filter(x=>x.id!==t.id).concat([t]);save();go("studio/"+t.id);return}
-  const t=TPLS.find(x=>x.base===BASE.findIndex(b=>b[0]==="Khai trương")&&x.v===0);S=newS(t.id);S.a=D.n;S.h=D.h;S.hEdit=true;S.sub=D.d;S.sEdit=true;if(ST.brand.logo)S.logo=ST.brand.logo;go("studio")};
+  if(D.q&&!/^https?:\/\/\S{4,140}$/i.test(D.q)){toast("Link mã QR cần bắt đầu bằng http:// hoặc https:// và không quá 140 ký tự");return}
+  if(TP){const t=tpl();t.qr=D.q||"";ST.utpl=(ST.utpl||[]).filter(x=>x.id!==t.id).concat([t]);save();go("studio/"+t.id);return}
+  const t=TPLS.find(x=>x.base===BASE.findIndex(b=>b[0]==="Khai trương")&&x.v===0);S=newS(t.id);S.a=D.n;S.h=D.h;S.hEdit=true;S.sub=D.d;S.sEdit=true;S.qr=D.q||"";if(ST.brand.logo)S.logo=ST.brand.logo;go("studio")};
  if(pre)$("ug").click()};
 
 /* ---------- Trình phát trên màn hình trạm: /go/play/<id> ---------- */
@@ -1461,12 +1491,24 @@ function playMode(){document.body.classList.add("playm");document.body.innerHTML
  const url=adm?"/api/modules/partner/admin/go/campaigns/"+id+"/creative":"/api/public/go/creative/"+id;let tk="";try{tk=localStorage.getItem("x24_admin_token")||""}catch(e){}
  loadDbTpls().then(()=>fetch(url,{headers:adm&&tk?{Authorization:"Bearer "+tk}:{},cache:"no-store"})).then(r=>r.ok?r.json():Promise.reject(new Error("Chưa có nội dung để phát"))).then(j=>{
   let t;if(j.tpl&&j.photo){PH[j.photo.pid]=j.photo.url;DATA.photos[j.photo.pid]={w:j.photo.w,h:j.photo.h};t=Object.assign({},TDEF,j.tpl)}else t=T(j.tid);
-  const a=j.art||{};$("playr").innerHTML=`<div class="pst"><div style="width:100vw;height:100vh;overflow:hidden;container-type:inline-size">${artHTML(t,Object.assign({anim:true,ratio:innerWidth+"/"+innerHeight,wm:false},a))}</div></div>`;
+  const a=j.art||{};$("playr").innerHTML=`<div class="pst"><div style="width:100vw;height:100vh;overflow:hidden;container-type:inline-size">${artHTML(t,Object.assign({anim:true,ratio:innerWidth+"/"+innerHeight,wm:false},a,{qr:j.qr}))}</div></div>`;
   if(a.music){/* âm thanh chỉ phát khi trạm cho phép tự phát */};if(!adm)proof(id,j.dur_sec||30)}).catch(e=>{$("playr").innerHTML='<div class="pst" style="color:#fff;font:16px sans-serif;text-align:center;padding:24px">'+esc(e.message)+"</div>"})}
 
 /* ---------- khởi động ---------- */
 function liveBoot(){if(PLAY){playMode();return}
  authGate().then(loadScreens).then(loadDbTpls).then(()=>{renderWallet();seed();if(!location.hash)location.hash="#/home";route()})}
+
+
+/* ---------- Mã QR ở góc phải dưới quảng cáo ---------- */
+var QRM={},QRP={};
+function qrGet(u){u=(u||"").trim();if(!/^https?:\/\/\S{4,}$/i.test(u))return Promise.resolve(null);if(QRM[u])return Promise.resolve(QRM[u]);return QRP[u]||(QRP[u]=API("/api/go/qr",{method:"POST",body:{url:u}}).then(j=>(QRM[u]={m:j.m,url:u})).catch(e=>{delete QRP[u];throw e}))}
+function qrOf(u){return QRM[(u||"").trim()]||undefined}
+function qrRender(){const c=$("qrc");if(!c)return;
+ c.innerHTML=`<h3 style="font-size:16px;margin:0 0 8px">Mã QR trên quảng cáo</h3><label class="lb" for="sq">Link khi khách quét (tùy chọn)</label><input type="text" id="sq" maxlength="140" placeholder="https://trang-chu-hoac-link-khuyen-mai" value="${esc(S.qr||"")}"><p class="mu sm" id="sqn" style="margin-top:6px">${S.qr?"":"Để trống nếu không gắn mã. "}Mã hiện ở góc phải dưới quảng cáo. Dán trang chủ của quán hoặc link khuyến mãi.</p>`;
+ let tm=0;$("sq").oninput=function(){S.qr=this.value.trim();clearTimeout(tm);tm=setTimeout(async()=>{const n=$("sqn");if(!n)return;if(!S.qr){n.textContent="Không gắn mã QR.";pvBuild();return}
+  if(!/^https?:\/\/\S{4,140}$/i.test(S.qr)){n.textContent="Link cần bắt đầu bằng http:// hoặc https:// và không quá 140 ký tự.";return}
+  try{await qrGet(S.qr);n.textContent="Đã gắn mã QR ở góc phải dưới.";pvBuild()}catch(e){n.textContent=e.message}},400)};
+ if(S.qr)qrGet(S.qr).then(()=>pvBuild()).catch(()=>{})}
 
 liveBoot();
 window.__x24={go,route,S:()=>S,ST:()=>ST,TPLS:()=>TPLS,Prof,artHTML,T,LIST:()=>LIST,mockup};

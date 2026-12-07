@@ -6,6 +6,7 @@ luôn phải qua duyệt của người.
 """
 import re
 from datetime import date, datetime, time, timedelta
+from urllib.parse import urlparse
 
 import partner_logic as pl
 
@@ -128,6 +129,7 @@ def clean_layer(l):
 SPEC_FONT = {"mont", "lora", "anton", "fira"}
 SPEC_LAYOUT = {"top", "bottom", "mid", "topleft", "botleft", "ribbon", "frame"}
 SPEC_MOTION = {"zin", "zout", "panl", "panr", "drift"}
+SPEC_FIT = {"cover", "contain"}
 SPEC_FX = {"hearts", "sparkle", "bokeh", "snow", "petal", "confetti", "none"}
 
 
@@ -141,7 +143,7 @@ def clean_spec(sp):
     return {"v": 1, "ratio": "9/16", "focus": foc, "motion": pick("motion", SPEC_MOTION, "zin"), "layout": pick("layout", SPEC_LAYOUT, "bottom"),
             "font": pick("font", SPEC_FONT, "mont"), "tone": "dark" if sp.get("tone") == "dark" else "light",
             "accent": sp["accent"] if _HEX.fullmatch(str(sp.get("accent") or "")) else "#ff4d8d", "fx": pick("fx", SPEC_FX, "sparkle"),
-            "shine": bool(sp.get("shine")), "dur": int(_num(sp.get("dur"), 6, 14, 10)), "seed": int(_num(sp.get("seed"), 1, 999, 5))}
+            "shine": bool(sp.get("shine")), "fit": pick("fit", SPEC_FIT, "cover"), "dur": int(_num(sp.get("dur"), 6, 14, 10)), "seed": int(_num(sp.get("seed"), 1, 999, 5))}
 
 
 def clean_utpl(t):
@@ -158,6 +160,22 @@ def clean_utpl(t):
         if not out["spec"]:
             raise ValueError("Cấu hình ảnh động không hợp lệ")
     return out
+
+
+_QRURL = re.compile(r"^https?://[A-Za-z0-9][^\s<>\"'@\\]{3,180}$")
+
+
+def clean_qr(v):
+    """Link cho mã QR ở góc quảng cáo (trang chủ hoặc khuyến mãi). Trả về (url, lỗi). Rỗng = không gắn mã."""
+    v = str(v or "").strip()
+    if not v:
+        return "", None
+    if len(v) > 140:
+        return None, "Link cho mã QR dài quá 140 ký tự. Hãy dùng link ngắn hơn (trang chủ hoặc link rút gọn)"
+    p = urlparse(v)
+    if not _QRURL.match(v) or "." not in (p.hostname or ""):
+        return None, "Link cho mã QR cần bắt đầu bằng http:// hoặc https://"
+    return v, None
 
 
 def clean_content(d, mode, has_asset):
@@ -216,6 +234,11 @@ def clean_content(d, mode, has_asset):
                 return None, str(e)
             if not has_asset:
                 return None, "Thiếu ảnh của mẫu"
+    if d.get("qr"):
+        q, e = clean_qr(d.get("qr"))
+        if e:
+            return None, e
+        c["qr"] = q
     for v in [c.get("a"), c.get("b"), c.get("h"), c.get("sub")] + list((c.get("lay") or {}).values()) + [
             l.get("text") for l in (c.get("utpl") or {}).get("layers", [])] + [(c.get("utpl") or {}).get("brand")]:
         if v and has_contact(v):
