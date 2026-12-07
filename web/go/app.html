@@ -1428,6 +1428,32 @@ VIEWS.report=function(){const v=$("view");let tick=0;v.innerHTML='<div class="st
   $("rp").onclick=e=>{const r=e.target.closest(".rc");if(r&&e.target.closest("button"))go("campaign/"+r.dataset.c)}};
  const load=()=>API("/api/go/report").then(draw).catch(e=>{$("rp").innerHTML='<div class="emp">'+esc(e.message)+"</div>"});load();tick=setInterval(()=>{if(!document.hidden)load()},60000);onLeave(()=>clearInterval(tick))};
 
+
+/* ---------- Link thành video: đọc trang công khai của quán rồi dựng video động ---------- */
+VIEWS.url=function(){const pre=sessionStorage.getItem("x24url")||"";sessionStorage.removeItem("x24url");
+ $("view").innerHTML=`<h1 class="hero1" style="margin-top:0">Link thành video</h1><p class="mu" style="margin-bottom:16px">Dán link Facebook hoặc website của quán. Mai đọc tên, ảnh, địa chỉ công khai trên trang đó rồi dựng video ngắn có chữ chuyển động.</p>
+ <div class="rw2" style="margin-bottom:14px"><input type="text" id="ul" value="${esc(pre)}" placeholder="https://facebook.com/ten-quan-cua-ban" aria-label="Link quán" style="flex:1;min-width:240px"><button class="btn p" id="ug">Tạo video</button></div>
+ <div class="tg2" id="ur" hidden><div><ul class="urs" id="us"></ul><div id="ue" hidden style="margin-top:14px;display:grid;gap:12px"><div><label class="lb" for="un">Tên quán</label><input type="text" id="un" maxlength="30"></div><div><label class="lb" for="uh">Dòng chữ chính</label><input type="text" id="uh" maxlength="40"></div><div><label class="lb" for="ud">Dòng phụ</label><input type="text" id="ud" maxlength="60"></div><div><label class="lb" for="ua">Địa chỉ</label><input type="text" id="ua" maxlength="60"></div><button class="btn p" id="uu">Dùng video này</button></div></div>
+ <div class="card" style="display:grid;place-items:center"><div class="kf" style="width:min(220px,70%)"><div id="sls" style="height:100%"></div></div><p class="mu sm" style="margin-top:8px" id="unote"></p></div></div>`;
+ let D=null,TP=null,rt=0;const bad=x=>BADRX.test(x||"");
+ const tpl=()=>{const t=TP;t.layers[0].text=D.h;t.layers[1].text=D.d;t.layers[2].text=D.a;t.brand=D.n;return t};
+ const prev=()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!$("sls")||!TP)return;$("sls").innerHTML=artHTML(tpl(),{ratio:"9/16",a:D.n,anim:true})},250)};
+ const stepsUI=(L,done)=>{$("us").innerHTML=L.map((x,i)=>`<li class="${i<done?"d":""}">${x}</li>`).join("")};
+ $("ug").onclick=async function(){const u=$("ul").value.trim();if(!/^https?:\/\/.+\..+/i.test(u)){toast("Hãy dán một link bắt đầu bằng http:// hoặc https://");return}
+  const btn=this;btn.disabled=true;$("ur").hidden=false;$("ue").hidden=true;$("sls").innerHTML="";$("unote").textContent="";stepsUI(["Đang mở trang của quán…","Đang lấy tên, địa chỉ và ảnh…","Đang dựng video…"],0);
+  try{const j=await API("/api/go/link-import",{method:"POST",body:{url:u}});stepsUI(["Đã mở trang của quán","Đã lấy "+[j.name||j.title?"tên":"",j.address?"địa chỉ":"",j.image?"ảnh":""].filter(Boolean).join(", "),"Đang dựng video…"],2);
+   const nm=(j.name||j.title||"Quán của bạn").slice(0,28);D={n:nm,h:(nm+" mời bạn ghé").slice(0,40),d:(j.desc||"").slice(0,60),a:(j.address||"Gần Công viên Cầu Giấy, Hà Nội").slice(0,60)};
+   let pid=null,im2=null;if(j.image){pid="u"+(Date.now()%1e7);im2=await new Promise(ok=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>ok(null);im.src=j.image});if(im2){const sc=Math.min(1,1280/Math.max(im2.width,im2.height)),c=document.createElement("canvas");c.width=Math.round(im2.width*sc);c.height=Math.round(im2.height*sc);c.getContext("2d").drawImage(im2,0,0,c.width,c.height);const src=c.toDataURL("image/jpeg",.84);PH[pid]=src;DATA.photos[pid]={w:c.width,h:c.height};ST.uimg=(ST.uimg||[]).concat([{pid,src,w:c.width,h:c.height}]).slice(-3);const keep=new Set(ST.uimg.map(x=>x.pid));ST.utpl=(ST.utpl||[]).filter(x=>keep.has(x.pid));im2.src=src;await new Promise(ok=>{if(im2.complete&&im2.naturalWidth)ok();else im2.onload=ok})}}
+   if(!im2){stepsUI(["Đã mở trang của quán","Đã lấy thông tin chữ, không có ảnh dùng được","Dùng mẫu Khai trương"],3);TP=null;$("unote").textContent="Trang này không có ảnh công khai. Bạn vẫn có thể dùng mẫu Khai trương với tên quán, hoặc tải ảnh ở mục Ảnh của bạn."}
+   else{await X24R.fontsReady();const meta=X24R.analyze(im2),sp=X24R.variants(meta,{title:D.h,sub:D.d,sig:D.a},{tag:"biz",n:1,ratio:"9/16",src:"pid:"+pid,seed:(Date.now()%97)+1})[0];ST.uid=(ST.uid||9000)+1;TP={id:ST.uid,key:pid+"-link",name:"Từ link của quán",base:0,v:0,tag:"sk",type:"biz",fmt:"video",ratio:"9/16",bg:"#222",col:"#fff",font:"dam",emoji:"📸",head:"{a}",sub:"",fx:"none",kw:[],saves:0,runs:0,created:"",kind:"photo",pid,spec:sp,layers:[{k:"t1",label:"Tiêu đề",text:D.h},{k:"t2",label:"Dòng phụ",text:D.d},{k:"sig",label:"Địa chỉ",text:D.a}],filt:"",user:true,brand:D.n,nw:false,hot:false,slot:false};stepsUI(["Đã mở trang của quán","Đã lấy tên, địa chỉ và ảnh","Đã dựng video"],3);prev();$("unote").textContent="Video lấy ảnh công khai từ trang của quán. Nội dung được duyệt trước khi lên sóng."}
+   $("ue").hidden=false;$("un").value=D.n;$("uh").value=D.h;$("ud").value=D.d;$("ua").value=D.a}
+  catch(e){$("ur").hidden=true;toast(e.message)}finally{btn.disabled=false}};
+ const bind=(id,k)=>{$(id).oninput=function(){D[k]=this.value;prev()}};bind("un","n");bind("uh","h");bind("ud","d");bind("ua","a");
+ $("uu").onclick=()=>{if([D.n,D.h,D.d,D.a].some(bad)){toast("Có số điện thoại hoặc link trong nội dung. Hãy bỏ phần đó");return}
+  if(TP){const t=tpl();ST.utpl=(ST.utpl||[]).filter(x=>x.id!==t.id).concat([t]);save();go("studio/"+t.id);return}
+  const t=TPLS.find(x=>x.base===BASE.findIndex(b=>b[0]==="Khai trương")&&x.v===0);S=newS(t.id);S.a=D.n;S.h=D.h;S.hEdit=true;S.sub=D.d;S.sEdit=true;if(ST.brand.logo)S.logo=ST.brand.logo;go("studio")};
+ if(pre)$("ug").click()};
+
 /* ---------- Trình phát trên màn hình trạm: /go/play/<id> ---------- */
 const PLAY=location.pathname.match(/^\/go\/play\/(\d+)/);
 function proof(id,dur){try{const dev=new URLSearchParams(location.search).get("dev")||"",w=Math.floor(Date.now()/(Math.max(10,dur)*1000)),ev=(dev||"x")+":"+w;fetch("/api/public/go/proof",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cid:id,dev,event:ev,ms:dur*1000}),keepalive:true}).catch(()=>{})}catch(e){}}
