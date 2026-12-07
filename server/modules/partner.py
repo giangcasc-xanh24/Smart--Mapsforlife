@@ -16,6 +16,9 @@ from datetime import datetime, timezone
 
 from flask import g, jsonify, request
 
+import go_mail
+import go_notify
+
 KEY = "partner"
 ENV = "DATABASE_URL_PARTNER"
 
@@ -181,9 +184,14 @@ def register(app, ctx):
                 cur.execute("INSERT INTO partner.profiles(account_id, company_name, tax_id, contact_name, phone, email, source) "
                             "VALUES (%s,%s,%s,%s,%s,%s,%s)",
                             (uid, v["company_name"], v["tax_id"], v["contact_name"], v["phone"], v["email"], v["source"]))
+                go_notify.welcome(cur, uid, v["email"], v["contact_name"], v["username"])
         except Exception as e:
             main_ex("DELETE FROM cms_accounts WHERE id=?", (uid,))  # hoàn tác: không để tài khoản mồ côi
             return db_failure("register", e)
+        try:
+            go_mail.flush(tx, 5)  # gửi thư chào mừng; lỗi gửi không làm hỏng đăng ký (thư vẫn nằm trong hàng đợi)
+        except Exception:
+            pass
         row = main_q("SELECT * FROM cms_accounts WHERE id=?", (uid,), one=True)
         return jsonify(ok=True, token=cms_mod.token_for(row), user=cms_mod.account_public(row)), 201
 
