@@ -1,0 +1,87 @@
+"""Gửi email cho Xanh24 Go!. Cấu hình SMTP lấy từ GO_SMTP_* hoặc dùng chung CMS_SMTP_* (Gmail).
+Chế độ thử: GO_MAIL_MODE=outbox → ghi tệp .eml vào $XANH24_DATA_DIR/go-mail-outbox thay vì gửi.
+Thư được xếp hàng trong partner.mail_queue cùng giao dịch với thay đổi gây ra nó, rồi gửi bằng flush()."""
+import html
+import os
+import secrets
+import smtplib
+import ssl
+import time
+from email.message import EmailMessage
+from email.utils import formataddr
+from pathlib import Path
+
+
+def _env(name):
+    return os.environ.get("GO_" + name) or os.environ.get("CMS_" + name) or ""
+
+
+def ready():
+    if os.environ.get("GO_MAIL_MODE") == "outbox":
+        return True
+    return all(_env(k) for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM"))
+
+
+def public_url():
+    return (os.environ.get("XANH24_PUBLIC_URL") or os.environ.get("CMS_PUBLIC_URL") or "").strip().rstrip("/")
+
+
+def _html(title, paragraphs, button=None):
+    ps = "".join(f'<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#222">{html.escape(p)}</p>' for p in paragraphs)
+    btn = (f'<p style="margin:22px 0"><a href="{html.escape(button[1], quote=True)}" style="background:#ff7a2f;color:#111;text-decoration:none;'
+           f'font-weight:700;padding:12px 22px;border-radius:10px;display:inline-block">{html.escape(button[0])}</a></p>') if button else ""
+    return (f'<div style="font-family:system-ui,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px"><h2 style="margin:0 0 16px;font-size:20px">'
+            f'{html.escape(title)}</h2>{ps}{btn}<p style="margin:24px 0 0;font-size:12px;color:#777">Xanh24 Go! · Quảng cáo trên màn hình Công viên Cầu Giấy</p></div>')
+
+
+def compose(title, paragraphs, button=None):
+    text = "\n\n".join(paragraphs) + (f"\n\n{button[0]}: {button[1]}" if button else "") + "\n\nXanh24 Go!"
+    return text, _html(title, paragraphs, button)
+
+
+def _message(to, subject, text, html_body):
+    m = EmailMessage()
+    m["From"] = _env("SMTP_FROM") or formataddr(("Xanh24 Go!", "go@localhost"))
+    m["To"] = to
+    m["Subject"] = subject
+    m.set_content(text)
+    if html_body:
+        m.add_alternative(html_body, subtype="html")
+    return m
+
+
+def deliver(to, subject, text, html_body=None):
+    """Gửi một thư. Ném OSError/SMTPException nếu lỗi."""
+    m = _message(to, subject, text, html_body)
+    if os.environ.get("GO_MAIL_MODE") == "outbox":
+        folder = Path(os.environ.get("XANH24_DATA_DIR", ".")) / "go-mail-outbox"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{int(time.time())}-{secrets.token_hex(3)}.eml").write_text(m.as_string(), encoding="utf-8")
+        return
+    host, port = _env("SMTP_HOST"), int(_env("SMTP_PORT") or "587")
+    ctx = ssl.create_default_context()
+    s = smtplib.SMTP_SSL(host, port, timeout=20, context=ctx) if port == 465 else smtplib.SMTP(host, port, timeout=20)
+    with s:
+        if port != 465:
+            s.starttls(context=ctx)
+        s.login(_env("SMTP_USER"), _env("SMTP_PASSWORD"))
+        s.send_message(m)
+
+
+def flush(tx, limit=20):
+    """Gửi các thư đang chờ. Thất bại 5 lần thì đánh dấu failed. Trả về số thư đã gửi."""
+    if not ready():
+        return 0
+    sent = 0
+    with tx() as cur:
+        cur.execute("SELECT id, to_email, subject, body_text, body_html FROM partner.mail_queue WHERE status='pending' "
+                    "ORDER BY id LIMIT %s FOR UPDATE SKIP LOCKED", (limit,))
+        for mid, to, sub, text, hb in cur.fetchall():
+            try:
+                deliver(to, sub, text, hb)
+                cur.execute("UPDATE partner.mail_queue SET status='sent', sent_at=now(), tries=tries+1, last_error=NULL WHERE id=%s", (mid,))
+                sent += 1
+            except (OSError, smtplib.SMTPException, ValueError) as e:
+                cur.execute("UPDATE partner.mail_queue SET tries=tries+1, last_error=%s, status=CASE WHEN tries+1>=5 THEN 'failed' ELSE 'pending' END WHERE id=%s",
+                            (str(e)[:300], mid))
+    return sent
