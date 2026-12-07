@@ -71,6 +71,17 @@ def campaign_notify(cur, cid, kind, note=""):
     return enqueue(cur, acc, email, kind, sub, text, html, f"{kind}:{cid}")
 
 
+def welcome(cur, acc, email, who, username):
+    """Thư chào mừng khi đăng ký thành công. Xếp hàng cùng giao dịch tạo hồ sơ; chỉ gửi một lần cho mỗi tài khoản."""
+    ps = [f"Chào {who or 'bạn'},",
+          "Tài khoản Xanh24 Go! của bạn đã được tạo thành công.",
+          f"Tên đăng nhập: {username}",
+          "Bạn có thể chọn mẫu, tải ảnh hoặc dán link giới thiệu, đặt lịch và gửi chiến dịch quảng cáo lên màn hình Công viên Cầu Giấy ngay bây giờ.",
+          "Nếu không phải bạn đăng ký, hãy bỏ qua thư này."]
+    text, html = go_mail.compose("Chào mừng bạn đến với Xanh24 Go!", ps, ("Vào Xanh24 Go!", _link()))
+    return enqueue(cur, acc, email, "welcome", "Chào mừng bạn đến với Xanh24 Go!", text, html, f"welcome:{acc}")
+
+
 def weekly_report(cur, acc, email, who, since):
     cur.execute("SELECT c.name, COALESCE(sum(v.plays),0) FROM partner.campaigns c JOIN partner.orders o ON o.id=c.order_id "
                 "LEFT JOIN partner.v_daily_plays v ON v.campaign_id=c.id AND v.day >= %s "
