@@ -598,6 +598,151 @@ def register(app, ctx, h, web_dir):
         resp.headers["Cache-Control"] = "public, max-age=30"
         return resp
 
+    # ------------------------------------------------------------------ link quán → nội dung (đọc trang công khai)
+    _link_use = {}
+
+    def _check_host(host, port):
+        import ipaddress
+        import socket
+        allow = os.environ.get("GO_LINK_ALLOW_PRIVATE") == "1"  # chỉ để thử trên máy dev
+        if port not in (80, 443) and not allow:
+            raise ValueError("Chỉ đọc được link http/https thông thường")
+        for ai in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM):
+            if not allow and not ipaddress.ip_address(ai[4][0].split("%")[0]).is_global:
+                raise ValueError("Link này không được phép đọc")
+
+    def _fetch(url, maxb, ua):
+        import urllib.error
+        import urllib.parse
+        import urllib.request
+
+        class NoRedir(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *a, **k):
+                return None
+        op = urllib.request.build_opener(NoRedir)
+        for _ in range(5):
+            pu = urllib.parse.urlparse(url)
+            if pu.scheme not in ("http", "https") or not pu.hostname:
+                raise ValueError("Link không hợp lệ")
+            _check_host(pu.hostname, pu.port or (443 if pu.scheme == "https" else 80))
+            req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept-Language": "vi,en;q=0.8", "Accept": "text/html,image/*;q=0.8,*/*;q=0.5"})
+            try:
+                r = op.open(req, timeout=8)
+            except urllib.error.HTTPError as e:
+                if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
+                    url = urllib.parse.urljoin(url, e.headers["Location"])
+                    continue
+                raise ValueError("Trang trả về lỗi %s" % e.code)
+            data = r.read(maxb + 1)
+            if len(data) > maxb:
+                raise ValueError("Trang hoặc ảnh quá lớn")
+            return data, r.headers.get("Content-Type", ""), r.geturl()
+        raise ValueError("Link chuyển hướng quá nhiều lần")
+
+    class _Meta(__import__("html.parser", fromlist=["HTMLParser"]).HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.m, self.title, self._t, self._ld, self.ld = {}, "", False, False, []
+
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            if tag == "meta":
+                k = (a.get("property") or a.get("name") or "").lower()
+                if k and a.get("content") and k not in self.m:
+                    self.m[k] = a["content"]
+            elif tag == "title":
+                self._t = True
+            elif tag == "script" and (a.get("type") or "").lower() == "application/ld+json":
+                self._ld = True
+                self.ld.append("")
+
+        def handle_endtag(self, tag):
+            if tag == "title":
+                self._t = False
+            elif tag == "script":
+                self._ld = False
+
+        def handle_data(self, d):
+            if self._t and len(self.title) < 200:
+                self.title += d
+            if self._ld and self.ld:
+                self.ld[-1] += d
+
+    def _ld_find(o, keys):
+        if isinstance(o, dict):
+            for k in keys:
+                if k in o and o[k]:
+                    return o[k]
+            for v in o.values():
+                r = _ld_find(v, keys)
+                if r:
+                    return r
+        elif isinstance(o, list):
+            for v in o:
+                r = _ld_find(v, keys)
+                if r:
+                    return r
+        return None
+
+    @app.route("/api/go/link-import", methods=["POST"], endpoint=f"mod_{KEY}_go_link_import")
+    @h.partner_required
+    def link_import():
+        """Đọc trang công khai của quán (Facebook, website): tên, mô tả, địa chỉ, ảnh đại diện. Chỉ đọc thẻ meta công khai, không đăng nhập."""
+        d = body()
+        url = str(d.get("url") or "").strip()[:500]
+        if not re.match(r"^https?://[^\s]+\.[^\s]+$", url, re.I):
+            return err("Hãy dán link bắt đầu bằng http:// hoặc https://")
+        day = datetime.now(timezone.utc).strftime("%Y%m%d")
+        k = (g.cms_user["id"], day)
+        if _link_use.get(k, 0) >= 30:
+            return err("Hôm nay bạn đã thử nhiều link, thử lại ngày mai", 429)
+        if len(_link_use) > 2000:
+            _link_use.clear()
+        _link_use[k] = _link_use.get(k, 0) + 1
+        fb = bool(re.search(r"(facebook|fb)\.(com|me)|instagram\.com", url, re.I))
+        ua = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)" if fb else "Mozilla/5.0 (compatible; Xanh24Bot/1.0; +https://www.xanh24.com)"
+        try:
+            raw, ctype, final = _fetch(url, 900_000, ua)
+        except ValueError as e:
+            return err(str(e))
+        except Exception:
+            return err("Không mở được link này. Kiểm tra lại link hoặc thử website của quán")
+        pr = _Meta()
+        try:
+            pr.feed(raw[:700_000].decode("utf-8", "replace"))
+        except Exception:
+            pass
+        m = pr.m
+        ld = []
+        for t in pr.ld[:5]:
+            try:
+                ld.append(json.loads(t))
+            except Exception:
+                pass
+        title = m.get("og:title") or m.get("twitter:title") or pr.title
+        title = re.sub(r"\s*[|\-–—·]\s*(Facebook|Instagram|Trang chủ).*$", "", title or "", flags=re.I)
+        name = gl._txt(m.get("og:site_name") if (m.get("og:site_name") or "").lower() not in ("facebook", "instagram") else "", 40) or gl._txt(_ld_find(ld, ["name"]) if isinstance(_ld_find(ld, ["name"]), str) else "", 40) or gl._txt(title.split("|")[0], 40)
+        desc = gl._txt(m.get("og:description") or m.get("twitter:description") or m.get("description"), 160)
+        addr = _ld_find(ld, ["address"])
+        if isinstance(addr, dict):
+            addr = ", ".join(str(addr.get(x)) for x in ("streetAddress", "addressLocality", "addressRegion") if addr.get(x))
+        addr = gl._txt(addr if isinstance(addr, str) else m.get("business:contact_data:street_address") or m.get("og:street-address") or "", 90)
+        clean = lambda v, n: "" if gl.has_contact(v) else gl._txt(v, n)
+        out = {"name": clean(name, 30), "title": clean(gl._txt(title, 80), 40), "desc": clean(desc, 60), "address": clean(addr, 60), "image": None, "url": final[:300]}
+        img = m.get("og:image") or m.get("twitter:image") or ""
+        if img:
+            import urllib.parse
+            try:
+                data, ct, _ = _fetch(urllib.parse.urljoin(final, img), 3_000_000, ua)
+                mime = _sniff(data)
+                if mime and len(data) > 3000:
+                    out["image"] = f"data:{mime};base64," + base64.b64encode(data).decode()
+            except Exception:
+                pass
+        if not (out["name"] or out["title"] or out["image"]):
+            return err("Không đọc được thông tin từ link này (trang có thể yêu cầu đăng nhập). Hãy thử website của quán hoặc dùng mục Ảnh của bạn")
+        return jsonify(ok=True, **out)
+
     # ------------------------------------------------------------------ bằng chứng phát & báo cáo
     _proof_seen = {}
 
