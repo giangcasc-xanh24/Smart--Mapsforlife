@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 def _env(name):
-    return os.environ.get("GO_" + name) or os.environ.get("CMS_" + name) or ""
+    return (os.environ.get("GO_" + name) or os.environ.get("CMS_" + name) or "").strip()
 
 
 def ready():
@@ -59,13 +59,37 @@ def deliver(to, subject, text, html_body=None):
         (folder / f"{int(time.time())}-{secrets.token_hex(3)}.eml").write_text(m.as_string(), encoding="utf-8")
         return
     host, port = _env("SMTP_HOST"), int(_env("SMTP_PORT") or "587")
-    ctx = ssl.create_default_context()
-    s = smtplib.SMTP_SSL(host, port, timeout=20, context=ctx) if port == 465 else smtplib.SMTP(host, port, timeout=20)
-    with s:
-        if port != 465:
-            s.starttls(context=ctx)
-        s.login(_env("SMTP_USER"), _env("SMTP_PASSWORD"))
-        s.send_message(m)
+    user, pw = _env("SMTP_USER"), "".join(_env("SMTP_PASSWORD").split())  # mật khẩu ứng dụng Gmail hiển thị có dấu cách: bỏ hết
+    try:
+        _send(host, port, user, pw, m)
+    except smtplib.SMTPServerDisconnected as e:
+        if port == 465:
+            raise
+        print(f"[go_mail] cổng {port} bị đóng kết nối ({e}); thử lại bằng SSL 465", flush=True)
+        _send(host, 465, user, pw, m)
+
+
+def _send(host, port, user, pw, m):
+    stage = "connect"
+    try:
+        ctx = ssl.create_default_context()
+        if port == 465:
+            s = smtplib.SMTP_SSL(host, port, timeout=20, context=ctx)
+        else:
+            s = smtplib.SMTP(host, port, timeout=20)
+        with s:
+            if port != 465:
+                stage = "starttls"
+                s.starttls(context=ctx)
+            stage = "login"
+            s.login(user, pw)
+            stage = "send"
+            s.send_message(m)
+    except (OSError, smtplib.SMTPException) as e:
+        print(f"[go_mail] {host}:{port} lỗi ở bước {stage}: {type(e).__name__}: {e}", flush=True)
+        if isinstance(e, smtplib.SMTPServerDisconnected):
+            raise smtplib.SMTPServerDisconnected(f"{host}:{port} bước {stage}: {e}") from e
+        raise
 
 
 def flush(tx, limit=20):
