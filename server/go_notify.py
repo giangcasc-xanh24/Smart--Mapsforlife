@@ -3,11 +3,13 @@ import hashlib
 import hmac
 import os
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 
 from flask import g, jsonify, request
 
 import go_mail
+import partner_logic
 from auth import check_password, hash_password, password_problem
 from db import ex as main_ex, now as main_now, q as main_q
 
@@ -101,6 +103,27 @@ def weekly_report(cur, acc, email, who, since):
 def register(app, ctx, h, refresh):
     tx, rows, err, body = h.tx, h.rows, h.err, h.body
     KEY = "partner"
+
+    # ---------------------------------------------------------------- kiểm tra tên đăng nhập khi đang gõ
+    hits = {}
+
+    @app.route("/api/public/go/username", methods=["GET"], endpoint=f"mod_{KEY}_go_username")
+    def username_check():
+        ip, now = request.remote_addr or "?", time.time()
+        recent = [t for t in hits.get(ip, []) if now - t < 60]
+        if len(recent) >= 30:  # tối đa 30 lượt/phút/IP: chống dò danh sách tên
+            return err("Thử lại sau ít phút", 429)
+        recent.append(now)
+        hits[ip] = recent
+        if len(hits) > 5000:
+            hits.clear()
+        u = (request.args.get("u") or "").strip().lower()
+        if not partner_logic.USERNAME_RE.fullmatch(u):
+            return jsonify(ok=True, valid=False, available=False, message="Tên đăng nhập phải có 3–40 ký tự a-z, 0-9, . _ -")
+        taken = main_q("SELECT 1 FROM cms_accounts WHERE lower(username)=?", (u,), one=True) or main_q(
+            "SELECT 1 FROM users WHERE lower(username)=?", (u,), one=True)
+        return jsonify(ok=True, valid=True, available=not taken,
+                       message="Tên này đã có người dùng, hãy chọn tên khác" if taken else "Tên này dùng được")
 
     # ---------------------------------------------------------------- quên / đặt lại mật khẩu
     @app.route("/api/public/go/forgot", methods=["POST"], endpoint=f"mod_{KEY}_go_forgot")

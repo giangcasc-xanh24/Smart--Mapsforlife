@@ -1293,11 +1293,14 @@ function authGate(){return new Promise(res=>{
   <label class="lb" for="r_phone">Số điện thoại</label><input id="r_phone" inputmode="tel" required autocomplete="tel">
   <label class="lb" for="r_email">Email</label><input id="r_email" type="email" required autocomplete="email">
   <label class="lb" for="r_tax">Mã số thuế (nếu có)</label><input id="r_tax" inputmode="numeric" maxlength="14" autocomplete="off">`:""}
-  <label class="lb" for="a_user">Tên đăng nhập</label><input id="a_user" maxlength="40" required autocomplete="username" autocapitalize="none">
+  <label class="lb" for="a_user">Tên đăng nhập</label><input id="a_user" maxlength="40" required autocomplete="username" autocapitalize="none">${tab==="reg"?`<div id="a_uh" class="sm" role="status" aria-live="polite" style="min-height:18px;margin-top:4px"></div>`:""}
   <label class="lb" for="a_pass">Mật khẩu</label><input id="a_pass" type="password" required autocomplete="${tab==="reg"?"new-password":"current-password"}">
   <div id="agm" class="sm" role="alert" style="color:${/^Đã /.test(msg||"")?"#7be0b0":"#ff9aa8"};min-height:20px;margin-top:8px">${esc(msg||"")}</div>
   <button class="btn p" style="width:100%;margin-top:6px" id="agb">${tab==="reg"?"Tạo tài khoản":"Đăng nhập"}</button>${tab==="log"?`<button type="button" class="btn g s" id="fgt" style="margin-top:10px;width:100%">Quên mật khẩu?</button>`:""}</form></div>`;
   if($("fgt"))$("fgt").onclick=()=>{tab="forgot";draw()};
+  if(tab==="reg"&&$("a_user")){let tm=0,seq=0;const hint=(t,ok)=>{const h=$("a_uh");if(h){h.textContent=t;h.style.color=ok?"#7be0b0":"#ff9aa8"}};
+   $("a_user").addEventListener("input",()=>{clearTimeout(tm);const v=$("a_user").value.trim();if(!v){hint("",1);return}
+    tm=setTimeout(()=>{const my=++seq;fetch("/api/public/go/username?u="+encodeURIComponent(v)).then(r=>r.json()).then(j=>{if(my!==seq||!j||j.available===undefined)return;hint(j.message||"",j.available)}).catch(()=>{})},500)})}
   g.querySelector(".rw2").onclick=e=>{const b=e.target.closest("button");if(!b)return;tab=b.dataset.t;draw()};
   $("agf").onsubmit=ev=>{ev.preventDefault();const b=$("agb");b.disabled=true;$("agm").textContent="";
    const p=tab==="reg"?API("/api/public/partner/register",{method:"POST",quiet:true,body:{company_name:$("r_company").value,tax_id:$("r_tax").value,contact_name:$("r_name").value,phone:$("r_phone").value,email:$("r_email").value,username:$("a_user").value,password:$("a_pass").value,source:"go"}}):API("/api/cms/login",{method:"POST",quiet:true,body:{username:$("a_user").value,password:$("a_pass").value,section:"user"}});
