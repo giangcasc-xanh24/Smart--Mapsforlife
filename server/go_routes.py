@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Response, g, jsonify, redirect, request, send_from_directory
 
 import go_logic as gl
+import go_sched as gs
 import partner_logic as pl
 from db import ex as main_ex, now as main_now, q as main_q
 
@@ -129,6 +130,137 @@ def register(app, ctx, h, web_dir):
         resp.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
         return resp
 
+    # ------------------------------------------------------------------ độ kín lịch & báo giá
+    def booked_map(cur, screens, first, days):
+        """Giây quảng cáo / giờ đã đặt theo (màn hình, ngày, khung). Tính cả chiến dịch đang chờ duyệt (chưa có campaign_slots)."""
+        last = first + timedelta(days=days - 1)
+        cur.execute("SELECT target_devices, starts_on, ends_on, slot_keys, dur_sec FROM partner.campaigns "
+                    "WHERE kind='go' AND NOT play_now AND status IN ('in_review','scheduled','live') AND ends_on >= %s AND starts_on <= %s "
+                    "AND target_devices && %s::text[]", (first, last, list(screens)))
+        rows_ = []
+        for devs, a, b, keys, dur in cur.fetchall():
+            for dev in devs:
+                if dev not in screens:
+                    continue
+                d = max(a, first)
+                while d <= min(b, last):
+                    for k in keys or []:
+                        if k in gs.SLOTS:
+                            rows_.append((dev, d, k, dur))
+                    d += timedelta(days=1)
+        return gs.expand_booked(rows_)
+
+    def now_occ(cur, screens, now_dt):
+        """Độ kín của giờ hiện tại (0..1) để tính phụ phí phát ngay."""
+        hr = now_dt.astimezone(gl.ICT).hour
+        key = next((k for k, (a, b) in gs.SLOTS.items() if a <= hr < b), None)
+        if not key:
+            return 0.0
+        return gs.occupancy(booked_map(cur, screens, now_dt.astimezone(gl.ICT).date(), 1), screens, now_dt.astimezone(gl.ICT).date(), key)
+
+    def parse_plan(d, now_dt):
+        """Đọc yêu cầu đặt lịch của khách. Trả về (kế hoạch, lỗi)."""
+        play_now = d.get("date") == "now"
+        screens = d.get("screens")
+        if not isinstance(screens, list) or not 1 <= len(screens) <= gl.MAX_SCREENS or not all(isinstance(x, str) for x in screens):
+            return None, "Chọn từ 1 đến 21 màn hình"
+        screens = sorted(set(screens))
+        known = {r["code"] for r in main_q("SELECT code FROM devices WHERE active=1 AND code LIKE 'CG-%'")}
+        if any(x not in known for x in screens):
+            return None, "Có màn hình không tồn tại hoặc đã tắt"
+        pre = not (d.get("utpl") or d.get("asset")) and d.get("mode") != "custom"
+        bid = int(gl._num(d.get("bid"), 0, 2, 0))
+        dur = 30 if play_now else int(d.get("dur") or 0)
+        days = 1 if play_now else int(d.get("days") or 0)
+        if dur not in gl.DURS or not 1 <= days <= gl.MAX_DAYS:
+            return None, "Thời lượng hoặc số ngày không hợp lệ"
+        p = {"play_now": play_now, "screens": screens, "pre": pre, "bid": bid if play_now else 0, "dur": dur, "days": days, "slot_keys": [],
+             "first": None, "earliest": now_dt + gs.lead(pre)}
+        if play_now:
+            p["first"] = now_dt.astimezone(gl.ICT).date()
+            return p, None
+        p["slot_keys"] = [k for k in gl.SLOTS if k in (d.get("slots") or [])]
+        if not p["slot_keys"]:
+            return None, "Chọn ít nhất một khung giờ"
+        p["first"] = gl.start_day(d.get("start"), now_dt)
+        if not p["first"]:
+            return None, "Ngày bắt đầu không hợp lệ (từ hôm nay đến 60 ngày tới)"
+        return p, None
+
+    def quote_plan(cur, p, now_dt):
+        """(báo giá, lỗi). Báo giá: amount (số phải trả), plays (lượt ước tính), chi tiết khung."""
+        if p["play_now"]:
+            occ = now_occ(cur, p["screens"], now_dt)
+            if occ >= 1:
+                return None, "Giờ này các màn hình đã kín lịch, hãy đặt lịch sau"
+            amt = gs.now_price(len(p["screens"]), p["bid"], occ)
+            return {"amount": amt, "total": amt, "base": gl.NOW_PRICE * len(p["screens"]), "plays": gs.BID_TIERS[p["bid"]][2] * len(p["screens"]),
+                    "occ": round(occ, 2), "promo": False, "factor": round(amt / (gl.NOW_PRICE * len(p["screens"])), 2), "slots": [],
+                    "earliest": now_dt.isoformat(), "bid": p["bid"]}, None
+        booked = booked_map(cur, p["screens"], p["first"], p["days"])
+        return gs.quote(len(p["screens"]), p["screens"], p["first"], p["days"], p["slot_keys"], p["dur"], p["earliest"], p["pre"], booked)
+
+    @app.route("/api/go/availability", endpoint=f"mod_{KEY}_go_avail")
+    @h.partner_required
+    def availability():
+        """Lưới khung giờ: còn trống / sắp kín / kín / đã khoá (không kịp duyệt), kèm hệ số giá và lượt phát ước tính."""
+        now_dt = datetime.now(timezone.utc)
+        screens = sorted({x for x in (request.args.get("screens") or "").split(",") if re.fullmatch(r"CG-\d{2}", x)})
+        if not screens or len(screens) > gl.MAX_SCREENS:
+            return err("Chọn màn hình trước")
+        first = gl.start_day(request.args.get("start") or now_dt.astimezone(gl.ICT).date().isoformat(), now_dt)
+        if not first:
+            return err("Ngày không hợp lệ")
+        days = int(gl._num(request.args.get("days"), 1, 14, 7))
+        dur = int(request.args.get("dur") or 30)
+        if dur not in gl.DURS:
+            dur = 30
+        pre = request.args.get("pre") != "0"
+        earliest = now_dt + gs.lead(pre)
+        try:
+            with tx() as cur:
+                booked = booked_map(cur, screens, first, days)
+        except Exception as e:
+            return h.db_failure("go_avail", e)
+        out = []
+        for i in range(days):
+            day = first + timedelta(days=i)
+            row = []
+            for k in gl.SLOTS:
+                s, e = gs.window(day, k)
+                occ = gs.occupancy(booked, screens, day, k)
+                om = gs.occ_mult(occ + gs.secs_per_hour(dur) / gs.CAP_SEC if occ < 1 else occ)
+                locked = e - max(s, earliest) < timedelta(minutes=gs.MIN_REMAIN_MIN)
+                state = "locked" if locked else "full" if om is None else gs.occ_state(occ)
+                row.append({"key": k, "label": gs.LABEL[k], "from": gs.SLOTS[k][0], "to": gs.SLOTS[k][1], "state": state, "occ": round(occ, 2),
+                            "factor": None if om is None else round(gs.slot_mult(k) * om, 2), "gold": gs.slot_mult(k) > 1,
+                            "plays": gs.plays_per_slot(k) * len(screens)})
+            out.append({"day": day.isoformat(), "slots": row})
+        resp = jsonify(days=out, lead_min=int(gs.lead(pre).total_seconds() // 60), now=ser(now_dt), per_hour=gs.PLAYS_PER_HOUR)
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.route("/api/go/quote", methods=["POST"], endpoint=f"mod_{KEY}_go_quote")
+    @h.partner_required
+    def quote_route():
+        now_dt = datetime.now(timezone.utc)
+        p, bad = parse_plan(body(), now_dt)
+        if bad:
+            return err(bad)
+        try:
+            with tx() as cur:
+                q, bad = quote_plan(cur, p, now_dt)
+        except Exception as e:
+            return h.db_failure("go_quote", e)
+        if bad:
+            return err(bad)
+        q["earliest_label"] = ser(p["earliest"])
+        q["lead_min"] = int(gs.lead(p["pre"]).total_seconds() // 60)
+        if p["play_now"]:
+            q["tiers"] = [{"bid": b, "label": t[0], "plays": t[2] * len(p["screens"]), "amount": gs.now_price(len(p["screens"]), b, q["occ"])}
+                          for b, t in gs.BID_TIERS.items()]
+        return jsonify(ok=True, quote=q)
+
     # ------------------------------------------------------------------ tạo chiến dịch
     CAMP_COLS = ("c.id, c.name, c.status AS camp_status, c.mode, c.play_now, c.dur_sec, c.slot_keys, c.starts_on, c.ends_on, "
                  "c.target_devices, c.review_note, c.content, c.created_at, c.reviewed_at, "
@@ -231,14 +363,10 @@ def register(app, ctx, h, web_dir):
             return err("Nội dung quá lớn", 413)
         now_dt = datetime.now(timezone.utc)
         mode = "custom" if d.get("mode") == "custom" else "pre"
-        play_now = d.get("date") == "now"
-        screens = d.get("screens")
-        if not isinstance(screens, list) or not 1 <= len(screens) <= gl.MAX_SCREENS or not all(isinstance(x, str) for x in screens):
-            return err("Chọn từ 1 đến 21 màn hình")
-        screens = sorted(set(screens))
-        known = {r["code"] for r in main_q("SELECT code FROM devices WHERE active=1 AND code LIKE 'CG-%'")}
-        if any(s not in known for s in screens):
-            return err("Có màn hình không tồn tại hoặc đã tắt")
+        p, bad = parse_plan(d, now_dt)
+        if bad:
+            return err(bad)
+        play_now, screens, dur, days, slot_keys, first = p["play_now"], p["screens"], p["dur"], p["days"], p["slot_keys"], p["first"]
         asset_id = None
         if d.get("asset"):
             try:
@@ -253,22 +381,8 @@ def register(app, ctx, h, web_dir):
             content["asset"] = str(asset_id)
         if play_now and mode != "pre":
             return err("Phát ngay chỉ dùng được với lời chúc mẫu đã duyệt sẵn")
-        dur = 30 if play_now else int(d.get("dur") or 0)
-        days = 1 if play_now else int(d.get("days") or 0)
-        if dur not in gl.DURS or not 1 <= days <= gl.MAX_DAYS:
-            return err("Thời lượng hoặc số ngày không hợp lệ")
-        slot_keys = [] if play_now else [k for k in gl.SLOTS if k in (d.get("slots") or [])]
-        if not play_now and not slot_keys:
-            return err("Chọn ít nhất một khung giờ")
-        if play_now:
-            first = now_dt.astimezone(gl.ICT).date()
-        else:
-            first = gl.start_day(d.get("start"), now_dt)
-            if not first:
-                return err("Ngày bắt đầu không hợp lệ (từ hôm nay đến 60 ngày tới)")
-            if not gl.windows(first, days, slot_keys, now_dt):
-                return err("Các khung giờ đã chọn đã qua, hãy chọn ngày hoặc khung giờ khác")
-        _, amount, _ = gl.price(len(screens), play_now, dur, len(slot_keys), days)
+        p["pre"] = mode == "pre"
+        p["earliest"] = now_dt + gs.lead(p["pre"])
         content["start"] = first.isoformat()
         name = gl._txt(d.get("name"), 80) or content["a"]
         try:
@@ -276,6 +390,10 @@ def register(app, ctx, h, web_dir):
                 pid = go_pkg(cur)
                 if not pid:
                     return err("Hệ thống chưa sẵn sàng (thiếu gói Go!)", 503)
+                quote, bad = quote_plan(cur, p, now_dt)
+                if bad:
+                    return err(bad)
+                amount, plays_est = quote["amount"], quote["plays"]
                 cur.execute("SELECT count(*) FROM partner.orders o JOIN partner.campaigns c ON c.order_id=o.id "
                             "WHERE o.partner_account_id=%s AND c.kind='go' AND o.status='pending_payment'", (g.cms_user["id"],))
                 if cur.fetchone()[0] >= 15:
@@ -300,8 +418,8 @@ def register(app, ctx, h, web_dir):
                 h.event(cur, oid, None, "pending_payment", f"partner:{g.cms_user['id']}", f"Tạo chiến dịch Go! {len(screens)} màn hình")
                 last = first + timedelta(days=days - 1)
                 cur.execute("INSERT INTO partner.campaigns(order_id, name, starts_on, ends_on, target_devices, status, kind, account_id, mode, "
-                            "play_now, dur_sec, slot_keys, content) VALUES (%s,%s,%s,%s,%s,'draft','go',%s,%s,%s,%s,%s,%s::jsonb) RETURNING id",
-                            (oid, name, first, last, screens, g.cms_user["id"], mode, play_now, dur, slot_keys, json.dumps(content)))
+                            "play_now, dur_sec, slot_keys, content, bid_tier, plays_est) VALUES (%s,%s,%s,%s,%s,'draft','go',%s,%s,%s,%s,%s,%s::jsonb,%s,%s) RETURNING id",
+                            (oid, name, first, last, screens, g.cms_user["id"], mode, play_now, dur, slot_keys, json.dumps(content), p["bid"], plays_est))
                 cid = cur.fetchone()[0]
                 items = list_view(cur, "c.id=%s", (cid,))
         except Exception as e:
@@ -337,17 +455,23 @@ def register(app, ctx, h, web_dir):
     # ------------------------------------------------------------------ duyệt & lên lịch
     def schedule(cur, cid):
         """Sinh lịch phát và đẩy quảng cáo sang CSDL chính. Chạy một lần (ad_ids rỗng)."""
-        cur.execute("SELECT status, play_now, dur_sec, slot_keys, starts_on, ends_on, target_devices, ad_ids, name FROM partner.campaigns "
+        cur.execute("SELECT status, play_now, dur_sec, slot_keys, starts_on, ends_on, target_devices, ad_ids, name, bid_tier FROM partner.campaigns "
                     "WHERE id=%s FOR UPDATE", (cid,))
-        st, play_now, dur, slot_keys, d0, d1, devs, ad_ids, name = cur.fetchone()
+        st, play_now, dur, slot_keys, d0, d1, devs, ad_ids, name, bid = cur.fetchone()
         if ad_ids:
             return
         now_dt = datetime.now(timezone.utc)
+        base = (os.environ.get("XANH24_PUBLIC_URL", "").strip().rstrip("/")) + f"/go/play/{cid}"
+        title = f"Go! #{cid} {name}"[:120]
         if play_now:
-            wins = [(now_dt, now_dt + timedelta(seconds=gl.NOW_WINDOW_SEC))]
+            idx = now_alloc(cur, cid, devs, bid, now_dt)
+            if idx is None:
+                raise ValueError("Hết chỗ phát ngay, hãy đặt lịch")
+            s0 = gs.now_window_start(now_dt) + timedelta(seconds=idx * gs.NOW_WINDOW_SEC)
+            wins = [(s0, s0 + timedelta(seconds=gs.NOW_WINDOW_SEC))]
         else:
-            wins = gl.windows(d0, (d1 - d0).days + 1, slot_keys, now_dt)
-            wins = [(max(s, now_dt), e) for s, e in wins]
+            wins = [(s, e) for _, _, s, e in gs.windows(d0, (d1 - d0).days + 1, slot_keys, now_dt)]
+        prio = gs.BID_TIERS[bid][3] if play_now else PLAYER_PRIORITY
         ids = []
         for s, e in wins:
             for dev in devs:
@@ -356,14 +480,58 @@ def register(app, ctx, h, web_dir):
             ids.append(main_ex(
                 "INSERT INTO ads(title,media_type,media_url,html,duration_sec,start_at,end_at,priority,target_devices,target_wards,status,created_at,updated_at) "
                 "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (f"Go! #{cid} {name}"[:120], "url", f"{os.environ.get('XANH24_PUBLIC_URL', '').strip().rstrip('/')}/go/play/{cid}", "", dur, int(s.timestamp()), int(e.timestamp()),
-                 PLAYER_PRIORITY_NOW if play_now else PLAYER_PRIORITY, json.dumps(devs), "[]", "published", main_now(), main_now())))
+                (title, "url", base, "", dur, int(s.timestamp()), int(e.timestamp()), prio, json.dumps(devs), "[]", "published", main_now(), main_now())))
         try:
             cur.execute("UPDATE partner.campaigns SET ad_ids=%s::jsonb, updated_at=now() WHERE id=%s", (json.dumps(ids), cid))
         except Exception:
             for aid in ids:  # không để quảng cáo mồ côi ở CSDL chính
                 main_ex("UPDATE ads SET status='archived' WHERE id=?", (aid,))
             raise
+
+    def now_alloc(cur, cid, devs, bid, now_dt, depth=0):
+        """Xếp chiến dịch phát ngay vào cửa sổ 5 phút. Cửa sổ đầy mà thầu cao hơn → đẩy chiến dịch thấp nhất sang cửa sổ sau (đệ quy)."""
+        if depth > 6:
+            return None
+        base = gs.now_window_start(now_dt)
+        cur.execute("SELECT DISTINCT s.campaign_id, c.bid_tier, s.starts_at FROM partner.campaign_slots s JOIN partner.campaigns c ON c.id=s.campaign_id "
+                    "WHERE c.play_now AND s.status='scheduled' AND s.device_code = ANY(%s) AND s.ends_at > %s AND c.id<>%s", (list(devs), base, cid))
+        taken = {}
+        for c2, b2, st in cur.fetchall():
+            i = int((st - base).total_seconds() // gs.NOW_WINDOW_SEC)
+            if i >= 0:
+                taken.setdefault(i, {})[c2] = b2
+        idx, victim = gs.allocate_now(taken, bid)
+        if idx is None:
+            return None
+        if victim is not None:
+            move_now(cur, victim, idx + 1, now_dt, depth + 1)
+        return idx
+
+    def move_now(cur, cid, idx, now_dt, depth):
+        """Dời một chiến dịch phát ngay sang cửa sổ idx (hoặc sau đó nếu đầy)."""
+        cur.execute("SELECT target_devices, bid_tier, ad_ids FROM partner.campaigns WHERE id=%s FOR UPDATE", (cid,))
+        r = cur.fetchone()
+        if not r:
+            return
+        devs, bid, ad_ids = r
+        base = gs.now_window_start(now_dt)
+        cur.execute("SELECT DISTINCT s.campaign_id, c.bid_tier, s.starts_at FROM partner.campaign_slots s JOIN partner.campaigns c ON c.id=s.campaign_id "
+                    "WHERE c.play_now AND s.status='scheduled' AND s.device_code = ANY(%s) AND s.ends_at > %s AND c.id<>%s", (list(devs), base, cid))
+        taken = {}
+        for c2, b2, st in cur.fetchall():
+            i = int((st - base).total_seconds() // gs.NOW_WINDOW_SEC)
+            if i >= 0:
+                taken.setdefault(i, {})[c2] = b2
+        j, victim = gs.allocate_now(taken, bid, idx)
+        if j is None:
+            return
+        if victim is not None and depth < 6:
+            move_now(cur, victim, j + 1, now_dt, depth + 1)
+        s0 = base + timedelta(seconds=j * gs.NOW_WINDOW_SEC)
+        e0 = s0 + timedelta(seconds=gs.NOW_WINDOW_SEC)
+        cur.execute("UPDATE partner.campaign_slots SET starts_at=%s, ends_at=%s WHERE campaign_id=%s AND status='scheduled'", (s0, e0, cid))
+        for aid in ad_ids or []:
+            main_ex("UPDATE ads SET start_at=?, end_at=?, updated_at=? WHERE id=?", (int(s0.timestamp()), int(e0.timestamp()), main_now(), int(aid)))
 
     def unschedule(cur, cid):
         cur.execute("SELECT ad_ids FROM partner.campaigns WHERE id=%s", (cid,))
@@ -411,6 +579,9 @@ def register(app, ctx, h, web_dir):
             wh = cur.fetchone()
             if wh:
                 out["tpl"] = dict(c["utpl"], id=10_000_000 + cid, kind="photo", pid=f"c{cid}", user=True)
+                if c["utpl"].get("spec"):
+                    out["tpl"]["spec"] = dict(c["utpl"]["spec"], src=f"asset:{c['asset']}")
+                    out["tpl"]["fmt"] = "video"
                 out["photo"] = {"url": f"/api/public/go/asset/{c['asset']}", "w": wh[0], "h": wh[1], "pid": f"c{cid}"}
         return out
 
@@ -425,6 +596,103 @@ def register(app, ctx, h, web_dir):
             return err("Không có nội dung", 404)
         resp = jsonify(out)
         resp.headers["Cache-Control"] = "public, max-age=30"
+        return resp
+
+    # ------------------------------------------------------------------ bằng chứng phát & báo cáo
+    _proof_seen = {}
+
+    @app.route("/api/public/go/proof", methods=["POST"], endpoint=f"mod_{KEY}_go_proof")
+    def proof():
+        """Trình phát gửi một dòng mỗi lần nội dung hiển thị. event_id do trình phát sinh nên gửi lại không bị tính đôi."""
+        if request.content_length and request.content_length > 2000:
+            return Response(status=413)
+        d = request.get_json(silent=True) or {}
+        try:
+            cid = int(d.get("cid"))
+        except (TypeError, ValueError):
+            return err("Thiếu mã chiến dịch")
+        ev = str(d.get("event") or "")[:60]
+        dev = str(d.get("dev") or "")[:20]
+        if not re.fullmatch(r"[A-Za-z0-9:_.-]{6,60}", ev):
+            return err("Mã sự kiện không hợp lệ")
+        now_t = datetime.now(timezone.utc).timestamp()
+        if len(_proof_seen) > 5000:
+            _proof_seen.clear()
+        if _proof_seen.get(ev):
+            return jsonify(ok=True, dup=True)
+        _proof_seen[ev] = now_t
+        try:
+            with tx() as cur:
+                cur.execute("SELECT target_devices, status FROM partner.campaigns WHERE id=%s AND kind='go'", (cid,))
+                r = cur.fetchone()
+                if not r or r[1] not in ("scheduled", "live"):
+                    return err("Chiến dịch không đang phát", 404)
+                if dev not in r[0]:
+                    dev = r[0][0] if len(r[0]) == 1 else "unknown"
+                dur_ms = int(gl._num(d.get("ms"), 0, 600000, 0))
+                cur.execute("INSERT INTO partner.play_logs(event_id, campaign_id, device_code, played_at, duration_ms) VALUES (%s,%s,%s,now(),%s) "
+                            "ON CONFLICT (event_id) DO NOTHING", (f"go:{cid}:{ev}", cid, dev, dur_ms))
+        except Exception:
+            return Response(status=503)
+        return jsonify(ok=True)
+
+    def report_for(cur, cid, acct):
+        """Báo cáo một chiến dịch: lượt phát thực (kiosk gửi về) so với kế hoạch, theo ngày và theo màn hình, chi phí."""
+        items = list_view(cur, "c.id=%s AND c.account_id=%s", (cid, acct))
+        if not items:
+            return None
+        c = items[0]
+        cur.execute("SELECT plays_est, bid_tier FROM partner.campaigns WHERE id=%s", (cid,))
+        est, bid = cur.fetchone()
+        cur.execute("SELECT day, device_code, plays, total_ms FROM partner.v_daily_plays WHERE campaign_id=%s ORDER BY day", (cid,))
+        by_day, by_dev, total, ms = {}, {}, 0, 0
+        for day, dev, n, t in cur.fetchall():
+            by_day[str(day)] = by_day.get(str(day), 0) + n
+            by_dev[dev] = by_dev.get(dev, 0) + n
+            total += n
+            ms += t or 0
+        # kế hoạch đến hiện tại: mỗi giờ của khung đã trôi qua × lượt/giờ (chỉ để so sánh, không phải số đã phát)
+        now_dt = datetime.now(timezone.utc)
+        per_hour = gs.PLAYS_PER_HOUR if not c["play_now"] else gs.BID_TIERS[bid][2] * 12 // 1
+        due = 0.0
+        for sl in c["slots"]:
+            a, z = dt(sl["starts_at"]), dt(sl["ends_at"])
+            if now_dt > a:
+                due += (min(now_dt, z) - a).total_seconds() / 3600 * (per_hour if not c["play_now"] else gs.BID_TIERS[bid][2] * 12)
+        due = int(round(due)) if not c["play_now"] else min(est, int(round(due)))
+        c["report"] = {"plays_actual": total, "plays_due": due, "plays_est": est, "total_ms": ms, "by_day": by_day, "by_device": by_dev,
+                       "spent_vnd": c["order"]["amount_vnd"] if c["order"]["paid_at"] else 0, "bid_tier": bid,
+                       "has_proof": total > 0}
+        return c
+
+    @app.route("/api/go/campaigns/<int:cid>/report", endpoint=f"mod_{KEY}_go_report")
+    @h.partner_required
+    def campaign_report(cid):
+        try:
+            with tx() as cur:
+                c = report_for(cur, cid, g.cms_user["id"])
+        except Exception as e:
+            return h.db_failure("go_report", e)
+        if not c:
+            return err("Không tìm thấy chiến dịch", 404)
+        resp = jsonify(campaign=c)
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.route("/api/go/report", endpoint=f"mod_{KEY}_go_report_all")
+    @h.partner_required
+    def report_all():
+        """Tổng hợp mọi chiến dịch của khách: chi tiêu, lượt phát thực/ước tính theo chiến dịch."""
+        try:
+            with tx() as cur:
+                cur.execute("SELECT id FROM partner.campaigns WHERE kind='go' AND account_id=%s ORDER BY created_at DESC LIMIT 50", (g.cms_user["id"],))
+                out = [x for x in (report_for(cur, r[0], g.cms_user["id"]) for r in cur.fetchall()) if x]
+        except Exception as e:
+            return h.db_failure("go_report_all", e)
+        tot = {"spent_vnd": sum(x["report"]["spent_vnd"] for x in out), "plays_actual": sum(x["report"]["plays_actual"] for x in out),
+               "plays_est": sum(x["report"]["plays_est"] for x in out), "campaigns": len(out)}
+        resp = jsonify(items=out, totals=tot)
+        resp.headers["Cache-Control"] = "no-store"
         return resp
 
     # ------------------------------------------------------------------ admin

@@ -10,7 +10,7 @@ from datetime import date, datetime, time, timedelta
 import partner_logic as pl
 
 ICT = pl.ICT
-SLOTS = {"sang": (7, 9), "trua": (11, 13), "chieu": (17, 20), "toi": (19, 21)}
+SLOTS = {"som": (5, 7), "sang": (7, 9), "trua": (11, 13), "chieu": (17, 19), "toi": (19, 22)}
 DURS = (15, 30, 60)
 MAX_SCREENS = 21
 MAX_DAYS = 14
@@ -125,6 +125,25 @@ def clean_layer(l):
     return o
 
 
+SPEC_FONT = {"mont", "lora", "anton", "fira"}
+SPEC_LAYOUT = {"top", "bottom", "mid", "topleft", "botleft", "ribbon", "frame"}
+SPEC_MOTION = {"zin", "zout", "panl", "panr", "drift"}
+SPEC_FX = {"hearts", "sparkle", "bokeh", "snow", "petal", "confetti", "none"}
+
+
+def clean_spec(sp):
+    """Cấu hình ảnh động (render.js) do trình duyệt của khách sinh ra. Chỉ nhận giá trị trong danh sách trắng; ảnh nguồn luôn là ảnh đã tải lên."""
+    if not isinstance(sp, dict):
+        return None
+    foc = sp.get("focus")
+    foc = [_num(foc[0], .1, .9, .5), _num(foc[1], .1, .9, .5)] if isinstance(foc, list) and len(foc) == 2 else [.5, .5]
+    pick = lambda k, allowed, d: sp.get(k) if sp.get(k) in allowed else d
+    return {"v": 1, "ratio": "9/16", "focus": foc, "motion": pick("motion", SPEC_MOTION, "zin"), "layout": pick("layout", SPEC_LAYOUT, "bottom"),
+            "font": pick("font", SPEC_FONT, "mont"), "tone": "dark" if sp.get("tone") == "dark" else "light",
+            "accent": sp["accent"] if _HEX.fullmatch(str(sp.get("accent") or "")) else "#ff4d8d", "fx": pick("fx", SPEC_FX, "sparkle"),
+            "shine": bool(sp.get("shine")), "dur": int(_num(sp.get("dur"), 6, 14, 10)), "seed": int(_num(sp.get("seed"), 1, 999, 5))}
+
+
 def clean_utpl(t):
     """Mẫu do khách tạo từ ảnh của họ (công cụ 'Ảnh của bạn')."""
     if not isinstance(t, dict):
@@ -132,8 +151,13 @@ def clean_utpl(t):
     layers = t.get("layers")
     if not isinstance(layers, list) or not 1 <= len(layers) <= 12:
         raise ValueError("Mẫu ảnh cần 1–12 lớp chữ")
-    return {"name": _txt(t.get("name"), 80) or "Ảnh của bạn", "brand": _txt(t.get("brand"), 40), "ratio": "9/16",
-            "layers": [clean_layer(x) for x in layers]}
+    out = {"name": _txt(t.get("name"), 80) or "Ảnh của bạn", "brand": _txt(t.get("brand"), 40), "ratio": "9/16",
+           "layers": [clean_layer(x) for x in layers]}
+    if t.get("spec") is not None:
+        out["spec"] = clean_spec(t.get("spec"))
+        if not out["spec"]:
+            raise ValueError("Cấu hình ảnh động không hợp lệ")
+    return out
 
 
 def clean_content(d, mode, has_asset):
