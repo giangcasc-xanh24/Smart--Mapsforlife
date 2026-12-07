@@ -32,7 +32,7 @@ if A.api:
     j = json.load(urllib.request.urlopen(A.api.rstrip('/') + '/api/public/go/templates'))
     specs.update({str(t['id']): t['spec'] for t in j['items']})
 ids = [x for x in A.ids.split(',') if x] or list(specs)
-W = tempfile.mkdtemp(prefix='x24v_'); shutil.copy(f'{WEB}/render.js', W); shutil.copy(f'{WEB}/fonts.css', W)
+W = tempfile.mkdtemp(prefix='x24v_'); shutil.copy(f'{WEB}/render.js', W); shutil.copy(f'{WEB}/fonts.css', W); shutil.copy(f'{WEB}/fonts-poster.css', W)
 def local_src(s):
     m = re.match(r'^pid:(p\d+)$', s)
     if m:

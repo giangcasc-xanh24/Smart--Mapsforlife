@@ -18,6 +18,7 @@ from flask import Response, g, jsonify, redirect, request, send_from_directory
 
 import geocode
 import geoutil
+import go_design
 import go_logic as gl
 import go_mail
 import go_notify
@@ -998,7 +999,8 @@ def register(app, ctx, h, web_dir):
     # ------------------------------------------------------------------ studio: ảnh gốc + mẫu động (admin)
     SPEC_ENUM = {
         "ratio": ("9/16", "16/9", "1/1", "4/5"), "motion": ("zin", "zout", "panl", "panr", "drift"),
-        "layout": ("top", "bottom", "mid", "topleft", "botleft", "ribbon", "frame"), "font": ("mont", "lora", "anton", "fira"),
+        "layout": ("top", "bottom", "mid", "topleft", "botleft", "ribbon", "frame", "poster"),
+        "font": ("mont", "lora", "anton", "fira", "serif", "cond", "script", "brush", "formal", "round"), "fit": ("cover", "contain"),
         "tone": ("light", "dark"), "fx": ("none", "hearts", "sparkle", "snow", "petal", "bokeh", "confetti"),
     }
     TAGS = ("sang", "tinh", "sn", "le", "kt", "food", "fit", "beauty", "sale", "sk")
@@ -1026,11 +1028,51 @@ def register(app, ctx, h, web_dir):
         out["text"] = {k: gl._txt(t.get(k), 140) for k in ("title", "sub", "sig")}
         if isinstance(d.get("zone"), str) and d["zone"] in ("top", "mid", "bot"):
             out["zone"] = d["zone"]
+        if d.get("mk") is not None:
+            out["mk"] = gl._num(d.get("mk"), 0, .3, .13)
+        if out["layout"] == "poster":
+            po = clean_poster(d.get("poster"))
+            if not po:
+                out["layout"] = "bottom"
+            else:
+                out["poster"] = po
         return out
 
+    def _style(s, acc=False):
+        if not isinstance(s, dict):
+            return None
+        o = {"font": s.get("font") if s.get("font") in go_design.FONT_CLASSES else "sans_heavy",
+             "color": s.get("color") if re.match(r"^#[0-9a-fA-F]{6}$", str(s.get("color") or "")) else "#ffffff",
+             "weight": int(gl._num(s.get("weight"), 0, 900, 0)), "italic": None if s.get("italic") is None else bool(s.get("italic")),
+             "upper": bool(s.get("upper"))}
+        if not acc:
+            b = s.get("box")
+            if not (isinstance(b, list) and len(b) == 4):
+                return None
+            o["box"] = [round(gl._num(b[0], 0, 1, 0), 4), round(gl._num(b[1], 0, 1, 0), 4), round(gl._num(b[2], .005, 1, .1), 4), round(gl._num(b[3], .004, 1, .05), 4)]
+            o["track"] = round(gl._num(s.get("track"), 0, .6, 0), 3)
+            o["align"] = s.get("align") if s.get("align") in ("left", "center", "right") else "center"
+            o["lines"] = int(gl._num(s.get("lines"), 1, 4, 1))
+        return o
+
+    def clean_poster(p):
+        """spec.poster do studio sinh ra từ 'đọc thiết kế': phong cách chữ của từng ổ chữ (không chứa nội dung của khách)."""
+        if not isinstance(p, dict):
+            return None
+        head, acc = _style(p.get("head")), _style(p.get("acc"), True)
+        if not head or not acc:
+            return None
+        pal = p.get("pal") if isinstance(p.get("pal"), dict) else {}
+        hx = lambda v, d: v if re.match(r"^#[0-9a-fA-F]{6}$", str(v or "")) else d
+        return {"head": head, "acc": acc, "sub": _style(p.get("sub")), "sig": _style(p.get("sig")),
+                "pal": {"bg": hx(pal.get("bg"), "#111111"), "text": hx(pal.get("text"), "#ffffff"), "accent": hx(pal.get("accent"), "#ffc83d")},
+                "veil": round(gl._num(p.get("veil"), 0, .6, 0), 3)}
+
     def src_view(r):
+        clean = str(r[11]) if len(r) > 11 and r[11] else None
         return {"id": r[0], "asset": str(r[1]), "url": f"/api/public/go/asset/{r[1]}", "name": r[2], "tag": r[3], "focus": r[4],
-                "copy": r[5] or {}, "active": r[6], "w": r[7], "h": r[8], "templates": r[9]}
+                "copy": r[5] or {}, "active": r[6], "w": r[7], "h": r[8], "templates": r[9], "design": (r[10] if len(r) > 10 else None),
+                "clean_asset": clean, "clean_url": f"/api/public/go/asset/{clean}" if clean else None, "ai": go_design.configured()}
 
     def tpl_view(r):
         return {"id": 50000 + r[0], "db_id": r[0], "source_id": r[1], "name": r[2], "tag": r[3], "kw": list(r[4] or []),
@@ -1042,7 +1084,7 @@ def register(app, ctx, h, web_dir):
         try:
             with tx() as cur:
                 cur.execute("SELECT s.id, s.asset_id, s.name, s.tag, s.focus, s.copy, s.active, a.width, a.height, "
-                            "(SELECT count(*) FROM partner.go_templates t WHERE t.source_id=s.id) "
+                            "(SELECT count(*) FROM partner.go_templates t WHERE t.source_id=s.id), s.design, s.clean_asset_id "
                             "FROM partner.go_sources s JOIN partner.assets a ON a.id=s.asset_id ORDER BY s.id DESC")
                 items = [src_view(r) for r in cur.fetchall()]
         except Exception as e:
@@ -1096,11 +1138,11 @@ def register(app, ctx, h, web_dir):
                     cur.execute("SELECT count(*) FROM partner.go_templates WHERE source_id=%s", (sid,))
                     if cur.fetchone()[0]:
                         return err("Ảnh này còn mẫu đang dùng — xoá mẫu trước (hoặc tắt ảnh để ẩn)", 409)
-                    cur.execute("DELETE FROM partner.go_sources WHERE id=%s RETURNING asset_id", (sid,))
+                    cur.execute("DELETE FROM partner.go_sources WHERE id=%s RETURNING asset_id, clean_asset_id", (sid,))
                     r = cur.fetchone()
                     if not r:
                         return err("Không tìm thấy", 404)
-                    cur.execute("DELETE FROM partner.assets WHERE id=%s AND account_id=0", (r[0],))
+                    cur.execute("DELETE FROM partner.assets WHERE id=ANY(%s::uuid[]) AND account_id=0", ([str(x) for x in r if x],))
                 else:
                     d = body()
                     sets, args = [], []
@@ -1116,6 +1158,11 @@ def register(app, ctx, h, web_dir):
                         f = d.get("focus")
                         ok = isinstance(f, list) and len(f) == 2
                         sets.append("focus=%s"); args.append(json.dumps([round(gl._num(f[0], 0, 1, .5), 3), round(gl._num(f[1], 0, 1, .5), 3)]) if ok else None)
+                    if "design" in d:
+                        dz = go_design.sanitize(d.get("design"), 1) if d.get("design") else None
+                        sets.append("design=%s"); args.append(json.dumps(dz) if dz else None)
+                    if d.get("clean_asset", 0) is None:
+                        sets.append("clean_asset_id=NULL")
                     if not sets:
                         return err("Không có gì để sửa")
                     cur.execute(f"UPDATE partner.go_sources SET {', '.join(sets)} WHERE id=%s", (*args, sid))
@@ -1124,6 +1171,70 @@ def register(app, ctx, h, web_dir):
         except Exception as e:
             return h.db_failure("go_src_one", e)
         return jsonify(ok=True)
+
+    @app.route(f"/api/modules/{KEY}/admin/go/sources/<int:sid>/read", methods=["POST"], endpoint=f"mod_{KEY}_go_src_read")
+    @ctx.require("users.manage")
+    def src_read(sid):
+        """Đọc thiết kế bằng AI: nhận ra từng khối chữ + kiểu chữ + màu + vị trí; lưu vào go_sources.design."""
+        if not go_design.configured():
+            return err("Chưa cấu hình ANTHROPIC_API_KEY trên máy chủ — hãy khoanh vùng chữ bằng tay hoặc thêm khoá rồi thử lại", 503, code="no_ai_key")
+        try:
+            with tx() as cur:
+                cur.execute("SELECT a.mime, a.data FROM partner.go_sources s JOIN partner.assets a ON a.id=s.asset_id WHERE s.id=%s", (sid,))
+                r = cur.fetchone()
+        except Exception as e:
+            return h.db_failure("go_src_read", e)
+        if not r:
+            return err("Không tìm thấy", 404)
+        try:
+            dz = go_design.read(bytes(r[1]), r[0])
+        except go_design.AIError as e:
+            return err(str(e), 502, code="ai_failed")
+        try:
+            with tx() as cur:
+                cur.execute("UPDATE partner.go_sources SET design=%s WHERE id=%s", (json.dumps(dz), sid))
+        except Exception as e:
+            return h.db_failure("go_src_read_save", e)
+        ctx.audit("partner.go_source_read", "go_source", str(sid), {"blocks": len(dz["blocks"])})
+        return jsonify(ok=True, design=dz)
+
+    @app.route(f"/api/modules/{KEY}/admin/go/sources/<int:sid>/clean", methods=["PUT"], endpoint=f"mod_{KEY}_go_src_clean")
+    @ctx.require("users.manage")
+    def src_clean(sid):
+        """Nhận bản ảnh đã xoá chữ cũ (studio vá ở trình duyệt) + thiết kế đã chỉnh; ảnh gốc giữ nguyên."""
+        if request.content_length and request.content_length > MAX_IMG * 1.5:
+            return err("Ảnh quá lớn (tối đa ~900KB sau nén)", 413)
+        d = body()
+        m = re.match(r"^data:image/[a-z+]+;base64,(.+)$", str(d.get("data") or ""), re.S)
+        if not m:
+            return err("Cần ảnh dạng data URL")
+        try:
+            raw = base64.b64decode(m.group(1), validate=False)
+        except Exception:
+            return err("Không đọc được ảnh")
+        mime = _sniff(raw)
+        if not mime or not 1000 < len(raw) <= MAX_IMG:
+            return err("Ảnh phải là JPEG/PNG/WebP, tối đa 900KB")
+        w, hh = int(gl._num(d.get("w"), 16, 6000, 0)), int(gl._num(d.get("h"), 16, 6000, 0))
+        if not w or not hh:
+            return err("Thiếu kích thước ảnh")
+        dz = go_design.sanitize(d.get("design"), 1) if d.get("design") else None
+        try:
+            with tx() as cur:
+                cur.execute("SELECT clean_asset_id FROM partner.go_sources WHERE id=%s FOR UPDATE", (sid,))
+                r = cur.fetchone()
+                if not r:
+                    return err("Không tìm thấy", 404)
+                old = r[0]
+                cur.execute("INSERT INTO partner.assets(account_id, mime, width, height, data, status) VALUES (0,%s,%s,%s,%s,'approved') RETURNING id", (mime, w, hh, raw))
+                aid = cur.fetchone()[0]
+                cur.execute("UPDATE partner.go_sources SET clean_asset_id=%s, design=COALESCE(%s::jsonb, design) WHERE id=%s", (aid, json.dumps(dz) if dz else None, sid))
+                if old:  # bản cũ chỉ xoá khi chưa mẫu nào dùng
+                    cur.execute("DELETE FROM partner.assets WHERE id=%s AND account_id=0 AND NOT EXISTS (SELECT 1 FROM partner.go_templates WHERE spec->>'src'=%s)", (old, f"asset:{old}"))
+        except Exception as e:
+            return h.db_failure("go_src_clean", e)
+        ctx.audit("partner.go_source_clean", "go_source", str(sid), {})
+        return jsonify(ok=True, asset=str(aid), url=f"/api/public/go/asset/{aid}"), 201
 
     TPL_COLS = "id, source_id, name, tag, kw, spec, active, sort"
 
@@ -1242,6 +1353,18 @@ def register(app, ctx, h, web_dir):
     def go_render_js():
         resp = send_from_directory(web_dir, "render.js")
         resp.headers["Cache-Control"] = "public, max-age=300"
+        return resp
+
+    @app.route("/go/clean.js", endpoint=f"mod_{KEY}_go_clean_js")
+    def go_clean_js():
+        resp = send_from_directory(web_dir, "clean.js")
+        resp.headers["Cache-Control"] = "public, max-age=300"
+        return resp
+
+    @app.route("/go/fonts-poster.css", endpoint=f"mod_{KEY}_go_fonts_poster_css")
+    def go_fonts_poster_css():
+        resp = send_from_directory(web_dir, "fonts-poster.css")
+        resp.headers["Cache-Control"] = "public, max-age=86400"
         return resp
 
     @app.route("/go/fonts.css", endpoint=f"mod_{KEY}_go_fonts_css")
