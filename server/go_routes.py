@@ -19,6 +19,8 @@ from flask import Response, g, jsonify, redirect, request, send_from_directory
 import geocode
 import geoutil
 import go_logic as gl
+import go_mail
+import go_notify
 import go_qr
 import go_sched as gs
 import partner_logic as pl
@@ -554,6 +556,7 @@ def register(app, ctx, h, web_dir):
                     (actor, why[:300], cid))
         cur.execute("UPDATE partner.assets SET status='approved' WHERE id::text = (SELECT content->>'asset' FROM partner.campaigns WHERE id=%s)", (cid,))
         schedule(cur, cid)
+        go_notify.campaign_notify(cur, cid, "approved", why)
 
     def after_paid(cur, oid):
         """Gọi sau khi đơn chuyển sang in_review (đã nhận tiền). Lời chúc mẫu được duyệt tự động."""
@@ -979,12 +982,18 @@ def register(app, ctx, h, web_dir):
                     cur.execute("UPDATE partner.orders SET status='refunded', updated_at=now() WHERE id=%s", (r[1],))
                     cur.execute("UPDATE partner.assets SET status='rejected' WHERE id::text = (SELECT content->>'asset' FROM partner.campaigns WHERE id=%s)", (cid,))
                     h.event(cur, r[1], "in_review", "refunded", actor, f"Từ chối nội dung: {note}. Hoàn tiền 100% về tài khoản đã chuyển")
+                    go_notify.campaign_notify(cur, cid, "rejected", note)
         except Exception as e:
             return h.db_failure("go_review", e)
         ctx.audit("partner.go_review", "partner_campaign", str(cid), {"decision": decision})
+        try:
+            go_mail.flush(tx, 5)
+        except Exception:
+            pass  # thư còn trong hàng đợi, lần chạy định kỳ sẽ gửi tiếp
         return jsonify(ok=True)
 
     h.unschedule = unschedule
+    go_notify.register(app, ctx, h, refresh)
 
     # ------------------------------------------------------------------ studio: ảnh gốc + mẫu động (admin)
     SPEC_ENUM = {

@@ -735,7 +735,7 @@ VIEWS.url=function(){const pre=sessionStorage.getItem("x24url")||"";sessionStora
  $("uu").onclick=()=>{const t=TPLS.find(x=>x.base===BASE.findIndex(b=>b[0]==="Khai trương")&&x.v===0);S=newS(t.id);S.a=D.n;S.h=D.h;S.hEdit=true;S.sub=D.d+" · "+D.p;S.sEdit=true;if(ST.brand.logo)S.logo=ST.brand.logo;go("studio")};
  if(pre)$("ug").click()};
 /* ---------- SETTINGS / SUPPORT ---------- */
-VIEWS.settings=function(){$("view").innerHTML=`<h1 class="hero1" style="margin-top:0">Cài đặt</h1><div class="card" style="max-width:560px;display:grid;gap:16px"><div><span class="lb">Giao diện</span><div class="rw2" id="th"><button class="chp2${ST.theme==="dark"?" on":""}" data-t="dark">🌙 Tối (kiểu Butter)</button><button class="chp2${ST.theme==="light"?" on":""}" data-t="light">☀️ Sáng (nhận diện Xanh24)</button></div></div><div><span class="lb">Gói hiện tại</span><b>Trả theo từng chiến dịch</b><p class="mu sm">Không cần nạp trước. Mỗi chiến dịch có một mã QR thanh toán riêng.</p></div><label class="tgl"><input type="checkbox" checked><span>Báo khi chiến dịch được duyệt và lên sóng (Zalo, email)</span></label><label class="tgl"><input type="checkbox" checked><span>Nhắc khi chiến dịch sắp hết tiền</span></label><div><span class="lb">Gợi ý mẫu</span><p class="mu sm">Gợi ý học từ mẫu bạn xem, lưu và tìm, chỉ lưu trên máy này.</p><button class="btn g" id="rp">Đặt lại gợi ý</button></div><div><button class="btn g" id="rs">Xoá dữ liệu lưu trên máy này</button></div></div>`;
+VIEWS.settings=function(){$("view").innerHTML=`<h1 class="hero1" style="margin-top:0">Cài đặt</h1><div class="card" style="max-width:560px;display:grid;gap:16px"><div><span class="lb">Giao diện</span><div class="rw2" id="th"><button class="chp2${ST.theme==="dark"?" on":""}" data-t="dark">🌙 Tối (kiểu Butter)</button><button class="chp2${ST.theme==="light"?" on":""}" data-t="light">☀️ Sáng (nhận diện Xanh24)</button></div></div><div><span class="lb">Gói hiện tại</span><b>Trả theo từng chiến dịch</b><p class="mu sm">Không cần nạp trước. Mỗi chiến dịch có một mã QR thanh toán riêng.</p></div><div><span class="lb">Thông báo qua email</span><p class="mu sm" id="nte">Đang tải…</p></div><label class="tgl"><input type="checkbox" id="nt1" disabled><span>Báo khi chiến dịch được duyệt, bị từ chối và lên sóng</span></label><label class="tgl"><input type="checkbox" id="nt2" disabled><span>Nhắc khi chiến dịch sắp kết thúc (còn dưới 24 giờ)</span></label><label class="tgl"><input type="checkbox" id="nt3" disabled><span>Gửi báo cáo lượt phát mỗi tuần</span></label><div><span class="lb">Gợi ý mẫu</span><p class="mu sm">Gợi ý học từ mẫu bạn xem, lưu và tìm, chỉ lưu trên máy này.</p><button class="btn g" id="rp">Đặt lại gợi ý</button></div><div><button class="btn g" id="rs">Xoá dữ liệu lưu trên máy này</button></div></div>`;
  $("th").onclick=e=>{const b=e.target.closest("button");if(!b)return;setTheme(b.dataset.t);$$("#th button").forEach(x=>x.classList.toggle("on",x===b))};
  $("rp").onclick=()=>{Prof.reset();toast("Đã đặt lại gợi ý, Trang chủ sẽ như mới")};
  $("rs").onclick=()=>{if(!confirm("Xoá dữ liệu lưu trên máy này (mẫu đã lưu, bản nháp, Brandkit, gợi ý)? Chiến dịch đã đặt vẫn nằm trong tài khoản của bạn."))return;try{localStorage.removeItem(KEY)}catch(e){}location.reload()}};
@@ -1276,8 +1276,16 @@ function whenInfo(c){const st=stOf(c),t=nowMs();
 /* ---------- đăng nhập / đăng ký ---------- */
 function authGate(){return new Promise(res=>{
  const go=()=>API("/api/partner/me",{quiet:true}).then(j=>{PROFILE=j;showUser();const g=$("authg");if(g)g.remove();res()}).catch(e=>{if(TOKEN){setTok("")}draw(e.status===403&&e.data&&e.data.need_register?"Tài khoản này chưa đăng ký làm đối tác. Hãy dùng tab Đăng ký với tên đăng nhập mới.":"")});
- let tab="reg";
+ let tab=/^#\/reset\?token=/.test(location.hash)?"reset":"reg";
+ const alt=(g,msg)=>{const rs=tab==="reset",tk=(location.hash.match(/token=([^&]+)/)||[])[1]||"";
+  g.innerHTML=`<div class="ag"><h1>Xanh24 Go!</h1><p class="mu">${rs?"Đặt mật khẩu mới cho tài khoản của bạn.":"Nhập tên đăng nhập hoặc email đã đăng ký. Chúng tôi gửi link đặt lại mật khẩu qua email."}</p><form id="agf">${rs?`<label class="lb" for="n_pass">Mật khẩu mới</label><input id="n_pass" type="password" required autocomplete="new-password"><label class="lb" for="n_pass2">Nhập lại mật khẩu</label><input id="n_pass2" type="password" required autocomplete="new-password"><p class="mu sm">Tối thiểu 8 ký tự, có chữ hoa, chữ thường và chữ số.</p>`:`<label class="lb" for="f_id">Tên đăng nhập hoặc email</label><input id="f_id" required autocomplete="username" autocapitalize="none">`}<div id="agm" class="sm" role="alert" style="min-height:20px;margin-top:8px;color:${msg&&msg.ok?"#7be0b0":"#ff9aa8"}">${esc(msg&&msg.t||"")}</div><button class="btn p" style="width:100%;margin-top:6px" id="agb">${rs?"Đổi mật khẩu":"Gửi link đặt lại"}</button><button type="button" class="btn g s" id="bk" style="width:100%;margin-top:10px">Quay lại đăng nhập</button></form></div>`;
+  $("bk").onclick=()=>{tab="log";location.hash="#/home";draw()};
+  $("agf").onsubmit=ev=>{ev.preventDefault();$("agb").disabled=true;
+   if(rs){if($("n_pass").value!==$("n_pass2").value){alt(g,{t:"Hai mật khẩu chưa khớp"});return}
+    API("/api/public/go/reset",{method:"POST",quiet:true,body:{token:tk,password:$("n_pass").value}}).then(()=>{tab="log";location.hash="#/home";draw("Đã đổi mật khẩu. Hãy đăng nhập lại.")}).catch(e=>alt(g,{t:e.message}))}
+   else API("/api/public/go/forgot",{method:"POST",quiet:true,body:{identifier:$("f_id").value}}).then(j=>alt(g,{ok:1,t:j.message})).catch(e=>alt(g,{t:e.message}))}};
  const draw=msg=>{let g=$("authg");if(!g){g=el('<div id="authg" role="dialog" aria-modal="true" aria-label="Đăng nhập"></div>');document.body.appendChild(g)}
+  if(tab==="forgot"||tab==="reset")return alt(g,msg);
   g.innerHTML=`<div class="ag"><h1>Xanh24 Go!</h1><p class="mu">Đặt lời chúc và quảng cáo trên màn hình Công viên Cầu Giấy. Tạo tài khoản để theo dõi chiến dịch của bạn.</p>
   <div class="rw2" style="margin:14px 0"><button class="chp2${tab==="reg"?" on":""}" data-t="reg">Đăng ký</button><button class="chp2${tab==="log"?" on":""}" data-t="log">Đăng nhập</button></div>
   <form id="agf" autocomplete="on">${tab==="reg"?`<label class="lb" for="r_company">Tên cửa hàng hoặc tên bạn</label><input id="r_company" maxlength="200" required autocomplete="organization">
@@ -1287,13 +1295,14 @@ function authGate(){return new Promise(res=>{
   <label class="lb" for="r_tax">Mã số thuế (nếu có)</label><input id="r_tax" inputmode="numeric" maxlength="14" autocomplete="off">`:""}
   <label class="lb" for="a_user">Tên đăng nhập</label><input id="a_user" maxlength="40" required autocomplete="username" autocapitalize="none">
   <label class="lb" for="a_pass">Mật khẩu</label><input id="a_pass" type="password" required autocomplete="${tab==="reg"?"new-password":"current-password"}">
-  <div id="agm" class="sm" role="alert" style="color:#ff9aa8;min-height:20px;margin-top:8px">${esc(msg||"")}</div>
-  <button class="btn p" style="width:100%;margin-top:6px" id="agb">${tab==="reg"?"Tạo tài khoản":"Đăng nhập"}</button></form></div>`;
+  <div id="agm" class="sm" role="alert" style="color:${/^Đã /.test(msg||"")?"#7be0b0":"#ff9aa8"};min-height:20px;margin-top:8px">${esc(msg||"")}</div>
+  <button class="btn p" style="width:100%;margin-top:6px" id="agb">${tab==="reg"?"Tạo tài khoản":"Đăng nhập"}</button>${tab==="log"?`<button type="button" class="btn g s" id="fgt" style="margin-top:10px;width:100%">Quên mật khẩu?</button>`:""}</form></div>`;
+  if($("fgt"))$("fgt").onclick=()=>{tab="forgot";draw()};
   g.querySelector(".rw2").onclick=e=>{const b=e.target.closest("button");if(!b)return;tab=b.dataset.t;draw()};
   $("agf").onsubmit=ev=>{ev.preventDefault();const b=$("agb");b.disabled=true;$("agm").textContent="";
    const p=tab==="reg"?API("/api/public/partner/register",{method:"POST",quiet:true,body:{company_name:$("r_company").value,tax_id:$("r_tax").value,contact_name:$("r_name").value,phone:$("r_phone").value,email:$("r_email").value,username:$("a_user").value,password:$("a_pass").value,source:"go"}}):API("/api/cms/login",{method:"POST",quiet:true,body:{username:$("a_user").value,password:$("a_pass").value,section:"user"}});
    p.then(j=>{setTok(j.token);go()}).catch(e=>{$("agm").textContent=e.message;b.disabled=false})}};
- if(TOKEN)go();else draw()})}
+ if(TOKEN&&tab!=="reset")go();else draw()})}
 function showUser(){const u=document.querySelector(".usr");if(!u||!PROFILE)return;const n=(PROFILE.profile&&PROFILE.profile.company_name)||PROFILE.username||"Khách";
  u.innerHTML=`<div class="av">${esc(n[0]||"K").toUpperCase()}</div><div><b>${esc(n)}</b><small>${esc(PROFILE.username||"")}</small><button class="btn g s" id="lgo" style="margin-top:6px">Đăng xuất</button></div>`;
  $("lgo").onclick=()=>{setTok("");PROFILE=null;location.hash="#/home";location.reload()}}
@@ -1509,6 +1518,14 @@ function qrRender(){const c=$("qrc");if(!c)return;
   if(!/^https?:\/\/\S{4,140}$/i.test(S.qr)){n.textContent="Link cần bắt đầu bằng http:// hoặc https:// và không quá 140 ký tự.";return}
   try{await qrGet(S.qr);n.textContent="Đã gắn mã QR ở góc phải dưới.";pvBuild()}catch(e){n.textContent=e.message}},400)};
  if(S.qr)qrGet(S.qr).then(()=>pvBuild()).catch(()=>{})}
+
+
+/* ---------- Thông báo email ở Cài đặt ---------- */
+function notifyWire(){const e=$("nte");if(!e)return;
+ API("/api/go/notify",{quiet:true}).then(j=>{const p=j.prefs,ids=["nt1","nt2","nt3"],keys=["on_status","on_ending","weekly"];
+  e.textContent=j.mail_ready?"Gửi tới "+(j.email||"(chưa có email)")+".":"Hệ thống chưa bật gửi email, cài đặt sẽ có hiệu lực khi quản trị cấu hình.";
+  ids.forEach((id,i)=>{const c=$(id);if(!c)return;c.checked=!!p[keys[i]];c.disabled=false;c.onchange=()=>{const b={};ids.forEach((x,k)=>b[keys[k]]=$(x).checked);API("/api/go/notify",{method:"PUT",body:b}).then(()=>toast("Đã lưu")).catch(()=>{c.checked=!c.checked})}})}).catch(()=>{e.textContent="Không tải được cài đặt thông báo."})}
+{const _vs=VIEWS.settings;VIEWS.settings=function(){_vs.apply(this,arguments);notifyWire()}}
 
 liveBoot();
 window.__x24={go,route,S:()=>S,ST:()=>ST,TPLS:()=>TPLS,Prof,artHTML,T,LIST:()=>LIST,mockup};
