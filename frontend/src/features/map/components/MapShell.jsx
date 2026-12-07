@@ -16,7 +16,7 @@ export function MapShell() {
           </div>
           <div className="topbar-right">
             <div className="clock" id="clock"><b id="clockTime">--:--</b><span id="clockDate"/></div>
-            <a className="chip-btn partner-link" id="partnerBtn" href="/partner/">Đối tác quảng cáo</a>
+            <a className="chip-btn partner-link" id="partnerBtn" href="/partner/"><span className="lbl-full">Đối tác quảng cáo</span><span className="lbl-short">Quảng cáo</span></a>
             <button className="chip-btn lang" id="langBtn" aria-label="Ngôn ngữ">EN</button>
           </div>
         </header>

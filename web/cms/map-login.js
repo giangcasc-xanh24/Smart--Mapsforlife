@@ -5,7 +5,8 @@ function addMapLogin() {
   const link = document.createElement('a');
   link.className = 'top-bar-login';
   link.href = '/cms/login';
-  link.textContent = 'Đăng nhập/ Đăng ký';
+  link.innerHTML = '<span class="lbl-full">Đăng nhập/ Đăng ký</span><span class="lbl-short">Đăng nhập</span>';
+  link.setAttribute('aria-label', 'Đăng nhập hoặc đăng ký');
   actions.append(link);
 }
 
