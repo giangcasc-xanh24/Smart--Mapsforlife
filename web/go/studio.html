@@ -39,12 +39,18 @@ button.sm{padding:4px 10px;font-size:13px}
 #msg{min-height:22px;margin-bottom:8px}.login{max-width:360px;margin:12vh auto;display:grid;gap:10px}
 .sw{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid #fff6;vertical-align:middle}
 input[type=color]{padding:0;height:30px;width:100%}
+.dzg{display:grid;grid-template-columns:240px 1fr;gap:16px}@media(max-width:860px){.dzg{grid-template-columns:1fr}}
+.dzim{position:relative;width:100%;max-width:240px;border-radius:10px;background:#000 center/contain no-repeat;touch-action:none;overflow:hidden}.dzim.draw{cursor:crosshair;outline:2px dashed var(--ac)}
+.dzim b{position:absolute;border:2px solid var(--ac);background:#00e5d122;border-radius:3px;font-size:10px;line-height:1;color:#fff;pointer-events:none}.dzim b.on{border-color:var(--yl);background:#ffd23f33}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chips button{padding:3px 9px;font-size:13px}.chips button.on{background:var(--ac);color:#04302b;border-color:var(--ac)}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.chk{display:flex;gap:10px;flex-wrap:wrap}.chk label{font-size:13px;color:var(--tx);display:flex;gap:4px;align-items:center}.chk input{width:auto}
 </style>
 </head>
 <body>
 <header><h1>Xanh24 Go! — Studio mẫu động</h1><span id="who" class="mu sm"></span><button id="out" hidden>Đăng xuất</button></header>
 <main id="m"></main>
 <script src="/go/render.js"></script>
+<script src="/go/clean.js"></script>
 <script>
 "use strict";
 var $=function(i){return document.getElementById(i)};
@@ -52,12 +58,12 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){retur
 var TK="x24_admin_token",TOKEN="";try{TOKEN=localStorage.getItem(TK)||""}catch(e){}
 var TAGS=[["sang","Chào buổi sáng"],["tinh","Tỏ tình"],["sn","Sinh nhật"],["le","Lễ & Tết"],["kt","Khai trương"],["food","Ẩm thực"],["fit","Thể thao"],["beauty","Làm đẹp"],["sale","Sale"],["sk","Sự kiện"]];
 var TAGVAR={sang:"morning",tinh:"love",sn:"any",le:"xmas",kt:"biz",food:"any",fit:"biz",beauty:"love",sale:"biz",sk:"biz"};
-var OPT={layout:[["top","Trên"],["bottom","Dưới"],["mid","Giữa"],["topleft","Góc trên trái"],["botleft","Góc dưới trái"],["ribbon","Dải"],["frame","Khung"]],
- font:[["mont","Montserrat đậm"],["lora","Lora nghiêng"],["anton","Anton"],["fira","Fira"]],
+var OPT={layout:[["top","Trên"],["bottom","Dưới"],["mid","Giữa"],["topleft","Góc trên trái"],["botleft","Góc dưới trái"],["ribbon","Dải"],["frame","Khung"],["poster","Theo thiết kế gốc"]],
+ font:[["mont","Montserrat đậm"],["lora","Lora nghiêng"],["anton","Anton"],["fira","Fira"],["serif","Serif sang (Playfair)"],["cond","Chữ hẹp (Oswald)"],["script","Viết tay (Dancing)"],["brush","Viết cọ (Pacifico)"],["formal","Thư pháp (Great Vibes)"],["round","Tròn (Baloo)"]],
  motion:[["zin","Zoom vào"],["zout","Zoom ra"],["panl","Lướt trái"],["panr","Lướt phải"],["drift","Trôi nhẹ"]],
  fx:[["none","Không"],["hearts","Tim"],["sparkle","Lấp lánh"],["snow","Tuyết"],["petal","Cánh hoa"],["bokeh","Bokeh"],["confetti","Hoa giấy"]],
  tone:[["light","Chữ sáng"],["dark","Chữ tối"]]};
-var ST={tab:"src",sources:[],templates:[],sel:null,vars:[],seed:1,n:6,msg:""};
+var ST={dz:null,dzFor:null,dzView:"orig",dzSel:0,dzDraw:false,poster:true,tab:"src",sources:[],templates:[],sel:null,vars:[],seed:1,n:6,msg:""};
 
 function api(p,o){o=o||{};var h={"Content-Type":"application/json"};if(TOKEN)h.Authorization="Bearer "+TOKEN;
  return fetch(p,{method:o.method||"GET",headers:h,body:o.body?JSON.stringify(o.body):undefined,cache:"no-store"}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok){var e=new Error(j.error||"Có lỗi xảy ra");e.status=r.status;throw e}return j})})}
@@ -106,10 +112,73 @@ async function upload(files){
   }catch(e){return fail(e)}}
  await loadAll();if(last){ST.sel=ST.sources.filter(function(s){return s.id===last.id})[0];ST.vars=[];drawSrc();gen()}say("Đã nạp xong","ok")}
 
+
+/* ------------------------------------------------ thiết kế gốc: đọc, chỉnh, xoá chữ cũ */
+var ROLE=[["headline","Tiêu đề"],["script","Chữ viết tay"],["subhead","Dòng phụ"],["tagline","Khẩu hiệu"],["badge","Nhãn"],["info","Thông tin"],["brand","Thương hiệu"],["other","Khác"]];
+var FCL=[["serif_display","Serif đậm"],["serif_text","Serif thường"],["serif_italic","Serif nghiêng"],["sans_heavy","Sans đậm"],["sans_text","Sans thường"],["condensed","Hẹp"],["condensed_heavy","Hẹp đậm"],["script_brush","Viết cọ"],["script_casual","Viết tay"],["script_formal","Thư pháp"],["rounded","Tròn"]];
+function dzClone(d){return d?JSON.parse(JSON.stringify(d)):null}
+function dzInit(s){if(ST.dzFor!==s.id){ST.dzFor=s.id;ST.dz=dzClone(s.design);ST.dzView=s.clean_url?"clean":"orig";ST.dzSel=0;ST.dzDraw=false}}
+function dzSel(){var d=ST.dz;return d&&d.blocks[ST.dzSel]||null}
+function dzOpts(L,v){return L.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===v?' selected':'')+'>'+o[1]+'</option>'}).join("")}
+function dzRole(d,b){return d.head===b.id?"head":d.acc===b.id?"acc":d.sub===b.id?"sub":""}
+function drawDesign(){
+ var s=ST.sel,el=$("dz");if(!el||!s)return;var d=ST.dz,B=d?d.blocks:[],url=ST.dzView==="clean"&&s.clean_url?s.clean_url:s.url,b=dzSel();
+ var h='<h3 style="margin:0 0 4px;font-size:16px">Thiết kế gốc — để tool hiểu bố cục trước khi viết chữ mới</h3>'
+  +'<p class="mu sm" style="margin:0 0 10px">Tool đọc từng khối chữ trong ảnh (vị trí, phông, màu, căn lề), xoá chữ cũ rồi dàn chữ mới đúng vào ổ chữ đó thay vì viết đè.</p>'
+  +'<div class="dzg"><div><div class="dzim'+(ST.dzDraw?' draw':'')+'" id="dz_img" style="aspect-ratio:'+s.w+' / '+s.h+';background-image:url('+esc(url)+')">'
+  +B.map(function(x,i){return '<b class="'+(i===ST.dzSel?'on':'')+'" style="left:'+x.box[0]*100+'%;top:'+x.box[1]*100+'%;width:'+x.box[2]*100+'%;height:'+x.box[3]*100+'%">'+(i+1)+'</b>'}).join("")+'</div>'
+  +'<div class="two" style="margin-top:8px"><button class="sm" id="dz_view"'+(s.clean_url?'':' disabled')+'>'+(ST.dzView==="clean"?'Xem ảnh gốc':'Xem ảnh đã xoá chữ')+'</button>'
+  +'<button class="sm'+(ST.dzDraw?' p':'')+'" id="dz_add">'+(ST.dzDraw?'Kéo trên ảnh…':'+ Khoanh vùng chữ')+'</button></div></div><div>'
+  +'<div class="two" style="margin-bottom:8px"><button class="p" id="dz_read"'+(s.ai?'':' title="Chưa có khoá AI — khoanh vùng bằng tay"')+'>'+(B.length?'Đọc lại bằng AI':'Đọc thiết kế (AI)')+'</button>'
+  +'<button class="p" id="dz_clean"'+(B.length?'':' disabled')+'>Xoá chữ cũ</button></div>'
+  +(s.ai?'':'<p class="warn sm" style="margin:0 0 8px">Máy chủ chưa có ANTHROPIC_API_KEY nên chưa đọc tự động được. Bấm “+ Khoanh vùng chữ” và kéo quanh từng dòng chữ cũ.</p>')
+  +(B.length?'<label class="sm" style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input type="checkbox" id="dz_use" style="width:auto"'+(ST.poster?' checked':'')+'> Sinh mẫu theo thiết kế gốc</label>':'')
+  +(d&&d.summary?'<p class="mu sm" style="margin:0 0 6px">'+esc(d.summary)+'</p>':'')
+  +(B.length?'<div class="chips">'+B.map(function(x,i){return '<button class="'+(i===ST.dzSel?'on':'')+'" data-sel="'+i+'">'+(i+1)+'. '+esc((x.text||"…").slice(0,16))+'</button>'}).join("")+'</div>':'<p class="mu sm">Chưa có khối chữ nào.</p>');
+ if(b){h+='<div class="fld"><label>Nội dung chữ cũ</label><input data-f="text" maxlength="140" value="'+esc(b.text)+'"></div>'
+  +'<div class="row3"><div class="fld"><label>Vai trò</label><select data-f="role">'+dzOpts(ROLE,b.role)+'</select></div><div class="fld"><label>Kiểu chữ</label><select data-f="font">'+dzOpts(FCL,b.font)+'</select></div>'
+  +'<div class="fld"><label>Dùng làm</label><select data-f="use">'+dzOpts([["","—"],["head","Tiêu đề mới"],["acc","Chữ nhấn"],["sub","Dòng phụ"]],dzRole(d,b))+'</select></div></div>'
+  +'<div class="row3"><div class="fld"><label>Màu chữ</label><input type="color" data-f="color" value="'+esc(b.color)+'"></div><div class="fld"><label>Căn lề</label><select data-f="align">'+dzOpts([["left","Trái"],["center","Giữa"],["right","Phải"]],b.align)+'</select></div>'
+  +'<div class="fld"><label>Số dòng</label><select data-f="lines">'+[1,2,3,4].map(function(n){return '<option'+(n===b.lines?' selected':'')+'>'+n+'</option>'}).join("")+'</select></div></div>'
+  +'<div class="chk"><label><input type="checkbox" data-f="upper"'+(b.upper?' checked':'')+'> IN HOA</label><label><input type="checkbox" data-f="shadow"'+(b.shadow?' checked':'')+'> Có bóng/viền</label><label><input type="checkbox" data-f="erase"'+(b.erase!==false?' checked':'')+'> Xoá chữ này khỏi ảnh</label>'
+  +'<button class="sm d" data-f="del">Bỏ khối này</button></div>'}
+ h+='</div></div>';el.innerHTML=h;
+ var q=function(id){return $(id)};
+ if(q("dz_view"))q("dz_view").onclick=function(){ST.dzView=ST.dzView==="clean"?"orig":"clean";drawDesign()};
+ q("dz_add").onclick=function(){ST.dzDraw=!ST.dzDraw;drawDesign()};
+ q("dz_read").onclick=dzRead;q("dz_clean").onclick=dzDoClean;
+ if(q("dz_use"))q("dz_use").onchange=function(){ST.poster=this.checked};
+ el.querySelectorAll("[data-sel]").forEach(function(n){n.onclick=function(){ST.dzSel=+n.dataset.sel;drawDesign()}});
+ el.querySelectorAll("[data-f]").forEach(function(n){var f=n.dataset.f;
+  if(f==="del")return n.onclick=function(){var x=B.splice(ST.dzSel,1)[0];["head","acc","sub"].forEach(function(k){if(d[k]===x.id)delete d[k]});ST.dzSel=Math.max(0,ST.dzSel-1);drawDesign()};
+  var ap=function(){if(f==="use"){["head","acc","sub"].forEach(function(k){if(d[k]===b.id)delete d[k]});if(n.value)d[n.value]=b.id}
+   else if(f==="upper"||f==="shadow")b[f]=n.checked;else if(f==="erase")b.erase=n.checked;else if(f==="lines")b.lines=+n.value;else b[f]=n.value};
+  if(n.type==="text"||n.type==="color")n.oninput=ap;else n.onchange=function(){ap();if(f==="font"||f==="role"||f==="use")drawDesign()}});
+ var im=q("dz_img");im.onpointerdown=function(e){if(!ST.dzDraw)return;e.preventDefault();var r=im.getBoundingClientRect(),x0=(e.clientX-r.left)/r.width,y0=(e.clientY-r.top)/r.height,g=document.createElement("b");g.className="on";im.appendChild(g);im.setPointerCapture(e.pointerId);
+  var mv=function(ev){var x1=Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width)),y1=Math.min(1,Math.max(0,(ev.clientY-r.top)/r.height));g.style.cssText="left:"+Math.min(x0,x1)*100+"%;top:"+Math.min(y0,y1)*100+"%;width:"+Math.abs(x1-x0)*100+"%;height:"+Math.abs(y1-y0)*100+"%"};
+  var up=function(ev){im.removeEventListener("pointermove",mv);im.removeEventListener("pointerup",up);var x1=Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width)),y1=Math.min(1,Math.max(0,(ev.clientY-r.top)/r.height)),x=Math.min(x0,x1),y=Math.min(y0,y1),w=Math.abs(x1-x0),hh=Math.abs(y1-y0);
+   ST.dzDraw=false;if(w<.02||hh<.01){drawDesign();return}
+   if(!ST.dz)ST.dz={v:1,engine:"manual",summary:"",palette:{bg:"#111111",text:"#ffffff",accent:"#ffc83d"},blocks:[]};
+   var nb={id:"m"+(ST.dz.blocks.length+1),text:"",role:ST.dz.blocks.length?"subhead":"headline",box:[+x.toFixed(4),+y.toFixed(4),+w.toFixed(4),+hh.toFixed(4)],color:"#ffffff",font:"sans_heavy",weight:700,italic:false,upper:false,track:0,align:"center",lines:1,shadow:false,erase:true};
+   dzGuess(nb).then(function(){ST.dz.blocks.push(nb);ST.dzSel=ST.dz.blocks.length-1;if(!ST.dz.head&&nb.role==="headline")ST.dz.head=nb.id;drawDesign()})};
+  im.addEventListener("pointermove",mv);im.addEventListener("pointerup",up)}}
+/* đoán màu chữ trong vùng vừa khoanh để người dùng khỏi chọn tay */
+async function dzGuess(nb){try{var img=await X24R.loadImage("asset:"+ST.sel.asset),c=document.createElement("canvas"),k=Math.min(1,800/Math.max(img.naturalWidth,img.naturalHeight));c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);var cx=c.getContext("2d");cx.drawImage(img,0,0,c.width,c.height);nb.color=X24C.guessColor(cx.getImageData(0,0,c.width,c.height),c.width,c.height,nb.box)||"#ffffff"}catch(e){}}
+async function dzRead(){var s=ST.sel,btn=$("dz_read");btn.disabled=true;btn.textContent="Đang đọc thiết kế…";say("AI đang đọc thiết kế (10–30 giây)…","mu");
+ try{var j=await api("/api/modules/partner/admin/go/sources/"+s.id+"/read",{method:"POST",body:{}});s.design=j.design;ST.dz=dzClone(j.design);ST.dzSel=0;ST.dzView="orig";ST.poster=true;
+  say("Đã đọc "+ST.dz.blocks.length+" khối chữ. Kiểm tra khung rồi bấm “Xoá chữ cũ”.","ok");drawDesign()}catch(e){drawDesign();fail(e)}}
+function dzBlob(blob){return new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.readAsDataURL(blob)})}
+async function dzDoClean(){var s=ST.sel,d=ST.dz;if(!d||!d.blocks.length)return;var btn=$("dz_clean");btn.disabled=true;btn.textContent="Đang xoá chữ cũ…";say("Đang xoá chữ cũ và vá nền…","mu");
+ try{await X24R.fontsReady({layout:"poster"});var img=await X24R.loadImage("asset:"+s.asset),r=X24C.clean(img,d.blocks,{}),pk=await X24C.toBlobUnder(r.canvas,850000),data=await dzBlob(pk.blob);
+  d.clean={masked:r.masked};
+  await api("/api/modules/partner/admin/go/sources/"+s.id+"/clean",{method:"PUT",body:{data:data,w:pk.w,h:pk.h,design:d}});
+  var id=s.id;await loadAll();ST.sel=ST.sources.filter(function(x){return x.id===id})[0];ST.dzFor=null;ST.dzView="clean";ST.vars=[];drawSrc();say("Đã xoá chữ cũ — đang sinh mẫu theo thiết kế gốc","ok");gen()}
+ catch(e){btn.disabled=false;btn.textContent="Xoá chữ cũ";fail(e)}}
+
 /* ------------------------------------------------ sinh biến thể */
 function drawWork(){
  var s=ST.sel,c=s.copy||{},f=s.focus||[.5,.5];
- $("work").innerHTML='<div class="card" style="margin-top:14px"><div class="work"><div>'
+ dzInit(s);$("work").innerHTML='<div class="card" style="margin-top:14px" id="dz"></div><div class="card"><div class="work"><div>'
   +'<div class="fld"><label>Tên ảnh</label><input id="f_name" value="'+esc(s.name)+'" maxlength="60"></div>'
   +'<div class="fld"><label>Nhóm</label><select id="f_tag">'+TAGS.map(function(t){return '<option value="'+t[0]+'"'+(t[0]===s.tag?' selected':'')+'>'+t[1]+'</option>'}).join("")+'</select></div>'
   +'<div class="fld"><label>Điểm cần giữ trong khung (bấm lên ảnh)</label><div class="focus" id="f_focus" style="background-image:url('+esc(s.url)+')"><i style="left:'+f[0]*100+'%;top:'+f[1]*100+'%"></i></div></div>'
@@ -126,28 +195,32 @@ function drawWork(){
  $("b_save").onclick=saveVars;$("b_save_src").onclick=saveSrc;
  $("b_del_src").onclick=function(){if(!confirm("Xoá ảnh gốc này?"))return;api("/api/modules/partner/admin/go/sources/"+s.id,{method:"DELETE"}).then(function(){ST.sel=null;ST.vars=[];return loadAll()}).catch(fail)};
  $("f_ratio").onchange=function(){ST.ratio=this.value;gen()};if(ST.ratio)$("f_ratio").value=ST.ratio;
- drawVars()}
+ drawDesign();drawVars()}
 function curCopy(){return{title:$("f_title").value,sub:$("f_sub").value,sig:$("f_sig").value}}
-function saveSrc(){var s=ST.sel;api("/api/modules/partner/admin/go/sources/"+s.id,{method:"PATCH",body:{name:$("f_name").value,tag:$("f_tag").value,copy:curCopy(),focus:s.focus||null,active:$("f_act").checked}}).then(function(){say("Đã lưu thông tin ảnh","ok");var id=s.id;return loadAll().then(function(){ST.sel=ST.sources.filter(function(x){return x.id===id})[0];drawSrc()})}).catch(fail)}
+function saveSrc(){var s=ST.sel;api("/api/modules/partner/admin/go/sources/"+s.id,{method:"PATCH",body:{name:$("f_name").value,tag:$("f_tag").value,copy:curCopy(),focus:s.focus||null,active:$("f_act").checked,design:ST.dz||undefined}}).then(function(){say("Đã lưu thông tin ảnh","ok");var id=s.id;return loadAll().then(function(){ST.sel=ST.sources.filter(function(x){return x.id===id})[0];drawSrc()})}).catch(fail)}
 async function gen(){
  var s=ST.sel;if(!s||!$("f_title"))return;ST.n=+$("f_n").value;ST.ratio=$("f_ratio").value;say("Đang phân tích ảnh…","mu");
- try{await X24R.fontsReady();var img=await X24R.loadImage("asset:"+s.asset);var meta=X24R.analyze(img);if(s.focus)meta.focus=s.focus.slice();
-  var low=Math.min(img.naturalWidth,img.naturalHeight)<720;
-  ST.vars=X24R.variants(meta,curCopy(),{tag:TAGVAR[$("f_tag").value]||"any",n:ST.n,ratio:ST.ratio,src:"asset:"+s.asset,seed:ST.seed}).map(function(v,i){return{spec:v,keep:i<4,name:""}});
-  $("gen_note").innerHTML=(low?'<span class="warn">Ảnh nhỏ ('+img.naturalWidth+'×'+img.naturalHeight+'px) — phát ngoài trời sẽ hơi mờ.</span> ':'')+'Chọn mẫu muốn giữ; chỉnh bố cục/phông/chuyển động ngay trên từng mẫu.';
+ try{await X24R.fontsReady({layout:"poster"});var d=ST.dz,po=!!(ST.poster&&d&&d.blocks&&d.blocks.length),cleaned=po&&!!s.clean_asset,sid=cleaned?s.clean_asset:s.asset;
+  var img=await X24R.loadImage("asset:"+sid);var meta=X24R.analyze(img);if(s.focus)meta.focus=s.focus.slice();
+  var low=Math.min(img.naturalWidth,img.naturalHeight)<720,o={tag:TAGVAR[$("f_tag").value]||"any",n:ST.n,ratio:ST.ratio,src:"asset:"+sid,seed:ST.seed};
+  if(po){var dd=dzClone(d);dd.clean={masked:cleaned&&d.clean?d.clean.masked||0:0};o.design=dd}
+  ST.vars=X24R.variants(meta,curCopy(),o).map(function(v,i){return{spec:v,keep:i<4,name:""}});
+  $("gen_note").innerHTML=(low?'<span class="warn">Ảnh nhỏ ('+img.naturalWidth+'×'+img.naturalHeight+'px) — phát ngoài trời sẽ hơi mờ.</span> ':'')
+   +(po&&!cleaned?'<span class="warn">Chưa xoá chữ cũ — bấm “Xoá chữ cũ” ở thẻ Thiết kế gốc, nếu không chữ mới sẽ chồng lên chữ cũ.</span> ':'')
+   +(po&&cleaned?'Chữ mới được dàn vào đúng ổ chữ của thiết kế gốc (cùng phông, màu, căn lề). ':'')+'Chọn mẫu muốn giữ; chỉnh chuyển động/hiệu ứng ngay trên từng mẫu.';
   say("","mu");drawVars()}catch(e){say("Không đọc được ảnh: "+(e.message||""),"bad")}}
 function vName(s,i){return(s.name||"Mẫu")+" · "+["A","B","C","D","E","F"][i]}
 function drawVars(){
  var vg=$("vg");if(!vg)return;stopAll2(vg);
  vg.innerHTML=ST.vars.map(function(v,i){var sp=v.spec;return '<div class="v '+(v.keep?'keep':'off')+'" data-i="'+i+'"><div class="pv" style="aspect-ratio:'+sp.ratio.replace("/"," / ")+'"><x24-anim data-mode="loop" data-spec="'+esc(JSON.stringify(pv(sp)))+'"></x24-anim></div>'
-  +'<div class="ctl">'+["layout","font","motion","fx"].map(function(k){return '<select data-k="'+k+'" aria-label="'+k+'">'+OPT[k].map(function(o){return '<option value="'+o[0]+'"'+(sp[k]===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join("")+'</select>'}).join("")
-  +'<select data-k="tone">'+OPT.tone.map(function(o){return '<option value="'+o[0]+'"'+(sp.tone===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join("")+'</select><input type="color" data-k="accent" value="'+esc(sp.accent)+'" aria-label="Màu nhấn"></div>'
+  +'<div class="ctl">'+(sp.layout==="poster"?["motion","fx"]:["layout","font","motion","fx"]).map(function(k){return '<select data-k="'+k+'" aria-label="'+k+'">'+OPT[k].map(function(o){return '<option value="'+o[0]+'"'+(sp[k]===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join("")+'</select>'}).join("")
+  +(sp.layout==="poster"?'':'<select data-k="tone">'+OPT.tone.map(function(o){return '<option value="'+o[0]+'"'+(sp.tone===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join("")+'</select>')+'<input type="color" data-k="accent" value="'+esc(sp.accent)+'" aria-label="Màu nhấn"></div>'
   +'<div class="bar"><label class="sm"><input type="checkbox" data-k="keep" style="width:auto"'+(v.keep?' checked':'')+'> Giữ</label><button class="sm" data-k="rec">Xuất MP4</button></div></div>'}).join("");
  vg.querySelectorAll(".v").forEach(function(card){var i=+card.dataset.i;
   card.querySelectorAll("[data-k]").forEach(function(el){var k=el.dataset.k;
    if(k==="rec")return el.onclick=function(){exportVid(pv(ST.vars[i].spec),el,vName(ST.sel,i))};
    el.onchange=function(){if(k==="keep"){ST.vars[i].keep=el.checked;card.classList.toggle("keep",el.checked);card.classList.toggle("off",!el.checked);cnt();return}
-    ST.vars[i].spec[k]=el.value;var host=card.querySelector("x24-anim");if(host&&host.__x24)host.__x24.setSpec(pv(ST.vars[i].spec))};
+    ST.vars[i].spec[k]=el.value;if(k==="accent"&&ST.vars[i].spec.poster)ST.vars[i].spec.poster.acc.color=el.value;var host=card.querySelector("x24-anim");if(host&&host.__x24)host.__x24.setSpec(pv(ST.vars[i].spec))};
    if(el.type==="color")el.oninput=el.onchange})});
  cnt()}
 /* xem thử: {a} {b} thay bằng tên mẫu; spec lưu vẫn giữ nguyên {a} {b} để khách điền */

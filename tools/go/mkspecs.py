@@ -9,7 +9,7 @@ for(const j of jobs){const k=j.pid;if(!cache[k]){const img=await X24R.loadImage(
 return out}</script>'''
 H = os.environ.get('X24_FACTORY', '/tmp/g3/crm/factory'); WEB = os.environ.get('X24_WEB', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'web', 'go'))
 W = '/tmp/mkspecs_w'; shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
-for f in ('render.js', 'fonts.css'): shutil.copy(f'{WEB}/{f}', W)
+for f in ('render.js', 'fonts.css', 'fonts-poster.css'): shutil.copy(f'{WEB}/{f}', W)
 for f in os.listdir(f'{H}/photos/clean'): shutil.copy(f'{H}/photos/clean/{f}', W)
 open(f'{W}/g.html','w',encoding='utf-8').write(GEN_HTML)
 d = json.load(open(f'{H}/templates.json', encoding='utf-8'))
