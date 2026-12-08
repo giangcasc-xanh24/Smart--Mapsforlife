@@ -43,8 +43,11 @@ jobs:
           KS_PW: ${{ secrets.X24_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KS_B64" ]; then
-            # Bỏ dấu cách, xuống dòng kiểu Windows (\r\n) và tab do bộ nhớ tạm/PowerShell thêm vào khi dán secret
-            if ! printf '%s' "$KS_B64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/release.jks" 2>/dev/null; then
+            # Chấp nhận cả bản dán từ Windows: bỏ \r\n, dấu cách, dòng -----BEGIN/END----- (certutil -encode),
+            # rồi chỉ giữ ký tự base64. Sai thì bước keytool bên dưới sẽ báo.
+            CLEAN=$(printf '%s' "$KS_B64" | tr -d '\r' | grep -v -- '-----' | tr -cd 'A-Za-z0-9+/=')
+            echo "Secret khoá ký: ${#KS_B64} ký tự, sau khi làm sạch ${#CLEAN} ký tự"
+            if ! printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/release.jks" 2>/dev/null || [ ! -s "$RUNNER_TEMP/release.jks" ]; then
               echo "::error::Secret X24_KEYSTORE_B64 không phải base64 hợp lệ. Chép lại bằng lệnh trong android/README.md rồi dán lại."
               exit 1
             fi
