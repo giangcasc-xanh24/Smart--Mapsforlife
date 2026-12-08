@@ -9,8 +9,10 @@ Không có khoá → configured() = False; studio chuyển sang chế độ khoa
 """
 import base64
 import json
+import logging
 import os
 import re
+import sys
 import urllib.error
 import urllib.request
 
@@ -20,6 +22,16 @@ ROLES = ("headline", "script", "subhead", "tagline", "badge", "info", "brand", "
 ALIGNS = ("left", "center", "right")
 MAX_BLOCKS = 30
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+NUMS = re.compile(r"-?\d+(?:\.\d+)?")
+
+# Log đọc thiết kế: ra stderr để thấy trong Vercel Runtime Logs (Python mặc định chỉ in từ WARNING trở lên).
+log = logging.getLogger("xanh24.go_design")
+if not log.handlers:
+    _h = logging.StreamHandler(sys.stderr)
+    _h.setFormatter(logging.Formatter("[go_design] %(levelname)s %(message)s"))
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
+    log.propagate = False
 
 
 class AIError(Exception):
@@ -96,19 +108,92 @@ def _hex(v, d):
     return v.lower() if isinstance(v, str) and HEX.match(v) else d
 
 
-def sanitize(raw, scale=1000):
+def _json(v):
+    """Mô hình đôi khi trả mảng/đối tượng lồng nhau dưới dạng chuỗi JSON — giải mã lại."""
+    if isinstance(v, str) and v.strip()[:1] in ("[", "{"):
+        try:
+            return json.loads(v)
+        except ValueError:
+            return v
+    return v
+
+
+def _box(v, scale):
+    """Đọc toạ độ khối về (x, y, w, h) theo thang `scale`. Chấp nhận [x,y,w,h], chuỗi "[...]", đối tượng
+    {x,y,w|width,h|height} hoặc {x1,y1,x2,y2}/{left,top,right,bottom}, và [[x1,y1],[x2,y2]].
+    Trả (box, ghi_chú) hoặc (None, lý_do)."""
+    note = []
+    v = _json(v)
+    if isinstance(v, str):
+        n = NUMS.findall(v)
+        v = [float(t) for t in n] if len(n) == 4 else v
+    if isinstance(v, dict):
+        g = {str(k).lower(): x for k, x in v.items()}
+        if all(k in g for k in ("x1", "y1", "x2", "y2")):
+            v = [g["x1"], g["y1"], _num(g["x2"], -1e9, 1e9, 0) - _num(g["x1"], -1e9, 1e9, 0), _num(g["y2"], -1e9, 1e9, 0) - _num(g["y1"], -1e9, 1e9, 0)]
+        elif all(k in g for k in ("left", "top", "right", "bottom")):
+            v = [g["left"], g["top"], _num(g["right"], -1e9, 1e9, 0) - _num(g["left"], -1e9, 1e9, 0), _num(g["bottom"], -1e9, 1e9, 0) - _num(g["top"], -1e9, 1e9, 0)]
+        else:
+            v = [g.get("x"), g.get("y"), g.get("w", g.get("width")), g.get("h", g.get("height"))]
+            if any(t is None for t in v):
+                return None, "box_dict_keys:" + ",".join(sorted(g))[:60]
+        note.append("box_dict")
+    if isinstance(v, list) and len(v) == 2 and all(isinstance(t, (list, tuple)) and len(t) == 2 for t in v):
+        (x1, y1), (x2, y2) = v
+        v = [x1, y1, _num(x2, -1e9, 1e9, 0) - _num(x1, -1e9, 1e9, 0), _num(y2, -1e9, 1e9, 0) - _num(y1, -1e9, 1e9, 0)]
+        note.append("box_pairs")
+    if not isinstance(v, (list, tuple)) or len(v) != 4:
+        return None, f"box_shape:{type(v).__name__}:{str(v)[:40]}"
+    try:
+        x, y, w, h = (float(t) for t in v)
+    except (TypeError, ValueError):
+        return None, f"box_nan:{str(v)[:40]}"
+    if scale > 1 and 0 < max(x, y, w, h) <= 1:  # mô hình trả toạ độ 0..1 thay vì lưới 0-1000
+        x, y, w, h = x * scale, y * scale, w * scale, h * scale
+        note.append("box_fraction")
+    # Dạng góc [x1,y1,x2,y2]: theo kiểu x,y,w,h thì tràn khỏi ảnh, theo kiểu góc thì nằm gọn trong ảnh.
+    tol = scale * 1.02
+    if (x + w > tol or y + h > tol) and x < w <= tol and y < h <= tol:
+        w, h = w - x, h - y
+        note.append("box_corners")
+    return (x, y, w, h), ",".join(note)
+
+
+def sanitize(raw, scale=1000, report=None):
     """Chuẩn hoá thiết kế: chỉ giữ trường biết, ép kiểu, toạ độ về 0..1. scale=1000 cho đầu ra của mô hình (lưới 0-1000),
-    scale=1 cho thiết kế đã chỉnh từ studio (0..1). Trả về None nếu không có khối chữ nào."""
+    scale=1 cho thiết kế đã chỉnh từ studio (0..1). Trả về None nếu không có khối chữ nào.
+    report (dict, tuỳ chọn) được điền: raw = số khối thô, kept = số khối giữ, dropped = [{i, id, text, reason}], fixed = [...]."""
+    rep = report if isinstance(report, dict) else {}
+    rep.update(raw=0, kept=0, dropped=[], fixed=[])
+    raw = _json(raw)
     if not isinstance(raw, dict):
+        rep["error"] = f"raw_not_dict:{type(raw).__name__}"
         return None
+    src = _json(raw.get("blocks")) or []
+    if not isinstance(src, list):
+        rep["error"] = f"blocks_not_list:{type(src).__name__}"
+        src = []
+    rep["raw"] = len(src)
+    if len(src) > MAX_BLOCKS:
+        rep["dropped"] += [{"i": i, "reason": "over_max_blocks"} for i in range(MAX_BLOCKS, len(src))]
     blocks, ids = [], set()
-    for i, b in enumerate((raw.get("blocks") or [])[:MAX_BLOCKS]):
-        if not isinstance(b, dict) or not isinstance(b.get("box"), list) or len(b["box"]) != 4:
+    for i, b in enumerate(src[:MAX_BLOCKS]):
+        b = _json(b)
+        if not isinstance(b, dict):
+            rep["dropped"].append({"i": i, "reason": f"not_object:{type(b).__name__}"})
             continue
-        x, y, w, h = (_num(v, 0, scale, 0) / scale for v in b["box"])
+        tag = {"i": i, "id": str(b.get("id") or "")[:12], "text": str(b.get("text") or "")[:40]}
+        bx, why = _box(b.get("box"), scale)
+        if bx is None:
+            rep["dropped"].append({**tag, "reason": why})
+            continue
+        if why:
+            rep["fixed"].append({**tag, "fix": why})
+        x, y, w, h = (_num(v, 0, scale, 0) / scale for v in bx)
         x, y = min(x, .995), min(y, .995)
         w, h = min(w, 1 - x), min(h, 1 - y)
         if w < .008 or h < .004:
+            rep["dropped"].append({**tag, "reason": f"too_small:{[round(t, 1) for t in bx]}"})
             continue
         bid = re.sub(r"[^a-z0-9_]", "", str(b.get("id") or f"b{i + 1}").lower())[:12] or f"b{i + 1}"
         if bid in ids:
@@ -126,9 +211,11 @@ def sanitize(raw, scale=1000):
             "lines": int(_num(b.get("lines"), 1, 4, 1)), "shadow": bool(b.get("shadow")),
             "erase": b.get("erase") is not False,
         })
+    rep["kept"] = len(blocks)
     if not blocks:
         return None
-    p = raw.get("palette") if isinstance(raw.get("palette"), dict) else {}
+    p = _json(raw.get("palette"))
+    p = p if isinstance(p, dict) else {}
     out = {"v": 1, "engine": raw.get("engine") if raw.get("engine") in ("claude", "manual") else "claude", "summary": str(raw.get("summary") or "")[:200],
            "palette": {"bg": _hex(p.get("bg"), "#111111"), "text": _hex(p.get("text"), "#ffffff"), "accent": _hex(p.get("accent"), "#ffc83d")},
            "blocks": blocks}
@@ -141,8 +228,9 @@ def sanitize(raw, scale=1000):
     return out
 
 
-def read(raw, mime, timeout=90):
-    """Gọi Claude đọc ảnh → design đã chuẩn hoá. Ném AIError với thông báo tiếng Việt nếu lỗi."""
+def read(raw, mime, timeout=90, report=None):
+    """Gọi Claude đọc ảnh → design đã chuẩn hoá. Ném AIError với thông báo tiếng Việt nếu lỗi.
+    report (dict, tuỳ chọn) nhận thống kê của sanitize cùng stop_reason/model để ghi audit."""
     key = _key()
     if not key:
         raise AIError("Chưa cấu hình ANTHROPIC_API_KEY")
@@ -169,10 +257,25 @@ def read(raw, mime, timeout=90):
         raise AIError(f"Dịch vụ AI trả lỗi {code}")
     except Exception as e:  # mạng, hết giờ
         raise AIError(f"Không gọi được dịch vụ AI: {type(e).__name__}")
+    rep = report if isinstance(report, dict) else {}
+    rep.update(stop=j.get("stop_reason"), model=j.get("model"), out_tokens=(j.get("usage") or {}).get("output_tokens"))
     for c in (j.get("content") or []):
         if c.get("type") == "tool_use" and c.get("name") == TOOL["name"]:
-            d = sanitize(c.get("input"))
+            d = sanitize(c.get("input"), report=rep)
+            texts = [b["text"][:30] for b in (d or {}).get("blocks", [])]
+            log.info("read: model=%s stop=%s out_tokens=%s raw_blocks=%s kept=%s dropped=%s fixed=%s kept_texts=%s%s",
+                     rep["model"], rep["stop"], rep["out_tokens"], rep["raw"], rep["kept"], len(rep["dropped"]), len(rep["fixed"]),
+                     json.dumps(texts, ensure_ascii=False), f" error={rep['error']}" if rep.get("error") else "")
+            for x in rep["dropped"]:
+                log.warning("read: dropped %s", json.dumps(x, ensure_ascii=False))
+            for x in rep["fixed"]:
+                log.info("read: fixed %s", json.dumps(x, ensure_ascii=False))
+            if rep["stop"] == "max_tokens":
+                log.warning("read: output cut at max_tokens — blocks may be missing")
+            if rep["dropped"] or rep["fixed"] or rep.get("error") or not rep["kept"]:
+                log.warning("read: raw input head=%s", json.dumps(c.get("input"), ensure_ascii=False)[:1500])
             if d:
                 return d
             raise AIError("AI không tìm thấy chữ nào trong ảnh")
+    log.warning("read: no tool_use in response stop=%s content_types=%s", rep["stop"], [c.get("type") for c in (j.get("content") or [])])
     raise AIError("AI trả kết quả không đúng định dạng")

@@ -32,6 +32,21 @@ MAX_IMG = 900_000
 PLAYER_PRIORITY_NOW, PLAYER_PRIORITY = 90, 50
 
 
+def _read_stats(rep, error=None):
+    """Tóm tắt lần AI đọc thiết kế để ghi audit/trả về studio: số khối thô vs sau sanitize, khối bị bỏ và lý do."""
+    o = {k: rep.get(k) for k in ("raw", "kept", "stop", "model") if rep.get(k) is not None}
+    if rep.get("dropped"):
+        o["dropped"] = rep["dropped"][:MAX_STAT]
+    if rep.get("fixed"):
+        o["fixed"] = rep["fixed"][:MAX_STAT]
+    if rep.get("error") or error:
+        o["error"] = rep.get("error") or error
+    return o
+
+
+MAX_STAT = 30
+
+
 def _sniff(b):
     if b[:3] == b"\xff\xd8\xff":
         return "image/jpeg"
@@ -1186,17 +1201,20 @@ def register(app, ctx, h, web_dir):
             return h.db_failure("go_src_read", e)
         if not r:
             return err("Không tìm thấy", 404)
+        rep = {}
         try:
-            dz = go_design.read(bytes(r[1]), r[0])
+            dz = go_design.read(bytes(r[1]), r[0], report=rep)
         except go_design.AIError as e:
+            ctx.audit("partner.go_source_read_failed", "go_source", str(sid), _read_stats(rep, str(e)))
             return err(str(e), 502, code="ai_failed")
         try:
             with tx() as cur:
                 cur.execute("UPDATE partner.go_sources SET design=%s WHERE id=%s", (json.dumps(dz), sid))
         except Exception as e:
             return h.db_failure("go_src_read_save", e)
-        ctx.audit("partner.go_source_read", "go_source", str(sid), {"blocks": len(dz["blocks"])})
-        return jsonify(ok=True, design=dz)
+        stats = _read_stats(rep)
+        ctx.audit("partner.go_source_read", "go_source", str(sid), {"blocks": len(dz["blocks"]), **stats})
+        return jsonify(ok=True, design=dz, read_stats=stats)
 
     @app.route(f"/api/modules/{KEY}/admin/go/sources/<int:sid>/clean", methods=["PUT"], endpoint=f"mod_{KEY}_go_src_clean")
     @ctx.require("users.manage")

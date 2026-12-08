@@ -165,7 +165,7 @@ function drawDesign(){
 /* đoán màu chữ trong vùng vừa khoanh để người dùng khỏi chọn tay */
 async function dzGuess(nb){try{var img=await X24R.loadImage("asset:"+ST.sel.asset),c=document.createElement("canvas"),k=Math.min(1,800/Math.max(img.naturalWidth,img.naturalHeight));c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);var cx=c.getContext("2d");cx.drawImage(img,0,0,c.width,c.height);nb.color=X24C.guessColor(cx.getImageData(0,0,c.width,c.height),c.width,c.height,nb.box)||"#ffffff"}catch(e){}}
 async function dzRead(){var s=ST.sel,btn=$("dz_read");btn.disabled=true;btn.textContent="Đang đọc thiết kế…";say("AI đang đọc thiết kế (10–30 giây)…","mu");
- try{var j=await api("/api/modules/partner/admin/go/sources/"+s.id+"/read",{method:"POST",body:{}});s.design=j.design;ST.dz=dzClone(j.design);ST.dzSel=0;ST.dzView="orig";ST.poster=true;
+ try{var j=await api("/api/modules/partner/admin/go/sources/"+s.id+"/read",{method:"POST",body:{}});s.design=j.design;if(j.read_stats&&window.console)console.info("[go_design] read_stats",j.read_stats);ST.dz=dzClone(j.design);ST.dzSel=0;ST.dzView="orig";ST.poster=true;
   say("Đã đọc "+ST.dz.blocks.length+" khối chữ. Kiểm tra khung rồi bấm “Xoá chữ cũ”.","ok");drawDesign()}catch(e){drawDesign();fail(e)}}
 function dzBlob(blob){return new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.readAsDataURL(blob)})}
 async function dzDoClean(){var s=ST.sel,d=ST.dz;if(!d||!d.blocks.length)return;var btn=$("dz_clean");btn.disabled=true;btn.textContent="Đang xoá chữ cũ…";say("Đang xoá chữ cũ và vá nền…","mu");
