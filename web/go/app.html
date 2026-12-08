@@ -1700,7 +1700,7 @@ VIEWS.url=function(){const pre=sessionStorage.getItem("x24url")||"";sessionStora
 
 /* ---------- Trình phát trên màn hình trạm: /go/play/<id> ---------- */
 const PLAY=location.pathname.match(/^\/go\/play\/(\d+)/);
-function proof(id,dur){try{const dev=new URLSearchParams(location.search).get("dev")||"",w=Math.floor(Date.now()/(Math.max(10,dur)*1000)),ev=(dev||"x")+":"+w;fetch("/api/public/go/proof",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cid:id,dev,event:ev,ms:dur*1000}),keepalive:true}).catch(()=>{})}catch(e){}}
+function proof(id,dur){try{const sp=new URLSearchParams(location.search);if(sp.get("player")==="native")return;const dev=sp.get("dev")||"",w=Math.floor(Date.now()/(Math.max(10,dur)*1000)),ev=(dev||"x")+":"+id+":"+w;fetch("/api/public/go/proof",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cid:id,dev,event:ev,ms:dur*1000}),keepalive:true}).catch(()=>{})}catch(e){}}
 function playMode(){document.body.classList.add("playm");document.body.innerHTML='<div id="playr"></div>';const id=+PLAY[1],adm=new URLSearchParams(location.search).get("admin")==="1";
  const url=adm?"/api/modules/partner/admin/go/campaigns/"+id+"/creative":"/api/public/go/creative/"+id;let tk="";try{tk=localStorage.getItem("x24_admin_token")||""}catch(e){}
  loadDbTpls().then(()=>fetch(url,{headers:adm&&tk?{Authorization:"Bearer "+tk}:{},cache:"no-store"})).then(r=>r.ok?r.json():Promise.reject(new Error("Chưa có nội dung để phát"))).then(j=>{

@@ -474,7 +474,7 @@ PAGES.fleet = async () => {
       <td><div class="name">${esc(v.name)}</div><div class="sub">${esc(v.code)}${v.address ? ' · ' + esc(v.address) : ''}</div></td>
       <td>${v.paired ? `${esc(prof[v.profile] || v.profile)}<div class="sub">${v.channel === 'pilot' ? 'Thử nghiệm' : 'Chính thức'}${v.has_pin ? '' : ' · <span style="color:#b42318">chưa đặt PIN</span>'}</div>` : '—'}</td>
       <td>${v.paired ? `${esc(m.app_version || '—')}<div class="sub">${m.device_owner ? 'Device Owner' : 'Chưa Device Owner'}${m.lock_task ? ' · khoá màn' : ''}</div>` : '—'}</td>
-      <td class="sub">${v.paired ? `${esc(m.model || v.info?.model || '')} · Android ${esc(m.android || v.info?.android || '?')}<br>RAM trống ${mb(m.ram_free_mb)} · bộ nhớ trống ${mb(m.storage_free_mb)}${m.net ? ' · ' + esc(m.net) : ''}` : ''}</td>
+      <td class="sub">${v.paired ? `${esc(m.model || v.info?.model || '')} · Android ${esc(m.android || v.info?.android || '?')}<br>RAM trống ${mb(m.ram_free_mb)} · bộ nhớ trống ${mb(m.storage_free_mb)}${m.net ? ' · ' + esc(m.net) : ''}<br>Lượt phát 24h: <b>${v.plays_24h || 0}</b>${m.plays_pending ? ` · chờ gửi ${m.plays_pending}` : ''}${m.now_playing && !['standby', 'kiosk-web'].includes(m.now_playing) ? ' · đang phát: ' + esc(m.now_playing.replace(/^\d+:/, '')) : ''}` : ''}</td>
       <td class="sub">${v.paired ? ago(v.last_seen) : ''}</td>
       <td style="text-align:right;white-space:nowrap">${v.paired && mng ? `<button class="btn sec sm" data-fl="${esc(v.uid)}">${icon('edit', 16)} Quản lý</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
     <div class="card" style="margin-top:16px"><div class="card-h"><h3>Bản phát hành Xanh24 Go! Kiosk</h3></div>

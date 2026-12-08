@@ -60,6 +60,18 @@ def _sniff(b):
 def register(app, ctx, h, web_dir):
     ser, rows, err, body, tx = h.ser, h.rows, h.err, h.body, h.tx
 
+    # Lượt phát có chữ ký từ app Xanh24 Go! Kiosk (device_v1) → báo cáo chiến dịch. event_id duy nhất: gửi lại không đếm đôi.
+    def signed_play_sink(cid, device_code, event_id, started_at, ms):
+        with tx() as cur:
+            cur.execute("INSERT INTO partner.play_logs(event_id, campaign_id, device_code, played_at, duration_ms) "
+                        "SELECT %s, id, %s, to_timestamp(%s), %s FROM partner.campaigns WHERE id=%s AND kind='go' "
+                        "ON CONFLICT (event_id) DO NOTHING", (event_id[:120], device_code[:40], started_at, max(0, int(ms)), cid))
+    try:
+        import device_v1
+        device_v1.go_play_sink = signed_play_sink
+    except Exception:
+        pass
+
     def go_pkg(cur):
         cur.execute("SELECT id FROM partner.packages WHERE code='go-flex'")
         r = cur.fetchone()

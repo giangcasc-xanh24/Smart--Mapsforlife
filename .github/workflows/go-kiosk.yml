@@ -95,15 +95,19 @@ jobs:
       - name: Đăng bản phát hành (chỉ nhánh main)
         if: steps.key.outputs.signed == 'true' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           RELEASE_BUCKET: ${{ vars.XANH24_RELEASE_BUCKET || 'kiosk-releases' }}
           RELEASE_TOKEN: ${{ secrets.XANH24_RELEASE_TOKEN }}
           RELEASE_API: ${{ vars.X24_SERVER_URL || 'https://www.xanh24.com' }}
         run: |
           set -euo pipefail
-          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SERVICE_KEY:-}" ] || [ -z "${RELEASE_TOKEN:-}" ]; then
-            echo "::warning::Thiếu SUPABASE_URL / SUPABASE_SERVICE_KEY / XANH24_RELEASE_TOKEN → không đăng bản phát hành."
+          MISSING=""
+          [ -n "${SUPABASE_URL:-}" ] || MISSING="$MISSING SUPABASE_URL"
+          [ -n "${SUPABASE_SERVICE_KEY:-}" ] || MISSING="$MISSING SUPABASE_SERVICE_KEY"
+          [ -n "${RELEASE_TOKEN:-}" ] || MISSING="$MISSING XANH24_RELEASE_TOKEN"
+          if [ -n "$MISSING" ]; then
+            echo "::warning::Thiếu secret:$MISSING (Settings → Secrets and variables → Actions → tab Secrets → Repository secrets) → không đăng bản phát hành."
             exit 0
           fi
           APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)

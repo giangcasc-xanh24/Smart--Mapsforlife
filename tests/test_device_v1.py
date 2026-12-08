@@ -129,6 +129,48 @@ item = next((f for f in files if f["id"] == f"go-kiosk-{rid}"), None)
 check(item and item["version"] == "0.2.0", "trang /download liệt kê Xanh24 Go! Kiosk 0.2.0")
 r = c.get(item["url"]); check(r.status_code == 302 and "/api/releases/file/" in r.headers["Location"], "tải từ /download chuyển sang link có hạn")
 
+# --- giai đoạn 2: danh sách phát + lượt phát có chữ ký
+t0 = int(time.time())
+seeded = {r["id"] for r in db.q("SELECT id FROM ads")}  # quảng cáo mẫu có sẵn
+def ad(title, mtype, url, devs, start=None, end=None, status="published", dur=10):
+    return db.ex("INSERT INTO ads(title,media_type,media_url,html,duration_sec,start_at,end_at,priority,target_devices,target_wards,status,created_at,updated_at) "
+                 "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (title, mtype, url, "", dur, start, end, 0, __import__("json").dumps(devs), "[]", status, t0, t0))
+a_img = ad("Ảnh chung", "image", "/uploads/a.jpg", [])
+a_go = ad("Go! #77 Quán A", "url", "https://www.xanh24.com/go/play/77", ["LED-01"])
+a_other = ad("Chỉ LCD", "video", "/uploads/v.mp4", ["LCD-01"])
+a_later = ad("Ngày mai", "image", "/uploads/b.jpg", ["LED-01"], start=t0 + 3600 * 5)
+a_far = ad("Tuần sau", "image", "/uploads/c.jpg", ["LED-01"], start=t0 + 86400 * 7)
+a_old = ad("Hết hạn", "image", "/uploads/d.jpg", ["LED-01"], end=t0 - 60)
+ad("Chưa duyệt", "image", "/uploads/e.jpg", ["LED-01"], status="pending")
+check(c.post("/api/device/v1/playlist", json={}).status_code == 401, "danh sách phát cần chữ ký")
+pl = d2.post("/api/device/v1/playlist").json
+ids = {i["id"]: i for i in pl["items"] if i["id"] not in seeded}
+check(set(ids) == {a_img, a_go, a_later}, "LED-01 nhận đúng quảng cáo của mình, gồm lịch 24 giờ tới, bỏ hết hạn / chưa duyệt / màn khác")
+check(ids[a_img]["url"].startswith("http") and ids[a_img]["offline"], "ảnh có link tuyệt đối, được lưu để phát khi mất mạng")
+check(ids[a_go]["campaign_id"] == 77 and "dev=LED-01" in ids[a_go]["url"] and "player=native" in ids[a_go]["url"], "quảng cáo Go! biết màn + chiến dịch")
+check(d2.post("/api/device/v1/playlist", {"version": pl["version"]}).json.get("unchanged"), "không đổi thì không gửi lại danh sách")
+legacy = {i["id"]: i for i in c.get("/api/public/ads?device=LED-01").json["items"]}
+check(legacy[a_go]["media_url"].endswith("?dev=LED-01"), "API cũ: trang Go! có mã màn (sửa lỗi dồn lượt phát)")
+
+sunk = []
+device_v1.go_play_sink = lambda *a: sunk.append(a)
+plays = [{"ev": "ev-000000001", "ad": a_go, "at": t0 - 100, "ms": 10000, "offline": True},
+         {"ev": "ev-000000002", "ad": a_img, "at": t0 - 50, "ms": 10000},
+         {"ev": "ev-000000003", "ad": a_other, "at": t0, "ms": 1000},
+         {"ev": "ev-000000004", "ad": a_go, "at": t0 - 30 * 86400, "ms": 1000},
+         {"ev": "bad"}]
+r = d2.post("/api/device/v1/plays", {"items": plays}).json
+check(r["accepted"] == ["ev-000000001", "ev-000000002"] and set(r["rejected"]) == {"ev-000000003", "ev-000000004"}, "nhận lượt hợp lệ, từ chối quảng cáo màn khác / quá cũ")
+check(len(sunk) == 1 and sunk[0][0] == 77 and sunk[0][1] == "LED-01" and sunk[0][3] == t0 - 100, "lượt phát Go! chuyển sang báo cáo Partner đúng màn, đúng giờ phát")
+d2.post("/api/device/v1/plays", {"items": plays[:2]})
+n = db.q("SELECT COUNT(*) AS n FROM dv_plays WHERE device_code='LED-01'", one=True)["n"]
+check(n == 2, "gửi lại cùng lô không đếm đôi")
+check(sunk[1][2] == sunk[0][2], "Partner nhận cùng event_id khi gửi lại (ON CONFLICT bỏ qua)")
+check(c.post("/api/device/v1/plays", json={"items": plays}).status_code == 401, "lượt phát không ký bị chặn")
+fl = {i["code"]: i for i in c.get("/api/admin/fleet", headers=H).json["items"]}
+check(fl["LED-01"]["plays_24h"] == 2, "Đội màn hình: số lượt phát 24 giờ qua")
+device_v1.go_play_sink = None
+
 # --- thu hồi
 check(c.post(f"/api/admin/fleet/{d1.id}/revoke", headers=H).status_code == 200, "thu hồi LCD-01")
 check(d1.post("/api/device/v1/heartbeat", {}).json.get("code") == "revoked", "màn bị thu hồi nhận mã revoked")

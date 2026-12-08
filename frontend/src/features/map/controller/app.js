@@ -1435,7 +1435,7 @@ async function loadAds() {
     let inner = '';
     if (a.media_type === 'image') inner = `<img src="${esc(a.media_url)}" alt="">`;
     else if (a.media_type === 'video') inner = `<video src="${esc(a.media_url)}" muted playsinline preload="auto"></video>`;
-    else if (a.media_type === 'url') inner = `<iframe src="${esc(a.media_url)}" loading="lazy"></iframe>`;
+    else if (a.media_type === 'url') inner = `<iframe src="${esc(NATIVE_ADS ? a.media_url + (a.media_url.includes('?') ? '&' : '?') + 'player=native' : a.media_url)}" loading="lazy"></iframe>`;
     else inner = a.html || '';
     return `<div class="idle-slide" data-i="${i}">${inner}</div>`;
   }).join('');
@@ -1443,8 +1443,16 @@ async function loadAds() {
   if (Idle.active) playSlide(0);
 }
 let slideT, slideIdx = 0;
+// App Xanh24 Go! Kiosk: báo từng quảng cáo đã hiển thị để app ghi lượt phát có chữ ký (trang Go! không tự gửi proof nữa)
+const NATIVE_ADS = !!(window.X24Go && window.X24Go.native && window.X24Go.native());
+let shownAd = null;
+function reportShown() {
+  if (NATIVE_ADS && shownAd?.id) { try { window.X24Go.played(String(shownAd.id), String(Date.now() - shownAd.t0)); } catch (e) { } }
+  shownAd = null;
+}
 function playSlide(i) {
   clearTimeout(slideT);
+  reportShown();
   const slides = $$('.idle-slide'); if (!slides.length) return;
   slideIdx = (i + slides.length) % slides.length;
   slides.forEach((s, k) => { s.classList.toggle('on', k === slideIdx); const v = s.querySelector('video'); if (v && k !== slideIdx) v.pause(); });
@@ -1452,7 +1460,7 @@ function playSlide(i) {
   const ad = S.ads[slideIdx]; const v = slides[slideIdx].querySelector('video');
   if (v) { v.currentTime = 0; v.play().catch(() => { }); v.onended = () => playSlide(slideIdx + 1); slideT = setTimeout(() => playSlide(slideIdx + 1), Math.max(ad.duration_sec || 30, 5) * 1000 + 60000); }
   else slideT = setTimeout(() => playSlide(slideIdx + 1), Math.max(ad.duration_sec || 10, 3) * 1000);
-  if (ad?.id) track('ad_impression', { ad: ad.id });
+  if (ad?.id) { track('ad_impression', { ad: ad.id }); shownAd = { id: ad.id, t0: Date.now() }; }
 }
 function enterIdle(reset = true) {
   if (S.dataPending && reset) { flushEvents(); location.reload(); return; }
@@ -1462,7 +1470,7 @@ function enterIdle(reset = true) {
   $('#idle').hidden = false; playSlide(0);
 }
 function exitIdle() {
-  Idle.active = false; Idle.last = Date.now(); clearTimeout(slideT);
+  Idle.active = false; Idle.last = Date.now(); clearTimeout(slideT); reportShown();
   $$('.idle-slide video').forEach(v => v.pause());
   $('#idle').hidden = true;
   S.session = Math.random().toString(36).slice(2);

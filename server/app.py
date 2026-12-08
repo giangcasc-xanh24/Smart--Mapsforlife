@@ -479,7 +479,11 @@ def public_ads():
             continue
         if tw and (not dev or dev["ward_slug"] not in tw):
             continue
-        out.append(dict(id=r["id"], title=r["title"], media_type=r["media_type"], media_url=r["media_url"],
+        url = r["media_url"] or ""
+        if dev and r["media_type"] == "url" and re.search(r"/go/play/\d+", url) and "dev=" not in url:
+            # Trang Go! cần biết màn hình để báo lượt phát đúng màn (trước đây thiếu → các màn dồn chung một mã)
+            url += ("&" if "?" in url else "?") + "dev=" + dev["code"]
+        out.append(dict(id=r["id"], title=r["title"], media_type=r["media_type"], media_url=url,
                         html=r["html"], duration_sec=r["duration_sec"], link_poi=r["link_poi"]))
     return jsonify(items=out)
 
