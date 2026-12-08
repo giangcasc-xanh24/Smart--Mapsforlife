@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quản trị Xanh24 Go! Smart Building</title>
+<style>
+:root{--or:#FF6B2B;--cy:#00B8A9;--bd:#e4e4e7;--mu:#71717a;--bg:#fafafa;--rd:#c4161c}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 Inter,"Be Vietnam Pro","Segoe UI",system-ui,sans-serif;background:var(--bg);color:#18181b}
+header{display:flex;align-items:center;gap:16px;padding:14px 24px;background:#0A0A0A;color:#fff}
+.logo{font-weight:800;font-size:20px;letter-spacing:-.03em}.logo b{color:var(--or)}
+header select{font:inherit;padding:6px 10px;border-radius:8px}
+header .sp{flex:1}.role{background:#27272a;border-radius:99px;padding:4px 12px;font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;padding:20px 24px;max-width:1500px;margin:auto}
+.card{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}h2 small{font-weight:400;color:var(--mu)}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 6px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}th{font-size:12px;color:var(--mu);font-weight:600}
+.on{color:#15803d;font-weight:700}.off{color:var(--mu)}
+.why{font-size:12px;color:var(--mu)}
+input[type=text],input[type=datetime-local],textarea,select.in{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:#fff}
+textarea{min-height:60px}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:8px}.row>*{flex:1}
+.btn{font:inherit;font-weight:700;border:1px solid var(--bd);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer}
+.btn.p{background:var(--or);border-color:var(--or);color:#fff}.btn.d{background:var(--rd);border-color:var(--rd);color:#fff}
+.btn.s{padding:4px 10px;font-size:12px}
+.pill{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;background:#f4f4f5}
+.emg{border:2px solid var(--rd)}.emg.live{background:#fff1f1}
+.phone{position:sticky;top:20px}
+.frame{width:100%;aspect-ratio:9/16;border:10px solid #111;border-radius:22px;overflow:hidden;background:#000}
+.frame.land{aspect-ratio:16/9}
+.frame iframe{width:100%;height:100%;border:0}
+.note{background:#fff8e6;border:1px solid #f5d98a;border-radius:8px;padding:10px 12px;font-size:13px}
+#login{max-width:360px;margin:80px auto}
+.mu{color:var(--mu)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}
+label.ck{display:flex;gap:8px;align-items:center}
+@media(max-width:1000px){main{grid-template-columns:1fr}.phone{position:static}}
+</style>
+</head>
+<body>
+<header><div class="logo">Xanh24 <b>Go!</b> <span style="font-weight:600;font-size:14px;opacity:.8">Smart Building</span></div>
+  <select id="bsel"></select><span class="sp"></span><span class="role" id="role"></span></header>
+<div id="root"></div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+let TOKEN = localStorage.getItem("x24_admin_token"), SLUG = new URLSearchParams(location.search).get("b") || "", B = null;
+async function api(path, opt = {}) {
+  const r = await fetch(path, {method: opt.method || "GET", headers: Object.assign({"Content-Type": "application/json"}, TOKEN ? {Authorization: "Bearer " + TOKEN} : {}),
+    body: opt.body ? JSON.stringify(opt.body) : undefined});
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { TOKEN = null; localStorage.removeItem("x24_admin_token"); login(); throw new Error("login"); }
+  if (!r.ok) throw new Error(j.error || ("Lỗi " + r.status));
+  return j;
+}
+function login() {
+  $("#root").innerHTML = `<div class="card" id="login"><h2>Đăng nhập quản trị</h2><p class="mu">Dùng tài khoản quản trị Xanh24 (S0 Xanh24 hoặc S1 Ban quản lý toà nhà).</p>
+    <div class="row"><input type="text" id="u" placeholder="Tên đăng nhập"></div><div class="row"><input type="password" id="p" placeholder="Mật khẩu" style="font:inherit;width:100%;padding:8px 10px;border:1px solid var(--bd);border-radius:8px"></div>
+    <button class="btn p" id="lg">Đăng nhập</button> <span id="lerr" style="color:var(--rd)"></span></div>`;
+  $("#lg").onclick = async () => {
+    try { const j = await fetch("/api/auth/login", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({username: $("#u").value, password: $("#p").value})}).then(r => r.json());
+      if (!j.token) throw new Error(j.error || "Sai thông tin"); TOKEN = j.token; localStorage.setItem("x24_admin_token", TOKEN); start(); } catch (e) { $("#lerr").textContent = e.message; }
+  };
+}
+async function start() {
+  const l = await api("/api/admin/sb/buildings");
+  $("#role").textContent = l.role === "S0" ? "S0 · Xanh24" : "S1 · Ban quản lý";
+  if (!SLUG && l.items[0]) SLUG = l.items[0].slug;
+  $("#bsel").innerHTML = l.items.map(i => `<option value="${esc(i.slug)}" ${i.slug === SLUG ? "selected" : ""}>${esc(i.name)} · ${i.screens} màn · ${i.features_on} tính năng</option>`).join("");
+  $("#bsel").onchange = () => { SLUG = $("#bsel").value; history.replaceState(null, "", "?b=" + SLUG); load(); };
+  load();
+}
+async function load() {
+  B = await api("/api/admin/sb/" + SLUG);
+  const b = B.building, s0 = B.role === "S0", ro = !B.enabled;
+  const feats = Object.entries(B.features);
+  const scr = (b.screens || [])[0];
+  $("#root").innerHTML = `<main><div>
+    ${ro ? `<div class="note" style="margin-bottom:16px">Smart Building đang chạy ở chế độ chỉ đọc từ file <code>server/sb_data/buildings/${esc(SLUG)}.json</code>. Bật CSDL bằng biến môi trường <b>XANH24_SB=1</b> để sửa trên trang này, đăng thông báo, sự kiện và báo khẩn.</div>` : ""}
+    <div class="card emg ${B.emergency ? "live" : ""}"><h2>🚨 Thông báo khẩn ${B.emergency ? `<span class="pill" style="background:var(--rd);color:#fff">ĐANG PHÁT</span>` : ""}</h2>
+      ${B.emergency ? `<p><b>${esc(B.emergency.title)}</b><br>${esc(B.emergency.body || "")}</p><button class="btn" id="emOff" ${ro ? "disabled" : ""}>Tắt thông báo khẩn</button>`
+        : `<div class="row"><input type="text" id="emT" placeholder="Tiêu đề, VD: Diễn tập PCCC, sơ tán toàn bộ toà nhà"></div><div class="row"><textarea id="emB" placeholder="Nội dung (tuỳ chọn)"></textarea></div>
+           <button class="btn d" id="emOn" ${ro ? "disabled" : ""}>Phát lên mọi kiosk của toà nhà</button> <span class="mu">Che toàn bộ quảng cáo, kiosk nhận trong 20 giây.</span>`}</div>
+    <div class="card"><h2>📦 Giao hàng hôm nay <small>· shipper để hàng ở sảnh, lễ tân xác nhận thay người nhận khi chưa có Zalo ZNS / SMS</small></h2><div id="dls" class="mu">…</div></div>
+    <div class="card"><h2>Tính năng <small>· gói ${esc((B.plans || {})[b.plan] || b.plan)} · cấu hình v${B.version}</small></h2>
+      ${s0 ? `<div class="row" style="max-width:420px"><span>Gói dịch vụ</span><select class="in" id="plan" ${ro ? "disabled" : ""}>${Object.entries(B.plans).map(([k, v]) => `<option value="${k}" ${k === b.plan ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>` : ""}
+      <table><tr><th>Tính năng</th>${s0 ? "<th>S0: cấp</th><th>S0: khoá bật</th>" : ""}<th>BQL bật</th><th>Hiệu lực</th></tr>
+      ${feats.map(([k, f], i) => `${i === 0 || feats[i - 1][1].group !== f.group ? `<tr><th colspan="5" style="padding-top:14px">${esc(f.group)}${f.group === "Go Nâng cao" ? " · trả phí, S0 cấp theo gói của từng toà / đơn vị thuê" : " · đi kèm kiosk"}</th></tr>` : ""}
+        <tr style="${!f.entitled && !s0 ? "opacity:.5" : ""}"><td><b>${esc(f.name)}</b><div class="why">${f.core ? "lõi" : ""}${f.sensitive ? " · dữ liệu nhạy cảm, mặc định tắt" : ""}${!f.entitled && !s0 ? "🔒 Liên hệ Xanh24 để mở" : ""}</div></td>
+        ${s0 ? `<td>${f.core ? "—" : `<input type="checkbox" data-f="${k}" data-k="entitled" ${f.entitled ? "checked" : ""} ${ro ? "disabled" : ""}>`}</td>
+               <td>${f.core ? "—" : `<input type="checkbox" data-f="${k}" data-k="locked_on" ${f.locked_on ? "checked" : ""} ${ro ? "disabled" : ""}>`}${f.sensitive && f.entitled ? ` <button class="btn s" data-legal="${k}" ${ro ? "disabled" : ""}>Xác nhận pháp lý</button>` : ""}</td>` : ""}
+        <td>${f.core ? "—" : `<input type="checkbox" data-f="${k}" data-k="s1_enabled" ${f.s1_enabled ? "checked" : ""} ${ro || (!s0 && !f.entitled) ? "disabled" : ""}>`}</td>
+        <td><span class="${f.on ? "on" : "off"}">${f.on ? "● Bật" : "○ Tắt"}</span><div class="why">${esc(f.why)}</div></td></tr>`).join("")}</table></div>
+    <div class="card"><h2>Quảng cáo <small>· vòng chờ 60 giây</small></h2>
+      ${(() => { const a = b.ads || {}; return `<div class="grid2"><label>QC khi chờ (%) <input type="number" class="in" id="aI" min="0" max="100" value="${a.idle_ads_percent}" ${ro || !s0 ? "disabled" : ""}></label>
+        <label>Tối đa mỗi spot (giây) <input type="number" class="in" id="aM" min="5" max="30" value="${a.max_spot_seconds}" ${ro || !s0 ? "disabled" : ""}></label>
+        <label>Banner khi thao tác (% chiều cao) <input type="number" class="in" id="aB" min="8" max="15" value="${a.banner_height_percent}" ${ro || !s0 ? "disabled" : ""}></label></div>
+        <p class="mu">${a.idle_ads_percent}% quảng cáo / ${a.idle_info_percent}% thông tin toà nhà. Banner khi thao tác bật/tắt ở dòng "Banner quảng cáo khi thao tác" phía trên. Quảng cáo luôn tắt tiếng, không che nút.</p>
+        ${s0 ? `<button class="btn s" id="aSave" ${ro ? "disabled" : ""}>Lưu</button>` : ""}`; })()}</div>
+    ${s0 ? `<div class="card"><h2>Hạ tầng toà nhà <small>· S0 khai báo sau khảo sát</small></h2><div class="grid2">
+      ${Object.entries(B.infra).filter(([k]) => k !== "wifi").map(([k, v]) => `<label class="ck"><input type="checkbox" data-infra="${k}" ${(b.infra || {})[k] ? "checked" : ""} ${ro ? "disabled" : ""}> ${esc(v)}</label>`).join("")}</div></div>` : ""}
+    <div class="card"><h2>Thông báo của BQL</h2><div id="nts" class="mu">…</div>
+      <div class="row" style="margin-top:10px"><input type="text" id="nT" placeholder="Tiêu đề"><select class="in" id="nL" style="max-width:150px"><option value="info">Thông tin</option><option value="warning">Lưu ý</option></select></div>
+      <div class="row"><textarea id="nB" placeholder="Nội dung"></textarea></div><div class="row"><label>Hết hạn <input type="datetime-local" id="nE"></label><span></span></div>
+      <button class="btn p" id="nAdd" ${ro ? "disabled" : ""}>Đăng thông báo</button></div>
+    <div class="card"><h2>Sự kiện sắp diễn ra <small>· hiện trên kiosk, kèm sự kiện từ xanh24.com</small></h2><div id="evs" class="mu">…</div>
+      <div class="row" style="margin-top:10px"><input type="text" id="eT" placeholder="Tên sự kiện"><input type="text" id="eP" placeholder="Địa điểm"></div>
+      <div class="row"><label>Bắt đầu <input type="datetime-local" id="eS"></label><label>Kết thúc <input type="datetime-local" id="eE"></label></div>
+      <div class="row"><input type="text" id="eU" placeholder="Link chi tiết (https://…, tuỳ chọn)"><select class="in" id="eB">${s0 ? `<option value="*">Mọi toà nhà (mạng Xanh24 Go!)</option>` : ""}<option value="${esc(SLUG)}" selected>Chỉ ${esc(b.name)}</option></select></div>
+      <button class="btn p" id="eAdd" ${ro ? "disabled" : ""}>Thêm sự kiện</button></div>
+    <div class="card"><h2>Nhật ký cấu hình</h2>${(B.log || []).length ? `<table>${B.log.map(l => `<tr><td>${new Date(l.at * 1000).toLocaleString("vi-VN")}</td><td>${esc(l.actor)} <span class="pill">${esc(l.role)}</span></td><td>v${l.version}</td><td class="why">${esc(String(l.change).slice(0, 160))}</td></tr>`).join("")}</table>` : `<span class="mu">Chưa có thay đổi.</span>`}</div>
+  </div>
+  <div class="phone"><div class="card"><h2>Kiosk ${esc(scr ? scr.code : "")} <small>· xem trực tiếp</small></h2>
+    <div class="row"><button class="btn s" id="oP">Màn dọc</button><button class="btn s" id="oL">Màn ngang</button><a class="btn s" target="_blank" href="/sb/kiosk/?b=${esc(SLUG)}${scr ? "&device=" + esc(scr.code) : ""}" style="text-align:center;text-decoration:none;color:inherit">Mở toàn màn hình</a></div>
+    <div class="frame" id="fr"><iframe src="/sb/kiosk/?b=${esc(SLUG)}${scr ? "&device=" + esc(scr.code) : ""}&o=portrait"></iframe></div>
+    <p class="mu" style="font-size:12px">${esc(b.name)} · ${esc(b.address || "")}<br>Dữ liệu cần xác nhận: ${esc((b.verify || []).join("; ") || "không")}</p></div></div></main>`;
+  bind(); lists();
+}
+function bind() {
+  const put = async body => { try { await api("/api/admin/sb/" + SLUG, {method: "PUT", body: Object.assign({version: B.version}, body)}); } catch (e) { alert(e.message); } load(); };
+  document.querySelectorAll("[data-f]").forEach(c => c.onchange = () => put({features: {[c.dataset.f]: {[c.dataset.k]: c.checked}}}));
+  document.querySelectorAll("[data-legal]").forEach(c => c.onclick = () => confirm("Xác nhận đã có đánh giá pháp lý (Nghị định 13/2023, Luật BVDLCN) cho tính năng này?") && put({features: {[c.dataset.legal]: {legal_attest: true}}}));
+  document.querySelectorAll("[data-infra]").forEach(c => c.onchange = () => { const inf = {}; document.querySelectorAll("[data-infra]").forEach(x => inf[x.dataset.infra] = x.checked); put({infra: inf}); });
+  const pl = $("#plan"); if (pl) pl.onchange = () => put({plan: pl.value});
+  if ($("#aSave")) $("#aSave").onclick = () => put({ads: {idle_ads_percent: +$("#aI").value, max_spot_seconds: +$("#aM").value, banner_height_percent: +$("#aB").value}});
+  const em = async body => { try { await api(`/api/admin/sb/${SLUG}/emergency`, {method: "POST", body}); } catch (e) { alert(e.message); } load(); };
+  if ($("#emOn")) $("#emOn").onclick = () => confirm("Phát thông báo khẩn lên mọi kiosk của toà nhà?") && em({active: true, title: $("#emT").value, body: $("#emB").value});
+  if ($("#emOff")) $("#emOff").onclick = () => em({active: false});
+  const ts = v => v ? Math.floor(new Date(v).getTime() / 1000) : null;
+  $("#nAdd").onclick = async () => { try { await api(`/api/admin/sb/${SLUG}/notices`, {method: "POST", body: {title: $("#nT").value, body: $("#nB").value, level: $("#nL").value, end_at: ts($("#nE").value)}}); load(); } catch (e) { alert(e.message); } };
+  $("#eAdd").onclick = async () => { try { await api(`/api/admin/sb/events`, {method: "POST", body: {building: $("#eB").value, title: $("#eT").value, place: $("#eP").value, url: $("#eU").value, starts_at: ts($("#eS").value), ends_at: ts($("#eE").value)}}); load(); } catch (e) { alert(e.message); } };
+  const fr = $("#fr");
+  $("#oP").onclick = () => { fr.classList.remove("land"); fr.firstElementChild.src = fr.firstElementChild.src.replace(/o=\w+/, "o=portrait"); };
+  $("#oL").onclick = () => { fr.classList.add("land"); fr.firstElementChild.src = fr.firstElementChild.src.replace(/o=\w+/, "o=landscape"); };
+}
+let dlT = null;
+async function deliveries() {
+  clearTimeout(dlT);
+  if (!B.enabled || !$("#dls")) return;
+  try {
+    const d = await api(`/api/admin/sb/${SLUG}/deliveries`), now = Date.now() / 1000;
+    const act = d.items.filter(x => ["waiting", "escalated", "coming"].includes(x.status) || now - x.created_at < 3600);
+    $("#dls").innerHTML = act.length ? `<table>${act.map(x => `<tr style="${x.status === "escalated" ? "background:#fff6d6" : ""}"><td><b>${esc(x.code)}</b><div class="why">${new Date(x.created_at * 1000).toLocaleTimeString("vi-VN")}</div></td>
+      <td><b>${esc(x.receiver)}</b>${x.receiver_floor ? ` · tầng ${esc(x.receiver_floor)}` : ""}<div class="why">${esc(x.shipper_name)} · ${esc(x.phone)} · đơn ${esc(x.order_code)}</div></td>
+      <td><span class="pill">${esc(x.status_text)}</span></td>
+      <td style="white-space:nowrap">${["waiting", "escalated", "coming"].includes(x.status) ? [["received", "Đã nhận"], ["coming", "Đang xuống"], ["refused", "Từ chối"]].map(([k, l]) => `<button class="btn s" data-dl="${x.id}" data-st="${k}">${l}</button>`).join(" ") : ""}</td></tr>`).join("")}</table>` : "Chưa có lượt giao hàng.";
+    document.querySelectorAll("[data-dl]").forEach(b => b.onclick = async () => { await api(`/api/admin/sb/${SLUG}/deliveries/${b.dataset.dl}`, {method: "POST", body: {status: b.dataset.st}}); deliveries(); });
+  } catch (e) { $("#dls").textContent = e.message; }
+  dlT = setTimeout(deliveries, 10000);
+}
+async function lists() {
+  if (!B.enabled) { $("#nts").textContent = "Cần bật XANH24_SB=1."; $("#evs").textContent = "Cần bật XANH24_SB=1."; $("#dls").textContent = "Cần bật XANH24_SB=1."; return; }
+  deliveries();
+  const n = await api(`/api/admin/sb/${SLUG}/notices`), now = Date.now() / 1000;
+  const act = n.items.filter(x => !x.end_at || x.end_at > now);
+  $("#nts").innerHTML = act.length ? `<table>${act.map(x => `<tr><td><b>${esc(x.title)}</b><div class="why">${esc(x.body)}</div></td><td><span class="pill">${x.level === "warning" ? "Lưu ý" : "Thông tin"}</span></td><td><button class="btn s" data-nend="${x.id}">Gỡ</button></td></tr>`).join("")}</table>` : "Chưa có thông báo đang hiển thị.";
+  const e = await api(`/api/admin/sb/events`);
+  const ev = e.items.filter(x => (x.building === "*" || x.building === SLUG) && (x.ends_at || x.starts_at + 7200) > now);
+  $("#evs").innerHTML = ev.length ? `<table>${ev.map(x => `<tr><td><b>${esc(x.title)}</b><div class="why">${new Date(x.starts_at * 1000).toLocaleString("vi-VN")}${x.place ? " · " + esc(x.place) : ""}</div></td><td><span class="pill">${x.building === "*" ? "Mọi toà nhà" : "Toà này"}</span></td><td><button class="btn s" data-eoff="${x.id}">Gỡ</button></td></tr>`).join("")}</table>` : "Chưa có sự kiện.";
+  document.querySelectorAll("[data-nend]").forEach(b => b.onclick = async () => { await api(`/api/admin/sb/${SLUG}/notices/${b.dataset.nend}`, {method: "DELETE"}); lists(); });
+  document.querySelectorAll("[data-eoff]").forEach(b => b.onclick = async () => { await api(`/api/admin/sb/events/${b.dataset.eoff}`, {method: "DELETE"}); lists(); });
+}
+TOKEN ? start().catch(e => e.message !== "login" && ($("#root").innerHTML = `<div class="card" style="margin:40px">${esc(e.message)}</div>`)) : login();
+</script>
+</body>
+</html>

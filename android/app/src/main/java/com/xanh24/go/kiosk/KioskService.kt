@@ -271,7 +271,7 @@ class KioskService : Service() {
             .put("net", net).put("screen", screen())
             .put("device_owner", dpm.isDeviceOwnerApp(packageName))
             .put("lock_task", am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE)
-            .put("now_playing", nowPlaying.ifEmpty { if (prefs.profile() == "lcd") "kiosk-web" else "standby" })
+            .put("now_playing", nowPlaying.ifEmpty { if (prefs.profile() == "lcd" || prefs.profile() == "sb") "kiosk-web" else "standby" })
             .put("plays_pending", PlayLog.count(this))
     }
 }

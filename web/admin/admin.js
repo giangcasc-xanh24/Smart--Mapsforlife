@@ -457,16 +457,16 @@ PAGES.approvals = async () => {
 // ---- Đội màn hình (Xanh24 Go! Kiosk): ghép nối, loại LCD/LED, PIN, kênh cập nhật, thu hồi, bản phát hành
 PAGES.fleet = async () => {
   const mng = can('devices.manage');
-  setHead('Đội màn hình', 'Ứng dụng Xanh24 Go! Kiosk trên màn LCD cảm ứng và màn LED quảng cáo', mng ? `<button class="btn pri sm" id="flPair">${icon('plus', 16)} Ghép nối màn hình</button>` : '');
+  setHead('Đội màn hình', 'Ứng dụng Xanh24 Go! Kiosk trên màn LCD cảm ứng và màn LED quảng cáo', (mng ? `<a class="btn sm" href="/sb/admin/" target="_blank" rel="noopener">Smart Building</a> <button class="btn pri sm" id="flPair">${icon('plus', 16)} Ghép nối màn hình</button>` : ''));
   const [d, rel] = await Promise.all([api('/api/admin/fleet'), api('/api/admin/releases')]);
   if (!d.enabled) { $('#page').innerHTML = `<div class="card"><div class="empty">API thiết bị v1 chưa bật trên máy chủ (biến môi trường <b>XANH24_DEVICE_V1=1</b>).</div></div>`; return; }
-  const prof = { lcd: 'LCD cảm ứng', led: 'LED quảng cáo' };
+  const prof = { lcd: 'LCD cảm ứng', led: 'LED quảng cáo', sb: 'SB · toà nhà' };
   const mb = (v) => v == null ? '—' : v >= 1024 ? (v / 1024).toFixed(1) + ' GB' : v + ' MB';
   const paired = d.items.filter(i => i.paired), on = paired.filter(i => i.online).length;
   $('#page').innerHTML = `
     <div class="card" style="margin-bottom:16px"><div class="card-b" style="display:flex;gap:24px;flex-wrap:wrap">
       <div><b style="font-size:1.4rem">${on}/${paired.length}</b><div class="sub">màn đã ghép đang trực tuyến</div></div>
-      <div><b style="font-size:1.4rem">${paired.filter(i => i.profile === 'lcd').length} · ${paired.filter(i => i.profile === 'led').length}</b><div class="sub">LCD · LED</div></div>
+      <div><b style="font-size:1.4rem">${paired.filter(i => i.profile === 'lcd').length} · ${paired.filter(i => i.profile === 'led').length} · ${paired.filter(i => i.profile === 'sb').length}</b><div class="sub">LCD · LED · SB</div></div>
       <div><b style="font-size:1.4rem">${d.items.length - paired.length}</b><div class="sub">màn chưa ghép app mới</div></div>
       ${d.pending.length ? `<div><b style="font-size:1.4rem">${d.pending.length}</b><div class="sub">mã ghép đang chờ: ${d.pending.map(p => `<b>${esc(p.code)}</b>${p.info?.app === 'go-kiosk-led' ? ' (LED)' : p.info?.app === 'go-kiosk' ? ' (LCD)' : ''}`).join(', ')}</div></div>` : ''}</div></div>
     <div class="card"><table class="tbl"><thead><tr><th>Trạng thái</th><th>Màn hình</th><th>Loại · kênh</th><th>Ứng dụng</th><th>Máy</th><th>Lần cuối</th><th></th></tr></thead><tbody>
@@ -487,7 +487,7 @@ PAGES.fleet = async () => {
     modal(`<div class="mh"><h3>Ghép nối màn hình</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
       <p class="sub">Mở Xanh24 Go! Kiosk trên màn hình mới, nhập mã 6 số đang hiện. Mã có hiệu lực 10 phút.</p>
       <div class="row2"><div class="field"><label>Mã ghép nối</label><input class="in" id="fp_code" inputmode="numeric" maxlength="6" placeholder="123456" style="font-size:1.4rem;letter-spacing:.2em"></div>
-      <div class="field"><label>Loại màn hình</label><select class="in" id="fp_prof"><option value="lcd">LCD cảm ứng (quảng cáo + bản đồ)</option><option value="led">LED ngoài trời (chỉ quảng cáo)</option></select></div></div>
+      <div class="field"><label>Loại màn hình</label><select class="in" id="fp_prof"><option value="lcd">LCD cảm ứng (quảng cáo + bản đồ)</option><option value="led">LED ngoài trời (chỉ quảng cáo)</option><option value="sb">SB · kiosk toà nhà (Xanh24 Go! SB)</option></select></div></div>
       <div class="field"><label>Gắn vào màn hình</label><select class="in" id="fp_dev">${d.items.map(v => `<option value="${esc(v.code)}">${esc(v.code)} — ${esc(v.name)}${v.paired ? ' (đang có thiết bị)' : ''}</option>`).join('')}</select></div>
       <p class="sub">Chưa có màn trong danh sách? Thêm ở mục Màn hình kiosk trước.</p></div>
       <div class="mf"><button class="btn sec" data-close>Huỷ</button><button class="btn pri" id="fp_ok">Ghép nối</button></div>`);
@@ -505,7 +505,7 @@ PAGES.fleet = async () => {
   $$('[data-fl]').forEach(b => b.onclick = () => {
     const v = d.items.find(x => x.uid === b.dataset.fl);
     modal(`<div class="mh"><h3>${esc(v.code)} · ${esc(v.name)}</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
-      <div class="row2"><div class="field"><label>Loại màn hình</label><select class="in" id="fm_prof"><option value="lcd" ${v.profile === 'lcd' ? 'selected' : ''}>LCD cảm ứng</option><option value="led" ${v.profile === 'led' ? 'selected' : ''}>LED quảng cáo</option></select></div>
+      <div class="row2"><div class="field"><label>Loại màn hình</label><select class="in" id="fm_prof"><option value="lcd" ${v.profile === 'lcd' ? 'selected' : ''}>LCD cảm ứng</option><option value="led" ${v.profile === 'led' ? 'selected' : ''}>LED quảng cáo</option><option value="sb" ${v.profile === 'sb' ? 'selected' : ''}>SB · kiosk toà nhà</option></select></div>
       <div class="field"><label>Kênh cập nhật</label><select class="in" id="fm_ch"><option value="stable" ${v.channel !== 'pilot' ? 'selected' : ''}>Chính thức</option><option value="pilot" ${v.channel === 'pilot' ? 'selected' : ''}>Thử nghiệm (nhận bản mới trước)</option></select></div></div>
       <div class="field"><label>PIN menu kỹ thuật (6–8 số, để trống nếu không đổi)</label><input class="in" id="fm_pin" inputmode="numeric" maxlength="8" autocomplete="off"></div>
       <p class="sub">Ghép lúc ${fmtTime(v.paired_at)} bởi ${esc(v.paired_by || '')} · mã thiết bị ${esc(v.uid)}</p>

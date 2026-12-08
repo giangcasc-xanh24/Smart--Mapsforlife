@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Xanh24 Go! SB</title>
+<style>
+/* Xanh24 Go! Smart Building — kiosk toà nhà. Màn dọc là mặc định; màn ngang tự nhận theo tỉ lệ hoặc ?o=landscape.
+   Mọi kích thước theo vmin để chạy đúng từ màn 43–55" (1080×1920) tới bản xem thử nhỏ. */
+:root{--bg:#0A0A0A;--c1:#151515;--c2:#1d1d1d;--c3:#262626;--bd:#2e2e2e;--tx:#fff;--mu:#a3a3a3;--or:#FF6B2B;--cy:#00E5D1;--ne:#D4FF4F;--rd:#E5383B;
+  --u:1vmin;--sans:Inter,"Be Vietnam Pro","Segoe UI",Roboto,system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:var(--sans);overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input{font:inherit}
+.logo{font-weight:800;letter-spacing:-.03em;white-space:nowrap}.logo b{color:var(--or)}
+.mu{color:var(--mu)}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+/* ---------- đầu trang */
+header{display:flex;align-items:center;gap:calc(var(--u)*2);padding:calc(var(--u)*2.2) calc(var(--u)*3);border-bottom:1px solid var(--bd);flex:none}
+header .logo{font-size:calc(var(--u)*4.6)}
+header .bn{flex:1;min-width:0}
+header .bn b{display:block;font-size:calc(var(--u)*2.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .bn span{font-size:calc(var(--u)*1.8);color:var(--mu)}
+header .clk{text-align:right}
+header .clk b{display:block;font-size:calc(var(--u)*4.2);font-variant-numeric:tabular-nums}
+header .clk span{font-size:calc(var(--u)*1.7);color:var(--mu)}
+.lang{border:1px solid var(--bd);border-radius:99px;padding:calc(var(--u)*.8) calc(var(--u)*1.6);font-size:calc(var(--u)*1.8);font-weight:700}
+/* ---------- thân */
+#body{flex:1;display:flex;min-height:0}
+#nav{display:none}
+#main{flex:1;overflow-y:auto;padding:calc(var(--u)*3);min-width:0;scrollbar-width:none}
+#main::-webkit-scrollbar{display:none}
+#side{display:none}
+.h1{font-size:calc(var(--u)*4.4);font-weight:800;margin:0 0 calc(var(--u)*1.5);letter-spacing:-.02em}
+.h2{font-size:calc(var(--u)*3);font-weight:800;margin:calc(var(--u)*3) 0 calc(var(--u)*1.5)}
+.back{display:inline-flex;align-items:center;gap:calc(var(--u)*1);font-size:calc(var(--u)*2.3);color:var(--cy);margin-bottom:calc(var(--u)*2);font-weight:700}
+/* ô chức năng */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*2)}
+.tile{background:var(--c1);border:1px solid var(--bd);border-radius:calc(var(--u)*2.4);padding:calc(var(--u)*3);text-align:left;min-height:calc(var(--u)*19);display:flex;flex-direction:column;justify-content:space-between}
+.tile i{font-style:normal;font-size:calc(var(--u)*6)}
+.tile b{font-size:calc(var(--u)*3.2);display:block}
+.tile span{font-size:calc(var(--u)*1.9);color:var(--mu)}
+.tile.big{grid-column:1/-1;min-height:calc(var(--u)*15);flex-direction:row;align-items:center;justify-content:flex-start;gap:calc(var(--u)*3);background:linear-gradient(120deg,#2a1206,#151515 60%);border-color:#5a2a12}
+.tile.big b{font-size:calc(var(--u)*3.6)}
+.search{display:flex;align-items:center;gap:calc(var(--u)*1.5);background:var(--c2);border:2px solid var(--bd);border-radius:99px;padding:calc(var(--u)*1.8) calc(var(--u)*3);margin-bottom:calc(var(--u)*2.5)}
+.search input{flex:1;background:none;border:0;outline:0;color:var(--tx);font-size:calc(var(--u)*2.8);min-width:0}
+.search:focus-within{border-color:var(--or)}
+.chips{display:flex;gap:calc(var(--u)*1.2);flex-wrap:wrap;margin-bottom:calc(var(--u)*2.5)}
+.chip{border:1px solid var(--bd);border-radius:99px;padding:calc(var(--u)*1.1) calc(var(--u)*2.2);font-size:calc(var(--u)*2);background:var(--c1)}
+.chip.on{background:var(--or);border-color:var(--or);color:#1a0900;font-weight:700}
+.list{display:flex;flex-direction:column;gap:calc(var(--u)*1.2)}
+.row{display:flex;align-items:center;gap:calc(var(--u)*2.2);background:var(--c1);border:1px solid var(--bd);border-radius:calc(var(--u)*1.8);padding:calc(var(--u)*2) calc(var(--u)*2.4);text-align:left;width:100%}
+.fl{flex:none;min-width:calc(var(--u)*8);height:calc(var(--u)*8);border-radius:calc(var(--u)*1.4);background:var(--c3);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--u)*3.2);padding:0 calc(var(--u)*.8)}
+.fl small{font-size:calc(var(--u)*1.3);font-weight:600;color:var(--mu)}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;font-size:calc(var(--u)*2.5)}
+.row .t span{font-size:calc(var(--u)*1.8);color:var(--mu)}
+.go{color:var(--cy);font-size:calc(var(--u)*3.4)}
+.tag{display:inline-block;font-size:calc(var(--u)*1.5);border-radius:99px;padding:calc(var(--u)*.3) calc(var(--u)*1.2);background:#0d3b36;color:var(--cy);margin-top:calc(var(--u)*.6)}
+/* bảng tầng kiểu biển danh bạ */
+.board{display:flex;flex-direction:column;gap:calc(var(--u)*.8)}
+.bf{display:flex;gap:calc(var(--u)*1.6);align-items:stretch;text-align:left;width:100%}
+.bf .fl{height:auto;min-height:calc(var(--u)*7);background:#0d3b36;color:var(--cy)}
+.bf .us{flex:1;background:var(--c1);border:1px solid var(--bd);border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*1.4) calc(var(--u)*2);font-size:calc(var(--u)*2);line-height:1.45}
+/* chi tiết + đường đi */
+.card{background:var(--c1);border:1px solid var(--bd);border-radius:calc(var(--u)*2.2);padding:calc(var(--u)*3);margin-bottom:calc(var(--u)*2)}
+.big-fl{display:flex;align-items:center;gap:calc(var(--u)*3)}
+.big-fl .fl{min-width:calc(var(--u)*16);height:calc(var(--u)*16);font-size:calc(var(--u)*7);background:var(--or);color:#1a0900}
+.big-fl .fl small{color:#1a0900}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:calc(var(--u)*2);align-items:flex-start;padding:calc(var(--u)*1.6) 0;font-size:calc(var(--u)*2.4);line-height:1.4;border-bottom:1px dashed var(--bd)}
+.steps li:last-child{border:0}
+.steps li:before{content:counter(s);flex:none;width:calc(var(--u)*5);height:calc(var(--u)*5);border-radius:50%;background:var(--cy);color:#00201d;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*2.4)}
+.kv{display:flex;gap:calc(var(--u)*2);font-size:calc(var(--u)*2.2);padding:calc(var(--u)*1) 0}
+.kv span{color:var(--mu);min-width:calc(var(--u)*16)}
+.tip{background:#2a2206;border:1px solid #5a4a12;color:#ffe9a8;border-radius:calc(var(--u)*1.6);padding:calc(var(--u)*2);font-size:calc(var(--u)*2.1);line-height:1.45}
+.lift{display:grid;grid-template-columns:repeat(6,1fr);gap:calc(var(--u)*1);margin-top:calc(var(--u)*2)}
+.lift div{aspect-ratio:4/3;border:2px solid var(--bd);border-radius:calc(var(--u)*1);display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(var(--u)*.8);font-size:calc(var(--u)*1.6);color:var(--mu)}
+/* sự kiện, thông báo */
+.ev{display:flex;gap:calc(var(--u)*2.4);align-items:center}
+.date{flex:none;width:calc(var(--u)*11);text-align:center;background:var(--or);color:#1a0900;border-radius:calc(var(--u)*1.6);padding:calc(var(--u)*1.2) 0;font-weight:800}
+.date b{display:block;font-size:calc(var(--u)*4.4);line-height:1}
+.date span{font-size:calc(var(--u)*1.6)}
+.src{font-size:calc(var(--u)*1.5);color:var(--cy)}
+.nt{border-left:calc(var(--u)*.8) solid var(--cy)}
+.nt.warning{border-left-color:var(--ne)}
+.nt b{font-size:calc(var(--u)*2.6)}
+.nt p{font-size:calc(var(--u)*2.1);margin:calc(var(--u)*1) 0 0;color:#ddd;line-height:1.45}
+.empty{color:var(--mu);font-size:calc(var(--u)*2.2);padding:calc(var(--u)*4) 0;text-align:center}
+/* lễ tân ảo */
+.chat{display:flex;flex-direction:column;gap:calc(var(--u)*1.4);margin-bottom:calc(var(--u)*2)}
+.msg{max-width:86%;padding:calc(var(--u)*1.8) calc(var(--u)*2.2);border-radius:calc(var(--u)*2);font-size:calc(var(--u)*2.3);line-height:1.45}
+.msg.bot{background:var(--c2);border:1px solid var(--bd);border-top-left-radius:calc(var(--u)*.4)}
+.msg.me{background:var(--or);color:#1a0900;align-self:flex-end;border-top-right-radius:calc(var(--u)*.4);font-weight:600}
+.msg button{color:var(--cy);font-weight:700;margin-top:calc(var(--u)*1);display:block}
+/* thanh nút cố định: không bao giờ bị quảng cáo che (Pilot V2, 3.2) */
+#bar{flex:none;display:flex;gap:calc(var(--u)*1.4);padding:calc(var(--u)*1.4) calc(var(--u)*3);border-top:1px solid var(--bd);background:var(--bg)}
+#bar button{flex:1;display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*1);min-height:calc(var(--u)*7.4);border-radius:99px;font-size:calc(var(--u)*2.2);font-weight:800;border:1px solid var(--bd);background:var(--c1)}
+#bar .call{background:var(--cy);border-color:var(--cy);color:#00201d}
+#modal{position:fixed;inset:0;background:#000c;z-index:40;display:none;align-items:center;justify-content:center}
+#modal.on{display:flex}
+#modal .box{background:var(--c1);border:1px solid var(--bd);border-radius:calc(var(--u)*2.4);padding:calc(var(--u)*4);width:86%;max-width:calc(var(--u)*76);text-align:center;font-size:calc(var(--u)*2.4);line-height:1.45}
+#modal .ic{font-size:calc(var(--u)*9)}
+/* giao hàng */
+.fld{display:block;margin-bottom:calc(var(--u)*2.2)}
+.fld span{display:block;font-size:calc(var(--u)*2);color:var(--mu);margin-bottom:calc(var(--u)*.8)}
+.fld input{width:100%;background:var(--c2);border:2px solid var(--bd);border-radius:calc(var(--u)*1.6);padding:calc(var(--u)*1.8) calc(var(--u)*2.2);color:var(--tx);font-size:calc(var(--u)*2.8);outline:0}
+.fld input:focus{border-color:var(--or)}
+.fld.bad input{border-color:var(--rd)}
+.fld em{display:block;font-style:normal;color:#ff8a8c;font-size:calc(var(--u)*1.9);margin-top:calc(var(--u)*.6)}
+.code{font-size:calc(var(--u)*11);font-weight:900;letter-spacing:.06em;color:var(--or);font-variant-numeric:tabular-nums;line-height:1.1}
+.stt{display:inline-block;border-radius:99px;padding:calc(var(--u)*1) calc(var(--u)*2.4);font-size:calc(var(--u)*2.4);font-weight:800;background:var(--c3)}
+.stt.ok{background:#0d3b36;color:var(--cy)}.stt.bad{background:#4a1012;color:#ffb3b4}.stt.esc{background:#2a2206;color:#ffe9a8}
+.toggle{display:inline-flex;align-items:center;gap:calc(var(--u)*1.2);border:1px solid var(--bd);border-radius:99px;padding:calc(var(--u)*1.1) calc(var(--u)*2.2);font-size:calc(var(--u)*2.1);font-weight:700;background:var(--c1)}
+.toggle.on{background:var(--cy);border-color:var(--cy);color:#00201d}
+/* QR */
+.qr{background:#fff;padding:calc(var(--u)*1.4);border-radius:calc(var(--u)*1.4);display:inline-block;line-height:0}
+.qr svg{display:block}
+.qrbox{display:flex;gap:calc(var(--u)*3);align-items:center}
+/* banner quảng cáo khi thao tác */
+#banner{flex:none;height:var(--bh,12vh);border-top:1px solid var(--bd);position:relative;background:#000;display:none}
+#banner.on{display:block}
+#banner .slot,#side .slot{position:absolute;inset:0}
+.adtag{position:absolute;left:calc(var(--u)*1);top:calc(var(--u)*1);font-size:calc(var(--u)*1.3);background:#000a;color:#fff;border-radius:4px;padding:2px 6px;z-index:2}
+.slot img,.slot video,.slot iframe,.slide img,.slide video,.slide iframe{width:100%;height:100%;object-fit:cover;border:0;display:block;background:#000}
+.slot iframe,.slide iframe{pointer-events:none}
+.house{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:calc(var(--u)*3);background:radial-gradient(circle at 30% 20%,#3a1606,#0A0A0A 65%)}
+#banner .house{flex-direction:row;gap:calc(var(--u)*3);text-align:left;padding:calc(var(--u)*1.5) calc(var(--u)*3)}
+/* màn chờ */
+#idle{position:fixed;inset:0;background:#000;z-index:20;display:none}
+#idle.on{display:block}
+#idle .stage{position:absolute;inset:0}
+#idle .slide{position:absolute;inset:0;opacity:0;transition:opacity .8s}
+#idle .slide.on{opacity:1}
+#idle .top{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:calc(var(--u)*3);background:linear-gradient(#000c,#0000);z-index:3}
+#idle .top .logo{font-size:calc(var(--u)*5)}
+#idle .bottom{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:calc(var(--u)*3);background:linear-gradient(#0000,#000d);z-index:3;gap:calc(var(--u)*2)}
+.touch{background:var(--or);color:#1a0900;font-weight:800;font-size:calc(var(--u)*3.4);border-radius:99px;padding:calc(var(--u)*2.4) calc(var(--u)*5);animation:pulse 2.4s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+.qrmini{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.8);font-size:calc(var(--u)*1.7);font-weight:700}
+.hs-title{font-size:calc(var(--u)*7);font-weight:900;letter-spacing:-.03em;line-height:1.05;margin:calc(var(--u)*2) 0}
+.hs-sub{font-size:calc(var(--u)*3);color:#ddd;max-width:90%;line-height:1.35}
+.hs-kick{font-size:calc(var(--u)*2.4);color:var(--cy);font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+/* cảnh báo hết giờ, khẩn cấp */
+#warn{position:fixed;inset:0;background:#000b;z-index:30;display:none;align-items:center;justify-content:center}
+#warn.on{display:flex}
+#warn .box{background:var(--c1);border:1px solid var(--bd);border-radius:calc(var(--u)*2.4);padding:calc(var(--u)*4);width:80%;max-width:calc(var(--u)*70);text-align:center}
+#warn b{font-size:calc(var(--u)*3.4)}
+#warn .n{font-size:calc(var(--u)*12);font-weight:900;color:var(--or)}
+.btns{display:flex;gap:calc(var(--u)*2);justify-content:center;margin-top:calc(var(--u)*2)}
+.btn{border-radius:99px;padding:calc(var(--u)*1.8) calc(var(--u)*4);font-size:calc(var(--u)*2.4);font-weight:800;border:1px solid var(--bd)}
+.btn.p{background:var(--or);border-color:var(--or);color:#1a0900}
+#emg{position:fixed;inset:0;z-index:50;background:#7a0c0e;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(var(--u)*5);animation:blink 1.6s infinite}
+#emg.on{display:flex}
+@keyframes blink{0%,100%{background:#7a0c0e}50%{background:#a51216}}
+#emg .k{font-size:calc(var(--u)*3);font-weight:800;letter-spacing:.1em}
+#emg h1{font-size:calc(var(--u)*8);margin:calc(var(--u)*2) 0;line-height:1.05}
+#emg p{font-size:calc(var(--u)*3.2);line-height:1.4;max-width:92%}
+#emg .ex{margin-top:calc(var(--u)*4);background:#fff;color:#7a0c0e;font-weight:900;font-size:calc(var(--u)*3.4);border-radius:calc(var(--u)*2);padding:calc(var(--u)*2.4) calc(var(--u)*4)}
+#off{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--u)*1);background:#5a4a12;color:#ffe9a8;font-size:calc(var(--u)*1.6);border-radius:99px;padding:calc(var(--u)*.6) calc(var(--u)*2);z-index:60;display:none}
+/* ---------- màn ngang (tuỳ chọn): cột điều hướng trái, nội dung giữa, cột quảng cáo phải */
+body.land header .logo{font-size:calc(var(--u)*5)}
+body.land #nav{display:flex;flex-direction:column;gap:calc(var(--u)*1.2);width:calc(var(--u)*34);padding:calc(var(--u)*2.5);border-right:1px solid var(--bd);overflow-y:auto;flex:none}
+body.land #nav button{display:flex;align-items:center;gap:calc(var(--u)*1.6);padding:calc(var(--u)*1.8) calc(var(--u)*2);border-radius:calc(var(--u)*1.6);font-size:calc(var(--u)*2.4);font-weight:700;text-align:left}
+body.land #nav button.on{background:var(--c2);color:var(--or)}
+body.land #nav i{font-style:normal;font-size:calc(var(--u)*3.2)}
+body.land #side{display:block;width:calc(var(--u)*42);border-left:1px solid var(--bd);position:relative;flex:none;background:#000}
+body.land #side.off{display:none}
+body.land #banner{display:none!important}
+body.land .tiles{grid-template-columns:1fr 1fr 1fr}
+body.land .home-tiles .tile:not(.big){min-height:calc(var(--u)*17)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">Xanh24 <b>Go!</b></div>
+    <div class="bn"><b id="hName">Smart Building</b><span id="hAddr"></span></div>
+    <button class="lang" id="lang">EN</button>
+    <div class="clk"><b id="clk">--:--</b><span id="dt"></span></div>
+  </header>
+  <div id="body">
+    <nav id="nav"></nav>
+    <main id="main"></main>
+    <aside id="side"><div class="slot" id="sideSlot"></div></aside>
+  </div>
+  <div id="bar"><button id="bHome">🏠 <span data-t="homeB"></span></button><button id="fab">💬 <span data-t="assistant"></span></button><button class="call" id="bCall">📞 <span data-t="callB"></span></button></div>
+  <div id="banner"><div class="adtag">QC</div><div class="slot" id="bannerSlot"></div></div>
+</div>
+<div id="idle"><div class="stage" id="stage"></div>
+  <div class="top"><div class="logo">Xanh24 <b>Go!</b></div><div style="text-align:right"><b id="iClk" style="font-size:calc(var(--u)*5)">--:--</b><div class="mu" id="iName" style="font-size:calc(var(--u)*2)"></div></div></div>
+  <div class="bottom"><div class="touch" data-t="touch"></div><div class="qrmini" id="iQr"></div></div>
+</div>
+<div id="warn"><div class="box"><b data-t="warnT"></b><div class="n" id="warnN">5</div><div class="mu" data-t="warnB" style="font-size:calc(var(--u)*2.2)"></div>
+  <div class="btns"><button class="btn p" id="wGo" data-t="cont"></button><button class="btn" id="wEnd" data-t="end"></button></div></div></div>
+<div id="modal"><div class="box" id="modalB"></div></div>
+<div id="emg"><div class="k">⚠ THÔNG BÁO KHẨN · EMERGENCY</div><h1 id="emgT"></h1><p id="emgB"></p>
+  <div class="ex"><div id="emgX" style="font-size:calc(var(--u)*3)"></div><div>Không dùng thang máy · Do not use lifts</div></div></div>
+<div id="off"></div>
+<script>
+"use strict";
+// ---------------------------------------------------------------- tham số
+const P = new URLSearchParams(location.search);
+const SLUG = (P.get("b") || "ocean-park").replace(/[^a-z0-9-]/g, "");
+const DEV = (P.get("device") || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
+const NATIVE = !!(window.X24Go && X24Go.native && X24Go.native());
+const APPVER = (navigator.userAgent.match(/Xanh24GoKiosk\/([\w.\-]+)/) || [])[1] || "";
+const CACHE = "x24sb.bundle." + SLUG, QKEY = "x24sb.queue." + SLUG;
+const MOBILE = P.has("u");  // mở từ QR "gửi đường đi sang điện thoại": không màn chờ, không hết phiên
+let D = null, LANG = "vi", VIEW = ["home"], lastTouch = Date.now(), warnT = null, inSession = false, pending = null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s || "").toLowerCase().replace(/đ/g, "d").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+
+// ---------------------------------------------------------------- chữ giao diện (dữ liệu toà nhà giữ tiếng Việt)
+const T = {
+  vi: {touch:"Chạm để bắt đầu", directory:"Danh bạ", directoryS:"Công ty, văn phòng theo tầng", find:"Tìm đường", findS:"Chỉ đường tới đơn vị", events:"Sự kiện", eventsS:"Sắp diễn ra", notices:"Thông báo", noticesS:"Từ Ban quản lý", about:"Giới thiệu", aboutS:"Toà nhà, tiện ích", assistant:"Lễ tân ảo", assistantS:"Hỏi bất cứ điều gì", ads:"Đặt quảng cáo", adsS:"Quét QR để đặt QC trên màn hình này", wifi:"Wi-Fi khách", wifiS:"Quét để kết nối", searchPh:"Tìm công ty, tầng, dịch vụ…", all:"Tất cả", byFloor:"Theo tầng", back:"Quay lại", floor:"Tầng", route:"Đường đi", you:"Bạn đang ở", hours:"Giờ làm việc", phone:"Điện thoại", none:"Không tìm thấy kết quả", noEvents:"Chưa có sự kiện sắp diễn ra", noNotices:"Không có thông báo mới", warnT:"Phiên sắp kết thúc", warnB:"Màn hình sẽ trở về trang chờ và xoá thông tin bạn vừa nhập.", cont:"Tiếp tục", end:"Kết thúc", ask:"Nhập câu hỏi…", send:"Gửi", hello:"Xin chào! Tôi là lễ tân ảo của toà nhà. Bạn cần tìm công ty nào, hay hỏi về gửi xe, thị thực, ăn uống?", fallback:"Xin lỗi, tôi chưa có thông tin này. Bạn vui lòng hỏi bảo vệ hoặc lễ tân tại sảnh.", showRoute:"Xem đường đi →", offline:"Đang ngoại tuyến · hiển thị dữ liệu đã lưu", today:"Hôm nay", owner:"Chủ đầu tư", manager:"Quản lý vận hành", address:"Địa chỉ", where:"ở", now:"Đang diễn ra", srcX:"xanh24.com", srcN:"Mạng Xanh24 Go!", srcB:"Toà nhà", welcome:"Chào mừng đến", adBook:"Quảng cáo tại toà nhà này", adBookS:"Quét mã để đặt lịch phát trên màn hình sảnh, mọi toà nhà Smart Building hoặc điểm công cộng Xanh24 Go!", nextEv:"Sắp diễn ra", visaS:"Các trung tâm thị thực trong toà nhà", lifts:"Thang máy", homeB:"Trang chính", callB:"Gọi lễ tân / bảo vệ", delivery:"Giao hàng", deliveryS:"Shipper giao hàng cho đơn vị trong toà", offlineV2:"Đang ngoại tuyến, vẫn tìm đường và xem thông tin", wheel:"Xe lăn / tránh bậc thang", sendPhone:"Quét để mở đường đi trên điện thoại, không cần cài app", calling:"Đang gọi lễ tân / bảo vệ", callingS:"Vui lòng đợi tại kiosk hoặc tới quầy:", close:"Đóng", dWho:"Giao cho đơn vị nào?", dManual:"Không thấy? Nhập tên đơn vị / người nhận", dNext:"Tiếp tục", dName:"Tên người giao", dPhone:"Số điện thoại", dOrder:"Mã đơn hàng", dSend:"Báo người nhận", dSending:"Đang gửi…", dCode:"Mã chờ của bạn", dDrop:"Để hàng tại", dNoUp:"Shipper vui lòng không tự lên tầng.", dWait:"Đang báo người nhận. Nếu sau 3 phút không ai xác nhận, kiosk sẽ gọi lễ tân.", dQueued:"Đã ghi nhận, sẽ gửi khi có mạng. Bạn không cần nhập lại.", dDone:"Hoàn tất", dRule:"Theo quy định toà nhà, hàng được giao nhận tại sảnh.", dTo:"Người nhận", errPhone:"Số điện thoại chưa đúng", errReq:"Vui lòng nhập", liftAll:"Tất cả thang ở sảnh đều phục vụ tầng này", exit:"Lối thoát gần nhất"},
+  en: {touch:"Touch to start", directory:"Directory", directoryS:"Companies by floor", find:"Wayfinding", findS:"Directions to any office", events:"Events", eventsS:"Coming up", notices:"Notices", noticesS:"From building management", about:"About", aboutS:"Building & amenities", assistant:"Virtual receptionist", assistantS:"Ask anything", ads:"Advertise here", adsS:"Scan to book this screen", wifi:"Guest Wi-Fi", wifiS:"Scan to connect", searchPh:"Search company, floor, service…", all:"All", byFloor:"By floor", back:"Back", floor:"Floor", route:"Directions", you:"You are at", hours:"Opening hours", phone:"Phone", none:"No results", noEvents:"No upcoming events", noNotices:"No new notices", warnT:"Session ending", warnB:"The screen will return to standby and clear what you entered.", cont:"Continue", end:"End", ask:"Type a question…", send:"Send", hello:"Hello! I am the building's virtual receptionist. Which company are you looking for? You can also ask about parking, visas or food.", fallback:"Sorry, I don't have that information. Please ask security or reception in the lobby.", showRoute:"Show directions →", offline:"Offline · showing saved data", today:"Today", owner:"Owner", manager:"Property manager", address:"Address", where:"is on", now:"Happening now", srcX:"xanh24.com", srcN:"Xanh24 Go! network", srcB:"Building", welcome:"Welcome to", adBook:"Advertise in this building", adBookS:"Scan to book the lobby screen, all Smart Buildings or Xanh24 Go! public screens", nextEv:"Coming up", visaS:"Visa centres in this building", lifts:"Lifts", homeB:"Home", callB:"Call reception / security", delivery:"Delivery", deliveryS:"Couriers delivering to a tenant", offlineV2:"Offline, wayfinding and info still work", wheel:"Wheelchair / step-free", sendPhone:"Scan to open directions on your phone, no app needed", calling:"Calling reception / security", callingS:"Please wait at the kiosk or go to:", close:"Close", dWho:"Delivering to which tenant?", dManual:"Not listed? Type company / recipient", dNext:"Next", dName:"Courier name", dPhone:"Phone number", dOrder:"Order code", dSend:"Notify recipient", dSending:"Sending…", dCode:"Your waiting code", dDrop:"Leave the parcel at", dNoUp:"Couriers please do not go upstairs.", dWait:"Notifying the recipient. If nobody confirms within 3 minutes, the kiosk calls reception.", dQueued:"Saved, will be sent when back online. No need to re-enter.", dDone:"Done", dRule:"By building rules, parcels are handed over in the lobby.", dTo:"Recipient", errPhone:"Phone number looks wrong", errReq:"Please fill in", liftAll:"All lobby lifts serve this floor", exit:"Nearest exit"}
+};
+const t = k => (T[LANG] && T[LANG][k]) || T.vi[k] || k;
+
+// ---------------------------------------------------------------- dữ liệu
+function floorsDesc() { return (D.building.floors || []); }
+function floorLabel(id) { return /^B/.test(id) ? id : id === "G" ? "G" : id; }
+function units() {
+  // gộp đơn vị trùng tên ở nhiều tầng (VD VIMC tầng 16–18)
+  const m = new Map();
+  for (const f of floorsDesc()) for (const u of f.units || []) {
+    const k = norm(u.name);
+    if (!m.has(k)) m.set(k, Object.assign({}, u, {floors: []}));
+    m.get(k).floors.push(f.id);
+  }
+  return [...m.values()];
+}
+function floorsText(fs) { return fs.length > 2 ? fs[fs.length - 1] + "–" + fs[0] : fs.join(", "); }
+function cats() { return D.building.categories || {}; }
+
+function load() {
+  if (window.SB_BUNDLE) { apply(window.SB_BUNDLE, true); return; }
+  try { const c = localStorage.getItem(CACHE); if (c) apply(JSON.parse(c), true); } catch (e) {}
+  refresh();
+  setInterval(refresh, 20000);
+}
+function refresh() {
+  fetch("/api/public/sb/" + SLUG + "/bundle" + (DEV ? "?device=" + encodeURIComponent(DEV) : ""), {cache: "no-store"})
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(j => { $("#off").style.display = "none"; try { localStorage.setItem(CACHE, JSON.stringify(j)); } catch (e) {} apply(j); flushQueue(); })
+    .catch(() => { if (D) { $("#off").textContent = t("offlineV2"); $("#off").style.display = "block"; } });
+}
+function apply(j, first) {
+  const changed = !D || D.rev !== j.rev;
+  const emgChanged = JSON.stringify((D || {}).emergency || null) !== JSON.stringify(j.emergency || null);
+  if (!changed && !first) return;
+  if (!first && inSession && !emgChanged) { pending = j; return; }  // phiên đang chạy không bị ngắt; áp dụng khi về màn chờ
+  D = j;
+  document.title = "Xanh24 Go! SB · " + (D.building.short || D.building.name);
+  $("#hName").textContent = D.building.name || "";
+  $("#hAddr").textContent = D.building.address || "";
+  $("#iName").textContent = D.building.name || "";
+  emergency();
+  buildNav();
+  buildIdle();
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  document.documentElement.style.setProperty("--bh", ((D.ads_config || {}).banner_height_percent || 12) + "vh");
+  if (MOBILE) { if (!inSession) { inSession = true; const us = P.get("u"), hit = units().find(x => norm(x.name).replace(/ /g, "-").slice(0, 48) === us || x.name === us); go("unit", hit ? hit.name : "");  $("#bar").style.display = "none"; } return; }
+  if (inSession) render(); else if (!$("#idle").classList.contains("on")) goIdle();
+}
+
+// ---------------------------------------------------------------- QR (ma trận '0'/'1' từ máy chủ)
+function qrSvg(rows, px) {
+  if (!rows || !rows.length) return "";
+  const n = rows.length, q = 2, s = n + q * 2;
+  let d = "";
+  rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === "1") d += `M${x + q} ${y + q}h1v1h-1z`; });
+  return `<div class="qr"><svg viewBox="0 0 ${s} ${s}" width="${px}" height="${px}" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg></div>`;
+}
+const vmin = k => Math.round(Math.min(innerWidth, innerHeight) * k / 100);
+
+// ---------------------------------------------------------------- điều hướng
+// Menu chính (S_MENU): Tìm đường, Giao hàng, Đặt QC, Thông tin. Tính năng trả phí chưa bật thì ẩn hẳn khỏi menu khách.
+const MENU = [
+  ["find", "🧭", "findS", "wayfinding"], ["delivery", "📦", "deliveryS", "delivery"], ["directory", "🏢", "directoryS", "directory"],
+  ["events", "📅", "eventsS", "events"], ["notices", "📢", "noticesS", "notices"], ["about", "🏙️", "aboutS", "info"],
+  ["assistant", "💬", "assistantS", "assistant"], ["wifi", "📶", "wifiS", "wifi_qr"], ["ads", "📣", "adsS", "ads_selfbook"]
+];
+function menu() { return MENU.filter(m => D.features[m[3]]); }
+function buildNav() {
+  $("#nav").innerHTML = `<button data-go="home"><i>🏠</i>${LANG === "vi" ? "Trang chính" : "Home"}</button>` +
+    menu().map(m => `<button data-go="${m[0]}"><i>${m[1]}</i>${esc(t(m[0]))}</button>`).join("");
+  $("#fab").style.display = D.features.assistant ? "" : "none";
+}
+function go(v, arg) { VIEW = [v, arg]; render(); $("#main").scrollTop = 0; }
+function render() {
+  const [v, arg] = VIEW;
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.go === v));
+  const f = {home, directory, find: directory, unit, events, notices, about, assistant, wifi, ads: ads_, floors, delivery, dform, dwait}[v] || home;
+  $("#main").innerHTML = f(arg) || "";
+  if (v === "assistant") chatInit();
+  if (v === "dform" || v === "delivery") bindDform();
+  if (v === "unit") loadRouteQr(arg);
+  const inp = $("#q"); if (inp && arg && arg.q) { inp.value = arg.q; }
+  bindSearch();
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  ads.banner();
+}
+const backBtn = (to) => `<button class="back" data-go="${to || "home"}">← ${t("back")}</button>`;
+
+function home() {
+  const m = menu();
+  const tiles = m.map((x, i) => i === 0
+    ? `<button class="tile big" data-go="${x[0]}"><i>${x[1]}</i><div><b>${esc(t(x[0]))}</b><span>${esc(t(x[2]))}</span></div></button>`
+    : `<button class="tile" data-go="${x[0]}"><i>${x[1]}</i><div><b>${esc(t(x[0]))}</b><span>${esc(t(x[2]))}</span></div></button>`).join("");
+  const ev = (D.events || [])[0], nt = (D.notices || [])[0];
+  return `<div class="search" data-go="directory"><span style="font-size:calc(var(--u)*3)">🔍</span><input id="q" placeholder="${esc(t("searchPh"))}" readonly></div>
+    ${nt ? `<div class="card nt ${esc(nt.level)}" data-go="notices"><b>📢 ${esc(nt.title)}</b></div>` : ""}
+    <div class="tiles home-tiles">${tiles}</div>
+    ${ev ? `<div class="h2">${t("nextEv")}</div>${evRow(ev)}` : ""}`;
+}
+
+function directory(arg) {
+  arg = arg || {};
+  const c = cats(), cur = arg.cat || "";
+  const chips = `<button class="chip ${!cur ? "on" : ""}" data-cat="">${t("all")}</button>` +
+    Object.keys(c).filter(k => units().some(u => u.cat === k)).map(k => `<button class="chip ${cur === k ? "on" : ""}" data-cat="${k}">${esc(c[k])}</button>`).join("") +
+    `<button class="chip" data-go="floors">🏢 ${t("byFloor")}</button>`;
+  return `${backBtn()}<div class="h1">${t(VIEW[0] === "find" ? "find" : "directory")}</div>
+    <div class="search"><span style="font-size:calc(var(--u)*3)">🔍</span><input id="q" placeholder="${esc(t("searchPh"))}" autocomplete="off"></div>
+    <div class="chips">${chips}</div><div class="list" id="res">${dirList(arg.q || "", cur)}</div>`;
+}
+function dirList(qs, cat) {
+  const n = norm(qs);
+  let us = units().filter(u => (!cat || u.cat === cat) && (!n || norm(u.name + " " + (u.note || "") + " " + (cats()[u.cat] || "")).includes(n) || u.floors.some(f => norm("tang " + f) === n || norm(f) === n)));
+  us.sort((a, b) => norm(a.name).localeCompare(norm(b.name)));
+  if (!us.length) return `<div class="empty">${t("none")}</div>`;
+  return us.map(u => `<button class="row" data-unit="${esc(u.name)}"><div class="fl"><small>${t("floor")}</small>${esc(floorsText(u.floors))}</div>
+    <div class="t"><b>${esc(u.name)}</b><span>${esc(u.note || cats()[u.cat] || "")}</span>${u.hours ? `<div class="tag">🕘 ${esc(u.hours)}</div>` : ""}</div><div class="go">›</div></button>`).join("");
+}
+function bindSearch() {
+  const inp = $("#q"); if (!inp || inp.readOnly) return;
+  inp.oninput = () => { VIEW[1] = Object.assign({}, VIEW[1] || {}, {q: inp.value}); $("#res").innerHTML = dirList(inp.value, (VIEW[1] || {}).cat || ""); };
+}
+function floors() {
+  return `${backBtn("directory")}<div class="h1">${t("byFloor")}</div><div class="board">` +
+    floorsDesc().map(f => `<div class="bf"><div class="fl">${esc(floorLabel(f.id))}</div><div class="us">${(f.units || []).map(u => `<button data-unit="${esc(u.name)}" style="text-align:left">${esc(u.name)}</button>`).join(" · ")}</div></div>`).join("") + `</div>`;
+}
+let WHEEL = false;
+function liftsFor(fl) {
+  const L = D.building.lifts || {};
+  const g = (L.groups || []).filter(x => (x.floors || []).includes(fl)).map(x => x.name);
+  return g.length ? (LANG === "vi" ? "Thang phục vụ tầng này: " : "Lifts serving this floor: ") + g.join(", ") : t("liftAll") + (L.count ? ` (${L.count})` : "");
+}
+// QR "gửi đường đi sang điện thoại": máy chủ mã hoá link /sb/kiosk/?b=..&u=<đơn vị>, mở trên điện thoại không cần cài app
+const RQ = {};
+function loadRouteQr(name) {
+  const put = rows => { const el = $("#rq"); if (el && rows) el.innerHTML = `<div class="card qrbox">${qrSvg(rows, vmin(20))}<div style="font-size:calc(var(--u)*2.3)">📱 ${t("sendPhone")}</div></div>`; };
+  if (MOBILE || !D.features.wayfinding) return;
+  const pre = (D.route_qrs || {})[name];
+  if (pre || RQ[name]) return put(pre || RQ[name]);
+  fetch(`/api/public/sb/${SLUG}/route-qr?u=${encodeURIComponent(name)}`).then(r => r.ok ? r.json() : null).then(j => { if (j && j.qr) { RQ[name] = j.qr; if (VIEW[1] === name) put(j.qr); } }).catch(() => {});
+}
+function unit(name) {
+  const u = units().find(x => x.name === name); if (!u) return home();
+  const here = (D.screen && D.screen.place) || "Sảnh tầng G", fl = u.floors[u.floors.length - 1];
+  const b = D.building, lifts = (b.lifts || {}).count || 0;
+  const steps = [];
+  steps.push(`${t("you")}: <b>${esc(here)}</b>`);
+  if (fl === "G") steps.push(LANG === "vi" ? `Đơn vị nằm ngay tại <b>tầng G</b>, đi theo biển chỉ dẫn trong sảnh.` : `It is on the <b>ground floor (G)</b>; follow the lobby signs.`);
+  else if (/^B/.test(fl)) steps.push(LANG === "vi" ? `Đi thang máy xuống <b>tầng hầm ${esc(u.floors.join(", "))}</b>.` : `Take a lift down to <b>basement ${esc(u.floors.join(", "))}</b>.`);
+  else steps.push(LANG === "vi" ? `Tới khu thang máy ở sảnh${lifts ? ` (${lifts} thang)` : ""}, bấm <b>tầng ${esc(u.floors.length > 1 ? floorsText(u.floors) : fl)}</b>.` : `Go to the lift lobby${lifts ? ` (${lifts} lifts)` : ""} and press <b>floor ${esc(u.floors.length > 1 ? floorsText(u.floors) : fl)}</b>.`);
+  if (fl !== "G" && !/^B/.test(fl)) steps.push(LANG === "vi" ? `Ra khỏi thang, tìm biển <b>${esc(u.name)}</b>.` : `Leave the lift and look for the <b>${esc(u.name)}</b> sign.`);
+  if (WHEEL) steps.splice(1, 0, LANG === "vi" ? `♿ Lối không bậc: dùng thang máy, không đi thang bộ. Cần hỗ trợ, bấm <b>${t("callB")}</b>.` : `♿ Step-free: use the lifts, not the stairs. Need help? Press <b>${t("callB")}</b>.`);
+  const liftViz = lifts && fl !== "G" ? `<div class="lift">${Array.from({length: Math.min(lifts, 6)}, (_, i) => `<div>${i + 1}</div>`).join("")}</div>` : "";
+  return `${backBtn("directory")}<div class="card big-fl"><div class="fl"><small>${t("floor")}</small>${esc(floorsText(u.floors))}</div>
+      <div><div class="h1" style="margin:0">${esc(u.name)}</div><div class="mu" style="font-size:calc(var(--u)*2.2)">${esc(u.note || cats()[u.cat] || "")}</div></div></div>
+    ${u.tip ? `<div class="tip" style="margin-bottom:calc(var(--u)*2)">💡 ${esc(u.tip)}</div>` : ""}
+    ${u.hours || u.phone ? `<div class="card">${u.hours ? `<div class="kv"><span>${t("hours")}</span><b>${esc(u.hours)}</b></div>` : ""}${u.phone ? `<div class="kv"><span>${t("phone")}</span><b>${esc(u.phone)}</b></div>` : ""}</div>` : ""}
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:2vmin;flex-wrap:wrap"><div class="h2" style="margin:0">🧭 ${t("route")}</div>
+      <button class="toggle ${WHEEL ? "on" : ""}" data-wheel="1">♿ ${t("wheel")}</button></div>
+      <ol class="steps">${steps.map(s => `<li><div>${s}</div></li>`).join("")}</ol>${liftViz}
+      ${fl !== "G" ? `<div style="font-size:calc(var(--u)*2.1);margin-top:calc(var(--u)*1.5)">🛗 ${esc(liftsFor(fl))}</div>` : ""}
+    ${(b.lifts || {}).note ? `<div class="mu" style="font-size:calc(var(--u)*1.9);margin-top:calc(var(--u)*1.5)">${esc(b.lifts.note)}</div>` : ""}</div>
+    <div id="rq"></div>`;
+}
+
+const DOW = {vi: ["CN", "T2", "T3", "T4", "T5", "T6", "T7"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]};
+function dd(ts) { const d = new Date(ts * 1000); return {d: d.getDate(), m: d.getMonth() + 1, w: DOW[LANG][d.getDay()], hm: d.toTimeString().slice(0, 5)}; }
+function evRow(e) {
+  const a = dd(e.starts_at), nowS = Date.now() / 1000, live = e.starts_at <= nowS && (e.ends_at || e.starts_at + 7200) > nowS;
+  const src = e.source === "xanh24" ? t("srcX") : e.source === "network" ? t("srcN") : t("srcB");
+  return `<div class="card ev"><div class="date"><b>${a.d}</b><span>${a.w} · ${a.m}/${new Date(e.starts_at * 1000).getFullYear() % 100}</span></div>
+    <div style="flex:1;min-width:0"><b style="font-size:calc(var(--u)*2.6)">${esc(e.title)}</b><div class="mu" style="font-size:calc(var(--u)*1.9);margin-top:calc(var(--u)*.6)">
+    ${live ? `<b style="color:var(--ne)">● ${t("now")}</b> · ` : ""}🕘 ${a.hm}${e.place ? " · 📍 " + esc(e.place) : ""}</div>
+    ${e.summary ? `<div style="font-size:calc(var(--u)*1.9);margin-top:calc(var(--u)*.8);color:#ddd">${esc(e.summary)}</div>` : ""}<div class="src">${esc(src)}</div></div></div>`;
+}
+function events() { return `${backBtn()}<div class="h1">${t("events")}</div>` + ((D.events || []).map(evRow).join("") || `<div class="empty">${t("noEvents")}</div>`); }
+function notices() {
+  return `${backBtn()}<div class="h1">${t("notices")}</div>` + ((D.notices || []).map(n => `<div class="card nt ${esc(n.level)}"><b>${esc(n.title)}</b>${n.body ? `<p>${esc(n.body)}</p>` : ""}</div>`).join("") || `<div class="empty">${t("noNotices")}</div>`);
+}
+function about() {
+  const b = D.building;
+  return `${backBtn()}<div class="h1">${esc(b.name)}</div>${b.alt_name ? `<div class="mu" style="font-size:calc(var(--u)*2.2);margin-top:-1vmin;margin-bottom:2vmin">${esc(b.alt_name)}${b.class ? " · " + esc(b.class) : ""}</div>` : ""}
+    <div class="card" style="font-size:calc(var(--u)*2.3);line-height:1.5">${esc(b.intro || "")}</div>
+    ${(b.facts || []).length ? `<div class="tiles" style="margin-bottom:calc(var(--u)*2)">${b.facts.map(f => `<div class="card" style="margin:0"><div class="mu" style="font-size:calc(var(--u)*1.8)">${esc(f.label)}</div><b style="font-size:calc(var(--u)*2.8)">${esc(f.value)}</b></div>`).join("")}</div>` : ""}
+    <div class="card"><div class="kv"><span>${t("address")}</span><b>${esc(b.address || "")}</b></div>${b.area ? `<div class="kv"><span></span><span style="color:#ddd">${esc(b.area)}</span></div>` : ""}
+    ${b.owner ? `<div class="kv"><span>${t("owner")}</span><b>${esc(b.owner)}</b></div>` : ""}${b.manager ? `<div class="kv"><span>${t("manager")}</span><b>${esc(b.manager)}</b></div>` : ""}
+    ${(b.hours || []).map(h => `<div class="kv"><span>${esc(h.label)}</span><b>${esc(h.value)}</b></div>`).join("")}${b.hotline ? `<div class="kv"><span>Hotline</span><b>${esc(b.hotline)}</b></div>` : ""}</div>
+    <div class="mu" style="font-size:calc(var(--u)*1.6);text-align:center;margin-top:calc(var(--u)*3)">Xanh24 Go! SB${APPVER ? " · app " + esc(APPVER) : ""} · cấu hình v${D.config_version || 1}</div>`;
+}
+function wifi() { return `${backBtn()}<div class="h1">${t("wifi")}</div><div class="card qrbox">${qrSvg((D.wifi || {}).qr, vmin(30))}<div><b style="font-size:calc(var(--u)*3)">${esc((D.wifi || {}).ssid || "")}</b><div class="mu" style="font-size:calc(var(--u)*2.2)">${t("wifiS")}</div></div></div>`; }
+function ads_() { return `${backBtn()}<div class="h1">${t("adBook")}</div><div class="card qrbox">${qrSvg(D.partner_qr, vmin(32))}<div style="font-size:calc(var(--u)*2.4);line-height:1.45">${t("adBookS")}</div></div>`; }
+const ads = {}; // trình phát quảng cáo, định nghĩa bên dưới
+
+// ---------------------------------------------------------------- lễ tân ảo: chỉ trả lời từ dữ liệu toà nhà đã duyệt
+let CHAT = [];
+function assistant() {
+  const sug = LANG === "vi" ? ["Gửi xe ở đâu?", "Trung tâm visa Anh ở tầng mấy?", "Ăn trưa ở đâu?", "VIMC ở tầng nào?", "Hôm nay có sự kiện gì?"] : ["Where is parking?", "UK visa centre?", "Where to eat?", "Where is VIMC?", "Any events today?"];
+  return `${backBtn()}<div class="h1">💬 ${t("assistant")}</div><div class="chat" id="chat"></div>
+    <div class="chips">${sug.map(s => `<button class="chip" data-ask="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+    <form class="search" id="askF" style="margin:0"><input id="ask" placeholder="${esc(t("ask"))}" autocomplete="off"><button class="btn p" style="padding:1.2vmin 3vmin">${t("send")}</button></form>`;
+}
+function chatInit() {
+  if (!CHAT.length) CHAT.push({bot: true, html: esc(t("hello"))});
+  drawChat();
+  $("#askF").onsubmit = e => { e.preventDefault(); const v = $("#ask").value.trim(); if (v) { askBot(v); $("#ask").value = ""; } };
+}
+function drawChat() { const c = $("#chat"); if (!c) return; c.innerHTML = CHAT.map(m => `<div class="msg ${m.bot ? "bot" : "me"}">${m.html}</div>`).join(""); $("#main").scrollTop = 1e6; }
+function askBot(qs) {
+  CHAT.push({bot: false, html: esc(qs)});
+  const n = " " + norm(qs) + " ";
+  let ans = null;
+  // 1) tên đơn vị: đếm từ của câu hỏi có trong tên (bỏ từ chung), ưu tiên viết tắt trong ngoặc, tên ngắn
+  const STOP = new Set(["tang", "nao", "dau", "o", "the", "where", "is", "cong", "ty", "viet", "nam", "toa", "nha", "may", "cho", "toi", "minh", "di", "den", "tim", "floor", "which", "company", "va", "co", "khong", "gi"]);
+  const qw = n.trim().split(" ").filter(w => w.length > 1 && !STOP.has(w));
+  const hit = qw.length ? units().map(u => {
+    const nn = " " + norm(u.name) + " ", m = qw.filter(w => nn.includes(" " + w + " ")).length;
+    return {u, m, ab: qw.some(w => norm(u.name).endsWith(w) && u.name.includes("(")) ? 1 : 0};
+  }).filter(x => x.m > 0 && x.m >= Math.min(2, qw.length)).sort((a, b) => b.m - a.m || b.ab - a.ab || a.u.name.length - b.u.name.length) : [];
+  const generic = /visa|thi thuc|gui xe|do xe|an trua|an uong|nha hang|wifi|su kien|event/.test(n);
+  if (hit.length && (!generic || hit[0].m >= 2)) {
+    ans = hit.slice(0, 4).map(({u}) => `<b>${esc(u.name)}</b> ${t("where")} ${t("floor").toLowerCase()} ${esc(floorsText(u.floors))}.${u.hours ? " 🕘 " + esc(u.hours) : ""}<button data-unit="${esc(u.name)}">${t("showRoute")}</button>`).join("<br>");
+  }
+  // 2) sự kiện
+  if (!ans && /su kien|event|hoi thao|hom nay/.test(n)) {
+    const ev = (D.events || []).slice(0, 3);
+    ans = ev.length ? ev.map(e => `📅 <b>${esc(e.title)}</b> · ${dd(e.starts_at).hm} ${dd(e.starts_at).d}/${dd(e.starts_at).m}${e.place ? " · " + esc(e.place) : ""}`).join("<br>") + `<button data-go="events">${t("events")} →</button>` : t("noEvents");
+  }
+  // 3) câu hỏi thường gặp
+  if (!ans) {
+    let best = null, bs = 0;
+    for (const f of D.faq || []) { const s = (f.k || []).filter(k => n.includes(" " + norm(k) + " ") || n.includes(norm(k))).length; if (s > bs) { bs = s; best = f; } }
+    if (best) ans = esc(best.a);
+  }
+  CHAT.push({bot: true, html: ans || esc(t("fallback")) + (D.building.hotline ? " ☎ " + esc(D.building.hotline) : "") + `<button data-call="1">📞 ${t("callB")}</button>`});
+  drawChat();
+}
+
+// ---------------------------------------------------------------- quảng cáo: màn chờ toàn màn hình + banner khi thao tác
+let SL = [], si = -1, slideTimer = null, shownAt = 0, curAd = null;
+function houseSlides() {
+  const b = D.building, out = [];
+  out.push({house: true, dur: 9, html: `<div class="house"><div class="hs-kick">${t("welcome")}</div><div class="hs-title">${esc(b.name)}</div><div class="hs-sub">${esc(b.address || "")}</div></div>`});
+  const ev = (D.events || []).slice(0, 3);
+  if (ev.length) out.push({house: true, dur: 10, html: `<div class="house"><div class="hs-kick">📅 ${t("nextEv")}</div>${ev.map(e => `<div class="hs-sub" style="margin-top:2vmin"><b style="color:var(--or)">${dd(e.starts_at).d}/${dd(e.starts_at).m} ${dd(e.starts_at).hm}</b> · ${esc(e.title)}</div>`).join("")}</div>`});
+  const visa = units().filter(u => u.cat === "visa");
+  if (visa.length) out.push({house: true, dur: 10, html: `<div class="house"><div class="hs-kick">🛂 ${t("visaS")}</div>${visa.map(u => `<div class="hs-sub" style="margin-top:1.4vmin">${esc(u.name)} · <b style="color:var(--cy)">${t("floor")} ${esc(floorsText(u.floors))}</b></div>`).join("")}</div>`});
+  if (D.features.ads_selfbook && D.partner_qr) out.push({house: true, promo: true, dur: 10, html: `<div class="house"><div class="hs-kick">📣 ${t("ads")}</div><div class="hs-title" style="font-size:calc(var(--u)*5.6)">${t("adBook")}</div>${qrSvg(D.partner_qr, vmin(34))}<div class="hs-sub" style="margin-top:2vmin;font-size:calc(var(--u)*2.4)">${t("adBookS")}</div></div>`});
+  (D.notices || []).slice(0, 2).reverse().forEach(nt => out.unshift({house: true, dur: 9, html: `<div class="house"><div class="hs-kick">📢 ${t("notices")}</div><div class="hs-title" style="font-size:calc(var(--u)*5.4)">${esc(nt.title)}</div>${nt.body ? `<div class="hs-sub">${esc(nt.body)}</div>` : ""}</div>`}));
+  return out;
+}
+function activeAds() { const n = Date.now() / 1000; return (D.ads || []).filter(a => (!a.start_at || a.start_at <= n) && (!a.end_at || a.end_at > n)); }
+// kiểu chữ cho quảng cáo HTML mẫu của hệ thống (giống web/css/app.css, mục .ad-*)
+const AD_CSS = `<meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#0D2554;font-family:Inter,"Be Vietnam Pro",system-ui,sans-serif;overflow:hidden}.ad-hero{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 8vw;color:#fff}.ad-hero h1{font-size:clamp(2rem,4.6vw,4.4rem);line-height:1.08;margin:.3em 0;font-weight:800;letter-spacing:-.01em}.ad-hero p{font-size:clamp(1rem,1.6vw,1.5rem);max-width:760px;opacity:.9;line-height:1.5;margin:0}.ad-kicker{display:inline-block;align-self:flex-start;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.16);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:.9rem}.ad-g1{background:radial-gradient(1200px 600px at 85% 20%,rgba(34,201,138,.55),transparent 60%),radial-gradient(900px 700px at 10% 90%,rgba(31,163,184,.5),transparent 60%),linear-gradient(135deg,#14346F,#0D2554)}.ad-g2{background:radial-gradient(900px 600px at 80% 80%,rgba(42,98,184,.7),transparent 60%),linear-gradient(135deg,#0E6B58,#14346F)}.ad-g3{background:radial-gradient(1000px 700px at 20% 20%,rgba(255,255,255,.12),transparent 60%),linear-gradient(135deg,#1E4FA0,#17A673)}.ad-hero::after{content:"";position:absolute;right:6vw;top:50%;width:34vmin;height:34vmin;transform:translateY(-50%);border-radius:50%;border:2px solid rgba(255,255,255,.18);box-shadow:0 0 0 5vmin rgba(255,255,255,.05),0 0 0 11vmin rgba(255,255,255,.035)}</style>`;
+function adHtml(a, muted) {
+  if (a.kind === "image") return `<img src="${esc(a.url)}" alt="">`;
+  if (a.kind === "video") return `<video src="${esc(a.url)}" autoplay ${muted ? "muted" : ""} playsinline></video>`;
+  if (a.kind === "html") return `<iframe sandbox="allow-scripts" srcdoc="${esc(AD_CSS + a.html)}"></iframe>`;
+  return `<iframe src="${esc(a.url)}" sandbox="allow-scripts allow-same-origin"></iframe>`;
+}
+// Vòng chờ 60 giây (Pilot V2, 3.1): 4 slot quảng cáo (mỗi spot tối đa 15 giây, tắt tiếng) + 1 slot thông tin toà nhà 12 giây.
+// Thiếu quảng cáo trả phí thì slot QC phát quảng cáo nhà "Đặt quảng cáo tại đây"; thông báo BQL luôn đứng đầu slot thông tin.
+let PAID = [], INFO = [], pi = -1, ii = -1;
+function buildIdle() {
+  const ac = D.ads_config || {idle_ads_percent: 80, max_spot_seconds: 15};
+  PAID = D.features.ads_idle ? activeAds() : [];
+  const house = houseSlides();
+  INFO = house.filter(h => !h.promo); const promo = house.filter(h => h.promo);
+  const adSlots = Math.round(5 * (ac.idle_ads_percent || 80) / 100), infoDur = Math.round(60 * (100 - (ac.idle_ads_percent || 80)) / 100);
+  SL = [];
+  for (let k = 0; k < 5; k++) SL.push(k < adSlots ? {slot: "ad", max: ac.max_spot_seconds || 15} : {slot: "info", dur: infoDur || 12});
+  if (!PAID.length && !promo.length) SL = SL.filter(x => x.slot === "info");
+  SL.promo = promo;
+  $("#iQr").innerHTML = D.features.ads_selfbook && D.partner_qr ? qrSvg(D.partner_qr, vmin(14)) + `<span>${t("ads")}</span>` : "";
+}
+function reportPlay() {
+  if (curAd && NATIVE && X24Go.played) { try { X24Go.played(String(curAd.id), String(Date.now() - shownAt)); } catch (e) {} }
+  curAd = null;
+}
+function nextSlide() {
+  clearTimeout(slideTimer); reportPlay();
+  if (!$("#idle").classList.contains("on") || !SL.length) return;
+  si = (si + 1) % SL.length;
+  const slot = SL[si];
+  let s;
+  if (slot.slot === "ad") {
+    if (PAID.length) { pi = (pi + 1) % PAID.length; const a = PAID[pi]; s = {ad: a, dur: Math.min(a.duration_sec || 10, slot.max)}; }
+    else { const pr = SL.promo || []; s = Object.assign({}, pr[(pi = (pi + 1) % Math.max(pr.length, 1))] || INFO[0], {dur: slot.max}); }
+  } else { ii = (ii + 1) % Math.max(INFO.length, 1); s = Object.assign({}, INFO[ii] || {html: ""}, {dur: slot.dur}); }
+  const st = $("#stage"), el = document.createElement("div");
+  el.className = "slide"; el.innerHTML = s.ad ? adHtml(s.ad, true) : s.html;
+  st.appendChild(el); requestAnimationFrame(() => el.classList.add("on"));
+  [...st.children].slice(0, -1).forEach(c => { c.classList.remove("on"); setTimeout(() => c.remove(), 900); });
+  curAd = s.ad || null; shownAt = Date.now();
+  const v = el.querySelector("video");
+  if (v) { v.muted = true; v.onended = nextSlide; v.onerror = nextSlide; slideTimer = setTimeout(nextSlide, Math.max(s.dur, 5) * 1000); }
+  else slideTimer = setTimeout(nextSlide, Math.max(s.dur || 8, 3) * 1000);
+}
+let bi = -1, bTimer = null;
+ads.banner = function () {
+  clearTimeout(bTimer);
+  const land = document.body.classList.contains("land"), slot = land ? $("#sideSlot") : $("#bannerSlot");
+  const list = D && D.features.ads_banner ? activeAds().filter(a => a.kind === "image" || a.kind === "video") : [];
+  const items = MOBILE ? [] : list.length ? list : (D && D.features.ads_selfbook && D.partner_qr ? [null] : []);
+  $("#banner").classList.toggle("on", !land && inSession && items.length > 0);
+  $("#side").classList.toggle("off", !items.length);
+  if (!items.length || !inSession) { slot.innerHTML = ""; return; }
+  bi = (bi + 1) % items.length;
+  const a = items[bi];
+  slot.innerHTML = a ? adHtml(a, true) : `<div class="house"><div>${qrSvg(D.partner_qr, land ? vmin(24) : vmin(9))}</div><div><b style="font-size:calc(var(--u)*${land ? 3 : 2.4})">${t("adBook")}</b><div class="mu" style="font-size:calc(var(--u)*1.7)">${t("adsS")}</div></div></div>`;
+  if (land && !a) slot.firstChild.style.flexDirection = "column";
+  bTimer = setTimeout(ads.banner, ((a && a.duration_sec) || 12) * 1000);
+};
+
+// ---------------------------------------------------------------- gọi người thật: nút luôn hiện ở mọi màn hình
+function callDesk() {
+  const r = D.building.reception || {}, ph = r.phone || D.building.hotline || "";
+  $("#modalB").innerHTML = `<div class="ic">📞</div><b style="font-size:calc(var(--u)*3.2)">${t("calling")}</b>
+    <p>${t("callingS")}<br><b>${esc(r.name || "Lễ tân")}</b>${r.place ? " · " + esc(r.place) : ""}${ph ? `<br>☎ <b>${esc(ph)}</b>` : ""}</p>
+    <button class="btn p" data-close="1">${t("close")}</button>`;
+  $("#modal").classList.add("on");
+  if (NATIVE && X24Go.event) { try { X24Go.event("call_desk", SLUG); } catch (e) {} }
+}
+function closeModal() { $("#modal").classList.remove("on"); }
+
+// ---------------------------------------------------------------- giao hàng (luồng B): shipper không tự lên tầng
+// B2 chọn người nhận → B3 nhập tên, SĐT, mã đơn → B4 mã chờ GH-XXXX + để hàng ở sảnh → B5 trạng thái → B6 đóng phiên.
+// Lỗi nhập giữ nguyên dữ liệu; mất mạng thì xếp hàng đợi, gửi lại khi có mạng; quá 3 phút không ai xác nhận → gọi lễ tân.
+let DV = {form: {}, errs: {}, visit: null, token: "", poll: null, queued: false};
+function dReset() { clearInterval(DV.poll); DV = {form: {}, errs: {}, visit: null, token: "", poll: null, queued: false}; }
+function delivery(arg) {
+  arg = arg || {};
+  const n = norm(arg.q || "");
+  const us = units().filter(u => !n || norm(u.name).includes(n)).sort((a, b) => norm(a.name).localeCompare(norm(b.name))).slice(0, 40);
+  return `${backBtn()}<div class="h1">📦 ${t("delivery")}</div><div class="tip" style="margin-bottom:2vmin">${t("dRule")} ${t("dNoUp")}</div>
+    <div class="h2" style="margin-top:0">${t("dWho")}</div>
+    <div class="search"><span style="font-size:calc(var(--u)*3)">🔍</span><input id="dq" placeholder="${esc(t("searchPh"))}" autocomplete="off" value="${esc(arg.q || "")}"></div>
+    <div class="list" id="dres">${us.map(u => `<button class="row" data-recv="${esc(u.name)}"><div class="fl"><small>${t("floor")}</small>${esc(floorsText(u.floors))}</div><div class="t"><b>${esc(u.name)}</b></div><div class="go">›</div></button>`).join("") || `<div class="empty">${t("none")}</div>`}</div>
+    <button class="row" data-recv="" style="margin-top:1.4vmin;justify-content:center;color:var(--cy);font-weight:700;font-size:calc(var(--u)*2.3)">✍️ ${t("dManual")}</button>`;
+}
+function dform() {
+  const f = DV.form, e = DV.errs;
+  const fld = (k, lab, type) => `<label class="fld ${e[k] ? "bad" : ""}"><span>${lab}</span><input id="f_${k}" type="${type || "text"}" value="${esc(f[k] || "")}" autocomplete="off" ${type === "tel" ? 'inputmode="tel"' : ""}>${e[k] ? `<em>${esc(e[k])}</em>` : ""}</label>`;
+  return `${backBtn("delivery")}<div class="h1">📦 ${t("delivery")}</div>
+    ${fld("receiver", t("dTo"))}${fld("shipper_name", t("dName"))}${fld("phone", t("dPhone"), "tel")}${fld("order_code", t("dOrder"))}
+    <button class="btn p" data-act="send" style="width:100%;margin-top:1vmin">${DV.sending ? t("dSending") : t("dSend")}</button>`;
+}
+function bindDform() {
+  ["receiver", "shipper_name", "phone", "order_code"].forEach(k => { const i = $("#f_" + k); if (i) i.oninput = () => { DV.form[k] = i.value; }; });
+  const dq = $("#dq"); if (dq) dq.oninput = () => { VIEW[1] = {q: dq.value}; const p = dq.selectionStart; render(); const n = $("#dq"); n.focus(); n.setSelectionRange(p, p); };
+}
+function dValidate() {
+  const f = DV.form, e = {};
+  if ((f.receiver || "").trim().length < 2) e.receiver = t("errReq") + ": " + t("dTo").toLowerCase();
+  if ((f.shipper_name || "").trim().length < 2) e.shipper_name = t("errReq") + ": " + t("dName").toLowerCase();
+  if (!/^(\+?84|0)\d{8,10}$/.test((f.phone || "").replace(/[\s.\-()]/g, ""))) e.phone = t("errPhone");
+  if ((f.order_code || "").trim().length < 2) e.order_code = t("errReq") + ": " + t("dOrder").toLowerCase();
+  return e;
+}
+function dAct(a) {
+  if (a === "send") {
+    DV.errs = dValidate();
+    if (Object.keys(DV.errs).length) return render();  // báo lỗi tại chỗ, giữ nguyên dữ liệu đã nhập
+    DV.sending = true; render();
+    const body = Object.assign({}, DV.form, {screen: DEV});
+    if (window.SB_BUNDLE) return dDemo();
+    fetch("/api/public/sb/" + SLUG + "/delivery", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})
+      .then(r => r.json().then(j => ({r, j})))
+      .then(({r, j}) => {
+        DV.sending = false;
+        if (r.ok && j.ok) { DV.visit = j.visit; DV.token = j.token; go("dwait"); dPoll(); return; }
+        if (j.fields) { DV.errs = j.fields; return render(); }
+        callDesk();  // máy chủ từ chối (chưa bật, quá tải): chuyển người thật
+        render();
+      })
+      .catch(() => { DV.sending = false; queuePush(body); DV.queued = true; go("dwait"); });
+  }
+  if (a === "done") { dReset(); goIdle(); }
+}
+function dPoll() {
+  clearInterval(DV.poll);
+  DV.poll = setInterval(() => {
+    if (!DV.visit || VIEW[0] !== "dwait") return;
+    fetch(`/api/public/sb/${SLUG}/delivery/${DV.visit.id}?t=${encodeURIComponent(DV.token)}`, {cache: "no-store"})
+      .then(r => r.ok ? r.json() : null).then(j => { if (j && j.visit) { const was = DV.visit.status; DV.visit = j.visit; if (was !== j.visit.status) { render(); if (j.visit.status === "escalated") callDesk(); } } }).catch(() => {});
+  }, 5000);
+}
+function dDemo() {  // bản xem thử: giả lập máy chủ và người nhận
+  DV.sending = false;
+  DV.visit = {id: 1, code: "GH-" + Array.from({length: 4}, () => "23456789ABCDEFGHJKMNPQRSTUVWXYZ"[Math.floor(Math.random() * 31)]).join(""), status: "waiting", receiver: DV.form.receiver, created_at: Date.now() / 1000};
+  go("dwait");
+  setTimeout(() => { if (DV.visit && VIEW[0] === "dwait") { DV.visit.status = "coming"; render(); } }, 7000);
+}
+function dwait() {
+  const v = DV.visit, b = D.building, drop = b.delivery_point || (b.reception || {}).place || "";
+  if (DV.queued && !v) return `<div class="h1">📦 ${t("delivery")}</div><div class="card" style="text-align:center"><div style="font-size:calc(var(--u)*8)">📶</div><p style="font-size:calc(var(--u)*2.6)">${t("dQueued")}</p>
+    ${drop ? `<p>${t("dDrop")}: <b>${esc(drop)}</b></p>` : ""}</div><button class="btn p" data-act="done" style="width:100%">${t("dDone")}</button>`;
+  const ST = {waiting: ["", "⏳ " + (LANG === "vi" ? "Đang chờ người nhận" : "Waiting for recipient")], escalated: ["esc", "📞 " + t("calling")],
+    received: ["ok", "✅ " + (LANG === "vi" ? "Đã nhận hàng" : "Received")], coming: ["ok", "🏃 " + (LANG === "vi" ? "Người nhận đang xuống lấy" : "Recipient is coming down")],
+    refused: ["bad", "✖ " + (LANG === "vi" ? "Người nhận từ chối" : "Recipient declined")], closed: ["ok", "✅ " + t("dDone")]};
+  const st = ST[v.status] || ST.waiting;
+  return `<div class="h1">📦 ${t("delivery")}</div>
+    <div class="card" style="text-align:center"><div class="mu" style="font-size:calc(var(--u)*2.2)">${t("dCode")}</div><div class="code">${esc(v.code)}</div>
+      <div style="font-size:calc(var(--u)*2.3);margin:1vmin 0 2vmin">${t("dTo")}: <b>${esc(v.receiver)}</b></div><span class="stt ${st[0]}">${st[1]}</span></div>
+    ${drop ? `<div class="tip" style="margin-bottom:2vmin">📍 ${t("dDrop")}: <b>${esc(drop)}</b>. ${t("dNoUp")}</div>` : ""}
+    ${["waiting", "escalated"].includes(v.status) ? `<div class="mu" style="font-size:calc(var(--u)*2);margin-bottom:2vmin">${t("dWait")}</div>` : ""}
+    ${v.status === "refused" ? `<button class="btn" data-call="1" style="width:100%;margin-bottom:1.4vmin">📞 ${t("callB")}</button>` : ""}
+    <button class="btn p" data-act="done" style="width:100%">${t("dDone")}</button>`;
+}
+function queuePush(body) { try { const q = JSON.parse(localStorage.getItem(QKEY) || "[]"); q.push(Object.assign(body, {queued_at: Date.now()})); localStorage.setItem(QKEY, JSON.stringify(q.slice(-20))); } catch (e) {} }
+function flushQueue() {
+  let q; try { q = JSON.parse(localStorage.getItem(QKEY) || "[]"); } catch (e) { q = []; }
+  if (!q.length) return;
+  localStorage.removeItem(QKEY);
+  q.filter(x => Date.now() - x.queued_at < 6 * 3600e3).forEach(x => fetch("/api/public/sb/" + SLUG + "/delivery", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(x)}).catch(() => queuePush(x)));
+}
+
+// ---------------------------------------------------------------- phiên: 60 giây không chạm → cảnh báo 5 giây → xoá dữ liệu → màn chờ
+function goIdle() {
+  inSession = false; CHAT = []; VIEW = ["home"]; WHEEL = false; dReset(); closeModal();
+  $("#main").innerHTML = ""; $("#warn").classList.remove("on"); clearInterval(warnT);
+  if (pending) { const p = pending; pending = null; D = null; apply(p, true); return; }
+  $("#idle").classList.add("on"); $("#banner").classList.remove("on"); clearTimeout(bTimer);
+  si = -1; nextSlide();
+}
+function startSession() { reportPlay(); clearTimeout(slideTimer); $("#idle").classList.remove("on"); $("#stage").innerHTML = ""; inSession = true; lastTouch = Date.now(); go("home"); }
+function tick() {
+  const d = new Date(), hm = d.toTimeString().slice(0, 5);
+  $("#clk").textContent = hm; $("#iClk").textContent = hm;
+  $("#dt").textContent = (LANG === "vi" ? ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])[d.getDay()] + ", " + d.getDate() + "/" + (d.getMonth() + 1);
+  if (!inSession || !D) return;
+  if (MOBILE) return;
+  const ss = D.session || {}, waiting = VIEW[0] === "dwait" && DV.visit && ["waiting", "escalated"].includes(DV.visit.status);
+  const idle = (waiting ? 240 : (ss.timeout_seconds || D.building.idle_timeout || 60)) * 1000, warn = (ss.warn_seconds || D.building.warn_sec || 5) * 1000, el = Date.now() - lastTouch;
+  if (el > idle && !$("#warn").classList.contains("on")) {
+    $("#warn").classList.add("on");
+    let n = Math.round(warn / 1000); $("#warnN").textContent = n;
+    clearInterval(warnT); warnT = setInterval(() => { n--; $("#warnN").textContent = n; if (n <= 0) goIdle(); }, 1000);
+  }
+}
+function emergency() {
+  const e = D.emergency;
+  $("#emg").classList.toggle("on", !!e);
+  $("#emgX").textContent = "🚪 " + t("exit") + ": " + ((e && e.exit_route) || (D.screen && D.screen.exit) || "Đi theo biển EXIT gần nhất");
+  if (e) { closeModal(); $("#emgT").textContent = e.title; $("#emgB").textContent = e.body || ""; clearTimeout(slideTimer); slideTimer = null; reportPlay(); document.querySelectorAll("video").forEach(v => v.pause()); }
+  else if ($("#idle").classList.contains("on") && !slideTimer) nextSlide();
+}
+
+// ---------------------------------------------------------------- chạm
+document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
+document.addEventListener("click", e => {
+  if ($("#emg").classList.contains("on")) return;
+  if ($("#idle").classList.contains("on")) { startSession(); return; }
+  const g = e.target.closest("[data-go],[data-unit],[data-cat],[data-ask],[data-wheel],[data-call],[data-recv],[data-act]");
+  if (!g) return;
+  if (g.dataset.wheel) { WHEEL = !WHEEL; return render(); }
+  if (g.dataset.call) return callDesk();
+  if (g.dataset.recv !== undefined) { DV.form.receiver = g.dataset.recv; return go("dform"); }
+  if (g.dataset.act) return dAct(g.dataset.act);
+  if (g.dataset.unit) return go("unit", g.dataset.unit);
+  if (g.dataset.ask) return askBot(g.dataset.ask);
+  if (g.dataset.cat !== undefined) { VIEW[1] = Object.assign({}, VIEW[1] || {}, {cat: g.dataset.cat}); return render(); }
+  go(g.dataset.go);
+});
+$("#fab").onclick = e => { e.stopPropagation(); lastTouch = Date.now(); go("assistant"); };
+$("#bHome").onclick = e => { e.stopPropagation(); lastTouch = Date.now(); go("home"); };
+$("#bCall").onclick = e => { e.stopPropagation(); lastTouch = Date.now(); callDesk(); };
+$("#modal").onclick = e => { if (e.target.id === "modal" || e.target.closest("[data-close]")) { e.stopPropagation(); closeModal(); } };
+$("#wGo").onclick = e => { e.stopPropagation(); lastTouch = Date.now(); clearInterval(warnT); $("#warn").classList.remove("on"); };
+$("#wEnd").onclick = e => { e.stopPropagation(); goIdle(); };
+$("#lang").onclick = e => { e.stopPropagation(); LANG = LANG === "vi" ? "en" : "vi"; $("#lang").textContent = LANG === "vi" ? "EN" : "VI"; document.documentElement.lang = LANG; buildNav(); buildIdle(); render(); };
+
+// ---------------------------------------------------------------- hướng màn hình: dọc mặc định, ngang tuỳ chọn
+function orient() {
+  const o = P.get("o") || (window.SB_ORIENT) || "auto";
+  document.body.classList.toggle("land", o === "landscape" || (o === "auto" && innerWidth > innerHeight * 1.15));
+  if (D && inSession) render();
+}
+addEventListener("resize", orient);
+orient();
+setInterval(tick, 1000); tick();
+load();
+</script>
+</body>
+</html>

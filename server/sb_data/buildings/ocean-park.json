@@ -1,0 +1,515 @@
+{
+ "slug": "ocean-park",
+ "name": "Toà nhà Ocean Park",
+ "short": "Ocean Park",
+ "address": "Số 1 P. Đào Duy Anh, Kim Liên, Hà Nội",
+ "area": "Đầu phố Đào Duy Anh, gần ngã tư Kim Liên – Đại Cồ Việt – Lê Duẩn – Giải Phóng và hầm Kim Liên",
+ "city": "Hà Nội",
+ "lat": 21.0091,
+ "lng": 105.8387,
+ "geo_note": "Vị trí ước lượng, cập nhật khi kiosk báo GPS",
+ "owner": "Tổng công ty Hàng hải Việt Nam (VIMC)",
+ "owner_url": "https://vimc.co/",
+ "manager": "Công ty QLTN HPM (tầng 3)",
+ "alt_name": "Tòa nhà Hàng Hải",
+ "class": "Văn phòng hạng B kết hợp khối đế thương mại, dịch vụ",
+ "intro": "Tòa nhà Hàng Hải (Ocean Park) do Tổng công ty Hàng hải Việt Nam (VIMC) đầu tư: 19 tầng nổi, 2 tầng hầm, văn phòng hạng B kết hợp khối đế thương mại. Nơi đặt trụ sở VIMC, nhiều hãng tàu, logistics, công nghệ và các trung tâm thị thực Anh, Úc, Schengen, Nhật Bản, Ý, Ả Rập Xê Út.",
+ "facts": [
+  {
+   "label": "Quy mô",
+   "value": "19 tầng nổi, 2 tầng hầm"
+  },
+  {
+   "label": "Thang máy",
+   "value": "6 thang Mitsubishi"
+  },
+  {
+   "label": "Điều hoà",
+   "value": "Daikin VRV"
+  },
+  {
+   "label": "Điện dự phòng",
+   "value": "Máy phát 100%"
+  }
+ ],
+ "hours": [],
+ "wifi": null,
+ "hotline": null,
+ "lifts": {
+  "count": 6,
+  "brand": "Mitsubishi",
+  "note": "Toà nhà có 6 thang máy Mitsubishi ở sảnh tầng G. Không có tầng 13 (sau tầng 12 là tầng 14)."
+ },
+ "categories": {
+  "visa": "Trung tâm thị thực",
+  "logistics": "Hàng hải & logistics",
+  "tech": "Công nghệ",
+  "fnb": "Ăn uống",
+  "services": "Dịch vụ & văn phòng",
+  "org": "Hiệp hội, đoàn thể",
+  "retail": "Mua sắm",
+  "energy": "Năng lượng & kỹ thuật"
+ },
+ "floors": [
+  {
+   "id": "19",
+   "units": [
+    {
+     "name": "Công đoàn VIMC",
+     "cat": "org"
+    },
+    {
+     "name": "Nhà hàng tầng 19",
+     "cat": "fnb",
+     "note": "Biển ghi: RESTAURANT"
+    }
+   ]
+  },
+  {
+   "id": "18",
+   "units": [
+    {
+     "name": "Tổng công ty Hàng hải Việt Nam (VIMC)",
+     "cat": "logistics",
+     "hours": "Thứ 2 – Thứ 6, 8:00 – 17:00",
+     "phone": "+84 24 3577 0825"
+    }
+   ]
+  },
+  {
+   "id": "17",
+   "units": [
+    {
+     "name": "Tổng công ty Hàng hải Việt Nam (VIMC)",
+     "cat": "logistics",
+     "hours": "Thứ 2 – Thứ 6, 8:00 – 17:00",
+     "phone": "+84 24 3577 0825"
+    }
+   ]
+  },
+  {
+   "id": "16",
+   "units": [
+    {
+     "name": "Tổng công ty Hàng hải Việt Nam (VIMC)",
+     "cat": "logistics",
+     "hours": "Thứ 2 – Thứ 6, 8:00 – 17:00",
+     "phone": "+84 24 3577 0825"
+    },
+    {
+     "name": "GMO-Z.com RUNSYSTEM",
+     "cat": "tech"
+    }
+   ]
+  },
+  {
+   "id": "15",
+   "units": [
+    {
+     "name": "Sen Media",
+     "cat": "services"
+    },
+    {
+     "name": "Siemens LDA",
+     "cat": "energy"
+    },
+    {
+     "name": "Huynchi",
+     "cat": "services"
+    },
+    {
+     "name": "Siemens Energy",
+     "cat": "energy"
+    },
+    {
+     "name": "… Group Việt Nam",
+     "cat": "logistics",
+     "note": "Tên bị che trên biển, cần BQL xác nhận",
+     "verify": true
+    },
+    {
+     "name": "HPA Việt Nam",
+     "cat": "logistics"
+    },
+    {
+     "name": "Bondex",
+     "cat": "logistics"
+    },
+    {
+     "name": "Shin…",
+     "cat": "services",
+     "note": "Tên bị cắt trên biển, cần BQL xác nhận",
+     "verify": true
+    }
+   ]
+  },
+  {
+   "id": "14",
+   "units": [
+    {
+     "name": "Biomedic",
+     "cat": "services"
+    },
+    {
+     "name": "Laros Việt Nam",
+     "cat": "logistics"
+    }
+   ]
+  },
+  {
+   "id": "12",
+   "units": [
+    {
+     "name": "Thanh Thành Logistics",
+     "cat": "logistics"
+    },
+    {
+     "name": "Röhlig",
+     "cat": "logistics"
+    },
+    {
+     "name": "Laros Việt Nam",
+     "cat": "logistics"
+    },
+    {
+     "name": "ROS",
+     "cat": "services"
+    },
+    {
+     "name": "Daikin Việt Nam",
+     "cat": "energy"
+    }
+   ]
+  },
+  {
+   "id": "11",
+   "units": [
+    {
+     "name": "KMTC Lines",
+     "cat": "logistics"
+    },
+    {
+     "name": "Vijaco",
+     "cat": "logistics"
+    },
+    {
+     "name": "HSK Việt Nam",
+     "cat": "services"
+    },
+    {
+     "name": "YCH",
+     "cat": "logistics"
+    },
+    {
+     "name": "Minh Phong Hợp Nhất",
+     "cat": "services"
+    }
+   ]
+  },
+  {
+   "id": "10",
+   "units": [
+    {
+     "name": "Daikin Việt Nam",
+     "cat": "energy"
+    }
+   ]
+  },
+  {
+   "id": "9",
+   "units": [
+    {
+     "name": "VIMC Lines",
+     "cat": "logistics"
+    },
+    {
+     "name": "Vimadeco",
+     "cat": "logistics"
+    }
+   ]
+  },
+  {
+   "id": "8",
+   "units": [
+    {
+     "name": "Mico Ltd",
+     "cat": "services"
+    },
+    {
+     "name": "VIMC Logistics Việt Nam",
+     "cat": "logistics"
+    }
+   ]
+  },
+  {
+   "id": "7",
+   "units": [
+    {
+     "name": "NFC",
+     "cat": "logistics"
+    },
+    {
+     "name": "Neos",
+     "cat": "logistics"
+    },
+    {
+     "name": "Northfreight",
+     "cat": "logistics"
+    },
+    {
+     "name": "Orimas",
+     "cat": "logistics"
+    },
+    {
+     "name": "Vosa",
+     "cat": "logistics"
+    },
+    {
+     "name": "Euro Pac",
+     "cat": "logistics"
+    },
+    {
+     "name": "GRG Banking",
+     "cat": "tech"
+    },
+    {
+     "name": "GRGTest",
+     "cat": "tech"
+    }
+   ]
+  },
+  {
+   "id": "6",
+   "units": [
+    {
+     "name": "GMO-Z.com RUNSYSTEM",
+     "cat": "tech"
+    },
+    {
+     "name": "GMO-Z.com Vietnam Lab Center",
+     "cat": "tech"
+    }
+   ]
+  },
+  {
+   "id": "5",
+   "units": [
+    {
+     "name": "Finland Residence Permit Identification",
+     "cat": "visa",
+     "note": "Nhận dạng giấy phép cư trú Phần Lan"
+    },
+    {
+     "name": "GMO-Z.com FS VN",
+     "cat": "tech"
+    }
+   ]
+  },
+  {
+   "id": "4",
+   "units": [
+    {
+     "name": "Ocean Garden Restaurant",
+     "cat": "fnb"
+    },
+    {
+     "name": "5S Office",
+     "cat": "services"
+    },
+    {
+     "name": "Geodis Việt Nam",
+     "cat": "logistics"
+    }
+   ]
+  },
+  {
+   "id": "3",
+   "units": [
+    {
+     "name": "Công ty QLTN HPM",
+     "cat": "services"
+    },
+    {
+     "name": "Italy Visa Application Centre",
+     "cat": "visa",
+     "note": "Trung tâm thị thực Ý"
+    },
+    {
+     "name": "Phòng hội thảo toà nhà – Song Lộc",
+     "cat": "services",
+     "note": "Hệ thống phòng hội thảo"
+    }
+   ]
+  },
+  {
+   "id": "2",
+   "units": [
+    {
+     "name": "Vua Nệm",
+     "cat": "retail"
+    },
+    {
+     "name": "Vinalines Honda Logistics",
+     "cat": "logistics"
+    },
+    {
+     "name": "Schengen Visa Application Centre",
+     "cat": "visa",
+     "note": "Trung tâm thị thực Schengen"
+    },
+    {
+     "name": "Japan Visa Application Centre",
+     "cat": "visa",
+     "note": "Trung tâm thị thực Nhật Bản"
+    },
+    {
+     "name": "Visa Service Center for the Kingdom of Saudi Arabia",
+     "cat": "visa",
+     "note": "Trung tâm thị thực Ả Rập Xê Út"
+    }
+   ]
+  },
+  {
+   "id": "1",
+   "units": [
+    {
+     "name": "Inlaco Saigon",
+     "cat": "logistics"
+    },
+    {
+     "name": "Hiệp hội Chủ tàu Việt Nam",
+     "cat": "org"
+    },
+    {
+     "name": "Transvina",
+     "cat": "logistics"
+    },
+    {
+     "name": "Nissin",
+     "cat": "logistics"
+    },
+    {
+     "name": "MLC ITL Logistics Hà Nội",
+     "cat": "logistics"
+    },
+    {
+     "name": "Inaba",
+     "cat": "logistics"
+    },
+    {
+     "name": "VIMC Shipping",
+     "cat": "logistics"
+    }
+   ]
+  },
+  {
+   "id": "G",
+   "units": [
+    {
+     "name": "UK Visa Application Centre (VFS Global)",
+     "cat": "visa",
+     "note": "Trung tâm tiếp nhận hồ sơ thị thực Vương quốc Anh",
+     "hours": "Thứ 2 – Thứ 6, 8:30 – 16:00",
+     "tip": "Cần đặt lịch hẹn trước. Ngày thường hay đông, đến sớm có thể phải chờ ở sảnh."
+    },
+    {
+     "name": "Good Food",
+     "cat": "fnb"
+    },
+    {
+     "name": "Ánh Dương",
+     "cat": "services"
+    },
+    {
+     "name": "Australian Biometric Collection Centre",
+     "cat": "visa",
+     "note": "Thu thập sinh trắc học thị thực Úc"
+    }
+   ]
+  },
+  {
+   "id": "B1",
+   "units": [
+    {
+     "name": "Hầm gửi xe",
+     "cat": "services",
+     "note": "Ô tô, xe máy (B1–B2)"
+    }
+   ]
+  },
+  {
+   "id": "B2",
+   "units": [
+    {
+     "name": "Hầm gửi xe",
+     "cat": "services",
+     "note": "Ô tô, xe máy (B1–B2)"
+    }
+   ]
+  }
+ ],
+ "screens": [
+  {
+   "code": "OP-01",
+   "name": "Kiosk sảnh chính – Ocean Park",
+   "place": "Sảnh tầng G",
+   "orientation": "portrait",
+   "floor": "G",
+   "exit": "Cửa chính phố Đào Duy Anh: đi thẳng ra trước mặt kiosk"
+  }
+ ],
+ "plan": "co-so",
+ "infra": {
+  "crm": true,
+  "desk": true,
+  "notify": false,
+  "gate": false,
+  "elevator": false,
+  "booking": false,
+  "id_reader": false,
+  "camera": false,
+  "printer": false,
+  "video": false,
+  "ticketing": false
+ },
+ "features": {
+  "emergency": {
+   "locked_on": true
+  }
+ },
+ "faq": [],
+ "idle_timeout": 60,
+ "warn_sec": 5,
+ "languages": [
+  "vi",
+  "en"
+ ],
+ "verify": [
+  "Giờ mở cửa toà nhà, hotline BQL, Wi-Fi khách",
+  "Tên hai đơn vị tầng 15 bị che trên biển",
+  "Vị trí bản đồ chính xác",
+  "Khu giao nhận hàng ở đâu, giờ giao hàng cao điểm, có người trực sảnh cả ngày không",
+  "Lối thoát hiểm gần kiosk nhất",
+  "Kênh báo tin cho đơn vị thuê (Zalo OA / SMS)"
+ ],
+ "source": "Biển danh bạ sảnh toà nhà (08/12/2026), officespace.vn, thông tin Giang cung cấp",
+ "ads": {
+  "idle_ads_percent": 80,
+  "idle_info_percent": 20,
+  "max_spot_seconds": 15,
+  "banner_height_percent": 12
+ },
+ "session": {
+  "timeout_seconds": 60,
+  "warn_seconds": 5
+ },
+ "reception": {
+  "name": "Lễ tân / bảo vệ sảnh",
+  "place": "Sảnh tầng G, cạnh khu thang máy",
+  "phone": ""
+ },
+ "delivery_point": "Quầy lễ tân / bảo vệ sảnh tầng G (chờ BQL xác nhận khu giao nhận)",
+ "exits": {
+  "G": "Cửa chính phố Đào Duy Anh, ngay trước sảnh"
+ }
+}

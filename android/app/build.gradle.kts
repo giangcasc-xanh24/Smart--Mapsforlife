@@ -7,6 +7,8 @@ plugins {
 
 // Phiên bản: VERSION (vd 0.1.0) + số lần build của CI (GITHUB_RUN_NUMBER) → luôn tăng, màn hình tự cập nhật được.
 val baseVersion = File(rootDir, "VERSION").readText().trim()
+// Xanh24 Go! SB có số phiên bản riêng (VERSION_SB), cùng số build CI nên vẫn luôn tăng
+val sbVersion = File(rootDir, "VERSION_SB").readText().trim()
 val runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt()
 val serverUrl = System.getenv("X24_SERVER_URL") ?: "https://www.xanh24.com"
 
@@ -41,6 +43,15 @@ android {
             buildConfigField("String", "PROFILE", "\"led\"")
             buildConfigField("String", "APP_ID", "\"go-kiosk-led\"")
             resValue("string", "app_name", "Xanh24 Go! Kiosk LED")
+        }
+        //  - sb: "Xanh24 Go! SB" cho kiosk cảm ứng tại toà nhà văn phòng (Smart Building): trang /sb/kiosk/ trong WebView
+        create("sb") {
+            dimension = "screen"
+            applicationId = "com.xanh24.go.sb"
+            versionName = if (runNumber > 0) "$sbVersion.$runNumber" else sbVersion
+            buildConfigField("String", "PROFILE", "\"sb\"")
+            buildConfigField("String", "APP_ID", "\"go-sb\"")
+            resValue("string", "app_name", "Xanh24 Go! SB")
         }
     }
 
