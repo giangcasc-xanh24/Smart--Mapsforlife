@@ -23,6 +23,27 @@ android {
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
     }
 
+    // Hai ứng dụng riêng, cùng mã nguồn và cùng khoá ký:
+    //  - lcd: "Xanh24 Go! Kiosk" cho màn cảm ứng (bản đồ Maps for Life + quảng cáo chế độ chờ)
+    //  - led: "Xanh24 Go! Kiosk LED" cho Android box của màn LED ngoài trời (chỉ phát quảng cáo, điều khiển bằng remote)
+    flavorDimensions += "screen"
+    productFlavors {
+        create("lcd") {
+            dimension = "screen"
+            applicationId = "com.xanh24.go.kiosk"
+            buildConfigField("String", "PROFILE", "\"lcd\"")
+            buildConfigField("String", "APP_ID", "\"go-kiosk\"")
+            resValue("string", "app_name", "Xanh24 Go! Kiosk")
+        }
+        create("led") {
+            dimension = "screen"
+            applicationId = "com.xanh24.go.kiosk.led"
+            buildConfigField("String", "PROFILE", "\"led\"")
+            buildConfigField("String", "APP_ID", "\"go-kiosk-led\"")
+            resValue("string", "app_name", "Xanh24 Go! Kiosk LED")
+        }
+    }
+
     signingConfigs {
         // Khoá ký phát hành lấy từ GitHub Secrets (không bao giờ nằm trong repo). Xem android/README.md.
         // Secret chưa tạo vẫn được GitHub truyền vào dưới dạng chuỗi rỗng → coi như không có.

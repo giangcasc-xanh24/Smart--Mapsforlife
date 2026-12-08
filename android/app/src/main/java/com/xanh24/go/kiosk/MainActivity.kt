@@ -104,7 +104,8 @@ class MainActivity : Activity() {
     private fun render(force: Boolean = false) {
         val state = when {
             !prefs.paired -> "pair:" + (prefs.pairCode ?: "")
-            prefs.profile() == "lcd" -> "lcd:" + (prefs.config()?.optString("kiosk_url") ?: "")
+            // App LED chỉ phát quảng cáo, kể cả khi cấu hình ghi nhầm LCD
+            BuildConfig.PROFILE == "lcd" && prefs.profile() == "lcd" -> "lcd:" + (prefs.config()?.optString("kiosk_url") ?: "")
             else -> "led:" + (prefs.config()?.optString("device_code") ?: "")
         }
         if (state == shownState && !force) return
@@ -139,10 +140,11 @@ class MainActivity : Activity() {
         statusView = text(KioskService.lastStatus.ifEmpty { "Đang kết nối máy chủ…" }, 16f, color = Color.rgb(200, 230, 230))
         val shown = if (code != null) code.substring(0, 3) + " " + code.substring(3) else "…"
         root.addView(column(
-            text("Xanh24 Go! Kiosk", 28f, bold = true),
+            text(getString(R.string.app_name), 28f, bold = true),
             text("Mã ghép nối", 20f, color = Color.rgb(200, 230, 230)),
             text(shown, 96f, bold = true, color = Color.rgb(242, 193, 78)),
-            text("Vào xanh24.com/admin → Đội màn hình → Ghép nối màn hình, nhập mã này.\nMã đổi sau 10 phút.", 18f),
+            text("Vào xanh24.com/admin → Đội màn hình → Ghép nối màn hình, nhập mã này" +
+                (if (BuildConfig.PROFILE == "led") " và chọn loại LED" else "") + ".\nMã đổi sau 10 phút.", 18f),
             statusView!!,
             text("Phiên bản ${BuildConfig.VERSION_NAME} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}", 13f, color = Color.rgb(160, 200, 200)),
         ), FrameLayout.LayoutParams(-1, -1))
@@ -287,10 +289,23 @@ class MainActivity : Activity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    private val backs = ArrayList<Long>()
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        // Android box không có cảm ứng: giữ phím MENU trên điều khiển để mở menu
+        // Android box không có cảm ứng, remote mỗi hãng một kiểu. Mở menu kỹ thuật bằng một trong ba cách:
+        //  giữ phím MENU ~1 giây, giữ OK ~5 giây, hoặc bấm BACK 5 lần trong 3 giây.
         if (keyCode == KeyEvent.KEYCODE_MENU && event.repeatCount >= 20) { askPin(); return true }
-        if (keyCode == KeyEvent.KEYCODE_BACK) { if (web?.canGoBack() == true) web?.goBack(); return true }
+        if ((keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) && event.repeatCount == 100) { askPin(); return true }
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.repeatCount == 0) {
+                val t = SystemClock.uptimeMillis()
+                backs.add(t)
+                backs.removeAll { t - it > 3000 }
+                if (backs.size >= 5) { backs.clear(); askPin(); return true }
+            }
+            if (web?.canGoBack() == true) web?.goBack()
+            return true
+        }
         return super.onKeyDown(keyCode, event)
     }
 
@@ -320,15 +335,18 @@ class MainActivity : Activity() {
             if (!prefs.paired) return showMenu(limited = true)
             return toast("Màn hình chưa có PIN. Đặt PIN ở trang quản trị → Đội màn hình")
         }
+        val onPin: (String) -> Unit = { entered ->
+            if (checkPin(entered, pin.optString("salt"), pin.optInt("iter", 60000), pin.optString("hash"))) {
+                getSharedPreferences("x24go_pin", Context.MODE_PRIVATE).edit().putInt("fails", 0).apply()
+                KioskService.logLater(this, "security", "menu.open", "Mở menu kỹ thuật")
+                showMenu(limited = false)
+            } else { pinFailed(); toast("Sai PIN") }
+        }
+        // Box không cảm ứng: bàn phím số chọn bằng mũi tên + OK (hoặc phím số trên remote)
+        if (BuildConfig.PROFILE == "led" || !packageManager.hasSystemFeature("android.hardware.touchscreen")) return PinPad.show(this, onPin)
         val input = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD; textSize = 28f }
         AlertDialog.Builder(this).setTitle("PIN menu kỹ thuật").setView(input)
-            .setPositiveButton("Mở") { _, _ ->
-                if (checkPin(input.text.toString(), pin.optString("salt"), pin.optInt("iter", 60000), pin.optString("hash"))) {
-                    getSharedPreferences("x24go_pin", Context.MODE_PRIVATE).edit().putInt("fails", 0).apply()
-                    KioskService.logLater(this, "security", "menu.open", "Mở menu kỹ thuật")
-                    showMenu(limited = false)
-                } else { pinFailed(); toast("Sai PIN") }
-            }
+            .setPositiveButton("Mở") { _, _ -> onPin(input.text.toString()) }
             .setNegativeButton("Huỷ", null).show()
     }
 
@@ -360,7 +378,8 @@ class MainActivity : Activity() {
         val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         AlertDialog.Builder(this).setTitle("Thông tin thiết bị").setMessage(
             "Màn hình: ${cfg?.optString("device_code") ?: "chưa ghép"} (${cfg?.optString("profile") ?: "-"})\n" +
-                "Ứng dụng: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n" +
+                "Ứng dụng: ${getString(R.string.app_name)} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n" +
+                "CPU: ${Build.SUPPORTED_ABIS.joinToString()}\n" +
                 "Máy: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}\n" +
                 "Device Owner: ${if (dpm.isDeviceOwnerApp(packageName)) "có" else "chưa"}\n" +
                 "Máy chủ: ${prefs.server}\nTrạng thái: ${KioskService.lastStatus}"

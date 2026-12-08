@@ -18,7 +18,7 @@
         android:hardwareAccelerated="true"
         android:banner="@drawable/ic_launcher"
         android:icon="@drawable/ic_launcher"
-        android:label="Xanh24 Go! Kiosk"
+        android:label="@string/app_name"
         android:largeHeap="true"
         android:supportsRtl="false"
         android:usesCleartextTraffic="false"
@@ -63,7 +63,8 @@
             android:name=".UpdateReceiver"
             android:exported="false" />
 
-        <!-- Quản trị thiết bị: cài bằng `adb shell dpm set-device-owner com.xanh24.go.kiosk/.AdminReceiver` -->
+        <!-- Quản trị thiết bị: `adb shell dpm set-device-owner com.xanh24.go.kiosk/.AdminReceiver`
+             (app LED: com.xanh24.go.kiosk.led/com.xanh24.go.kiosk.AdminReceiver) -->
         <receiver
             android:name=".AdminReceiver"
             android:exported="true"

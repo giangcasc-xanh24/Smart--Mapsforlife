@@ -1,7 +1,16 @@
 # Xanh24 Go! Kiosk (Android)
 
 Ứng dụng mới cho màn hình quảng cáo Xanh24, thay hẳn app kiosk cũ (`com.xanh24.mapsforlife.kiosk`).
-Gói `com.xanh24.go.kiosk`, khoá ký mới. Mỗi màn hình gỡ app cũ và cài app này một lần; sau đó tự cập nhật hằng ngày.
+Hai ứng dụng riêng từ cùng mã nguồn, cùng khoá ký mới. Mỗi màn hình gỡ app cũ và cài app đúng loại một lần; sau đó tự cập nhật hằng ngày.
+
+| App | Gói | Dành cho |
+|---|---|---|
+| **Xanh24 Go! Kiosk** | `com.xanh24.go.kiosk` | Màn LCD cảm ứng (Android 11) |
+| **Xanh24 Go! Kiosk LED** | `com.xanh24.go.kiosk.led` | Android box của màn LED ngoài trời (vd TV98 Pro), chỉ phát quảng cáo |
+
+App LED: không có bản đồ / trang web tương tác, chỉ trình phát quảng cáo + QR; menu kỹ thuật mở bằng remote
+(giữ MENU, giữ OK ~5 giây, hoặc bấm BACK 5 lần trong 3 giây), PIN nhập bằng bàn phím số chọn bằng mũi tên.
+Chỉ ghép được loại LED. Không dùng thư viện native nên chạy cả box ARM 32 bit lẫn 64 bit, Android 7 trở lên.
 
 | | LCD cảm ứng (Android 11) | LED ngoài trời (Android box) |
 |---|---|---|
@@ -34,7 +43,11 @@ Gói `com.xanh24.go.kiosk`, khoá ký mới. Mỗi màn hình gỡ app cũ và c
    ```
    adb install Xanh24-Go-Kiosk-<phiên bản>.apk
    adb shell dpm set-device-owner com.xanh24.go.kiosk/.AdminReceiver
+   # app LED trên Android box:
+   adb shell dpm set-device-owner com.xanh24.go.kiosk.led/com.xanh24.go.kiosk.AdminReceiver
    ```
+   Android box: bật gỡ lỗi USB/mạng trong Cài đặt → Tuỳ chọn nhà phát triển, rồi `adb connect <IP của box>` qua Wi-Fi/LAN.
+   Nếu báo "already several accounts", gỡ mọi tài khoản trong Cài đặt rồi chạy lại.
    Không làm bước này thì app vẫn chạy, nhưng mỗi lần cập nhật Android sẽ hỏi xác nhận trên màn và khách có thể thoát app.
 3. Tải APK ở `https://www.xanh24.com/download` (cần PIN), mở app, đọc mã 6 số trên màn.
 4. Ở `/admin → Đội màn hình → Ghép nối màn hình`: nhập mã, chọn màn (CG-xx…), chọn LCD hoặc LED.

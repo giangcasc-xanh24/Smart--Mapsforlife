@@ -129,6 +129,23 @@ item = next((f for f in files if f["id"] == f"go-kiosk-{rid}"), None)
 check(item and item["version"] == "0.2.0", "trang /download liệt kê Xanh24 Go! Kiosk 0.2.0")
 r = c.get(item["url"]); check(r.status_code == 302 and "/api/releases/file/" in r.headers["Location"], "tải từ /download chuyển sang link có hạn")
 
+# --- app LED riêng
+r = c.post("/api/admin/releases", headers={"Authorization": "Bearer " + "t" * 40}, content_type="multipart/form-data",
+           data={"app": "go-kiosk-led", "version_code": "5", "version_name": "0.3.0", "channel": "stable", "apk": (io.BytesIO(apk), "led.apk")})
+check(r.status_code == 200 and r.json["release"]["app"] == "go-kiosk-led", "CI đăng bản LED riêng")
+check(c.post("/api/admin/releases", headers={"Authorization": "Bearer " + "t" * 40}, json={"app": "khac", "version_code": 6, "version_name": "0.3.0", "sha256": "a" * 64, "path": "x/6.apk"}).status_code == 400, "chỉ nhận app LCD hoặc LED")
+u = d2.post("/api/device/v1/update", {"version_code": 1, "app": "go-kiosk-led"}).json
+check(u["available"] and u["app"] == "go-kiosk-led" and u["version_code"] == 5, "màn LED chạy app LED nhận đúng bản LED")
+u = d2.post("/api/device/v1/update", {"version_code": 1}).json
+check(u.get("app") != "go-kiosk-led", "app LCD không nhận nhầm bản LED")
+names = [i["title"] for i in device_v1.download_page_items()]
+check(any("Kiosk LED" in n for n in names) and any(n.startswith("Xanh24 Go! Kiosk ·") for n in names), "trang /download liệt kê riêng bản LCD và LED")
+d3 = Dev(); r = c.post("/api/device/v1/pair/start", json={"public_key": d3.pub, "app": "go-kiosk-led", "profile_hint": "led"})
+c.post("/api/admin/devices", headers=H, json={"code": "LED-02", "name": "LED 2"})
+r2 = c.post("/api/admin/fleet/pair", headers=H, json={"code": r.json["code"], "device_code": "LED-02", "profile": "lcd"})
+check(r2.status_code == 400 and r2.json.get("code") == "wrong_app", "không ghép app LED vào loại LCD")
+check(c.post("/api/admin/fleet/pair", headers=H, json={"code": r.json["code"], "device_code": "LED-02", "profile": "led"}).status_code == 200, "app LED ghép loại LED")
+
 # --- giai đoạn 2: danh sách phát + lượt phát có chữ ký
 t0 = int(time.time())
 seeded = {r["id"] for r in db.q("SELECT id FROM ads")}  # quảng cáo mẫu có sẵn

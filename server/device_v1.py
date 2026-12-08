@@ -29,6 +29,9 @@ from db import connect, ex, now, q, row2dict
 device_v1 = Blueprint("device_v1", __name__)
 
 PROFILES = ("lcd", "led")
+# Hai ứng dụng riêng, cùng khoá ký: LCD cảm ứng (bản đồ + quảng cáo) và LED/Android box (chỉ phát quảng cáo)
+APPS = {"go-kiosk": "Xanh24 Go! Kiosk", "go-kiosk-led": "Xanh24 Go! Kiosk LED"}
+APP_PROFILE = {"go-kiosk": "lcd", "go-kiosk-led": "led"}
 PAIR_TTL = 600          # mã ghép nối sống 10 phút
 CLOCK_SKEW = 300        # lệch giờ tối đa giữa máy và máy chủ
 ONLINE_SEC = 150        # heartbeat mỗi 60 giây → quá 150 giây coi là mất kết nối
@@ -309,7 +312,7 @@ def pair_start():
     if _load_pub(pub) is None:
         login_failed(key)
         return _err("Khoá công khai không hợp lệ (cần EC P-256, DER, base64)")
-    info = {k: _txt(d.get(k), 80) for k in ("model", "manufacturer", "android", "app_version", "screen", "profile_hint")}
+    info = {k: _txt(d.get(k), 80) for k in ("model", "manufacturer", "android", "app_version", "screen", "profile_hint", "app", "abi")}
     try:
         info["version_code"] = int(d.get("version_code") or 0)
     except (TypeError, ValueError):
@@ -571,6 +574,9 @@ def fleet_pair():
     p = q("SELECT * FROM dv_pairings WHERE code=? AND status='pending' AND expires_at>?", (code, t), one=True)
     if not p:
         return _err("Mã không đúng hoặc đã hết hạn. Xem mã mới trên màn hình", 404)
+    app = (json.loads(p["info"] or "{}") or {}).get("app")
+    if app in APP_PROFILE and APP_PROFILE[app] != profile:
+        return _err(f"Màn hình này cài {APPS[app]}, chỉ ghép được loại {APP_PROFILE[app].upper()}", code="wrong_app")
     old = q("SELECT uid FROM dv_devices WHERE device_code=? AND status='active'", (dcode,), one=True)
     if old and not d.get("replace"):
         return _err("Màn hình này đang gắn với một thiết bị khác. Chọn thay thế để thu hồi thiết bị cũ", 409, code="in_use")
@@ -693,10 +699,10 @@ def _release_view(r, with_url=False):
     return d
 
 
-def latest_release(channel, above=0):
+def latest_release(channel, above=0, app="go-kiosk"):
     chans = ("pilot", "stable") if channel == "pilot" else ("stable",)
-    rows = q(f"SELECT * FROM dv_releases WHERE app='go-kiosk' AND active=1 AND version_code>? AND channel IN ({','.join('?' * len(chans))}) "
-             "ORDER BY version_code DESC LIMIT 1", (int(above), *chans))
+    rows = q(f"SELECT * FROM dv_releases WHERE app=? AND active=1 AND version_code>? AND channel IN ({','.join('?' * len(chans))}) "
+             "ORDER BY version_code DESC LIMIT 1", (app, int(above), *chans))
     return rows[0] if rows else None
 
 
@@ -730,19 +736,22 @@ def release_register():
         return _err("Thiếu version_code")
     vn = _txt(d.get("version_name"), 30)
     channel = d.get("channel") if d.get("channel") in CHANNELS else "pilot"
+    app = d.get("app") or "go-kiosk"
+    if app not in APPS:
+        return _err("app phải là go-kiosk hoặc go-kiosk-led")
     if not re.fullmatch(r"\d+(\.\d+){1,3}([-+][A-Za-z0-9.]+)?", vn) or vc <= 0:
         return _err("version_name dạng 1.2.3, version_code > 0")
     signer = _txt(d.get("signer_sha256"), 64).lower()
     if signer and not re.fullmatch(r"[0-9a-f]{64}", signer):
         return _err("signer_sha256 phải là 64 ký tự hex")
-    if q("SELECT 1 FROM dv_releases WHERE app='go-kiosk' AND version_code=?", (vc,), one=True):
+    if q("SELECT 1 FROM dv_releases WHERE app=? AND version_code=?", (app, vc), one=True):
         return _err("Đã có bản phát hành với version_code này", 409)
     if f:
         raw = f.read(200 * 1024 * 1024 + 1)
         if raw[:2] != b"PK" or len(raw) > 200 * 1024 * 1024:
             return _err("Tệp không phải APK")
         os.makedirs(_release_dir(), exist_ok=True)
-        path = f"go-kiosk-{vc}.apk"
+        path = f"{app}-{vc}.apk"
         with open(os.path.join(_release_dir(), path), "wb") as out:
             out.write(raw)
         storage, sha, size = "local", hashlib.sha256(raw).hexdigest(), len(raw)
@@ -758,8 +767,8 @@ def release_register():
         if not re.fullmatch(r"[0-9a-f]{64}", sha):
             return _err("sha256 phải là 64 ký tự hex")
     ex("INSERT INTO dv_releases(app,channel,version_code,version_name,sha256,signer_sha256,size,storage,path,notes,active,created_at,created_by) "
-       "VALUES(?,?,?,?,?,?,?,?,?,?,1,?,?)", ("go-kiosk", channel, vc, vn, sha, signer, size, storage, path, _txt(d.get("notes"), 500), now(), actor))
-    r = q("SELECT * FROM dv_releases WHERE app='go-kiosk' AND version_code=?", (vc,), one=True)
+       "VALUES(?,?,?,?,?,?,?,?,?,?,1,?,?)", (app, channel, vc, vn, sha, signer, size, storage, path, _txt(d.get("notes"), 500), now(), actor))
+    r = q("SELECT * FROM dv_releases WHERE app=? AND version_code=?", (app, vc), one=True)
     try:
         audit("release.add", "release", r["id"], {"version": vn, "channel": channel, "by": actor})
     except Exception:
@@ -815,7 +824,8 @@ def device_update():
         cur = int(d.get("version_code") or 0)
     except (TypeError, ValueError):
         cur = 0
-    r = latest_release(g.dv["channel"] or "stable", cur)
+    app = d.get("app") if d.get("app") in APPS else "go-kiosk"
+    r = latest_release(g.dv["channel"] or "stable", cur, app)
     if not r:
         return jsonify(available=False)
     url = release_url(r)
@@ -839,21 +849,25 @@ def release_file(rid):
     if not r or not os.path.isfile(p):
         return _err("Không tìm thấy tệp", 404)
     return send_file(p, mimetype="application/vnd.android.package-archive", as_attachment=True,
-                     download_name=f"Xanh24-Go-Kiosk-{r['version_name']}.apk")
+                     download_name=f"{APPS.get(r['app'], 'Xanh24 Go! Kiosk').replace('!', '').replace(' ', '-')}-{r['version_name']}.apk")
 
 
 def download_page_items():
-    """Các bản Xanh24 Go! Kiosk hiện trên trang /download (đã qua PIN): bản stable mới nhất và bản pilot nếu mới hơn."""
+    """Các bản kiosk hiện trên trang /download (đã qua PIN), cho từng app (LCD, LED):
+    bản stable mới nhất và bản pilot nếu mới hơn."""
     if not enabled():
         return []
     try:
-        out, stable = [], latest_release("stable")
-        pilot = latest_release("pilot", stable["version_code"] if stable else 0)
-        for r, label in ((stable, "chính thức"), (pilot, "thử nghiệm")):
-            if r:
-                out.append({"id": f"go-kiosk-{r['id']}", "name": f"Xanh24-Go-Kiosk-{r['version_name']}.apk",
-                            "title": f"Xanh24 Go! Kiosk · {label}", "version": r["version_name"], "size": r["size"],
-                            "url": f"/api/download/release/{r['id']}", "sha256": r["sha256"]})
+        out = []
+        for app, title in APPS.items():
+            stable = latest_release("stable", 0, app)
+            pilot = latest_release("pilot", stable["version_code"] if stable else 0, app)
+            fname = title.replace("!", "").replace(" ", "-")
+            for r, label in ((stable, "chính thức"), (pilot, "thử nghiệm")):
+                if r:
+                    out.append({"id": f"{app}-{r['id']}", "name": f"{fname}-{r['version_name']}.apk",
+                                "title": f"{title} · {label}", "version": r["version_name"], "size": r["size"],
+                                "url": f"/api/download/release/{r['id']}", "sha256": r["sha256"]})
         return out
     except Exception as e:  # noqa
         print(f"  (download: không đọc được bản phát hành: {type(e).__name__})")
