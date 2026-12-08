@@ -83,14 +83,22 @@ async function load() {
       ${B.emergency ? `<p><b>${esc(B.emergency.title)}</b><br>${esc(B.emergency.body || "")}</p><button class="btn" id="emOff" ${ro ? "disabled" : ""}>Tắt thông báo khẩn</button>`
         : `<div class="row"><input type="text" id="emT" placeholder="Tiêu đề, VD: Diễn tập PCCC, sơ tán toàn bộ toà nhà"></div><div class="row"><textarea id="emB" placeholder="Nội dung (tuỳ chọn)"></textarea></div>
            <button class="btn d" id="emOn" ${ro ? "disabled" : ""}>Phát lên mọi kiosk của toà nhà</button> <span class="mu">Che toàn bộ quảng cáo, kiosk nhận trong 20 giây.</span>`}</div>
+    <div class="card"><h2>📦 Giao hàng hôm nay <small>· shipper để hàng ở sảnh, lễ tân xác nhận thay người nhận khi chưa có Zalo ZNS / SMS</small></h2><div id="dls" class="mu">…</div></div>
     <div class="card"><h2>Tính năng <small>· gói ${esc((B.plans || {})[b.plan] || b.plan)} · cấu hình v${B.version}</small></h2>
       ${s0 ? `<div class="row" style="max-width:420px"><span>Gói dịch vụ</span><select class="in" id="plan" ${ro ? "disabled" : ""}>${Object.entries(B.plans).map(([k, v]) => `<option value="${k}" ${k === b.plan ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>` : ""}
       <table><tr><th>Tính năng</th>${s0 ? "<th>S0: cấp</th><th>S0: khoá bật</th>" : ""}<th>BQL bật</th><th>Hiệu lực</th></tr>
-      ${feats.map(([k, f]) => `<tr><td><b>${esc(f.name)}</b><div class="why">${esc(f.group)}${f.core ? " · lõi" : ""}${f.sensitive ? " · dữ liệu nhạy cảm" : ""}</div></td>
+      ${feats.map(([k, f], i) => `${i === 0 || feats[i - 1][1].group !== f.group ? `<tr><th colspan="5" style="padding-top:14px">${esc(f.group)}${f.group === "Go Nâng cao" ? " · trả phí, S0 cấp theo gói của từng toà / đơn vị thuê" : " · đi kèm kiosk"}</th></tr>` : ""}
+        <tr style="${!f.entitled && !s0 ? "opacity:.5" : ""}"><td><b>${esc(f.name)}</b><div class="why">${f.core ? "lõi" : ""}${f.sensitive ? " · dữ liệu nhạy cảm, mặc định tắt" : ""}${!f.entitled && !s0 ? "🔒 Liên hệ Xanh24 để mở" : ""}</div></td>
         ${s0 ? `<td>${f.core ? "—" : `<input type="checkbox" data-f="${k}" data-k="entitled" ${f.entitled ? "checked" : ""} ${ro ? "disabled" : ""}>`}</td>
                <td>${f.core ? "—" : `<input type="checkbox" data-f="${k}" data-k="locked_on" ${f.locked_on ? "checked" : ""} ${ro ? "disabled" : ""}>`}${f.sensitive && f.entitled ? ` <button class="btn s" data-legal="${k}" ${ro ? "disabled" : ""}>Xác nhận pháp lý</button>` : ""}</td>` : ""}
         <td>${f.core ? "—" : `<input type="checkbox" data-f="${k}" data-k="s1_enabled" ${f.s1_enabled ? "checked" : ""} ${ro || (!s0 && !f.entitled) ? "disabled" : ""}>`}</td>
         <td><span class="${f.on ? "on" : "off"}">${f.on ? "● Bật" : "○ Tắt"}</span><div class="why">${esc(f.why)}</div></td></tr>`).join("")}</table></div>
+    <div class="card"><h2>Quảng cáo <small>· vòng chờ 60 giây</small></h2>
+      ${(() => { const a = b.ads || {}; return `<div class="grid2"><label>QC khi chờ (%) <input type="number" class="in" id="aI" min="0" max="100" value="${a.idle_ads_percent}" ${ro || !s0 ? "disabled" : ""}></label>
+        <label>Tối đa mỗi spot (giây) <input type="number" class="in" id="aM" min="5" max="30" value="${a.max_spot_seconds}" ${ro || !s0 ? "disabled" : ""}></label>
+        <label>Banner khi thao tác (% chiều cao) <input type="number" class="in" id="aB" min="8" max="15" value="${a.banner_height_percent}" ${ro || !s0 ? "disabled" : ""}></label></div>
+        <p class="mu">${a.idle_ads_percent}% quảng cáo / ${a.idle_info_percent}% thông tin toà nhà. Banner khi thao tác bật/tắt ở dòng "Banner quảng cáo khi thao tác" phía trên. Quảng cáo luôn tắt tiếng, không che nút.</p>
+        ${s0 ? `<button class="btn s" id="aSave" ${ro ? "disabled" : ""}>Lưu</button>` : ""}`; })()}</div>
     ${s0 ? `<div class="card"><h2>Hạ tầng toà nhà <small>· S0 khai báo sau khảo sát</small></h2><div class="grid2">
       ${Object.entries(B.infra).filter(([k]) => k !== "wifi").map(([k, v]) => `<label class="ck"><input type="checkbox" data-infra="${k}" ${(b.infra || {})[k] ? "checked" : ""} ${ro ? "disabled" : ""}> ${esc(v)}</label>`).join("")}</div></div>` : ""}
     <div class="card"><h2>Thông báo của BQL</h2><div id="nts" class="mu">…</div>
@@ -116,6 +124,7 @@ function bind() {
   document.querySelectorAll("[data-legal]").forEach(c => c.onclick = () => confirm("Xác nhận đã có đánh giá pháp lý (Nghị định 13/2023, Luật BVDLCN) cho tính năng này?") && put({features: {[c.dataset.legal]: {legal_attest: true}}}));
   document.querySelectorAll("[data-infra]").forEach(c => c.onchange = () => { const inf = {}; document.querySelectorAll("[data-infra]").forEach(x => inf[x.dataset.infra] = x.checked); put({infra: inf}); });
   const pl = $("#plan"); if (pl) pl.onchange = () => put({plan: pl.value});
+  if ($("#aSave")) $("#aSave").onclick = () => put({ads: {idle_ads_percent: +$("#aI").value, max_spot_seconds: +$("#aM").value, banner_height_percent: +$("#aB").value}});
   const em = async body => { try { await api(`/api/admin/sb/${SLUG}/emergency`, {method: "POST", body}); } catch (e) { alert(e.message); } load(); };
   if ($("#emOn")) $("#emOn").onclick = () => confirm("Phát thông báo khẩn lên mọi kiosk của toà nhà?") && em({active: true, title: $("#emT").value, body: $("#emB").value});
   if ($("#emOff")) $("#emOff").onclick = () => em({active: false});
@@ -126,8 +135,24 @@ function bind() {
   $("#oP").onclick = () => { fr.classList.remove("land"); fr.firstElementChild.src = fr.firstElementChild.src.replace(/o=\w+/, "o=portrait"); };
   $("#oL").onclick = () => { fr.classList.add("land"); fr.firstElementChild.src = fr.firstElementChild.src.replace(/o=\w+/, "o=landscape"); };
 }
+let dlT = null;
+async function deliveries() {
+  clearTimeout(dlT);
+  if (!B.enabled || !$("#dls")) return;
+  try {
+    const d = await api(`/api/admin/sb/${SLUG}/deliveries`), now = Date.now() / 1000;
+    const act = d.items.filter(x => ["waiting", "escalated", "coming"].includes(x.status) || now - x.created_at < 3600);
+    $("#dls").innerHTML = act.length ? `<table>${act.map(x => `<tr style="${x.status === "escalated" ? "background:#fff6d6" : ""}"><td><b>${esc(x.code)}</b><div class="why">${new Date(x.created_at * 1000).toLocaleTimeString("vi-VN")}</div></td>
+      <td><b>${esc(x.receiver)}</b>${x.receiver_floor ? ` · tầng ${esc(x.receiver_floor)}` : ""}<div class="why">${esc(x.shipper_name)} · ${esc(x.phone)} · đơn ${esc(x.order_code)}</div></td>
+      <td><span class="pill">${esc(x.status_text)}</span></td>
+      <td style="white-space:nowrap">${["waiting", "escalated", "coming"].includes(x.status) ? [["received", "Đã nhận"], ["coming", "Đang xuống"], ["refused", "Từ chối"]].map(([k, l]) => `<button class="btn s" data-dl="${x.id}" data-st="${k}">${l}</button>`).join(" ") : ""}</td></tr>`).join("")}</table>` : "Chưa có lượt giao hàng.";
+    document.querySelectorAll("[data-dl]").forEach(b => b.onclick = async () => { await api(`/api/admin/sb/${SLUG}/deliveries/${b.dataset.dl}`, {method: "POST", body: {status: b.dataset.st}}); deliveries(); });
+  } catch (e) { $("#dls").textContent = e.message; }
+  dlT = setTimeout(deliveries, 10000);
+}
 async function lists() {
-  if (!B.enabled) { $("#nts").textContent = "Cần bật XANH24_SB=1."; $("#evs").textContent = "Cần bật XANH24_SB=1."; return; }
+  if (!B.enabled) { $("#nts").textContent = "Cần bật XANH24_SB=1."; $("#evs").textContent = "Cần bật XANH24_SB=1."; $("#dls").textContent = "Cần bật XANH24_SB=1."; return; }
+  deliveries();
   const n = await api(`/api/admin/sb/${SLUG}/notices`), now = Date.now() / 1000;
   const act = n.items.filter(x => !x.end_at || x.end_at > now);
   $("#nts").innerHTML = act.length ? `<table>${act.map(x => `<tr><td><b>${esc(x.title)}</b><div class="why">${esc(x.body)}</div></td><td><span class="pill">${x.level === "warning" ? "Lưu ý" : "Thông tin"}</span></td><td><button class="btn s" data-nend="${x.id}">Gỡ</button></td></tr>`).join("")}</table>` : "Chưa có thông báo đang hiển thị.";

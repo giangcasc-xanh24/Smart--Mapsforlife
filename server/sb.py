@@ -42,34 +42,49 @@ PUBLIC_PREFIXES = ("CG-",)  # điểm công cộng hiện có: 21 màn Công vi�
 
 # ------------------------------------------------------------------ danh mục tính năng
 # key: (tên, nhóm, lõi, hạ tầng cần, phụ thuộc, nhạy cảm cần xác nhận pháp lý)
+# Theo Pilot V2 (08/12/2026): "Go Cơ sở" đi kèm kiosk, luôn bật; "Go Nâng cao" trả phí, S0 cấp riêng từng tính năng (entitled).
+# Toà nhà thí điểm không có cổng kiểm soát: khách tự do là mặc định, giao hàng là luồng kiểm soát duy nhất, check-in chỉ là dịch vụ trả phí.
 CATALOG = {
-    "info":            ("Giới thiệu toà nhà", "Thông tin", True, (), (), False),
-    "directory":       ("Danh bạ đơn vị theo tầng", "Thông tin", True, (), (), False),
-    "notices":         ("Thông báo của BQL", "Thông tin", True, (), (), False),
-    "emergency":       ("Thông báo khẩn, che quảng cáo", "An toàn", True, (), (), False),
-    "wayfinding":      ("Chỉ đường theo tầng, thang máy", "Dẫn đường", False, (), ("directory",), False),
-    "events":          ("Sự kiện sắp diễn ra (xanh24.com)", "Thông tin", False, (), (), False),
-    "assistant":       ("Lễ tân ảo (hỏi đáp từ dữ liệu đã duyệt)", "Hỗ trợ", False, (), ("directory",), False),
-    "wifi_qr":         ("Wi-Fi khách bằng QR", "Thông tin", False, ("wifi",), (), False),
-    "ads_idle":        ("Quảng cáo toàn màn hình khi chờ", "Quảng cáo", False, (), (), False),
-    "ads_banner":      ("Quảng cáo banner khi thao tác", "Quảng cáo", False, (), ("ads_idle",), False),
-    "ad_booking":      ("QR đặt quảng cáo (Partner CRM)", "Quảng cáo", False, ("crm",), (), False),
-    "visitor_checkin": ("Đăng ký khách, báo người được gặp", "Khách", False, ("notify",), ("directory",), False),
-    "access_qr":       ("Mã QR ra/vào tạm thời", "Khách", False, ("gate",), ("visitor_checkin",), False),
-    "lift_code":       ("Mã thang máy theo tầng đến", "Dẫn đường", False, ("elevator",), ("access_qr",), False),
-    "id_scan":         ("Quét CCCD, chụp ảnh khách", "Khách", False, ("id_reader",), ("visitor_checkin",), True),
-    "live_call":       ("Gọi lễ tân / bảo vệ thật (video)", "Hỗ trợ", False, ("video",), (), False),
-    "incident_report": ("Báo sự cố qua QR", "Tiện ích", False, ("ticketing",), (), False),
+    "info":            ("Thông tin toà nhà", "Go Cơ sở", True, (), (), False),
+    "directory":       ("Danh bạ + sơ đồ tầng", "Go Cơ sở", True, (), (), False),
+    "notices":         ("Thông báo của BQL", "Go Cơ sở", True, (), (), False),
+    "emergency":       ("Thông báo khẩn, ghi đè 100%, chỉ lối thoát", "Go Cơ sở", True, (), (), False),
+    "wayfinding":      ("Tìm đường tự do (xe lăn, QR gửi sang điện thoại)", "Go Cơ sở", False, (), ("directory",), False),
+    "events":          ("Sự kiện sắp diễn ra (xanh24.com)", "Go Cơ sở", False, (), (), False),
+    "assistant":       ("Lễ tân ảo cơ bản (FAQ đã duyệt)", "Go Cơ sở", False, (), ("directory",), False),
+    "wifi_qr":         ("Wi-Fi khách bằng QR", "Go Cơ sở", False, ("wifi",), (), False),
+    "ads_idle":        ("Quảng cáo khi chờ (80% QC / 20% thông tin)", "Go Cơ sở", False, (), (), False),
+    "ads_banner":      ("Banner quảng cáo khi thao tác", "Go Cơ sở", False, (), ("ads_idle",), False),
+    "ads_selfbook":    ("QR tự đặt quảng cáo (Partner CRM)", "Go Cơ sở", False, ("crm",), (), False),
+    "delivery":        ("Luồng giao hàng (shipper không tự lên tầng)", "Go Cơ sở", False, ("desk",), ("directory",), False),
+    "premium_checkin": ("Check-in khách + báo người được gặp", "Go Nâng cao", False, ("notify",), ("directory",), False),
+    "pass_qr":         ("Mã xác nhận gặp mặt (QR)", "Go Nâng cao", False, (), ("premium_checkin",), False),
+    "lift_code":       ("Mã thang máy gọi theo tầng đích", "Go Nâng cao", False, ("elevator",), ("wayfinding",), False),
+    "room_booking":    ("Đặt phòng họp + thanh toán QR", "Go Nâng cao", False, ("booking",), (), False),
+    "incident_report": ("Báo sự cố (ticket BQL)", "Go Nâng cao", False, ("ticketing",), (), False),
+    "live_call":       ("Gọi video lễ tân", "Go Nâng cao", False, ("video",), (), False),
+    "id_scan":         ("Quét CCCD", "Go Nâng cao", False, ("id_reader",), ("premium_checkin",), True),
+    "photo":           ("Chụp ảnh khách", "Go Nâng cao", False, ("camera",), ("premium_checkin",), True),
+    "face":            ("Nhận diện khuôn mặt", "Go Nâng cao", False, ("camera",), ("premium_checkin",), True),
+    "reports_adv":     ("Báo cáo nâng cao (giờ cao điểm, điểm đến)", "Go Nâng cao", False, (), (), False),
 }
-INFRA = {"crm": "CRM / Partner Xanh24", "notify": "Kênh báo tin (Zalo ZNS, SMS)", "gate": "Cổng kiểm soát ra/vào",
-         "elevator": "API điều khiển thang máy", "id_reader": "Đầu đọc CCCD, camera", "printer": "Máy in thẻ khách",
+# Tên cũ (bản V1 trong PR #31) → tên mới, để hồ sơ đã lưu vẫn đọc được.
+LEGACY_KEYS = {"ad_booking": "ads_selfbook", "visitor_checkin": "premium_checkin", "access_qr": "pass_qr"}
+INFRA = {"crm": "CRM / Partner Xanh24", "desk": "Có người trực lễ tân / bảo vệ sảnh", "notify": "Kênh báo tin (Zalo ZNS, SMS)",
+         "gate": "Cổng kiểm soát ra/vào", "elevator": "API điều khiển thang máy", "booking": "Hệ thống đặt phòng",
+         "id_reader": "Đầu đọc CCCD", "camera": "Camera kiosk", "printer": "Máy in biên nhận",
          "video": "Gọi video lễ tân", "ticketing": "Hệ thống ticket BQL", "wifi": "Wi-Fi khách (khai trong hồ sơ)"}
+BASE = [k for k, v in CATALOG.items() if v[1] == "Go Cơ sở" and not v[2]]
 PLANS = {
-    "co-ban": ("Cơ bản", ["wayfinding", "events", "assistant", "wifi_qr", "ads_idle", "ads_banner", "ad_booking"]),
-    "tieu-chuan": ("Tiêu chuẩn", ["wayfinding", "events", "assistant", "wifi_qr", "ads_idle", "ads_banner", "ad_booking",
-                                  "visitor_checkin", "incident_report"]),
-    "nang-cao": ("Nâng cao", [k for k in CATALOG if not CATALOG[k][2]]),
+    "co-so": ("Go Cơ sở", BASE),
+    "nang-cao": ("Go Nâng cao (trọn gói)", [k for k in CATALOG if not CATALOG[k][2]]),
 }
+PLAN_ALIASES = {"co-ban": "co-so", "tieu-chuan": "co-so", "base": "co-so"}
+# Quy tắc quảng cáo V2: vòng chờ 60 giây = 4 spot QC (tối đa 15 giây, tắt tiếng) + 1 slot thông tin toà nhà; banner 12% khi thao tác.
+ADS_DEFAULT = {"idle_ads_percent": 80, "idle_info_percent": 20, "max_spot_seconds": 15, "banner_height_percent": 12}
+SESSION_DEFAULT = {"timeout_seconds": 60, "warn_seconds": 5}
+DELIVERY_ESCALATE_SEC = 180
+VISIT_RETENTION_DAYS = 30
 LOCKED_ALWAYS = ("emergency",)  # S0 khoá bật bắt buộc
 
 SB_SCHEMA = """
@@ -103,6 +118,23 @@ CREATE TABLE IF NOT EXISTS sb_events(
   created_at INTEGER, created_by TEXT DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS sb_events_b ON sb_events(building, starts_at);
+CREATE TABLE IF NOT EXISTS sb_visits(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  building TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'delivery',
+  code TEXT NOT NULL,
+  token TEXT NOT NULL,
+  screen TEXT DEFAULT '',
+  receiver TEXT NOT NULL,
+  receiver_floor TEXT DEFAULT '',
+  shipper_name TEXT DEFAULT '',
+  phone TEXT DEFAULT '',
+  order_code TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'waiting',
+  note TEXT DEFAULT '',
+  created_at INTEGER NOT NULL, updated_at INTEGER, updated_by TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sb_visits_b ON sb_visits(building, created_at);
 CREATE TABLE IF NOT EXISTS sb_config_log(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   building TEXT NOT NULL,
@@ -225,12 +257,42 @@ def screen_info(code):
 
 
 # ------------------------------------------------------------------ tính năng hiệu lực
+def plan_key(b):
+    p = b.get("plan") or "co-so"
+    p = PLAN_ALIASES.get(p, p)
+    return p if p in PLANS else "co-so"
+
+
+def ads_config(b):
+    a = dict(ADS_DEFAULT)
+    a.update({k: v for k, v in (b.get("ads") or {}).items() if k in ADS_DEFAULT and isinstance(v, (int, float))})
+    a["idle_ads_percent"] = max(0, min(100, int(a["idle_ads_percent"])))
+    a["idle_info_percent"] = 100 - a["idle_ads_percent"]
+    a["max_spot_seconds"] = max(5, min(30, int(a["max_spot_seconds"])))
+    a["banner_height_percent"] = max(8, min(15, int(a["banner_height_percent"])))
+    return a
+
+
+def session_config(b):
+    s = dict(SESSION_DEFAULT)
+    s.update({k: int(v) for k, v in (b.get("session") or {}).items() if k in SESSION_DEFAULT and isinstance(v, (int, float))})
+    if "session" not in b:  # hồ sơ cũ dùng idle_timeout / warn_sec
+        s["timeout_seconds"] = int(b.get("idle_timeout") or s["timeout_seconds"])
+        s["warn_seconds"] = int(b.get("warn_sec") or s["warn_seconds"])
+    s["timeout_seconds"] = max(30, min(300, s["timeout_seconds"]))
+    s["warn_seconds"] = max(5, min(30, s["warn_seconds"]))
+    return s
+
+
 def feature_state(b):
     """{key: {on, why, entitled, locked_on, s1_enabled, ...}} theo công thức 3 lớp."""
-    plan = PLANS.get(b.get("plan") or "co-ban", PLANS["co-ban"])
+    plan = PLANS[plan_key(b)]
     infra = dict(b.get("infra") or {})
     infra["wifi"] = bool((b.get("wifi") or {}).get("ssid")) if isinstance(b.get("wifi"), dict) else False
-    raw = b.get("features") or {}
+    raw = dict(b.get("features") or {})
+    for old, new in LEGACY_KEYS.items():
+        if old in raw and new not in raw:
+            raw[new] = raw[old]
     out = {}
 
     def one(k, seen=()):
@@ -396,11 +458,15 @@ def faq(b):
 
 # ------------------------------------------------------------------ gói dữ liệu cho kiosk
 PUBLIC_KEYS = ("slug", "name", "short", "alt_name", "class", "address", "area", "facts", "city", "lat", "lng", "owner", "owner_url", "manager", "intro", "hours", "hotline", "lifts",
-               "categories", "floors", "idle_timeout", "warn_sec", "languages", "theme")
+               "categories", "floors", "idle_timeout", "warn_sec", "languages", "theme", "reception", "delivery_point", "exits")
+
+
+def _public_base():
+    return (os.environ.get("XANH24_PUBLIC_URL", "").strip().rstrip("/")) or "https://www.xanh24.com"
 
 
 def _partner_qr(slug, code):
-    base = (os.environ.get("XANH24_PUBLIC_URL", "").strip().rstrip("/")) or "https://www.xanh24.com"
+    base = _public_base()
     url = f"{base}/partner/?building={slug}" + (f"&screen={code}" if code else "") + "&src=sb"
     try:
         import go_qr
@@ -434,14 +500,15 @@ def bundle(slug, code=None):
     screen = next((s for s in b.get("screens") or [] if s.get("code") == code), None) if code else None
     out = {"building": pub, "screen": screen or ({"code": code} if code else None), "features": on, "config_version": ver,
            "notices": notices(slug) if on["notices"] else [], "events": events(slug) if on["events"] else [],
-           "faq": faq(b) if on["assistant"] else [], "emergency": None, "ads": [], "server_time": now()}
+           "faq": faq(b) if on["assistant"] else [], "emergency": None, "ads": [], "server_time": now(),
+           "ads_config": ads_config(b), "session": session_config(b), "route_base": _public_base() + "/sb/kiosk/?b=" + slug}
     r = _db_row(slug)
     if r and r["emergency"]:
         try:
             out["emergency"] = json.loads(r["emergency"])
         except Exception:
             pass
-    if on["ad_booking"]:
+    if on["ads_selfbook"]:
         out["partner_url"], out["partner_qr"] = _partner_qr(slug, code)
     if on["wifi_qr"]:
         out["wifi"] = {"ssid": b["wifi"]["ssid"], "qr": _wifi_qr(b["wifi"])}
@@ -573,6 +640,9 @@ def admin_buildings():
     return jsonify(enabled=enabled(), role=_role(), items=out, plans={k: v[0] for k, v in PLANS.items()}, infra=INFRA)
 
 
+
+
+
 @sb.route("/api/admin/sb/<slug>")
 @require("devices.manage")
 def admin_get(slug):
@@ -583,6 +653,7 @@ def admin_get(slug):
     if enabled():
         log = [dict(r) for r in q("SELECT actor,role,change,version,at FROM sb_config_log WHERE building=? ORDER BY id DESC LIMIT 30", (slug,))]
     r = _db_row(slug)
+    b = dict(b, plan=plan_key(b), ads=ads_config(b), session=session_config(b))
     return jsonify(ok=True, enabled=enabled(), role=_role(), building=b, version=ver, features=feature_state(b), log=log,
                    plans={k: v[0] for k, v in PLANS.items()}, infra=INFRA,
                    emergency=json.loads(r["emergency"]) if r and r["emergency"] else None)
@@ -601,15 +672,16 @@ def admin_put(slug):
     if d.get("version") is not None and int(d["version"]) != ver:
         return _err("Cấu hình vừa được người khác sửa, tải lại trang", 409, code="stale")
     role, change = _role(), {}
-    s1_fields = ("intro", "hours", "hotline", "wifi", "faq", "lifts")
+    s1_fields = ("intro", "hours", "hotline", "wifi", "faq", "lifts", "reception", "delivery_point", "exits")
     s0_fields = s1_fields + ("name", "short", "address", "lat", "lng", "owner", "manager", "floors", "categories", "screens",
-                             "idle_timeout", "warn_sec", "languages", "theme")
+                             "idle_timeout", "warn_sec", "languages", "theme", "ads", "session")
     for k in (s0_fields if role == "S0" else s1_fields):
         if k in d:
             b[k] = d[k]
             change[k] = "updated"
     if role == "S0":
-        if d.get("plan") in PLANS:
+        if d.get("plan") in PLANS or d.get("plan") in PLAN_ALIASES:
+            d["plan"] = PLAN_ALIASES.get(d["plan"], d["plan"])
             change["plan"] = [b.get("plan"), d["plan"]]
             b["plan"] = d["plan"]
         if isinstance(d.get("infra"), dict):
@@ -617,6 +689,7 @@ def admin_put(slug):
             change["infra"] = b["infra"]
     feats = b.setdefault("features", {})
     for k, f in (d.get("features") or {}).items():
+        k = LEGACY_KEYS.get(k, k)
         if k not in CATALOG or not isinstance(f, dict):
             continue
         cur = feats.setdefault(k, {})
@@ -723,3 +796,158 @@ def admin_event_del(eid):
     ex("UPDATE sb_events SET active=0 WHERE id=?", (eid,))
     audit("sb.event_off", "event", str(eid), {})
     return jsonify(ok=True)
+
+
+# ------------------------------------------------------------------ luồng giao hàng (Pilot V2, luồng B)
+# Shipper không tự lên tầng: để hàng tại điểm giao nhận, kiosk báo người nhận và hiện mã chờ GH-XXXX.
+# Ở thí điểm chưa có Zalo ZNS / SMS nên lễ tân / bảo vệ sảnh nhận tin ở trang quản trị và bấm trạng thái thay người nhận.
+# Quá 3 phút không ai xác nhận → kiosk hiện "Đang gọi lễ tân". Chỉ lưu tối thiểu, tự xoá sau 30 ngày; kiosk không giữ dữ liệu sau phiên.
+PHONE_RE = re.compile(r"^(\+?84|0)\d{8,10}$")
+VISIT_STATUS = {"waiting": "Đang chờ người nhận", "escalated": "Đã chuyển lễ tân", "received": "Đã nhận hàng",
+                "coming": "Người nhận đang xuống lấy", "refused": "Người nhận từ chối", "closed": "Đã đóng"}
+_rate = {}
+
+
+def _mask_phone(p):
+    p = str(p or "")
+    return p[:3] + "****" + p[-3:] if len(p) >= 8 else "****"
+
+
+def _visit_public(r, t=None):
+    t = now() if t is None else t
+    st = r["status"]
+    if st == "waiting" and t - r["created_at"] >= DELIVERY_ESCALATE_SEC:
+        st = "escalated"
+    return {"id": r["id"], "code": r["code"], "status": st, "status_text": VISIT_STATUS.get(st, st), "receiver": r["receiver"],
+            "receiver_floor": r["receiver_floor"] or "", "phone": _mask_phone(r["phone"]), "created_at": r["created_at"],
+            "escalate_at": r["created_at"] + DELIVERY_ESCALATE_SEC, "note": r["note"] or ""}
+
+
+def _notify_host(slug, visit):
+    """Chỗ nối kênh báo tin (Zalo ZNS / SMS / app). Chưa có kênh: chỉ ghi log, lễ tân xử lý ở trang quản trị."""
+    print(f"  (sb: giao hàng {visit['code']} cho {visit['receiver']} tại {slug}, chờ lễ tân xác nhận)")
+
+
+@sb.route("/api/public/sb/<slug>/delivery", methods=["POST"])
+def public_delivery(slug):
+    if not SLUG_RE.match(slug):
+        return _err("Mã toà nhà không hợp lệ", 404)
+    b, _ = building(slug)
+    if not b:
+        return _err("Không có toà nhà này", 404)
+    if not feature_state(b)["delivery"]["on"]:
+        return _err("Toà nhà chưa bật luồng giao hàng", 403, code="feature_off")
+    if not enabled():
+        return _off()
+    d = request.get_json(silent=True) or {}
+    errs = {}
+    receiver = re.sub(r"\s+", " ", str(d.get("receiver") or "")).strip()[:120]
+    name = re.sub(r"\s+", " ", str(d.get("shipper_name") or "")).strip()[:60]
+    phone = re.sub(r"[\s.\-()]", "", str(d.get("phone") or ""))[:16]
+    order = str(d.get("order_code") or "").strip()[:40]
+    if len(receiver) < 2:
+        errs["receiver"] = "Chọn hoặc nhập đơn vị nhận"
+    if len(name) < 2:
+        errs["shipper_name"] = "Nhập tên người giao"
+    if not PHONE_RE.match(phone):
+        errs["phone"] = "Số điện thoại chưa đúng"
+    if len(order) < 2:
+        errs["order_code"] = "Nhập mã đơn"
+    if errs:
+        return _err("Thiếu hoặc sai thông tin", 400, fields=errs)
+    t = now()
+    win = _rate.setdefault(slug, [])
+    win[:] = [x for x in win if t - x < 60]
+    if len(win) >= 30:
+        return _err("Kiosk đang bận, thử lại sau ít phút", 429)
+    win.append(t)
+    floor = ""
+    for f in b.get("floors") or []:
+        if any(_norm(u.get("name")) == _norm(receiver) for u in f.get("units") or []):
+            floor = f["id"]
+            break
+    code = "GH-" + "".join(__import__("secrets").choice("23456789ABCDEFGHJKMNPQRSTUVWXYZ") for _ in range(4))
+    token = __import__("secrets").token_urlsafe(16)
+    screen = (str(d.get("screen") or "").strip().upper()[:20])
+    try:
+        ex("DELETE FROM sb_visits WHERE created_at < ?", (t - VISIT_RETENTION_DAYS * 86400,))
+    except Exception:
+        pass
+    vid = ex("INSERT INTO sb_visits(building,kind,code,token,screen,receiver,receiver_floor,shipper_name,phone,order_code,status,created_at,updated_at) "
+             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (slug, "delivery", code, token, screen if CODE_RE.match(screen) else "", receiver, floor,
+                                                    name, phone, order, "waiting", t, t))
+    r = q("SELECT * FROM sb_visits WHERE id=?", (vid,), one=True)
+    v = _visit_public(r, t)
+    _notify_host(slug, v)
+    return jsonify(ok=True, token=token, visit=v, delivery_point=b.get("delivery_point") or "", reception=b.get("reception") or {})
+
+
+@sb.route("/api/public/sb/<slug>/delivery/<int:vid>")
+def public_delivery_status(slug, vid):
+    if not enabled():
+        return _off()
+    tok = request.args.get("t") or ""
+    r = q("SELECT * FROM sb_visits WHERE id=? AND building=?", (vid, slug), one=True)
+    if not r or not tok or not __import__("hmac").compare_digest(r["token"], tok):
+        return _err("Không tìm thấy", 404)
+    resp = jsonify(ok=True, visit=_visit_public(r))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@sb.route("/api/admin/sb/<slug>/deliveries")
+@require("devices.manage")
+def admin_deliveries(slug):
+    if not enabled():
+        return _off()
+    t = now()
+    rows = q("SELECT * FROM sb_visits WHERE building=? AND created_at>? ORDER BY id DESC LIMIT 200", (slug, t - 86400 * 2))
+    items = []
+    for r in rows:
+        v = _visit_public(r, t)
+        v.update(shipper_name=r["shipper_name"], phone=r["phone"], order_code=r["order_code"], updated_by=r["updated_by"] or "")
+        items.append(v)
+    return jsonify(ok=True, items=items, statuses=VISIT_STATUS)
+
+
+@sb.route("/api/admin/sb/<slug>/deliveries/<int:vid>", methods=["POST"])
+@require("devices.manage")
+def admin_delivery_set(slug, vid):
+    if not enabled():
+        return _off()
+    d = request.get_json(silent=True) or {}
+    st = d.get("status")
+    if st not in ("received", "coming", "refused", "closed"):
+        return _err("Trạng thái không hợp lệ")
+    r = q("SELECT id FROM sb_visits WHERE id=? AND building=?", (vid, slug), one=True)
+    if not r:
+        return _err("Không tìm thấy", 404)
+    ex("UPDATE sb_visits SET status=?, note=?, updated_at=?, updated_by=? WHERE id=?",
+       (st, str(d.get("note") or "")[:200], now(), g.user["username"], vid))
+    audit("sb.delivery", "building", slug, {"id": vid, "status": st})
+    return jsonify(ok=True)
+
+
+def unit_slug(name):
+    """Mã ngắn của đơn vị cho link QR (QR giới hạn độ dài): tên bỏ dấu, nối bằng '-', tối đa 48 ký tự."""
+    return _norm(name).replace(" ", "-")[:48]
+
+
+@sb.route("/api/public/sb/<slug>/route-qr")
+def public_route_qr(slug):
+    """QR mở đường đi tới một đơn vị trên điện thoại (trang kiosk ở chế độ điện thoại, không màn chờ)."""
+    if not SLUG_RE.match(slug):
+        return _err("Mã toà nhà không hợp lệ", 404)
+    b, _ = building(slug)
+    name = str(request.args.get("u") or "").strip()[:120]
+    if not b or not any(_norm(u.get("name")) == _norm(name) for f in b.get("floors") or [] for u in f.get("units") or []):
+        return _err("Không có đơn vị này", 404)
+    url = f"{_public_base()}/sb/kiosk/?b={slug}&u={unit_slug(name)}"
+    try:
+        import go_qr
+        rows = go_qr.encode(url)
+    except Exception:
+        rows = None
+    resp = jsonify(ok=True, url=url, qr=rows)
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp

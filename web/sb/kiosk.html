@@ -95,13 +95,32 @@ header .clk span{font-size:calc(var(--u)*1.7);color:var(--mu)}
 .msg.bot{background:var(--c2);border:1px solid var(--bd);border-top-left-radius:calc(var(--u)*.4)}
 .msg.me{background:var(--or);color:#1a0900;align-self:flex-end;border-top-right-radius:calc(var(--u)*.4);font-weight:600}
 .msg button{color:var(--cy);font-weight:700;margin-top:calc(var(--u)*1);display:block}
-.fab{position:absolute;right:calc(var(--u)*3);bottom:calc(var(--u)*3);display:flex;align-items:center;gap:calc(var(--u)*1.2);background:var(--cy);color:#00201d;font-weight:800;border-radius:99px;padding:calc(var(--u)*1.8) calc(var(--u)*2.8);font-size:calc(var(--u)*2.3);box-shadow:0 calc(var(--u)*1) calc(var(--u)*4) #0009;z-index:5}
+/* thanh nút cố định: không bao giờ bị quảng cáo che (Pilot V2, 3.2) */
+#bar{flex:none;display:flex;gap:calc(var(--u)*1.4);padding:calc(var(--u)*1.4) calc(var(--u)*3);border-top:1px solid var(--bd);background:var(--bg)}
+#bar button{flex:1;display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*1);min-height:calc(var(--u)*7.4);border-radius:99px;font-size:calc(var(--u)*2.2);font-weight:800;border:1px solid var(--bd);background:var(--c1)}
+#bar .call{background:var(--cy);border-color:var(--cy);color:#00201d}
+#modal{position:fixed;inset:0;background:#000c;z-index:40;display:none;align-items:center;justify-content:center}
+#modal.on{display:flex}
+#modal .box{background:var(--c1);border:1px solid var(--bd);border-radius:calc(var(--u)*2.4);padding:calc(var(--u)*4);width:86%;max-width:calc(var(--u)*76);text-align:center;font-size:calc(var(--u)*2.4);line-height:1.45}
+#modal .ic{font-size:calc(var(--u)*9)}
+/* giao hàng */
+.fld{display:block;margin-bottom:calc(var(--u)*2.2)}
+.fld span{display:block;font-size:calc(var(--u)*2);color:var(--mu);margin-bottom:calc(var(--u)*.8)}
+.fld input{width:100%;background:var(--c2);border:2px solid var(--bd);border-radius:calc(var(--u)*1.6);padding:calc(var(--u)*1.8) calc(var(--u)*2.2);color:var(--tx);font-size:calc(var(--u)*2.8);outline:0}
+.fld input:focus{border-color:var(--or)}
+.fld.bad input{border-color:var(--rd)}
+.fld em{display:block;font-style:normal;color:#ff8a8c;font-size:calc(var(--u)*1.9);margin-top:calc(var(--u)*.6)}
+.code{font-size:calc(var(--u)*11);font-weight:900;letter-spacing:.06em;color:var(--or);font-variant-numeric:tabular-nums;line-height:1.1}
+.stt{display:inline-block;border-radius:99px;padding:calc(var(--u)*1) calc(var(--u)*2.4);font-size:calc(var(--u)*2.4);font-weight:800;background:var(--c3)}
+.stt.ok{background:#0d3b36;color:var(--cy)}.stt.bad{background:#4a1012;color:#ffb3b4}.stt.esc{background:#2a2206;color:#ffe9a8}
+.toggle{display:inline-flex;align-items:center;gap:calc(var(--u)*1.2);border:1px solid var(--bd);border-radius:99px;padding:calc(var(--u)*1.1) calc(var(--u)*2.2);font-size:calc(var(--u)*2.1);font-weight:700;background:var(--c1)}
+.toggle.on{background:var(--cy);border-color:var(--cy);color:#00201d}
 /* QR */
 .qr{background:#fff;padding:calc(var(--u)*1.4);border-radius:calc(var(--u)*1.4);display:inline-block;line-height:0}
 .qr svg{display:block}
 .qrbox{display:flex;gap:calc(var(--u)*3);align-items:center}
 /* banner quảng cáo khi thao tác */
-#banner{flex:none;height:13vh;border-top:1px solid var(--bd);position:relative;background:#000;display:none}
+#banner{flex:none;height:var(--bh,12vh);border-top:1px solid var(--bd);position:relative;background:#000;display:none}
 #banner.on{display:block}
 #banner .slot,#side .slot{position:absolute;inset:0}
 .adtag{position:absolute;left:calc(var(--u)*1);top:calc(var(--u)*1);font-size:calc(var(--u)*1.3);background:#000a;color:#fff;border-radius:4px;padding:2px 6px;z-index:2}
@@ -167,8 +186,8 @@ body.land .home-tiles .tile:not(.big){min-height:calc(var(--u)*17)}
     <main id="main"></main>
     <aside id="side"><div class="slot" id="sideSlot"></div></aside>
   </div>
+  <div id="bar"><button id="bHome">🏠 <span data-t="homeB"></span></button><button id="fab">💬 <span data-t="assistant"></span></button><button class="call" id="bCall">📞 <span data-t="callB"></span></button></div>
   <div id="banner"><div class="adtag">QC</div><div class="slot" id="bannerSlot"></div></div>
-  <button class="fab" id="fab">💬 <span data-t="assistant"></span></button>
 </div>
 <div id="idle"><div class="stage" id="stage"></div>
   <div class="top"><div class="logo">Xanh24 <b>Go!</b></div><div style="text-align:right"><b id="iClk" style="font-size:calc(var(--u)*5)">--:--</b><div class="mu" id="iName" style="font-size:calc(var(--u)*2)"></div></div></div>
@@ -176,8 +195,9 @@ body.land .home-tiles .tile:not(.big){min-height:calc(var(--u)*17)}
 </div>
 <div id="warn"><div class="box"><b data-t="warnT"></b><div class="n" id="warnN">5</div><div class="mu" data-t="warnB" style="font-size:calc(var(--u)*2.2)"></div>
   <div class="btns"><button class="btn p" id="wGo" data-t="cont"></button><button class="btn" id="wEnd" data-t="end"></button></div></div></div>
+<div id="modal"><div class="box" id="modalB"></div></div>
 <div id="emg"><div class="k">⚠ THÔNG BÁO KHẨN · EMERGENCY</div><h1 id="emgT"></h1><p id="emgB"></p>
-  <div class="ex">Đi theo biển EXIT gần nhất · Không dùng thang máy</div></div>
+  <div class="ex"><div id="emgX" style="font-size:calc(var(--u)*3)"></div><div>Không dùng thang máy · Do not use lifts</div></div></div>
 <div id="off"></div>
 <script>
 "use strict";
@@ -187,7 +207,8 @@ const SLUG = (P.get("b") || "ocean-park").replace(/[^a-z0-9-]/g, "");
 const DEV = (P.get("device") || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
 const NATIVE = !!(window.X24Go && X24Go.native && X24Go.native());
 const APPVER = (navigator.userAgent.match(/Xanh24GoKiosk\/([\w.\-]+)/) || [])[1] || "";
-const CACHE = "x24sb.bundle." + SLUG;
+const CACHE = "x24sb.bundle." + SLUG, QKEY = "x24sb.queue." + SLUG;
+const MOBILE = P.has("u");  // mở từ QR "gửi đường đi sang điện thoại": không màn chờ, không hết phiên
 let D = null, LANG = "vi", VIEW = ["home"], lastTouch = Date.now(), warnT = null, inSession = false, pending = null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -195,8 +216,8 @@ const norm = s => String(s || "").toLowerCase().replace(/đ/g, "d").normalize("N
 
 // ---------------------------------------------------------------- chữ giao diện (dữ liệu toà nhà giữ tiếng Việt)
 const T = {
-  vi: {touch:"Chạm để bắt đầu", directory:"Danh bạ", directoryS:"Công ty, văn phòng theo tầng", find:"Tìm đường", findS:"Chỉ đường tới đơn vị", events:"Sự kiện", eventsS:"Sắp diễn ra", notices:"Thông báo", noticesS:"Từ Ban quản lý", about:"Giới thiệu", aboutS:"Toà nhà, tiện ích", assistant:"Lễ tân ảo", assistantS:"Hỏi bất cứ điều gì", ads:"Đặt quảng cáo", adsS:"Quét QR để đặt QC trên màn hình này", wifi:"Wi-Fi khách", wifiS:"Quét để kết nối", searchPh:"Tìm công ty, tầng, dịch vụ…", all:"Tất cả", byFloor:"Theo tầng", back:"Quay lại", floor:"Tầng", route:"Đường đi", you:"Bạn đang ở", hours:"Giờ làm việc", phone:"Điện thoại", none:"Không tìm thấy kết quả", noEvents:"Chưa có sự kiện sắp diễn ra", noNotices:"Không có thông báo mới", warnT:"Phiên sắp kết thúc", warnB:"Màn hình sẽ trở về trang chờ và xoá thông tin bạn vừa nhập.", cont:"Tiếp tục", end:"Kết thúc", ask:"Nhập câu hỏi…", send:"Gửi", hello:"Xin chào! Tôi là lễ tân ảo của toà nhà. Bạn cần tìm công ty nào, hay hỏi về gửi xe, thị thực, ăn uống?", fallback:"Xin lỗi, tôi chưa có thông tin này. Bạn vui lòng hỏi bảo vệ hoặc lễ tân tại sảnh.", showRoute:"Xem đường đi →", offline:"Đang ngoại tuyến · hiển thị dữ liệu đã lưu", today:"Hôm nay", owner:"Chủ đầu tư", manager:"Quản lý vận hành", address:"Địa chỉ", where:"ở", now:"Đang diễn ra", srcX:"xanh24.com", srcN:"Mạng Xanh24 Go!", srcB:"Toà nhà", welcome:"Chào mừng đến", adBook:"Quảng cáo tại toà nhà này", adBookS:"Quét mã để đặt lịch phát trên màn hình sảnh, mọi toà nhà Smart Building hoặc điểm công cộng Xanh24 Go!", nextEv:"Sắp diễn ra", visaS:"Các trung tâm thị thực trong toà nhà", lifts:"Thang máy"},
-  en: {touch:"Touch to start", directory:"Directory", directoryS:"Companies by floor", find:"Wayfinding", findS:"Directions to any office", events:"Events", eventsS:"Coming up", notices:"Notices", noticesS:"From building management", about:"About", aboutS:"Building & amenities", assistant:"Virtual receptionist", assistantS:"Ask anything", ads:"Advertise here", adsS:"Scan to book this screen", wifi:"Guest Wi-Fi", wifiS:"Scan to connect", searchPh:"Search company, floor, service…", all:"All", byFloor:"By floor", back:"Back", floor:"Floor", route:"Directions", you:"You are at", hours:"Opening hours", phone:"Phone", none:"No results", noEvents:"No upcoming events", noNotices:"No new notices", warnT:"Session ending", warnB:"The screen will return to standby and clear what you entered.", cont:"Continue", end:"End", ask:"Type a question…", send:"Send", hello:"Hello! I am the building's virtual receptionist. Which company are you looking for? You can also ask about parking, visas or food.", fallback:"Sorry, I don't have that information. Please ask security or reception in the lobby.", showRoute:"Show directions →", offline:"Offline · showing saved data", today:"Today", owner:"Owner", manager:"Property manager", address:"Address", where:"is on", now:"Happening now", srcX:"xanh24.com", srcN:"Xanh24 Go! network", srcB:"Building", welcome:"Welcome to", adBook:"Advertise in this building", adBookS:"Scan to book the lobby screen, all Smart Buildings or Xanh24 Go! public screens", nextEv:"Coming up", visaS:"Visa centres in this building", lifts:"Lifts"}
+  vi: {touch:"Chạm để bắt đầu", directory:"Danh bạ", directoryS:"Công ty, văn phòng theo tầng", find:"Tìm đường", findS:"Chỉ đường tới đơn vị", events:"Sự kiện", eventsS:"Sắp diễn ra", notices:"Thông báo", noticesS:"Từ Ban quản lý", about:"Giới thiệu", aboutS:"Toà nhà, tiện ích", assistant:"Lễ tân ảo", assistantS:"Hỏi bất cứ điều gì", ads:"Đặt quảng cáo", adsS:"Quét QR để đặt QC trên màn hình này", wifi:"Wi-Fi khách", wifiS:"Quét để kết nối", searchPh:"Tìm công ty, tầng, dịch vụ…", all:"Tất cả", byFloor:"Theo tầng", back:"Quay lại", floor:"Tầng", route:"Đường đi", you:"Bạn đang ở", hours:"Giờ làm việc", phone:"Điện thoại", none:"Không tìm thấy kết quả", noEvents:"Chưa có sự kiện sắp diễn ra", noNotices:"Không có thông báo mới", warnT:"Phiên sắp kết thúc", warnB:"Màn hình sẽ trở về trang chờ và xoá thông tin bạn vừa nhập.", cont:"Tiếp tục", end:"Kết thúc", ask:"Nhập câu hỏi…", send:"Gửi", hello:"Xin chào! Tôi là lễ tân ảo của toà nhà. Bạn cần tìm công ty nào, hay hỏi về gửi xe, thị thực, ăn uống?", fallback:"Xin lỗi, tôi chưa có thông tin này. Bạn vui lòng hỏi bảo vệ hoặc lễ tân tại sảnh.", showRoute:"Xem đường đi →", offline:"Đang ngoại tuyến · hiển thị dữ liệu đã lưu", today:"Hôm nay", owner:"Chủ đầu tư", manager:"Quản lý vận hành", address:"Địa chỉ", where:"ở", now:"Đang diễn ra", srcX:"xanh24.com", srcN:"Mạng Xanh24 Go!", srcB:"Toà nhà", welcome:"Chào mừng đến", adBook:"Quảng cáo tại toà nhà này", adBookS:"Quét mã để đặt lịch phát trên màn hình sảnh, mọi toà nhà Smart Building hoặc điểm công cộng Xanh24 Go!", nextEv:"Sắp diễn ra", visaS:"Các trung tâm thị thực trong toà nhà", lifts:"Thang máy", homeB:"Trang chính", callB:"Gọi lễ tân / bảo vệ", delivery:"Giao hàng", deliveryS:"Shipper giao hàng cho đơn vị trong toà", offlineV2:"Đang ngoại tuyến, vẫn tìm đường và xem thông tin", wheel:"Xe lăn / tránh bậc thang", sendPhone:"Quét để mở đường đi trên điện thoại, không cần cài app", calling:"Đang gọi lễ tân / bảo vệ", callingS:"Vui lòng đợi tại kiosk hoặc tới quầy:", close:"Đóng", dWho:"Giao cho đơn vị nào?", dManual:"Không thấy? Nhập tên đơn vị / người nhận", dNext:"Tiếp tục", dName:"Tên người giao", dPhone:"Số điện thoại", dOrder:"Mã đơn hàng", dSend:"Báo người nhận", dSending:"Đang gửi…", dCode:"Mã chờ của bạn", dDrop:"Để hàng tại", dNoUp:"Shipper vui lòng không tự lên tầng.", dWait:"Đang báo người nhận. Nếu sau 3 phút không ai xác nhận, kiosk sẽ gọi lễ tân.", dQueued:"Đã ghi nhận, sẽ gửi khi có mạng. Bạn không cần nhập lại.", dDone:"Hoàn tất", dRule:"Theo quy định toà nhà, hàng được giao nhận tại sảnh.", dTo:"Người nhận", errPhone:"Số điện thoại chưa đúng", errReq:"Vui lòng nhập", liftAll:"Tất cả thang ở sảnh đều phục vụ tầng này", exit:"Lối thoát gần nhất"},
+  en: {touch:"Touch to start", directory:"Directory", directoryS:"Companies by floor", find:"Wayfinding", findS:"Directions to any office", events:"Events", eventsS:"Coming up", notices:"Notices", noticesS:"From building management", about:"About", aboutS:"Building & amenities", assistant:"Virtual receptionist", assistantS:"Ask anything", ads:"Advertise here", adsS:"Scan to book this screen", wifi:"Guest Wi-Fi", wifiS:"Scan to connect", searchPh:"Search company, floor, service…", all:"All", byFloor:"By floor", back:"Back", floor:"Floor", route:"Directions", you:"You are at", hours:"Opening hours", phone:"Phone", none:"No results", noEvents:"No upcoming events", noNotices:"No new notices", warnT:"Session ending", warnB:"The screen will return to standby and clear what you entered.", cont:"Continue", end:"End", ask:"Type a question…", send:"Send", hello:"Hello! I am the building's virtual receptionist. Which company are you looking for? You can also ask about parking, visas or food.", fallback:"Sorry, I don't have that information. Please ask security or reception in the lobby.", showRoute:"Show directions →", offline:"Offline · showing saved data", today:"Today", owner:"Owner", manager:"Property manager", address:"Address", where:"is on", now:"Happening now", srcX:"xanh24.com", srcN:"Xanh24 Go! network", srcB:"Building", welcome:"Welcome to", adBook:"Advertise in this building", adBookS:"Scan to book the lobby screen, all Smart Buildings or Xanh24 Go! public screens", nextEv:"Coming up", visaS:"Visa centres in this building", lifts:"Lifts", homeB:"Home", callB:"Call reception / security", delivery:"Delivery", deliveryS:"Couriers delivering to a tenant", offlineV2:"Offline, wayfinding and info still work", wheel:"Wheelchair / step-free", sendPhone:"Scan to open directions on your phone, no app needed", calling:"Calling reception / security", callingS:"Please wait at the kiosk or go to:", close:"Close", dWho:"Delivering to which tenant?", dManual:"Not listed? Type company / recipient", dNext:"Next", dName:"Courier name", dPhone:"Phone number", dOrder:"Order code", dSend:"Notify recipient", dSending:"Sending…", dCode:"Your waiting code", dDrop:"Leave the parcel at", dNoUp:"Couriers please do not go upstairs.", dWait:"Notifying the recipient. If nobody confirms within 3 minutes, the kiosk calls reception.", dQueued:"Saved, will be sent when back online. No need to re-enter.", dDone:"Done", dRule:"By building rules, parcels are handed over in the lobby.", dTo:"Recipient", errPhone:"Phone number looks wrong", errReq:"Please fill in", liftAll:"All lobby lifts serve this floor", exit:"Nearest exit"}
 };
 const t = k => (T[LANG] && T[LANG][k]) || T.vi[k] || k;
 
@@ -225,8 +246,8 @@ function load() {
 function refresh() {
   fetch("/api/public/sb/" + SLUG + "/bundle" + (DEV ? "?device=" + encodeURIComponent(DEV) : ""), {cache: "no-store"})
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
-    .then(j => { $("#off").style.display = "none"; try { localStorage.setItem(CACHE, JSON.stringify(j)); } catch (e) {} apply(j); })
-    .catch(() => { if (D) { $("#off").textContent = t("offline"); $("#off").style.display = "block"; } });
+    .then(j => { $("#off").style.display = "none"; try { localStorage.setItem(CACHE, JSON.stringify(j)); } catch (e) {} apply(j); flushQueue(); })
+    .catch(() => { if (D) { $("#off").textContent = t("offlineV2"); $("#off").style.display = "block"; } });
 }
 function apply(j, first) {
   const changed = !D || D.rev !== j.rev;
@@ -242,6 +263,8 @@ function apply(j, first) {
   buildNav();
   buildIdle();
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  document.documentElement.style.setProperty("--bh", ((D.ads_config || {}).banner_height_percent || 12) + "vh");
+  if (MOBILE) { if (!inSession) { inSession = true; const us = P.get("u"), hit = units().find(x => norm(x.name).replace(/ /g, "-").slice(0, 48) === us || x.name === us); go("unit", hit ? hit.name : "");  $("#bar").style.display = "none"; } return; }
   if (inSession) render(); else if (!$("#idle").classList.contains("on")) goIdle();
 }
 
@@ -256,10 +279,11 @@ function qrSvg(rows, px) {
 const vmin = k => Math.round(Math.min(innerWidth, innerHeight) * k / 100);
 
 // ---------------------------------------------------------------- điều hướng
+// Menu chính (S_MENU): Tìm đường, Giao hàng, Đặt QC, Thông tin. Tính năng trả phí chưa bật thì ẩn hẳn khỏi menu khách.
 const MENU = [
-  ["directory", "🏢", "directoryS", "directory"], ["find", "🧭", "findS", "directory"], ["events", "📅", "eventsS", "events"],
-  ["notices", "📢", "noticesS", "notices"], ["about", "🏙️", "aboutS", "info"], ["assistant", "💬", "assistantS", "assistant"],
-  ["wifi", "📶", "wifiS", "wifi_qr"], ["ads", "📣", "adsS", "ad_booking"]
+  ["find", "🧭", "findS", "wayfinding"], ["delivery", "📦", "deliveryS", "delivery"], ["directory", "🏢", "directoryS", "directory"],
+  ["events", "📅", "eventsS", "events"], ["notices", "📢", "noticesS", "notices"], ["about", "🏙️", "aboutS", "info"],
+  ["assistant", "💬", "assistantS", "assistant"], ["wifi", "📶", "wifiS", "wifi_qr"], ["ads", "📣", "adsS", "ads_selfbook"]
 ];
 function menu() { return MENU.filter(m => D.features[m[3]]); }
 function buildNav() {
@@ -271,9 +295,11 @@ function go(v, arg) { VIEW = [v, arg]; render(); $("#main").scrollTop = 0; }
 function render() {
   const [v, arg] = VIEW;
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.go === v));
-  const f = {home, directory, find: directory, unit, events, notices, about, assistant, wifi, ads: ads_, floors}[v] || home;
+  const f = {home, directory, find: directory, unit, events, notices, about, assistant, wifi, ads: ads_, floors, delivery, dform, dwait}[v] || home;
   $("#main").innerHTML = f(arg) || "";
   if (v === "assistant") chatInit();
+  if (v === "dform" || v === "delivery") bindDform();
+  if (v === "unit") loadRouteQr(arg);
   const inp = $("#q"); if (inp && arg && arg.q) { inp.value = arg.q; }
   bindSearch();
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
@@ -319,6 +345,21 @@ function floors() {
   return `${backBtn("directory")}<div class="h1">${t("byFloor")}</div><div class="board">` +
     floorsDesc().map(f => `<div class="bf"><div class="fl">${esc(floorLabel(f.id))}</div><div class="us">${(f.units || []).map(u => `<button data-unit="${esc(u.name)}" style="text-align:left">${esc(u.name)}</button>`).join(" · ")}</div></div>`).join("") + `</div>`;
 }
+let WHEEL = false;
+function liftsFor(fl) {
+  const L = D.building.lifts || {};
+  const g = (L.groups || []).filter(x => (x.floors || []).includes(fl)).map(x => x.name);
+  return g.length ? (LANG === "vi" ? "Thang phục vụ tầng này: " : "Lifts serving this floor: ") + g.join(", ") : t("liftAll") + (L.count ? ` (${L.count})` : "");
+}
+// QR "gửi đường đi sang điện thoại": máy chủ mã hoá link /sb/kiosk/?b=..&u=<đơn vị>, mở trên điện thoại không cần cài app
+const RQ = {};
+function loadRouteQr(name) {
+  const put = rows => { const el = $("#rq"); if (el && rows) el.innerHTML = `<div class="card qrbox">${qrSvg(rows, vmin(20))}<div style="font-size:calc(var(--u)*2.3)">📱 ${t("sendPhone")}</div></div>`; };
+  if (MOBILE || !D.features.wayfinding) return;
+  const pre = (D.route_qrs || {})[name];
+  if (pre || RQ[name]) return put(pre || RQ[name]);
+  fetch(`/api/public/sb/${SLUG}/route-qr?u=${encodeURIComponent(name)}`).then(r => r.ok ? r.json() : null).then(j => { if (j && j.qr) { RQ[name] = j.qr; if (VIEW[1] === name) put(j.qr); } }).catch(() => {});
+}
 function unit(name) {
   const u = units().find(x => x.name === name); if (!u) return home();
   const here = (D.screen && D.screen.place) || "Sảnh tầng G", fl = u.floors[u.floors.length - 1];
@@ -329,13 +370,18 @@ function unit(name) {
   else if (/^B/.test(fl)) steps.push(LANG === "vi" ? `Đi thang máy xuống <b>tầng hầm ${esc(u.floors.join(", "))}</b>.` : `Take a lift down to <b>basement ${esc(u.floors.join(", "))}</b>.`);
   else steps.push(LANG === "vi" ? `Tới khu thang máy ở sảnh${lifts ? ` (${lifts} thang)` : ""}, bấm <b>tầng ${esc(u.floors.length > 1 ? floorsText(u.floors) : fl)}</b>.` : `Go to the lift lobby${lifts ? ` (${lifts} lifts)` : ""} and press <b>floor ${esc(u.floors.length > 1 ? floorsText(u.floors) : fl)}</b>.`);
   if (fl !== "G" && !/^B/.test(fl)) steps.push(LANG === "vi" ? `Ra khỏi thang, tìm biển <b>${esc(u.name)}</b>.` : `Leave the lift and look for the <b>${esc(u.name)}</b> sign.`);
+  if (WHEEL) steps.splice(1, 0, LANG === "vi" ? `♿ Lối không bậc: dùng thang máy, không đi thang bộ. Cần hỗ trợ, bấm <b>${t("callB")}</b>.` : `♿ Step-free: use the lifts, not the stairs. Need help? Press <b>${t("callB")}</b>.`);
   const liftViz = lifts && fl !== "G" ? `<div class="lift">${Array.from({length: Math.min(lifts, 6)}, (_, i) => `<div>${i + 1}</div>`).join("")}</div>` : "";
   return `${backBtn("directory")}<div class="card big-fl"><div class="fl"><small>${t("floor")}</small>${esc(floorsText(u.floors))}</div>
       <div><div class="h1" style="margin:0">${esc(u.name)}</div><div class="mu" style="font-size:calc(var(--u)*2.2)">${esc(u.note || cats()[u.cat] || "")}</div></div></div>
     ${u.tip ? `<div class="tip" style="margin-bottom:calc(var(--u)*2)">💡 ${esc(u.tip)}</div>` : ""}
     ${u.hours || u.phone ? `<div class="card">${u.hours ? `<div class="kv"><span>${t("hours")}</span><b>${esc(u.hours)}</b></div>` : ""}${u.phone ? `<div class="kv"><span>${t("phone")}</span><b>${esc(u.phone)}</b></div>` : ""}</div>` : ""}
-    <div class="card"><div class="h2" style="margin-top:0">🧭 ${t("route")}</div><ol class="steps">${steps.map(s => `<li><div>${s}</div></li>`).join("")}</ol>${liftViz}
-    ${(b.lifts || {}).note ? `<div class="mu" style="font-size:calc(var(--u)*1.9);margin-top:calc(var(--u)*1.5)">${esc(b.lifts.note)}</div>` : ""}</div>`;
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:2vmin;flex-wrap:wrap"><div class="h2" style="margin:0">🧭 ${t("route")}</div>
+      <button class="toggle ${WHEEL ? "on" : ""}" data-wheel="1">♿ ${t("wheel")}</button></div>
+      <ol class="steps">${steps.map(s => `<li><div>${s}</div></li>`).join("")}</ol>${liftViz}
+      ${fl !== "G" ? `<div style="font-size:calc(var(--u)*2.1);margin-top:calc(var(--u)*1.5)">🛗 ${esc(liftsFor(fl))}</div>` : ""}
+    ${(b.lifts || {}).note ? `<div class="mu" style="font-size:calc(var(--u)*1.9);margin-top:calc(var(--u)*1.5)">${esc(b.lifts.note)}</div>` : ""}</div>
+    <div id="rq"></div>`;
 }
 
 const DOW = {vi: ["CN", "T2", "T3", "T4", "T5", "T6", "T7"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]};
@@ -406,7 +452,7 @@ function askBot(qs) {
     for (const f of D.faq || []) { const s = (f.k || []).filter(k => n.includes(" " + norm(k) + " ") || n.includes(norm(k))).length; if (s > bs) { bs = s; best = f; } }
     if (best) ans = esc(best.a);
   }
-  CHAT.push({bot: true, html: ans || esc(t("fallback")) + (D.building.hotline ? " ☎ " + esc(D.building.hotline) : "")});
+  CHAT.push({bot: true, html: ans || esc(t("fallback")) + (D.building.hotline ? " ☎ " + esc(D.building.hotline) : "") + `<button data-call="1">📞 ${t("callB")}</button>`});
   drawChat();
 }
 
@@ -419,8 +465,8 @@ function houseSlides() {
   if (ev.length) out.push({house: true, dur: 10, html: `<div class="house"><div class="hs-kick">📅 ${t("nextEv")}</div>${ev.map(e => `<div class="hs-sub" style="margin-top:2vmin"><b style="color:var(--or)">${dd(e.starts_at).d}/${dd(e.starts_at).m} ${dd(e.starts_at).hm}</b> · ${esc(e.title)}</div>`).join("")}</div>`});
   const visa = units().filter(u => u.cat === "visa");
   if (visa.length) out.push({house: true, dur: 10, html: `<div class="house"><div class="hs-kick">🛂 ${t("visaS")}</div>${visa.map(u => `<div class="hs-sub" style="margin-top:1.4vmin">${esc(u.name)} · <b style="color:var(--cy)">${t("floor")} ${esc(floorsText(u.floors))}</b></div>`).join("")}</div>`});
-  if (D.features.ad_booking && D.partner_qr) out.push({house: true, dur: 10, html: `<div class="house"><div class="hs-kick">📣 ${t("ads")}</div><div class="hs-title" style="font-size:calc(var(--u)*5.6)">${t("adBook")}</div>${qrSvg(D.partner_qr, vmin(34))}<div class="hs-sub" style="margin-top:2vmin;font-size:calc(var(--u)*2.4)">${t("adBookS")}</div></div>`});
-  (D.notices || []).slice(0, 2).forEach(nt => out.push({house: true, dur: 9, html: `<div class="house"><div class="hs-kick">📢 ${t("notices")}</div><div class="hs-title" style="font-size:calc(var(--u)*5.4)">${esc(nt.title)}</div>${nt.body ? `<div class="hs-sub">${esc(nt.body)}</div>` : ""}</div>`}));
+  if (D.features.ads_selfbook && D.partner_qr) out.push({house: true, promo: true, dur: 10, html: `<div class="house"><div class="hs-kick">📣 ${t("ads")}</div><div class="hs-title" style="font-size:calc(var(--u)*5.6)">${t("adBook")}</div>${qrSvg(D.partner_qr, vmin(34))}<div class="hs-sub" style="margin-top:2vmin;font-size:calc(var(--u)*2.4)">${t("adBookS")}</div></div>`});
+  (D.notices || []).slice(0, 2).reverse().forEach(nt => out.unshift({house: true, dur: 9, html: `<div class="house"><div class="hs-kick">📢 ${t("notices")}</div><div class="hs-title" style="font-size:calc(var(--u)*5.4)">${esc(nt.title)}</div>${nt.body ? `<div class="hs-sub">${esc(nt.body)}</div>` : ""}</div>`}));
   return out;
 }
 function activeAds() { const n = Date.now() / 1000; return (D.ads || []).filter(a => (!a.start_at || a.start_at <= n) && (!a.end_at || a.end_at > n)); }
@@ -432,14 +478,20 @@ function adHtml(a, muted) {
   if (a.kind === "html") return `<iframe sandbox="allow-scripts" srcdoc="${esc(AD_CSS + a.html)}"></iframe>`;
   return `<iframe src="${esc(a.url)}" sandbox="allow-scripts allow-same-origin"></iframe>`;
 }
+// Vòng chờ 60 giây (Pilot V2, 3.1): 4 slot quảng cáo (mỗi spot tối đa 15 giây, tắt tiếng) + 1 slot thông tin toà nhà 12 giây.
+// Thiếu quảng cáo trả phí thì slot QC phát quảng cáo nhà "Đặt quảng cáo tại đây"; thông báo BQL luôn đứng đầu slot thông tin.
+let PAID = [], INFO = [], pi = -1, ii = -1;
 function buildIdle() {
-  const paid = D.features.ads_idle ? activeAds() : [];
-  // quảng cáo trả phí trước, chen nội dung của toà nhà (lấp chỗ trống) sau mỗi 3 quảng cáo
-  const house = houseSlides(); SL = [];
-  let h = 0;
-  paid.forEach((a, i) => { SL.push({ad: a, dur: a.duration_sec || 10}); if (i % 3 === 2 && house[h]) SL.push(house[h++ % house.length]); });
-  while (h < house.length) SL.push(house[h++]);
-  $("#iQr").innerHTML = D.features.ad_booking && D.partner_qr ? qrSvg(D.partner_qr, vmin(14)) + `<span>${t("ads")}</span>` : "";
+  const ac = D.ads_config || {idle_ads_percent: 80, max_spot_seconds: 15};
+  PAID = D.features.ads_idle ? activeAds() : [];
+  const house = houseSlides();
+  INFO = house.filter(h => !h.promo); const promo = house.filter(h => h.promo);
+  const adSlots = Math.round(5 * (ac.idle_ads_percent || 80) / 100), infoDur = Math.round(60 * (100 - (ac.idle_ads_percent || 80)) / 100);
+  SL = [];
+  for (let k = 0; k < 5; k++) SL.push(k < adSlots ? {slot: "ad", max: ac.max_spot_seconds || 15} : {slot: "info", dur: infoDur || 12});
+  if (!PAID.length && !promo.length) SL = SL.filter(x => x.slot === "info");
+  SL.promo = promo;
+  $("#iQr").innerHTML = D.features.ads_selfbook && D.partner_qr ? qrSvg(D.partner_qr, vmin(14)) + `<span>${t("ads")}</span>` : "";
 }
 function reportPlay() {
   if (curAd && NATIVE && X24Go.played) { try { X24Go.played(String(curAd.id), String(Date.now() - shownAt)); } catch (e) {} }
@@ -449,13 +501,19 @@ function nextSlide() {
   clearTimeout(slideTimer); reportPlay();
   if (!$("#idle").classList.contains("on") || !SL.length) return;
   si = (si + 1) % SL.length;
-  const s = SL[si], st = $("#stage"), el = document.createElement("div");
-  el.className = "slide"; el.innerHTML = s.ad ? adHtml(s.ad, false) : s.html;
+  const slot = SL[si];
+  let s;
+  if (slot.slot === "ad") {
+    if (PAID.length) { pi = (pi + 1) % PAID.length; const a = PAID[pi]; s = {ad: a, dur: Math.min(a.duration_sec || 10, slot.max)}; }
+    else { const pr = SL.promo || []; s = Object.assign({}, pr[(pi = (pi + 1) % Math.max(pr.length, 1))] || INFO[0], {dur: slot.max}); }
+  } else { ii = (ii + 1) % Math.max(INFO.length, 1); s = Object.assign({}, INFO[ii] || {html: ""}, {dur: slot.dur}); }
+  const st = $("#stage"), el = document.createElement("div");
+  el.className = "slide"; el.innerHTML = s.ad ? adHtml(s.ad, true) : s.html;
   st.appendChild(el); requestAnimationFrame(() => el.classList.add("on"));
   [...st.children].slice(0, -1).forEach(c => { c.classList.remove("on"); setTimeout(() => c.remove(), 900); });
   curAd = s.ad || null; shownAt = Date.now();
   const v = el.querySelector("video");
-  if (v) { v.onended = nextSlide; v.onerror = nextSlide; slideTimer = setTimeout(nextSlide, Math.max(s.dur, 5) * 1000 + 60000); }
+  if (v) { v.muted = true; v.onended = nextSlide; v.onerror = nextSlide; slideTimer = setTimeout(nextSlide, Math.max(s.dur, 5) * 1000); }
   else slideTimer = setTimeout(nextSlide, Math.max(s.dur || 8, 3) * 1000);
 }
 let bi = -1, bTimer = null;
@@ -463,7 +521,7 @@ ads.banner = function () {
   clearTimeout(bTimer);
   const land = document.body.classList.contains("land"), slot = land ? $("#sideSlot") : $("#bannerSlot");
   const list = D && D.features.ads_banner ? activeAds().filter(a => a.kind === "image" || a.kind === "video") : [];
-  const items = list.length ? list : (D && D.features.ad_booking && D.partner_qr ? [null] : []);
+  const items = MOBILE ? [] : list.length ? list : (D && D.features.ads_selfbook && D.partner_qr ? [null] : []);
   $("#banner").classList.toggle("on", !land && inSession && items.length > 0);
   $("#side").classList.toggle("off", !items.length);
   if (!items.length || !inSession) { slot.innerHTML = ""; return; }
@@ -474,9 +532,112 @@ ads.banner = function () {
   bTimer = setTimeout(ads.banner, ((a && a.duration_sec) || 12) * 1000);
 };
 
+// ---------------------------------------------------------------- gọi người thật: nút luôn hiện ở mọi màn hình
+function callDesk() {
+  const r = D.building.reception || {}, ph = r.phone || D.building.hotline || "";
+  $("#modalB").innerHTML = `<div class="ic">📞</div><b style="font-size:calc(var(--u)*3.2)">${t("calling")}</b>
+    <p>${t("callingS")}<br><b>${esc(r.name || "Lễ tân")}</b>${r.place ? " · " + esc(r.place) : ""}${ph ? `<br>☎ <b>${esc(ph)}</b>` : ""}</p>
+    <button class="btn p" data-close="1">${t("close")}</button>`;
+  $("#modal").classList.add("on");
+  if (NATIVE && X24Go.event) { try { X24Go.event("call_desk", SLUG); } catch (e) {} }
+}
+function closeModal() { $("#modal").classList.remove("on"); }
+
+// ---------------------------------------------------------------- giao hàng (luồng B): shipper không tự lên tầng
+// B2 chọn người nhận → B3 nhập tên, SĐT, mã đơn → B4 mã chờ GH-XXXX + để hàng ở sảnh → B5 trạng thái → B6 đóng phiên.
+// Lỗi nhập giữ nguyên dữ liệu; mất mạng thì xếp hàng đợi, gửi lại khi có mạng; quá 3 phút không ai xác nhận → gọi lễ tân.
+let DV = {form: {}, errs: {}, visit: null, token: "", poll: null, queued: false};
+function dReset() { clearInterval(DV.poll); DV = {form: {}, errs: {}, visit: null, token: "", poll: null, queued: false}; }
+function delivery(arg) {
+  arg = arg || {};
+  const n = norm(arg.q || "");
+  const us = units().filter(u => !n || norm(u.name).includes(n)).sort((a, b) => norm(a.name).localeCompare(norm(b.name))).slice(0, 40);
+  return `${backBtn()}<div class="h1">📦 ${t("delivery")}</div><div class="tip" style="margin-bottom:2vmin">${t("dRule")} ${t("dNoUp")}</div>
+    <div class="h2" style="margin-top:0">${t("dWho")}</div>
+    <div class="search"><span style="font-size:calc(var(--u)*3)">🔍</span><input id="dq" placeholder="${esc(t("searchPh"))}" autocomplete="off" value="${esc(arg.q || "")}"></div>
+    <div class="list" id="dres">${us.map(u => `<button class="row" data-recv="${esc(u.name)}"><div class="fl"><small>${t("floor")}</small>${esc(floorsText(u.floors))}</div><div class="t"><b>${esc(u.name)}</b></div><div class="go">›</div></button>`).join("") || `<div class="empty">${t("none")}</div>`}</div>
+    <button class="row" data-recv="" style="margin-top:1.4vmin;justify-content:center;color:var(--cy);font-weight:700;font-size:calc(var(--u)*2.3)">✍️ ${t("dManual")}</button>`;
+}
+function dform() {
+  const f = DV.form, e = DV.errs;
+  const fld = (k, lab, type) => `<label class="fld ${e[k] ? "bad" : ""}"><span>${lab}</span><input id="f_${k}" type="${type || "text"}" value="${esc(f[k] || "")}" autocomplete="off" ${type === "tel" ? 'inputmode="tel"' : ""}>${e[k] ? `<em>${esc(e[k])}</em>` : ""}</label>`;
+  return `${backBtn("delivery")}<div class="h1">📦 ${t("delivery")}</div>
+    ${fld("receiver", t("dTo"))}${fld("shipper_name", t("dName"))}${fld("phone", t("dPhone"), "tel")}${fld("order_code", t("dOrder"))}
+    <button class="btn p" data-act="send" style="width:100%;margin-top:1vmin">${DV.sending ? t("dSending") : t("dSend")}</button>`;
+}
+function bindDform() {
+  ["receiver", "shipper_name", "phone", "order_code"].forEach(k => { const i = $("#f_" + k); if (i) i.oninput = () => { DV.form[k] = i.value; }; });
+  const dq = $("#dq"); if (dq) dq.oninput = () => { VIEW[1] = {q: dq.value}; const p = dq.selectionStart; render(); const n = $("#dq"); n.focus(); n.setSelectionRange(p, p); };
+}
+function dValidate() {
+  const f = DV.form, e = {};
+  if ((f.receiver || "").trim().length < 2) e.receiver = t("errReq") + ": " + t("dTo").toLowerCase();
+  if ((f.shipper_name || "").trim().length < 2) e.shipper_name = t("errReq") + ": " + t("dName").toLowerCase();
+  if (!/^(\+?84|0)\d{8,10}$/.test((f.phone || "").replace(/[\s.\-()]/g, ""))) e.phone = t("errPhone");
+  if ((f.order_code || "").trim().length < 2) e.order_code = t("errReq") + ": " + t("dOrder").toLowerCase();
+  return e;
+}
+function dAct(a) {
+  if (a === "send") {
+    DV.errs = dValidate();
+    if (Object.keys(DV.errs).length) return render();  // báo lỗi tại chỗ, giữ nguyên dữ liệu đã nhập
+    DV.sending = true; render();
+    const body = Object.assign({}, DV.form, {screen: DEV});
+    if (window.SB_BUNDLE) return dDemo();
+    fetch("/api/public/sb/" + SLUG + "/delivery", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})
+      .then(r => r.json().then(j => ({r, j})))
+      .then(({r, j}) => {
+        DV.sending = false;
+        if (r.ok && j.ok) { DV.visit = j.visit; DV.token = j.token; go("dwait"); dPoll(); return; }
+        if (j.fields) { DV.errs = j.fields; return render(); }
+        callDesk();  // máy chủ từ chối (chưa bật, quá tải): chuyển người thật
+        render();
+      })
+      .catch(() => { DV.sending = false; queuePush(body); DV.queued = true; go("dwait"); });
+  }
+  if (a === "done") { dReset(); goIdle(); }
+}
+function dPoll() {
+  clearInterval(DV.poll);
+  DV.poll = setInterval(() => {
+    if (!DV.visit || VIEW[0] !== "dwait") return;
+    fetch(`/api/public/sb/${SLUG}/delivery/${DV.visit.id}?t=${encodeURIComponent(DV.token)}`, {cache: "no-store"})
+      .then(r => r.ok ? r.json() : null).then(j => { if (j && j.visit) { const was = DV.visit.status; DV.visit = j.visit; if (was !== j.visit.status) { render(); if (j.visit.status === "escalated") callDesk(); } } }).catch(() => {});
+  }, 5000);
+}
+function dDemo() {  // bản xem thử: giả lập máy chủ và người nhận
+  DV.sending = false;
+  DV.visit = {id: 1, code: "GH-" + Array.from({length: 4}, () => "23456789ABCDEFGHJKMNPQRSTUVWXYZ"[Math.floor(Math.random() * 31)]).join(""), status: "waiting", receiver: DV.form.receiver, created_at: Date.now() / 1000};
+  go("dwait");
+  setTimeout(() => { if (DV.visit && VIEW[0] === "dwait") { DV.visit.status = "coming"; render(); } }, 7000);
+}
+function dwait() {
+  const v = DV.visit, b = D.building, drop = b.delivery_point || (b.reception || {}).place || "";
+  if (DV.queued && !v) return `<div class="h1">📦 ${t("delivery")}</div><div class="card" style="text-align:center"><div style="font-size:calc(var(--u)*8)">📶</div><p style="font-size:calc(var(--u)*2.6)">${t("dQueued")}</p>
+    ${drop ? `<p>${t("dDrop")}: <b>${esc(drop)}</b></p>` : ""}</div><button class="btn p" data-act="done" style="width:100%">${t("dDone")}</button>`;
+  const ST = {waiting: ["", "⏳ " + (LANG === "vi" ? "Đang chờ người nhận" : "Waiting for recipient")], escalated: ["esc", "📞 " + t("calling")],
+    received: ["ok", "✅ " + (LANG === "vi" ? "Đã nhận hàng" : "Received")], coming: ["ok", "🏃 " + (LANG === "vi" ? "Người nhận đang xuống lấy" : "Recipient is coming down")],
+    refused: ["bad", "✖ " + (LANG === "vi" ? "Người nhận từ chối" : "Recipient declined")], closed: ["ok", "✅ " + t("dDone")]};
+  const st = ST[v.status] || ST.waiting;
+  return `<div class="h1">📦 ${t("delivery")}</div>
+    <div class="card" style="text-align:center"><div class="mu" style="font-size:calc(var(--u)*2.2)">${t("dCode")}</div><div class="code">${esc(v.code)}</div>
+      <div style="font-size:calc(var(--u)*2.3);margin:1vmin 0 2vmin">${t("dTo")}: <b>${esc(v.receiver)}</b></div><span class="stt ${st[0]}">${st[1]}</span></div>
+    ${drop ? `<div class="tip" style="margin-bottom:2vmin">📍 ${t("dDrop")}: <b>${esc(drop)}</b>. ${t("dNoUp")}</div>` : ""}
+    ${["waiting", "escalated"].includes(v.status) ? `<div class="mu" style="font-size:calc(var(--u)*2);margin-bottom:2vmin">${t("dWait")}</div>` : ""}
+    ${v.status === "refused" ? `<button class="btn" data-call="1" style="width:100%;margin-bottom:1.4vmin">📞 ${t("callB")}</button>` : ""}
+    <button class="btn p" data-act="done" style="width:100%">${t("dDone")}</button>`;
+}
+function queuePush(body) { try { const q = JSON.parse(localStorage.getItem(QKEY) || "[]"); q.push(Object.assign(body, {queued_at: Date.now()})); localStorage.setItem(QKEY, JSON.stringify(q.slice(-20))); } catch (e) {} }
+function flushQueue() {
+  let q; try { q = JSON.parse(localStorage.getItem(QKEY) || "[]"); } catch (e) { q = []; }
+  if (!q.length) return;
+  localStorage.removeItem(QKEY);
+  q.filter(x => Date.now() - x.queued_at < 6 * 3600e3).forEach(x => fetch("/api/public/sb/" + SLUG + "/delivery", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(x)}).catch(() => queuePush(x)));
+}
+
 // ---------------------------------------------------------------- phiên: 60 giây không chạm → cảnh báo 5 giây → xoá dữ liệu → màn chờ
 function goIdle() {
-  inSession = false; CHAT = []; VIEW = ["home"];
+  inSession = false; CHAT = []; VIEW = ["home"]; WHEEL = false; dReset(); closeModal();
   $("#main").innerHTML = ""; $("#warn").classList.remove("on"); clearInterval(warnT);
   if (pending) { const p = pending; pending = null; D = null; apply(p, true); return; }
   $("#idle").classList.add("on"); $("#banner").classList.remove("on"); clearTimeout(bTimer);
@@ -488,7 +649,9 @@ function tick() {
   $("#clk").textContent = hm; $("#iClk").textContent = hm;
   $("#dt").textContent = (LANG === "vi" ? ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])[d.getDay()] + ", " + d.getDate() + "/" + (d.getMonth() + 1);
   if (!inSession || !D) return;
-  const idle = (D.building.idle_timeout || 60) * 1000, warn = (D.building.warn_sec || 5) * 1000, el = Date.now() - lastTouch;
+  if (MOBILE) return;
+  const ss = D.session || {}, waiting = VIEW[0] === "dwait" && DV.visit && ["waiting", "escalated"].includes(DV.visit.status);
+  const idle = (waiting ? 240 : (ss.timeout_seconds || D.building.idle_timeout || 60)) * 1000, warn = (ss.warn_seconds || D.building.warn_sec || 5) * 1000, el = Date.now() - lastTouch;
   if (el > idle && !$("#warn").classList.contains("on")) {
     $("#warn").classList.add("on");
     let n = Math.round(warn / 1000); $("#warnN").textContent = n;
@@ -498,7 +661,8 @@ function tick() {
 function emergency() {
   const e = D.emergency;
   $("#emg").classList.toggle("on", !!e);
-  if (e) { $("#emgT").textContent = e.title; $("#emgB").textContent = e.body || ""; clearTimeout(slideTimer); slideTimer = null; reportPlay(); document.querySelectorAll("video").forEach(v => v.pause()); }
+  $("#emgX").textContent = "🚪 " + t("exit") + ": " + ((e && e.exit_route) || (D.screen && D.screen.exit) || "Đi theo biển EXIT gần nhất");
+  if (e) { closeModal(); $("#emgT").textContent = e.title; $("#emgB").textContent = e.body || ""; clearTimeout(slideTimer); slideTimer = null; reportPlay(); document.querySelectorAll("video").forEach(v => v.pause()); }
   else if ($("#idle").classList.contains("on") && !slideTimer) nextSlide();
 }
 
@@ -507,14 +671,21 @@ document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true
 document.addEventListener("click", e => {
   if ($("#emg").classList.contains("on")) return;
   if ($("#idle").classList.contains("on")) { startSession(); return; }
-  const g = e.target.closest("[data-go],[data-unit],[data-cat],[data-ask]");
+  const g = e.target.closest("[data-go],[data-unit],[data-cat],[data-ask],[data-wheel],[data-call],[data-recv],[data-act]");
   if (!g) return;
+  if (g.dataset.wheel) { WHEEL = !WHEEL; return render(); }
+  if (g.dataset.call) return callDesk();
+  if (g.dataset.recv !== undefined) { DV.form.receiver = g.dataset.recv; return go("dform"); }
+  if (g.dataset.act) return dAct(g.dataset.act);
   if (g.dataset.unit) return go("unit", g.dataset.unit);
   if (g.dataset.ask) return askBot(g.dataset.ask);
   if (g.dataset.cat !== undefined) { VIEW[1] = Object.assign({}, VIEW[1] || {}, {cat: g.dataset.cat}); return render(); }
   go(g.dataset.go);
 });
 $("#fab").onclick = e => { e.stopPropagation(); lastTouch = Date.now(); go("assistant"); };
+$("#bHome").onclick = e => { e.stopPropagation(); lastTouch = Date.now(); go("home"); };
+$("#bCall").onclick = e => { e.stopPropagation(); lastTouch = Date.now(); callDesk(); };
+$("#modal").onclick = e => { if (e.target.id === "modal" || e.target.closest("[data-close]")) { e.stopPropagation(); closeModal(); } };
 $("#wGo").onclick = e => { e.stopPropagation(); lastTouch = Date.now(); clearInterval(warnT); $("#warn").classList.remove("on"); };
 $("#wEnd").onclick = e => { e.stopPropagation(); goIdle(); };
 $("#lang").onclick = e => { e.stopPropagation(); LANG = LANG === "vi" ? "en" : "vi"; $("#lang").textContent = LANG === "vi" ? "EN" : "VI"; document.documentElement.lang = LANG; buildNav(); buildIdle(); render(); };

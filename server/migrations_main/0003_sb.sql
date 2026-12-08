@@ -46,3 +46,22 @@ CREATE TABLE IF NOT EXISTS sb_config_log(
   version INTEGER,
   at BIGINT NOT NULL
 );
+
+-- Luồng giao hàng (Pilot V2): shipper để hàng ở sảnh, kiosk báo người nhận. Lưu tối thiểu, máy chủ tự xoá bản ghi quá 30 ngày.
+CREATE TABLE IF NOT EXISTS sb_visits(
+  id BIGSERIAL PRIMARY KEY,
+  building TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'delivery',
+  code TEXT NOT NULL,
+  token TEXT NOT NULL,
+  screen TEXT DEFAULT '',
+  receiver TEXT NOT NULL,
+  receiver_floor TEXT DEFAULT '',
+  shipper_name TEXT DEFAULT '',
+  phone TEXT DEFAULT '',
+  order_code TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'waiting',
+  note TEXT DEFAULT '',
+  created_at BIGINT NOT NULL, updated_at BIGINT, updated_by TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sb_visits_b ON sb_visits(building, created_at);

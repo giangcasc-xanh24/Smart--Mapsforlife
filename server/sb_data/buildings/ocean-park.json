@@ -454,21 +454,29 @@
    "name": "Kiosk sảnh chính – Ocean Park",
    "place": "Sảnh tầng G",
    "orientation": "portrait",
-   "floor": "G"
+   "floor": "G",
+   "exit": "Cửa chính phố Đào Duy Anh: đi thẳng ra trước mặt kiosk"
   }
  ],
- "plan": "co-ban",
+ "plan": "co-so",
  "infra": {
   "crm": true,
+  "desk": true,
   "notify": false,
   "gate": false,
   "elevator": false,
+  "booking": false,
   "id_reader": false,
+  "camera": false,
   "printer": false,
   "video": false,
   "ticketing": false
  },
- "features": {},
+ "features": {
+  "emergency": {
+   "locked_on": true
+  }
+ },
  "faq": [],
  "idle_timeout": 60,
  "warn_sec": 5,
@@ -479,7 +487,29 @@
  "verify": [
   "Giờ mở cửa toà nhà, hotline BQL, Wi-Fi khách",
   "Tên hai đơn vị tầng 15 bị che trên biển",
-  "Vị trí bản đồ chính xác"
+  "Vị trí bản đồ chính xác",
+  "Khu giao nhận hàng ở đâu, giờ giao hàng cao điểm, có người trực sảnh cả ngày không",
+  "Lối thoát hiểm gần kiosk nhất",
+  "Kênh báo tin cho đơn vị thuê (Zalo OA / SMS)"
  ],
- "source": "Biển danh bạ sảnh toà nhà (08/12/2026), officespace.vn, thông tin Giang cung cấp"
+ "source": "Biển danh bạ sảnh toà nhà (08/12/2026), officespace.vn, thông tin Giang cung cấp",
+ "ads": {
+  "idle_ads_percent": 80,
+  "idle_info_percent": 20,
+  "max_spot_seconds": 15,
+  "banner_height_percent": 12
+ },
+ "session": {
+  "timeout_seconds": 60,
+  "warn_seconds": 5
+ },
+ "reception": {
+  "name": "Lễ tân / bảo vệ sảnh",
+  "place": "Sảnh tầng G, cạnh khu thang máy",
+  "phone": ""
+ },
+ "delivery_point": "Quầy lễ tân / bảo vệ sảnh tầng G (chờ BQL xác nhận khu giao nhận)",
+ "exits": {
+  "G": "Cửa chính phố Đào Duy Anh, ngay trước sảnh"
+ }
 }
