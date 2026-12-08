@@ -136,3 +136,12 @@ def test_read_logs_counts(monkeypatch, caplog):
     assert rep["raw"] == 5 and rep["kept"] == 2 and len(rep["dropped"]) == 3 and rep["stop"] == "tool_use"
     msgs = " ".join(r.getMessage() for r in caplog.records)
     assert "raw_blocks=5 kept=2 dropped=3" in msgs and "too_small" in msgs and "box_shape" in msgs
+
+
+def test_engine_survives_studio_resave():
+    """Thiết kế AI đọc (engine=claude) khi studio lưu lại qua PATCH/clean (sanitize scale=1) giữ nguyên engine và số khối."""
+    d = go_design.sanitize(RAW)
+    d2 = go_design.sanitize(json.loads(json.dumps(d)), 1)
+    assert d2["engine"] == "claude" and len(d2["blocks"]) == len(d["blocks"]) and d2["blocks"] == d["blocks"]
+    m = go_design.sanitize({"engine": "manual", "blocks": [{"id": "m1", "box": [.1, .1, .3, .1]}]}, 1)
+    assert m["engine"] == "manual"
