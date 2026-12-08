@@ -1,0 +1,351 @@
+package com.xanh24.go.kiosk
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.UserManager
+import android.text.InputType
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.RenderProcessGoneDetail
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.security.MessageDigest
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * Màn hình chính. Ba trạng thái:
+ *  - Chưa ghép nối: hiện mã 6 số to để admin nhập ở /admin → Đội màn hình.
+ *  - LCD cảm ứng: chạy trang kiosk Maps for Life trong WebView, chỉ cho phép tên miền Xanh24.
+ *  - LED: màn chờ quảng cáo (trình phát gốc làm ở giai đoạn 2).
+ * Menu kỹ thuật: chạm nhanh 5 lần góc trên bên phải (hoặc giữ phím MENU trên điều khiển box) + PIN riêng từng màn.
+ */
+class MainActivity : Activity() {
+    private lateinit var prefs: Prefs
+    private lateinit var root: FrameLayout
+    private var web: WebView? = null
+    private var statusView: TextView? = null
+    private val ui = Handler(Looper.getMainLooper())
+    private val taps = ArrayList<Long>()
+    private var shownState = ""
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        setContentView(root)
+        applyDeviceOwnerPolicies()
+        KioskService.start(this)
+        render(force = true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemUi()
+        KioskService.listener = { ev -> onServiceEvent(ev) }
+        render()
+    }
+
+    override fun onPause() {
+        KioskService.listener = null
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemUi()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hideSystemUi() {
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
+    }
+
+    private fun onServiceEvent(ev: String) {
+        when {
+            ev.startsWith("status:") -> statusView?.text = ev.removePrefix("status:")
+            else -> render(force = ev == "config" || ev == "paired" || ev == "revoked")
+        }
+    }
+
+    // ---------------------------------------------------------------- giao diện
+    private fun render(force: Boolean = false) {
+        val state = when {
+            !prefs.paired -> "pair:" + (prefs.pairCode ?: "")
+            prefs.profile() == "lcd" -> "lcd:" + (prefs.config()?.optString("kiosk_url") ?: "")
+            else -> "led:" + (prefs.config()?.optString("device_code") ?: "")
+        }
+        if (state == shownState && !force) return
+        shownState = state
+        web?.let { root.removeView(it); it.destroy() }
+        web = null
+        root.removeAllViews()
+        when {
+            state.startsWith("pair:") -> showPairing()
+            state.startsWith("lcd:") -> showLcd()
+            else -> showLed()
+        }
+    }
+
+    private fun text(s: String, size: Float, bold: Boolean = false, color: Int = Color.WHITE) = TextView(this).apply {
+        text = s; textSize = size; setTextColor(color); gravity = Gravity.CENTER
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+        setPadding(24, 12, 24, 12)
+    }
+
+    private fun column(vararg views: View): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+        setBackgroundColor(Color.rgb(11, 93, 99))
+        views.forEach { addView(it) }
+    }
+
+    private fun showPairing() {
+        val code = prefs.pairCode
+        statusView = text(KioskService.lastStatus.ifEmpty { "Đang kết nối máy chủ…" }, 16f, color = Color.rgb(200, 230, 230))
+        val shown = if (code != null) code.substring(0, 3) + " " + code.substring(3) else "…"
+        root.addView(column(
+            text("Xanh24 Go! Kiosk", 28f, bold = true),
+            text("Mã ghép nối", 20f, color = Color.rgb(200, 230, 230)),
+            text(shown, 96f, bold = true, color = Color.rgb(242, 193, 78)),
+            text("Vào xanh24.com/admin → Đội màn hình → Ghép nối màn hình, nhập mã này.\nMã đổi sau 10 phút.", 18f),
+            statusView!!,
+            text("Phiên bản ${BuildConfig.VERSION_NAME} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}", 13f, color = Color.rgb(160, 200, 200)),
+        ), FrameLayout.LayoutParams(-1, -1))
+        // Cập nhật mã khi dịch vụ xin mã mới
+        ui.postDelayed({ if (!prefs.paired && shownState != "pair:" + (prefs.pairCode ?: "")) render() }, 3000)
+    }
+
+    private fun showLed() {
+        val cfg = prefs.config()
+        statusView = text(KioskService.lastStatus, 14f, color = Color.rgb(160, 200, 200))
+        val col = column(
+            text("Xanh24 Go!", 56f, bold = true),
+            text(cfg?.optString("name") ?: "", 22f),
+        )
+        // Lời mời đặt quảng cáo: quét QR → cổng Partner chọn sẵn màn này (đăng ký/đăng nhập → lập chiến dịch → phát)
+        val qr = QrView.parse(cfg?.optJSONArray("partner_qr"))
+        if (qr.isNotEmpty()) {
+            val side = (minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels) * 0.38f).toInt()
+            col.addView(QrView(this, qr), LinearLayout.LayoutParams(side, side).apply { gravity = Gravity.CENTER; topMargin = 16 })
+            col.addView(text("Quét mã để đặt quảng cáo trên màn hình này", 20f, bold = true, color = Color.rgb(242, 193, 78)))
+        }
+        col.addView(statusView!!)
+        root.addView(col, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun allowedHosts(): Set<String> {
+        val out = HashSet<String>()
+        Uri.parse(prefs.server).host?.let { out.add(it) }
+        prefs.config()?.optJSONArray("allowed_hosts")?.let { a -> for (i in 0 until a.length()) out.add(a.optString(i).trim().lowercase()) }
+        return out
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun showLcd() {
+        val cfg = prefs.config() ?: return showLed()
+        val start = Api(prefs).absolute(cfg.optString("kiosk_url", "/?mode=kiosk"))
+        val hosts = allowedHosts()
+        val w = WebView(this)
+        w.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            allowContentAccess = false
+            setSupportMultipleWindows(false)
+            javaScriptCanOpenWindowsAutomatically = false
+            userAgentString = "$userAgentString Xanh24GoKiosk/${BuildConfig.VERSION_NAME}"
+        }
+        w.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                val u = req.url
+                val ok = u.scheme == "https" && (u.host?.lowercase() in hosts)
+                if (!ok) KioskService.logLater(this@MainActivity, "security", "web.blocked", (u.host ?: u.scheme ?: "").take(100))
+                return !ok
+            }
+
+            override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
+                if (req.isForMainFrame) ui.postDelayed({ web?.loadUrl(start) }, 15_000)
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                KioskService.logLater(this@MainActivity, "error", "web.crash", "renderer gone")
+                ui.post { render(force = true) }
+                return true
+            }
+        }
+        root.addView(w, FrameLayout.LayoutParams(-1, -1))
+        web = w
+        statusView = null
+        w.loadUrl(start)
+    }
+
+    // ---------------------------------------------------------------- menu kỹ thuật
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            val w = root.width.coerceAtLeast(1)
+            val h = root.height.coerceAtLeast(1)
+            if (ev.x > w * 0.85f && ev.y < h * 0.15f) {
+                val t = SystemClock.uptimeMillis()
+                taps.add(t)
+                taps.removeAll { t - it > 3000 }
+                if (taps.size >= 5) { taps.clear(); askPin() }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // Android box không có cảm ứng: giữ phím MENU trên điều khiển để mở menu
+        if (keyCode == KeyEvent.KEYCODE_MENU && event.repeatCount >= 20) { askPin(); return true }
+        if (keyCode == KeyEvent.KEYCODE_BACK) { if (web?.canGoBack() == true) web?.goBack(); return true }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    @Deprecated("Kiosk: chặn nút Back")
+    override fun onBackPressed() { /* không thoát */ }
+
+    private fun lockoutLeft(): Long {
+        val sp = getSharedPreferences("x24go_pin", Context.MODE_PRIVATE)
+        return (sp.getLong("until", 0) - System.currentTimeMillis()) / 1000
+    }
+
+    private fun pinFailed() {
+        val sp = getSharedPreferences("x24go_pin", Context.MODE_PRIVATE)
+        val n = sp.getInt("fails", 0) + 1
+        val e = sp.edit().putInt("fails", n)
+        if (n >= 5) e.putLong("until", System.currentTimeMillis() + 5 * 60_000L).putInt("fails", 0)
+        e.apply()
+        KioskService.logLater(this, "security", "menu.pin_failed", "Sai PIN lần $n")
+    }
+
+    private fun askPin() {
+        val left = lockoutLeft()
+        if (left > 0) return toast("Đã nhập sai nhiều lần. Thử lại sau $left giây")
+        val pin = prefs.config()?.optJSONObject("pin")
+        if (pin == null || pin.optString("hash").isEmpty()) {
+            // Chưa ghép nối: cho mở menu rút gọn (chỉ thông tin + cài đặt mạng) để kỹ thuật viên lắp đặt
+            if (!prefs.paired) return showMenu(limited = true)
+            return toast("Màn hình chưa có PIN. Đặt PIN ở trang quản trị → Đội màn hình")
+        }
+        val input = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD; textSize = 28f }
+        AlertDialog.Builder(this).setTitle("PIN menu kỹ thuật").setView(input)
+            .setPositiveButton("Mở") { _, _ ->
+                if (checkPin(input.text.toString(), pin.optString("salt"), pin.optInt("iter", 60000), pin.optString("hash"))) {
+                    getSharedPreferences("x24go_pin", Context.MODE_PRIVATE).edit().putInt("fails", 0).apply()
+                    KioskService.logLater(this, "security", "menu.open", "Mở menu kỹ thuật")
+                    showMenu(limited = false)
+                } else { pinFailed(); toast("Sai PIN") }
+            }
+            .setNegativeButton("Huỷ", null).show()
+    }
+
+    private fun checkPin(pin: String, saltHex: String, iter: Int, expect: String): Boolean {
+        if (pin.isEmpty() || saltHex.isEmpty()) return false
+        val got = pbkdf2Sha256(pin.toByteArray(), hexToBytes(saltHex), iter, 32).joinToString("") { "%02x".format(it) }
+        return MessageDigest.isEqual(got.toByteArray(), expect.lowercase().toByteArray())
+    }
+
+    private fun showMenu(limited: Boolean) {
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        items.add("Thông tin thiết bị" to { info() })
+        if (!limited) {
+            items.add("Tải lại nội dung" to { render(force = true) })
+            items.add("Kiểm tra cập nhật ngay" to { KioskService.send(this, KioskService.ACTION_CHECK_UPDATE); toast("Đang kiểm tra…") })
+            items.add("Huỷ ghép nối màn hình" to {
+                AlertDialog.Builder(this).setMessage("Huỷ ghép nối? Màn hình sẽ cần admin ghép lại.")
+                    .setPositiveButton("Huỷ ghép") { _, _ -> KioskService.send(this, KioskService.ACTION_UNPAIR) }
+                    .setNegativeButton("Không", null).show()
+            })
+        }
+        items.add("Cài đặt Android (Wi-Fi, giờ)" to { leaveLockTask(); startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
+        if (!limited) items.add("Thoát ứng dụng" to { KioskService.logLater(this, "security", "app.exit", "Thoát từ menu"); leaveLockTask(); finishAndRemoveTask() })
+        AlertDialog.Builder(this).setTitle("Menu kỹ thuật").setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }.show()
+    }
+
+    private fun info() {
+        val cfg = prefs.config()
+        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        AlertDialog.Builder(this).setTitle("Thông tin thiết bị").setMessage(
+            "Màn hình: ${cfg?.optString("device_code") ?: "chưa ghép"} (${cfg?.optString("profile") ?: "-"})\n" +
+                "Ứng dụng: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n" +
+                "Máy: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}\n" +
+                "Device Owner: ${if (dpm.isDeviceOwnerApp(packageName)) "có" else "chưa"}\n" +
+                "Máy chủ: ${prefs.server}\nTrạng thái: ${KioskService.lastStatus}"
+        ).setPositiveButton("Đóng", null).show()
+    }
+
+    private fun toast(s: String) = android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show()
+
+    // ---------------------------------------------------------------- khoá thiết bị (Device Owner)
+    private fun admin() = ComponentName(this, AdminReceiver::class.java)
+
+    private fun applyDeviceOwnerPolicies() {
+        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        if (!dpm.isDeviceOwnerApp(packageName)) return
+        runCatching {
+            dpm.setLockTaskPackages(admin(), arrayOf(packageName))
+            dpm.setStatusBarDisabled(admin(), true)
+            dpm.setKeyguardDisabled(admin(), true)
+            dpm.addUserRestriction(admin(), UserManager.DISALLOW_SAFE_BOOT)
+            dpm.addUserRestriction(admin(), UserManager.DISALLOW_ADD_USER)
+            val home = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_HOME); addCategory(Intent.CATEGORY_DEFAULT) }
+            dpm.addPersistentPreferredActivity(admin(), home, ComponentName(this, MainActivity::class.java))
+            startLockTask()
+        }.onFailure { KioskService.logLater(this, "error", "dpm.policy", it.javaClass.simpleName) }
+    }
+
+    private fun leaveLockTask() { runCatching { stopLockTask() } }
+}
+
+/** PBKDF2-HMAC-SHA256 tự viết: Android 7 (API 24–25) chưa có PBKDF2WithHmacSHA256. */
+fun pbkdf2Sha256(password: ByteArray, salt: ByteArray, iterations: Int, len: Int): ByteArray {
+    val mac = Mac.getInstance("HmacSHA256")
+    mac.init(SecretKeySpec(password, "HmacSHA256"))
+    val out = ByteArray(len)
+    var block = 1
+    var off = 0
+    while (off < len) {
+        mac.update(salt)
+        mac.update(byteArrayOf((block ushr 24).toByte(), (block ushr 16).toByte(), (block ushr 8).toByte(), block.toByte()))
+        var u = mac.doFinal()
+        val t = u.copyOf()
+        for (i in 1 until iterations) {
+            u = mac.doFinal(u)
+            for (j in t.indices) t[j] = (t[j].toInt() xor u[j].toInt()).toByte()
+        }
+        val n = minOf(t.size, len - off)
+        System.arraycopy(t, 0, out, off, n)
+        off += n
+        block++
+    }
+    return out
+}
+
+fun hexToBytes(s: String): ByteArray = ByteArray(s.length / 2) { i -> s.substring(2 * i, 2 * i + 2).toInt(16).toByte() }

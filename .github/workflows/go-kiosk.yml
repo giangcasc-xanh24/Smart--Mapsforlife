@@ -1,0 +1,98 @@
+# Xanh24 Go! Kiosk: build APK, ký bằng khoá phát hành (GitHub Secrets), đăng lên kho bản phát hành riêng tư.
+# - Mọi nhánh: build để kiểm tra code biên dịch được. KHÔNG tải APK lên làm artifact (repo công khai).
+# - Nhánh main (hoặc chạy tay): nếu đủ secrets thì ký, tải lên bucket riêng tư Supabase và đăng ký bản phát hành
+#   kênh "pilot". Admin đưa lên "stable" ở /admin → Đội màn hình. Màn hình tự cập nhật hằng ngày (2–4 giờ sáng).
+name: Xanh24 Go! Kiosk APK
+
+on:
+  push:
+    paths: ["android/**", ".github/workflows/go-kiosk.yml"]
+  pull_request:
+    paths: ["android/**", ".github/workflows/go-kiosk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-kiosk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      X24_SERVER_URL: ${{ vars.X24_SERVER_URL || 'https://www.xanh24.com' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Giải mã khoá ký (nếu có)
+        id: key
+        env:
+          KS_B64: ${{ secrets.X24_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "X24_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Chưa có secret X24_KEYSTORE_B64 → chỉ build bản debug để kiểm tra."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        working-directory: android
+        env:
+          X24_KEYSTORE_PASSWORD: ${{ secrets.X24_KEYSTORE_PASSWORD }}
+          X24_KEY_PASSWORD: ${{ secrets.X24_KEY_PASSWORD }}
+          X24_KEY_ALIAS: ${{ secrets.X24_KEY_ALIAS }}
+        run: |
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
+            gradle --no-daemon assembleRelease
+          else
+            gradle --no-daemon assembleDebug
+          fi
+          find app/build/outputs/apk -name '*.apk' -exec ls -la {} \;
+
+      - name: Đăng bản phát hành (chỉ nhánh main)
+        if: steps.key.outputs.signed == 'true' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          RELEASE_BUCKET: ${{ vars.XANH24_RELEASE_BUCKET || 'kiosk-releases' }}
+          RELEASE_TOKEN: ${{ secrets.XANH24_RELEASE_TOKEN }}
+          RELEASE_API: ${{ vars.X24_SERVER_URL || 'https://www.xanh24.com' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SERVICE_KEY:-}" ] || [ -z "${RELEASE_TOKEN:-}" ]; then
+            echo "::warning::Thiếu SUPABASE_URL / SUPABASE_SERVICE_KEY / XANH24_RELEASE_TOKEN → không đăng bản phát hành."
+            exit 0
+          fi
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          VC=$((1000 + GITHUB_RUN_NUMBER))
+          VN="$(tr -d '[:space:]' < android/VERSION).${GITHUB_RUN_NUMBER}"
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          SIZE=$(stat -c %s "$APK")
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          SIGNER=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          OBJ="go-kiosk/${VC}.apk"
+          curl -fsS -X POST "$SUPABASE_URL/storage/v1/object/$RELEASE_BUCKET/$OBJ" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" -H "apikey: $SUPABASE_SERVICE_KEY" \
+            -H "Content-Type: application/vnd.android.package-archive" -H "x-upsert: false" \
+            --data-binary @"$APK" > /dev/null
+          jq -n --arg vn "$VN" --argjson vc "$VC" --arg sha "$SHA" --arg signer "$SIGNER" --argjson size "$SIZE" --arg path "$OBJ" \
+            --arg notes "commit ${GITHUB_SHA::7}" \
+            '{version_code:$vc, version_name:$vn, sha256:$sha, signer_sha256:$signer, size:$size, path:$path, channel:"pilot", notes:$notes}' \
+            | curl -fsS -X POST "$RELEASE_API/api/admin/releases" -H "Authorization: Bearer $RELEASE_TOKEN" \
+                -H "Content-Type: application/json" --data-binary @- 
+          echo "::notice::Đã đăng Xanh24 Go! Kiosk $VN (kênh thử nghiệm)."

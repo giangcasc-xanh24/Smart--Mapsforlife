@@ -84,7 +84,7 @@ function passwordModal(force = false) {
 const NAV = [
   ['Tổng quan', [['dashboard', 'Bảng điều khiển', 'chart', 'stats.read']]],
   ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read']]],
-  ['Vận hành', [['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
+  ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
   ['Hệ thống', [['users', 'Người dùng', 'user', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
 ];
 async function start() {
@@ -454,6 +454,84 @@ PAGES.approvals = async () => {
 };
 
 // ---- Ads
+// ---- Đội màn hình (Xanh24 Go! Kiosk): ghép nối, loại LCD/LED, PIN, kênh cập nhật, thu hồi, bản phát hành
+PAGES.fleet = async () => {
+  const mng = can('devices.manage');
+  setHead('Đội màn hình', 'Ứng dụng Xanh24 Go! Kiosk trên màn LCD cảm ứng và màn LED quảng cáo', mng ? `<button class="btn pri sm" id="flPair">${icon('plus', 16)} Ghép nối màn hình</button>` : '');
+  const [d, rel] = await Promise.all([api('/api/admin/fleet'), api('/api/admin/releases')]);
+  if (!d.enabled) { $('#page').innerHTML = `<div class="card"><div class="empty">API thiết bị v1 chưa bật trên máy chủ (biến môi trường <b>XANH24_DEVICE_V1=1</b>).</div></div>`; return; }
+  const prof = { lcd: 'LCD cảm ứng', led: 'LED quảng cáo' };
+  const mb = (v) => v == null ? '—' : v >= 1024 ? (v / 1024).toFixed(1) + ' GB' : v + ' MB';
+  const paired = d.items.filter(i => i.paired), on = paired.filter(i => i.online).length;
+  $('#page').innerHTML = `
+    <div class="card" style="margin-bottom:16px"><div class="card-b" style="display:flex;gap:24px;flex-wrap:wrap">
+      <div><b style="font-size:1.4rem">${on}/${paired.length}</b><div class="sub">màn đã ghép đang trực tuyến</div></div>
+      <div><b style="font-size:1.4rem">${paired.filter(i => i.profile === 'lcd').length} · ${paired.filter(i => i.profile === 'led').length}</b><div class="sub">LCD · LED</div></div>
+      <div><b style="font-size:1.4rem">${d.items.length - paired.length}</b><div class="sub">màn chưa ghép app mới</div></div>
+      ${d.pending.length ? `<div><b style="font-size:1.4rem">${d.pending.length}</b><div class="sub">mã ghép đang chờ: ${d.pending.map(p => `<b>${esc(p.code)}</b>`).join(', ')}</div></div>` : ''}</div></div>
+    <div class="card"><table class="tbl"><thead><tr><th>Trạng thái</th><th>Màn hình</th><th>Loại · kênh</th><th>Ứng dụng</th><th>Máy</th><th>Lần cuối</th><th></th></tr></thead><tbody>
+    ${d.items.map(v => { const m = v.metrics || {}; return `<tr><td><span class="devdot ${v.online ? 'on' : ''}"></span>${!v.paired ? 'Chưa ghép' : v.online ? 'Trực tuyến' : 'Mất kết nối'}</td>
+      <td><div class="name">${esc(v.name)}</div><div class="sub">${esc(v.code)}${v.address ? ' · ' + esc(v.address) : ''}</div></td>
+      <td>${v.paired ? `${esc(prof[v.profile] || v.profile)}<div class="sub">${v.channel === 'pilot' ? 'Thử nghiệm' : 'Chính thức'}${v.has_pin ? '' : ' · <span style="color:#b42318">chưa đặt PIN</span>'}</div>` : '—'}</td>
+      <td>${v.paired ? `${esc(m.app_version || '—')}<div class="sub">${m.device_owner ? 'Device Owner' : 'Chưa Device Owner'}${m.lock_task ? ' · khoá màn' : ''}</div>` : '—'}</td>
+      <td class="sub">${v.paired ? `${esc(m.model || v.info?.model || '')} · Android ${esc(m.android || v.info?.android || '?')}<br>RAM trống ${mb(m.ram_free_mb)} · bộ nhớ trống ${mb(m.storage_free_mb)}${m.net ? ' · ' + esc(m.net) : ''}` : ''}</td>
+      <td class="sub">${v.paired ? ago(v.last_seen) : ''}</td>
+      <td style="text-align:right;white-space:nowrap">${v.paired && mng ? `<button class="btn sec sm" data-fl="${esc(v.uid)}">${icon('edit', 16)} Quản lý</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+    <div class="card" style="margin-top:16px"><div class="card-h"><h3>Bản phát hành Xanh24 Go! Kiosk</h3></div>
+    ${rel.items.length ? `<table class="tbl"><thead><tr><th>Phiên bản</th><th>Kênh</th><th>Kích thước</th><th>SHA-256</th><th>Ngày</th><th></th></tr></thead><tbody>
+    ${rel.items.map(r => `<tr><td><b>${esc(r.version_name)}</b><div class="sub">mã ${r.version_code}${r.active ? '' : ' · đã tắt'}</div></td><td>${r.channel === 'stable' ? 'Chính thức' : 'Thử nghiệm'}</td><td>${(r.size / 1048576).toFixed(1)} MB</td><td class="sub" style="font-family:monospace">${esc(r.sha256.slice(0, 16))}…</td><td class="sub">${fmtTime(r.created_at)}<br>${esc(r.created_by)}</td>
+      <td style="text-align:right;white-space:nowrap">${mng ? `${r.channel === 'pilot' && r.active ? `<button class="btn pri sm" data-rel="${r.id}" data-act="stable">Đưa lên chính thức</button> ` : ''}<button class="btn sec sm" data-rel="${r.id}" data-act="${r.active ? 'off' : 'on'}">${r.active ? 'Tắt' : 'Bật lại'}</button>` : ''}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="empty">Chưa có bản phát hành. CI tự đăng bản mới sau mỗi lần build.</div>'}
+    <div class="card-b note" style="border:0">Màn hình tự kiểm tra bản mới mỗi ngày (khung 2–4 giờ sáng) và khi khởi động. Màn kênh <b>Thử nghiệm</b> nhận bản mới trước; khi ổn, bấm “Đưa lên chính thức” để mọi màn cùng cập nhật. Tệp APK cũng có ở trang <a href="/download" target="_blank">/download</a> (cần PIN).</div></div>`;
+  $('#flPair') && ($('#flPair').onclick = () => {
+    modal(`<div class="mh"><h3>Ghép nối màn hình</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
+      <p class="sub">Mở Xanh24 Go! Kiosk trên màn hình mới, nhập mã 6 số đang hiện. Mã có hiệu lực 10 phút.</p>
+      <div class="row2"><div class="field"><label>Mã ghép nối</label><input class="in" id="fp_code" inputmode="numeric" maxlength="6" placeholder="123456" style="font-size:1.4rem;letter-spacing:.2em"></div>
+      <div class="field"><label>Loại màn hình</label><select class="in" id="fp_prof"><option value="lcd">LCD cảm ứng (quảng cáo + bản đồ)</option><option value="led">LED ngoài trời (chỉ quảng cáo)</option></select></div></div>
+      <div class="field"><label>Gắn vào màn hình</label><select class="in" id="fp_dev">${d.items.map(v => `<option value="${esc(v.code)}">${esc(v.code)} — ${esc(v.name)}${v.paired ? ' (đang có thiết bị)' : ''}</option>`).join('')}</select></div>
+      <p class="sub">Chưa có màn trong danh sách? Thêm ở mục Màn hình kiosk trước.</p></div>
+      <div class="mf"><button class="btn sec" data-close>Huỷ</button><button class="btn pri" id="fp_ok">Ghép nối</button></div>`);
+    $('#fp_ok').onclick = async () => {
+      const body = { code: $('#fp_code').value.trim(), device_code: $('#fp_dev').value, profile: $('#fp_prof').value };
+      try { await api('/api/admin/fleet/pair', { method: 'POST', body }); }
+      catch (e) {
+        if (!/thiết bị khác/.test(e.message || '')) return fail(e);
+        if (await confirmBox('Thay thiết bị', 'Màn này đang gắn với một thiết bị khác. Thu hồi thiết bị cũ và gắn thiết bị mới?', { danger: true, okText: 'Thay thế' }) === null) return;
+        try { await api('/api/admin/fleet/pair', { method: 'POST', body: { ...body, replace: true } }); } catch (e2) { return fail(e2); }
+      }
+      closeModal(); toast('Đã ghép nối. Màn hình sẽ tự nhận trong vài giây', 'ok'); PAGES.fleet();
+    };
+  });
+  $$('[data-fl]').forEach(b => b.onclick = () => {
+    const v = d.items.find(x => x.uid === b.dataset.fl);
+    modal(`<div class="mh"><h3>${esc(v.code)} · ${esc(v.name)}</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
+      <div class="row2"><div class="field"><label>Loại màn hình</label><select class="in" id="fm_prof"><option value="lcd" ${v.profile === 'lcd' ? 'selected' : ''}>LCD cảm ứng</option><option value="led" ${v.profile === 'led' ? 'selected' : ''}>LED quảng cáo</option></select></div>
+      <div class="field"><label>Kênh cập nhật</label><select class="in" id="fm_ch"><option value="stable" ${v.channel !== 'pilot' ? 'selected' : ''}>Chính thức</option><option value="pilot" ${v.channel === 'pilot' ? 'selected' : ''}>Thử nghiệm (nhận bản mới trước)</option></select></div></div>
+      <div class="field"><label>PIN menu kỹ thuật (6–8 số, để trống nếu không đổi)</label><input class="in" id="fm_pin" inputmode="numeric" maxlength="8" autocomplete="off"></div>
+      <p class="sub">Ghép lúc ${fmtTime(v.paired_at)} bởi ${esc(v.paired_by || '')} · mã thiết bị ${esc(v.uid)}</p>
+      <div id="fm_logs" class="sub">Đang tải nhật ký…</div></div>
+      <div class="mf"><button class="btn no" id="fm_rev" style="margin-right:auto">Thu hồi</button><button class="btn sec" data-close>Đóng</button><button class="btn pri" id="fm_save">Lưu</button></div>`, { wide: true });
+    api(`/api/admin/fleet/${encodeURIComponent(v.uid)}/logs`).then(r => { $('#fm_logs').innerHTML = r.items.length ? `<b>Nhật ký gần đây</b><br>${r.items.slice(0, 20).map(l => `${fmtTime(l.at)} · ${esc(l.level)} · ${esc(l.type)} ${esc(l.message || '')}`).join('<br>')}` : 'Chưa có nhật ký'; }).catch(() => { $('#fm_logs').textContent = ''; });
+    $('#fm_save').onclick = async () => {
+      try {
+        const body = { profile: $('#fm_prof').value }; if ($('#fm_pin').value) body.pin = $('#fm_pin').value;
+        await api(`/api/admin/fleet/${encodeURIComponent(v.uid)}`, { method: 'PUT', body });
+        if ($('#fm_ch').value !== (v.channel || 'stable')) await api(`/api/admin/fleet/${encodeURIComponent(v.uid)}/channel`, { method: 'PUT', body: { channel: $('#fm_ch').value } });
+        closeModal(); toast('Đã lưu', 'ok'); PAGES.fleet();
+      } catch (e) { fail(e); }
+    };
+    $('#fm_rev').onclick = async () => {
+      if (await confirmBox('Thu hồi thiết bị', 'Màn hình sẽ ngừng nhận nội dung và quay về màn ghép nối. Tiếp tục?', { danger: true, okText: 'Thu hồi' }) === null) return;
+      try { await api(`/api/admin/fleet/${encodeURIComponent(v.uid)}/revoke`, { method: 'POST' }); closeModal(); PAGES.fleet(); } catch (e) { fail(e); }
+    };
+  });
+  $$('[data-rel]').forEach(b => b.onclick = async () => {
+    const body = b.dataset.act === 'stable' ? { channel: 'stable' } : { active: b.dataset.act === 'on' };
+    if (b.dataset.act === 'stable' && await confirmBox('Đưa lên chính thức', 'Mọi màn kênh chính thức sẽ tự cập nhật bản này trong lần kiểm tra hằng ngày tới. Tiếp tục?', { okText: 'Đưa lên' }) === null) return;
+    try { await api(`/api/admin/releases/${b.dataset.rel}`, { method: 'PUT', body }); PAGES.fleet(); } catch (e) { fail(e); }
+  });
+};
+
 PAGES.ads = async () => {
   setHead('Quảng cáo màn hình chờ', 'Nội dung phát khi kiosk không có thao tác (idle)', can('ads.propose') ? `<button class="btn pri sm" id="adNew">${icon('plus', 16)} Thêm nội dung</button>` : '');
   const [d, devs] = await Promise.all([api('/api/admin/ads'), api('/api/admin/devices')]);

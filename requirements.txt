@@ -6,3 +6,4 @@ Pillow>=10.0
 gunicorn>=22.0
 psycopg[binary]>=3.1  # chỉ dùng khi đặt DATABASE_URL (Postgres: Neon, Supabase, Vercel Postgres)
 flask-cors
+cryptography>=42  # xác minh chữ ký ECDSA của màn hình (Xanh24 Go! Kiosk)
