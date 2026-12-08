@@ -27,7 +27,7 @@ class Updater(private val ctx: Context, private val prefs: Prefs, private val ap
 
     fun checkAndInstall(): String {
         val uid = prefs.deviceUid ?: return "chưa ghép nối"
-        val res = api.postSigned("/api/device/v1/update", JSONObject().put("version_code", BuildConfig.VERSION_CODE), uid)
+        val res = api.postSigned("/api/device/v1/update", JSONObject().put("version_code", BuildConfig.VERSION_CODE).put("app", BuildConfig.APP_ID), uid)
         if (!res.ok) return "máy chủ trả ${res.status}"
         val j = res.json
         if (!j.optBoolean("available")) return "đang ở bản mới nhất (${BuildConfig.VERSION_NAME})"

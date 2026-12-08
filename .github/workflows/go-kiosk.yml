@@ -110,21 +110,25 @@ jobs:
             echo "::warning::Thiếu secret:$MISSING (Settings → Secrets and variables → Actions → tab Secrets → Repository secrets) → không đăng bản phát hành."
             exit 0
           fi
-          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
           VC=$((1000 + GITHUB_RUN_NUMBER))
           VN="$(tr -d '[:space:]' < android/VERSION).${GITHUB_RUN_NUMBER}"
-          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-          SIZE=$(stat -c %s "$APK")
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          SIGNER=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
-          OBJ="go-kiosk/${VC}.apk"
-          curl -fsS -X POST "$SUPABASE_URL/storage/v1/object/$RELEASE_BUCKET/$OBJ" \
-            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" -H "apikey: $SUPABASE_SERVICE_KEY" \
-            -H "Content-Type: application/vnd.android.package-archive" -H "x-upsert: false" \
-            --data-binary @"$APK" > /dev/null
-          jq -n --arg vn "$VN" --argjson vc "$VC" --arg sha "$SHA" --arg signer "$SIGNER" --argjson size "$SIZE" --arg path "$OBJ" \
-            --arg notes "commit ${GITHUB_SHA::7}" \
-            '{version_code:$vc, version_name:$vn, sha256:$sha, signer_sha256:$signer, size:$size, path:$path, channel:"pilot", notes:$notes}' \
-            | curl -fsS -X POST "$RELEASE_API/api/admin/releases" -H "Authorization: Bearer $RELEASE_TOKEN" \
-                -H "Content-Type: application/json" --data-binary @- 
-          echo "::notice::Đã đăng Xanh24 Go! Kiosk $VN (kênh thử nghiệm)."
+          # Hai app: lcd → go-kiosk (Xanh24 Go! Kiosk), led → go-kiosk-led (Xanh24 Go! Kiosk LED)
+          for pair in "lcd:go-kiosk" "led:go-kiosk-led"; do
+            FLAVOR=${pair%%:*}; APP=${pair#*:}
+            APK=$(ls android/app/build/outputs/apk/$FLAVOR/release/*.apk | head -1)
+            SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+            SIZE=$(stat -c %s "$APK")
+            SIGNER=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+            OBJ="$APP/${VC}.apk"
+            curl -fsS -X POST "$SUPABASE_URL/storage/v1/object/$RELEASE_BUCKET/$OBJ" \
+              -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" -H "apikey: $SUPABASE_SERVICE_KEY" \
+              -H "Content-Type: application/vnd.android.package-archive" -H "x-upsert: false" \
+              --data-binary @"$APK" > /dev/null
+            jq -n --arg app "$APP" --arg vn "$VN" --argjson vc "$VC" --arg sha "$SHA" --arg signer "$SIGNER" --argjson size "$SIZE" --arg path "$OBJ" \
+              --arg notes "commit ${GITHUB_SHA::7}" \
+              '{app:$app, version_code:$vc, version_name:$vn, sha256:$sha, signer_sha256:$signer, size:$size, path:$path, channel:"pilot", notes:$notes}' \
+              | curl -fsS -X POST "$RELEASE_API/api/admin/releases" -H "Authorization: Bearer $RELEASE_TOKEN" \
+                  -H "Content-Type: application/json" --data-binary @- > /dev/null
+            echo "::notice::Đã đăng $APP $VN (kênh thử nghiệm)."
+          done

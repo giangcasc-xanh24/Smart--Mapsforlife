@@ -132,7 +132,8 @@ class KioskService : Service() {
                 .put("model", Build.MODEL).put("manufacturer", Build.MANUFACTURER)
                 .put("android", Build.VERSION.RELEASE).put("app_version", BuildConfig.VERSION_NAME)
                 .put("version_code", BuildConfig.VERSION_CODE).put("screen", screen())
-                .put("profile_hint", if (packageManager.hasSystemFeature("android.hardware.touchscreen")) "lcd" else "led")
+                .put("profile_hint", BuildConfig.PROFILE).put("app", BuildConfig.APP_ID)
+                .put("abi", Build.SUPPORTED_ABIS.firstOrNull() ?: "")
             val r = api.postPlain("/api/device/v1/pair/start", body)
             if (!r.ok) {
                 emit("status:Máy chủ từ chối yêu cầu ghép nối (${r.status})")
