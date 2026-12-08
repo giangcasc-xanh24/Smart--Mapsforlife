@@ -105,7 +105,9 @@ class MainActivity : Activity() {
         val state = when {
             !prefs.paired -> "pair:" + (prefs.pairCode ?: "")
             // App LED chỉ phát quảng cáo, kể cả khi cấu hình ghi nhầm LCD
-            BuildConfig.PROFILE == "lcd" && prefs.profile() == "lcd" -> "lcd:" + (prefs.config()?.optString("kiosk_url") ?: "")
+            // LCD: trang Maps for Life; SB: trang kiosk toà nhà /sb/kiosk/ (cùng trình WebView, khác URL)
+            BuildConfig.PROFILE != "led" && prefs.profile() == BuildConfig.PROFILE ->
+                "lcd:" + (prefs.config()?.optString("kiosk_url") ?: "") + "|" + (prefs.config()?.optString("orientation") ?: "")
             else -> "led:" + (prefs.config()?.optString("device_code") ?: "")
         }
         if (state == shownState && !force) return
@@ -144,7 +146,7 @@ class MainActivity : Activity() {
             text("Mã ghép nối", 20f, color = Color.rgb(200, 230, 230)),
             text(shown, 96f, bold = true, color = Color.rgb(242, 193, 78)),
             text("Vào xanh24.com/admin → Đội màn hình → Ghép nối màn hình, nhập mã này" +
-                (if (BuildConfig.PROFILE == "led") " và chọn loại LED" else "") + ".\nMã đổi sau 10 phút.", 18f),
+                (when (BuildConfig.PROFILE) { "led" -> " và chọn loại LED"; "sb" -> " và chọn loại SB (toà nhà)"; else -> "" }) + ".\nMã đổi sau 10 phút.", 18f),
             statusView!!,
             text("Phiên bản ${BuildConfig.VERSION_NAME} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}", 13f, color = Color.rgb(160, 200, 200)),
         ), FrameLayout.LayoutParams(-1, -1))
@@ -217,6 +219,14 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun showLcd() {
         val cfg = prefs.config() ?: return showLed()
+        if (BuildConfig.PROFILE == "sb") {
+            // Kiosk toà nhà: màn dọc mặc định, màn ngang tuỳ chọn (cấu hình từng màn ở hồ sơ toà nhà)
+            requestedOrientation = when (cfg.optString("orientation")) {
+                "landscape" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                "portrait" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
         val start = Api(prefs).absolute(cfg.optString("kiosk_url", "/?mode=kiosk"))
         val hosts = allowedHosts()
         val w = WebView(this)

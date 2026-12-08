@@ -13,7 +13,7 @@ import partner_logic as pl
 ICT = pl.ICT
 SLOTS = {"som": (5, 7), "sang": (7, 9), "trua": (11, 13), "chieu": (17, 19), "toi": (19, 22)}
 DURS = (15, 30, 60)
-MAX_SCREENS = 21
+MAX_SCREENS = 60  # 21 màn Công viên Cầu Giấy + màn các toà nhà Smart Building
 MAX_DAYS = 14
 NOW_PRICE = 500_000          # đồng / slot 30 giây / màn hình
 NOW_WINDOW_SEC = 300         # "phát ngay": lên sóng trong 5 phút tới

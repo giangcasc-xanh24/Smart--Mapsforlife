@@ -28,10 +28,11 @@ from db import connect, ex, now, q, row2dict
 
 device_v1 = Blueprint("device_v1", __name__)
 
-PROFILES = ("lcd", "led")
+PROFILES = ("lcd", "led", "sb")
 # Hai ứng dụng riêng, cùng khoá ký: LCD cảm ứng (bản đồ + quảng cáo) và LED/Android box (chỉ phát quảng cáo)
-APPS = {"go-kiosk": "Xanh24 Go! Kiosk", "go-kiosk-led": "Xanh24 Go! Kiosk LED"}
-APP_PROFILE = {"go-kiosk": "lcd", "go-kiosk-led": "led"}
+# + Xanh24 Go! SB: kiosk cảm ứng cho toà nhà văn phòng (Smart Building, server/sb.py)
+APPS = {"go-kiosk": "Xanh24 Go! Kiosk", "go-kiosk-led": "Xanh24 Go! Kiosk LED", "go-sb": "Xanh24 Go! SB"}
+APP_PROFILE = {"go-kiosk": "lcd", "go-kiosk-led": "led", "go-sb": "sb"}
 PAIR_TTL = 600          # mã ghép nối sống 10 phút
 CLOCK_SKEW = 300        # lệch giờ tối đa giữa máy và máy chủ
 ONLINE_SEC = 150        # heartbeat mỗi 60 giây → quá 150 giây coi là mất kết nối
@@ -291,6 +292,21 @@ def _config(dv):
     if dv["profile"] == "lcd":
         cfg["kiosk_url"] = f"{base}/?device={dv['device_code']}&mode=kiosk" if base else f"/?device={dv['device_code']}&mode=kiosk"
         cfg["idle_timeout"] = (dev["idle_timeout"] if dev and dev["idle_timeout"] else None)
+    if dv["profile"] == "sb":
+        # Kiosk toà nhà: trang /sb/kiosk/ của đúng toà nhà; QR đặt quảng cáo chọn sẵn toà nhà + màn này
+        import sb
+        slug, scr = sb.screen_info(dv["device_code"])
+        cfg["building"] = slug
+        cfg["orientation"] = (scr or {}).get("orientation") or (dev["orientation"] if dev and dev["orientation"] in ("portrait", "landscape") else "portrait")
+        path = f"/sb/kiosk/?b={slug or ''}&device={dv['device_code']}"
+        cfg["kiosk_url"] = f"{base}{path}"
+        if slug:
+            cfg["partner_url"] = f"{site}/partner/?building={slug}&screen={dv['device_code']}&src=sb"
+            try:
+                import go_qr
+                cfg["partner_qr"] = go_qr.encode(cfg["partner_url"])
+            except Exception:
+                pass
     if dev and dev["lat"] is not None:
         cfg["location"] = {"lat": dev["lat"], "lng": dev["lng"], "mode": dev["location_mode"] or "auto"}
     return cfg
@@ -384,7 +400,7 @@ def device_heartbeat():
     # Giữ trang /admin cũ và cổng Go! hiển thị đúng trạng thái trực tuyến
     ex("UPDATE devices SET last_seen=?, last_ip=?, user_agent=?, screen=? WHERE code=?",
        (t, _ip(), f"Xanh24GoKiosk/{m['app_version']} ({m['model']}; Android {m['android']})"[:300], m["screen"], dv["device_code"]))
-    loc = d.get("location") if dv["profile"] == "lcd" else None
+    loc = d.get("location") if dv["profile"] in ("lcd", "sb") else None
     if isinstance(loc, dict):
         lat, lng, acc = _num(loc.get("lat"), -90, 90), _num(loc.get("lng"), -180, 180), _num(loc.get("acc"), 0, 1e6)
         if lat is not None and lng is not None:
@@ -567,7 +583,7 @@ def fleet_pair():
     if not re.fullmatch(r"\d{6}", code):
         return _err("Mã ghép nối gồm 6 chữ số")
     if profile not in PROFILES:
-        return _err("Chọn loại màn hình: LCD cảm ứng hoặc LED")
+        return _err("Chọn loại màn hình: LCD cảm ứng, LED hoặc SB (toà nhà)")
     if not _device_row(dcode):
         return _err("Không có màn hình mã này. Thêm màn hình ở mục Màn hình kiosk trước")
     t = now()
@@ -738,7 +754,7 @@ def release_register():
     channel = d.get("channel") if d.get("channel") in CHANNELS else "pilot"
     app = d.get("app") or "go-kiosk"
     if app not in APPS:
-        return _err("app phải là go-kiosk hoặc go-kiosk-led")
+        return _err("app phải là " + ", ".join(APPS))
     if not re.fullmatch(r"\d+(\.\d+){1,3}([-+][A-Za-z0-9.]+)?", vn) or vc <= 0:
         return _err("version_name dạng 1.2.3, version_code > 0")
     signer = _txt(d.get("signer_sha256"), 64).lower()

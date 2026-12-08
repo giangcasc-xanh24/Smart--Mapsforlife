@@ -37,6 +37,7 @@ from user_discovery import discovery  # noqa: E402
 from m4l import init_m4l, m4l  # noqa: E402
 from m4l_demo import demo as m4l_demo  # noqa: E402
 from device_v1 import device_v1, download_page_items, init_device_v1  # noqa: E402
+from sb import init_sb, sb  # noqa: E402
 from auth import (PERMISSIONS, ROLE_LABEL, audit, check_password, current_user, has_perm, hash_password,  # noqa: E402
                   issue_token, login_failed, login_ok, login_throttled, password_problem, public_user, require,
                   secret as auth_secret, ward_allowed)
@@ -60,6 +61,7 @@ app.register_blueprint(discovery)
 app.register_blueprint(m4l)
 app.register_blueprint(m4l_demo)
 app.register_blueprint(device_v1)
+app.register_blueprint(sb)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
 app.json.ensure_ascii = False
 app.json.sort_keys = False
@@ -1652,6 +1654,7 @@ def create_app():
     try:
         init_db()
         init_device_v1(log=lambda m: print(m))  # chỉ tạo bảng dv_* khi XANH24_DEVICE_V1=1
+        init_sb(log=lambda m: print(m))  # chỉ tạo bảng sb_* khi XANH24_SB=1
         with app.app_context():
             seed_all(log=lambda m: print(m))
             seed_plans()

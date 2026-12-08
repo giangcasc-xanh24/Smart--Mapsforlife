@@ -25,6 +25,7 @@ import go_notify
 import go_qr
 import go_sched as gs
 import partner_logic as pl
+from sb import go_codes  # màn CG-xx (điểm công cộng) + màn của các toà nhà Smart Building
 from db import all_settings, ex as main_ex, now as main_now, q as main_q
 
 KEY = "partner"
@@ -196,9 +197,9 @@ def register(app, ctx, h, web_dir):
         play_now = d.get("date") == "now"
         screens = d.get("screens")
         if not isinstance(screens, list) or not 1 <= len(screens) <= gl.MAX_SCREENS or not all(isinstance(x, str) for x in screens):
-            return None, "Chọn từ 1 đến 21 màn hình"
+            return None, f"Chọn từ 1 đến {gl.MAX_SCREENS} màn hình"
         screens = sorted(set(screens))
-        known = {r["code"] for r in main_q("SELECT code FROM devices WHERE active=1 AND code LIKE 'CG-%'")}
+        known = go_codes()
         if any(x not in known for x in screens):
             return None, "Có màn hình không tồn tại hoặc đã tắt"
         pre = not (d.get("utpl") or d.get("asset")) and d.get("mode") != "custom"
@@ -238,7 +239,8 @@ def register(app, ctx, h, web_dir):
     def availability():
         """Lưới khung giờ: còn trống / sắp kín / kín / đã khoá (không kịp duyệt), kèm hệ số giá và lượt phát ước tính."""
         now_dt = datetime.now(timezone.utc)
-        screens = sorted({x for x in (request.args.get("screens") or "").split(",") if re.fullmatch(r"CG-\d{2}", x)})
+        allowed = go_codes()
+        screens = sorted({x for x in (request.args.get("screens") or "").split(",") if x in allowed})
         if not screens or len(screens) > gl.MAX_SCREENS:
             return err("Chọn màn hình trước")
         first = gl.start_day(request.args.get("start") or now_dt.astimezone(gl.ICT).date().isoformat(), now_dt)

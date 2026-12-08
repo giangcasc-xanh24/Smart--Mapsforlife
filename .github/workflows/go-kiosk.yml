@@ -111,11 +111,13 @@ jobs:
             exit 0
           fi
           VC=$((1000 + GITHUB_RUN_NUMBER))
-          VN="$(tr -d '[:space:]' < android/VERSION).${GITHUB_RUN_NUMBER}"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          # Hai app: lcd → go-kiosk (Xanh24 Go! Kiosk), led → go-kiosk-led (Xanh24 Go! Kiosk LED)
-          for pair in "lcd:go-kiosk" "led:go-kiosk-led"; do
+          # Ba app: lcd → go-kiosk (Xanh24 Go! Kiosk), led → go-kiosk-led (Xanh24 Go! Kiosk LED),
+          #         sb → go-sb (Xanh24 Go! SB, kiosk toà nhà; số phiên bản riêng ở android/VERSION_SB)
+          for pair in "lcd:go-kiosk" "led:go-kiosk-led" "sb:go-sb"; do
             FLAVOR=${pair%%:*}; APP=${pair#*:}
+            VF=android/VERSION; [ "$FLAVOR" = "sb" ] && VF=android/VERSION_SB
+            VN="$(tr -d '[:space:]' < "$VF").${GITHUB_RUN_NUMBER}"
             APK=$(ls android/app/build/outputs/apk/$FLAVOR/release/*.apk | head -1)
             SHA=$(sha256sum "$APK" | cut -d' ' -f1)
             SIZE=$(stat -c %s "$APK")

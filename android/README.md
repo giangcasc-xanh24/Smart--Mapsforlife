@@ -7,6 +7,7 @@ Hai ứng dụng riêng từ cùng mã nguồn, cùng khoá ký mới. Mỗi mà
 |---|---|---|
 | **Xanh24 Go! Kiosk** | `com.xanh24.go.kiosk` | Màn LCD cảm ứng (Android 11) |
 | **Xanh24 Go! Kiosk LED** | `com.xanh24.go.kiosk.led` | Android box của màn LED ngoài trời (vd TV98 Pro), chỉ phát quảng cáo |
+| **Xanh24 Go! SB** | `com.xanh24.go.sb` | Kiosk cảm ứng tại sảnh toà nhà văn phòng (Smart Building), màn dọc mặc định |
 
 App LED: không có bản đồ / trang web tương tác, chỉ trình phát quảng cáo + QR; menu kỹ thuật mở bằng remote
 (giữ MENU, giữ OK ~5 giây, hoặc bấm BACK 5 lần trong 3 giây), PIN nhập bằng bàn phím số chọn bằng mũi tên.
@@ -35,6 +36,14 @@ Chỉ ghép được loại LED. Không dùng thư viện native nên chạy c�
 - LCD: chế độ chờ của trang kiosk báo từng quảng cáo đã hiển thị qua cầu nối `X24Go` → app ghi lượt phát có ký.
 - Admin → Đội màn hình: lượt phát 24 giờ qua, số lượt chờ gửi, đang phát gì.
 - Cập nhật thủ công (dự phòng): menu kỹ thuật → "Kiểm tra cập nhật ngay"; hoặc tải APK ở trang /download và cài đè.
+
+## Xanh24 Go! SB (Smart Building)
+- Số phiên bản riêng ở `android/VERSION_SB` (vd 0.1.0 → tệp `Xanh24-Go-SB-0.1.0.<số build>.apk` trên /download), cùng khoá ký và cơ chế tự cập nhật.
+- App chạy trang `/sb/kiosk/?b=<toà nhà>&device=<mã màn>` trong WebView: màn chờ quảng cáo, danh bạ theo tầng, chỉ đường, sự kiện,
+  thông báo BQL, lễ tân ảo, QR đặt quảng cáo; thông báo khẩn che mọi quảng cáo. Màn dọc mặc định, màn ngang đặt theo từng màn.
+- Hồ sơ toà nhà: `server/sb_data/buildings/<slug>.json` (Ocean Park là toà đầu tiên, màn `OP-01`). Máy chủ: `server/sb.py`, bật CSDL bằng `XANH24_SB=1`
+  (bảng `sb_*`, SQL xem trước ở `server/migrations_main/0003_sb.sql`). Quản trị BQL: `/sb/admin/`. Sự kiện xanh24.com: `XANH24_SB_EVENTS_URL` (JSON).
+- Ghép nối: Đội màn hình → chọn loại **SB**. Device Owner: `adb shell dpm set-device-owner com.xanh24.go.sb/com.xanh24.go.kiosk.AdminReceiver`.
 
 ## Lắp đặt một màn hình
 1. Gỡ app kiosk cũ (nếu có).
