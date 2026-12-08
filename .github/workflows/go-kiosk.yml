@@ -95,7 +95,7 @@ jobs:
       - name: Đăng bản phát hành (chỉ nhánh main)
         if: steps.key.outputs.signed == 'true' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           RELEASE_BUCKET: ${{ vars.XANH24_RELEASE_BUCKET || 'kiosk-releases' }}
           RELEASE_TOKEN: ${{ secrets.XANH24_RELEASE_TOKEN }}
