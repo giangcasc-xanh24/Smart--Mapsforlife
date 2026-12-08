@@ -1,0 +1,739 @@
+"""Xanh24 Go! Kiosk — API thiết bị v1 (giai đoạn 1: ghép nối, danh tính, heartbeat, cấu hình, nhật ký).
+
+Danh tính màn hình
+- App tạo cặp khoá EC P-256 trong Android Keystore (khoá bí mật không rời máy) và gửi khoá công khai khi xin ghép nối.
+- Màn hình hiện mã 6 số; admin nhập mã ở /admin → Đội màn hình, chọn màn (bảng devices) và loại LCD/LED.
+- Từ đó mọi yêu cầu của app được ký ECDSA (SHA-256) trên chuỗi chuẩn hoá:
+      METHOD \n PATH \n TIMESTAMP \n NONCE \n SHA256_HEX(BODY)
+  gửi kèm header X-Device-Id, X-Timestamp, X-Nonce, X-Signature (base64 DER).
+  Máy chủ chỉ lưu khoá công khai: lộ CSDL cũng không giả được màn hình.
+- Chống gửi lại: lệch giờ tối đa 5 phút, nonce chỉ dùng một lần (bảng dv_nonces).
+- Thu hồi: admin bấm "Thu hồi", mọi yêu cầu sau đó trả 401 code=revoked, app quay về màn ghép nối.
+
+Bật/tắt: bảng dv_* chỉ được tạo khi biến môi trường XANH24_DEVICE_V1=1. Khi chưa bật, các API trả 503,
+để merge code không tự động động vào CSDL thật. Bản SQL tương ứng: server/migrations_main/0001_device_v1.sql.
+"""
+import base64
+import hashlib
+import json
+import os
+import re
+import secrets
+import time
+
+from flask import Blueprint, g, jsonify, request
+
+from auth import audit, has_perm, login_failed, login_throttled, require
+from db import connect, ex, now, q, row2dict
+
+device_v1 = Blueprint("device_v1", __name__)
+
+PROFILES = ("lcd", "led")
+PAIR_TTL = 600          # mã ghép nối sống 10 phút
+CLOCK_SKEW = 300        # lệch giờ tối đa giữa máy và máy chủ
+ONLINE_SEC = 150        # heartbeat mỗi 60 giây → quá 150 giây coi là mất kết nối
+HEARTBEAT_SEC = 60
+PIN_ITER = 60000        # PBKDF2-HMAC-SHA256 cho PIN menu kỹ thuật (app kiểm tra được khi mất mạng)
+MAX_BODY = 64 * 1024
+
+DV_SCHEMA = """
+CREATE TABLE IF NOT EXISTS dv_pairings(
+  pair_id TEXT PRIMARY KEY,
+  code TEXT NOT NULL,
+  public_key TEXT NOT NULL,
+  info TEXT DEFAULT '{}',
+  ip TEXT DEFAULT '',
+  status TEXT DEFAULT 'pending',
+  device_uid TEXT,
+  created_at INTEGER, expires_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS dv_pairings_code ON dv_pairings(code, status);
+CREATE TABLE IF NOT EXISTS dv_devices(
+  uid TEXT PRIMARY KEY,
+  device_code TEXT NOT NULL,
+  profile TEXT NOT NULL DEFAULT 'lcd',
+  public_key TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  pin_salt TEXT DEFAULT '', pin_hash TEXT DEFAULT '',
+  info TEXT DEFAULT '{}',
+  metrics TEXT DEFAULT '{}',
+  last_seen INTEGER, last_ip TEXT DEFAULT '',
+  channel TEXT NOT NULL DEFAULT 'stable',
+  paired_at INTEGER, paired_by TEXT DEFAULT '',
+  revoked_at INTEGER, revoked_by TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS dv_devices_code ON dv_devices(device_code, status);
+CREATE TABLE IF NOT EXISTS dv_nonces(
+  device_uid TEXT NOT NULL,
+  nonce TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY(device_uid, nonce)
+);
+CREATE TABLE IF NOT EXISTS dv_logs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  device_uid TEXT NOT NULL,
+  level TEXT DEFAULT 'info',
+  type TEXT NOT NULL,
+  message TEXT DEFAULT '',
+  data TEXT DEFAULT '{}',
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS dv_logs_dev ON dv_logs(device_uid, at);
+CREATE TABLE IF NOT EXISTS dv_releases(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  app TEXT NOT NULL DEFAULT 'go-kiosk',
+  channel TEXT NOT NULL DEFAULT 'pilot',
+  version_code INTEGER NOT NULL,
+  version_name TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  signer_sha256 TEXT DEFAULT '',
+  size INTEGER DEFAULT 0,
+  storage TEXT NOT NULL,
+  path TEXT NOT NULL,
+  notes TEXT DEFAULT '',
+  active INTEGER DEFAULT 1,
+  created_at INTEGER, created_by TEXT DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS dv_releases_ver ON dv_releases(app, version_code)
+"""
+
+
+def enabled():
+    return os.environ.get("XANH24_DEVICE_V1", "").strip() == "1"
+
+
+def init_device_v1(log=print):
+    """Tạo bảng dv_* nếu đã bật cờ. Chạy lặp lại an toàn."""
+    if not enabled():
+        return False
+    conn = connect()
+    try:
+        for stmt in DV_SCHEMA.split(";"):
+            if stmt.strip():
+                conn.execute(stmt.strip())
+        conn.commit()
+    finally:
+        conn.close()
+    log("  (thiết bị v1: đã bật, bảng dv_* sẵn sàng)")
+    return True
+
+
+# ------------------------------------------------------------------ tiện ích
+def _err(msg, status=400, **kw):
+    return jsonify(error=msg, **kw), status
+
+
+def _off():
+    return _err("API thiết bị v1 chưa được bật trên máy chủ", 503, code="disabled")
+
+
+def _ip():
+    return (request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip())[:60]
+
+
+def _json():
+    if request.content_length and request.content_length > MAX_BODY:
+        return None
+    d = request.get_json(silent=True)
+    return d if isinstance(d, dict) else {}
+
+
+def _txt(v, n):
+    return str(v if v is not None else "")[:n]
+
+
+def _num(v, lo, hi):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    if f != f or f < lo or f > hi:
+        return None
+    return f
+
+
+def _load_pub(b64):
+    """Khoá công khai EC P-256 dạng SubjectPublicKeyInfo DER (base64), đúng như Android Keystore xuất ra."""
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.serialization import load_der_public_key
+    try:
+        raw = base64.b64decode(b64, validate=True)
+        key = load_der_public_key(raw)
+    except Exception:
+        return None
+    if not isinstance(key, ec.EllipticCurvePublicKey) or key.curve.name != "secp256r1":
+        return None
+    return key
+
+
+def canonical(method, path, ts, nonce, body_bytes):
+    return "\n".join([method.upper(), path, str(ts), nonce, hashlib.sha256(body_bytes or b"").hexdigest()]).encode()
+
+
+def _verify(pub_b64, message, sig_b64):
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    key = _load_pub(pub_b64)
+    if key is None:
+        return False
+    try:
+        key.verify(base64.b64decode(sig_b64, validate=True), message, ec.ECDSA(hashes.SHA256()))
+        return True
+    except (InvalidSignature, ValueError, TypeError):
+        return False
+
+
+def _use_nonce(uid, nonce, t):
+    if t % 20 == 0:  # dọn nonce cũ thỉnh thoảng
+        ex("DELETE FROM dv_nonces WHERE at<?", (t - 2 * CLOCK_SKEW,))
+    if q("SELECT 1 FROM dv_nonces WHERE device_uid=? AND nonce=?", (uid, nonce), one=True):
+        return False
+    try:
+        ex("INSERT INTO dv_nonces(device_uid,nonce,at) VALUES(?,?,?)", (uid, nonce, t))
+    except Exception:
+        return False  # hai yêu cầu cùng nonce chạy song song
+    return True
+
+
+def _check_signed(pub_b64, uid):
+    """Kiểm chữ ký của yêu cầu hiện tại. Trả None nếu hợp lệ, hoặc (thông báo, mã lỗi)."""
+    ts, nonce, sig = request.headers.get("X-Timestamp", ""), request.headers.get("X-Nonce", ""), request.headers.get("X-Signature", "")
+    if not ts.isdigit() or not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", nonce) or not sig:
+        return "Thiếu chữ ký", "unsigned"
+    t = now()
+    if abs(t - int(ts)) > CLOCK_SKEW:
+        return "Đồng hồ thiết bị lệch quá 5 phút", "clock"
+    if request.content_length and request.content_length > MAX_BODY:
+        return "Yêu cầu quá lớn", "too_large"
+    msg = canonical(request.method, request.path, ts, nonce, request.get_data(cache=True))
+    if not _verify(pub_b64, msg, sig):
+        return "Chữ ký không hợp lệ", "bad_signature"
+    if not _use_nonce(uid, nonce, t):
+        return "Yêu cầu đã được gửi trước đó", "replay"
+    return None
+
+
+def signed_device(fn):
+    """Decorator: yêu cầu phải đến từ một màn hình đã ghép nối, còn hiệu lực, chữ ký đúng."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*a, **kw):
+        if not enabled():
+            return _off()
+        uid = request.headers.get("X-Device-Id", "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", uid):
+            return _err("Thiếu mã thiết bị", 401, code="unknown")
+        d = q("SELECT * FROM dv_devices WHERE uid=?", (uid,), one=True)
+        if not d:
+            return _err("Thiết bị chưa ghép nối", 401, code="unknown")
+        bad = _check_signed(d["public_key"], uid)
+        if bad:
+            return _err(bad[0], 401, code=bad[1])
+        if d["status"] != "active":  # kiểm sau chữ ký để không lộ trạng thái cho người lạ
+            return _err("Thiết bị đã bị thu hồi", 401, code="revoked")
+        g.dv = d
+        return fn(*a, **kw)
+    return wrapper
+
+
+def pin_hash(pin, salt):
+    return hashlib.pbkdf2_hmac("sha256", pin.encode(), bytes.fromhex(salt), PIN_ITER).hex()
+
+
+def _device_row(code):
+    return q("SELECT * FROM devices WHERE code=?", (code,), one=True)
+
+
+def _config(dv):
+    dev = _device_row(dv["device_code"])
+    base = (os.environ.get("XANH24_PUBLIC_URL", "").strip().rstrip("/"))
+    cfg = {
+        "device_uid": dv["uid"], "device_code": dv["device_code"], "profile": dv["profile"],
+        "name": dev["name"] if dev else dv["device_code"],
+        "heartbeat_sec": HEARTBEAT_SEC, "server_time": now(),
+        "pin": {"algo": "pbkdf2-sha256", "iter": PIN_ITER, "salt": dv["pin_salt"], "hash": dv["pin_hash"]} if dv["pin_hash"] else None,
+        "allowed_hosts": [h for h in (os.environ.get("XANH24_KIOSK_HOSTS", "www.xanh24.com,xanh24.com").split(",")) if h.strip()],
+    }
+    # Lời mời đặt quảng cáo: QR trên màn mở cổng Partner, chọn sẵn đúng màn này (src=qr để đo nguồn khách)
+    site = base or "https://www.xanh24.com"
+    cfg["partner_url"] = f"{site}/partner/?screen={dv['device_code']}&src=qr"
+    try:
+        import go_qr
+        cfg["partner_qr"] = go_qr.encode(cfg["partner_url"])
+    except Exception:
+        cfg["partner_qr"] = None
+    if dv["profile"] == "lcd":
+        cfg["kiosk_url"] = f"{base}/?device={dv['device_code']}&mode=kiosk" if base else f"/?device={dv['device_code']}&mode=kiosk"
+        cfg["idle_timeout"] = (dev["idle_timeout"] if dev and dev["idle_timeout"] else None)
+    if dev and dev["lat"] is not None:
+        cfg["location"] = {"lat": dev["lat"], "lng": dev["lng"], "mode": dev["location_mode"] or "auto"}
+    return cfg
+
+
+# ------------------------------------------------------------------ ghép nối (phía màn hình)
+@device_v1.route("/api/device/v1/pair/start", methods=["POST"])
+def pair_start():
+    if not enabled():
+        return _off()
+    key = f"dvpair|{_ip()}"
+    wait = login_throttled(key)
+    if wait:
+        return _err(f"Thử lại sau {wait} giây", 429)
+    d = _json()
+    if d is None:
+        return _err("Yêu cầu quá lớn", 413)
+    pub = _txt(d.get("public_key"), 400)
+    if _load_pub(pub) is None:
+        login_failed(key)
+        return _err("Khoá công khai không hợp lệ (cần EC P-256, DER, base64)")
+    info = {k: _txt(d.get(k), 80) for k in ("model", "manufacturer", "android", "app_version", "screen", "profile_hint")}
+    try:
+        info["version_code"] = int(d.get("version_code") or 0)
+    except (TypeError, ValueError):
+        info["version_code"] = 0
+    t = now()
+    ex("DELETE FROM dv_pairings WHERE expires_at<?", (t - 86400,))
+    # Mỗi IP tối đa 20 mã đang chờ trong 10 phút: chặn spam mã ghép nối
+    n = q("SELECT COUNT(*) AS n FROM dv_pairings WHERE ip=? AND status='pending' AND expires_at>?", (_ip(), t), one=True)
+    if n and n["n"] >= 20:
+        login_failed(key)
+        return _err("Quá nhiều yêu cầu ghép nối", 429)
+    for _ in range(20):
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        if not q("SELECT 1 FROM dv_pairings WHERE code=? AND status='pending' AND expires_at>?", (code, t), one=True):
+            break
+    else:
+        return _err("Máy chủ bận, thử lại", 503)
+    pair_id = secrets.token_urlsafe(24)
+    ex("INSERT INTO dv_pairings(pair_id,code,public_key,info,ip,status,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)",
+       (pair_id, code, pub, json.dumps(info, ensure_ascii=False), _ip(), "pending", t, t + PAIR_TTL))
+    return jsonify(pair_id=pair_id, code=code, expires_at=t + PAIR_TTL, poll_sec=5, server_time=t)
+
+
+@device_v1.route("/api/device/v1/pair/status", methods=["POST"])
+def pair_status():
+    """App hỏi đã được ghép chưa. Ký bằng khoá của chính lần xin ghép (X-Device-Id = pair_id)."""
+    if not enabled():
+        return _off()
+    pid = request.headers.get("X-Device-Id", "")
+    p = q("SELECT * FROM dv_pairings WHERE pair_id=?", (pid,), one=True) if re.fullmatch(r"[A-Za-z0-9_-]{16,64}", pid) else None
+    if not p:
+        return _err("Không tìm thấy yêu cầu ghép nối", 404, code="unknown")
+    bad = _check_signed(p["public_key"], "pair:" + pid)
+    if bad:
+        return _err(bad[0], 401, code=bad[1])
+    if p["status"] == "claimed" and p["device_uid"]:
+        dv = q("SELECT * FROM dv_devices WHERE uid=?", (p["device_uid"],), one=True)
+        if dv and dv["status"] == "active":
+            return jsonify(status="claimed", device_uid=dv["uid"], config=_config(dv))
+        return jsonify(status="revoked")
+    if p["expires_at"] < now():
+        return jsonify(status="expired")
+    return jsonify(status="pending", code=p["code"], expires_at=p["expires_at"])
+
+
+# ------------------------------------------------------------------ màn hình đã ghép nối
+@device_v1.route("/api/device/v1/config", methods=["POST"])
+@signed_device
+def device_config():
+    return jsonify(config=_config(g.dv))
+
+
+@device_v1.route("/api/device/v1/heartbeat", methods=["POST"])
+@signed_device
+def device_heartbeat():
+    d = _json() or {}
+    dv = g.dv
+    t = now()
+    m = {"app_version": _txt(d.get("app_version"), 30), "android": _txt(d.get("android"), 20), "model": _txt(d.get("model"), 80),
+         "net": _txt(d.get("net"), 20), "screen": _txt(d.get("screen"), 20), "now_playing": _txt(d.get("now_playing"), 120)}
+    for k, hi in (("version_code", 1e9), ("uptime_s", 1e9), ("app_uptime_s", 1e9), ("ram_free_mb", 1e6), ("ram_total_mb", 1e6),
+                  ("storage_free_mb", 1e8), ("storage_total_mb", 1e8), ("signal", 100)):
+        v = _num(d.get(k), -200, hi)
+        if v is not None:
+            m[k] = int(v)
+    m["device_owner"] = bool(d.get("device_owner"))
+    m["lock_task"] = bool(d.get("lock_task"))
+    ex("UPDATE dv_devices SET last_seen=?, last_ip=?, metrics=? WHERE uid=?", (t, _ip(), json.dumps(m, ensure_ascii=False), dv["uid"]))
+    # Giữ trang /admin cũ và cổng Go! hiển thị đúng trạng thái trực tuyến
+    ex("UPDATE devices SET last_seen=?, last_ip=?, user_agent=?, screen=? WHERE code=?",
+       (t, _ip(), f"Xanh24GoKiosk/{m['app_version']} ({m['model']}; Android {m['android']})"[:300], m["screen"], dv["device_code"]))
+    loc = d.get("location") if dv["profile"] == "lcd" else None
+    if isinstance(loc, dict):
+        lat, lng, acc = _num(loc.get("lat"), -90, 90), _num(loc.get("lng"), -180, 180), _num(loc.get("acc"), 0, 1e6)
+        if lat is not None and lng is not None:
+            ex("UPDATE devices SET gps_lat=?, gps_lng=?, gps_acc=?, gps_src=?, gps_at=? WHERE code=?",
+               (lat, lng, acc if acc is not None else 9999, _txt(loc.get("src"), 20), t, dv["device_code"]))
+    return jsonify(ok=True, server_time=t, config=_config(dv), commands=[])
+
+
+@device_v1.route("/api/device/v1/logs", methods=["POST"])
+@signed_device
+def device_logs():
+    d = _json() or {}
+    items = d.get("items") if isinstance(d.get("items"), list) else []
+    t = now()
+    n = 0
+    for it in items[:50]:
+        if not isinstance(it, dict):
+            continue
+        typ = _txt(it.get("type"), 40)
+        if not re.fullmatch(r"[a-z0-9_.]{2,40}", typ):
+            continue
+        lvl = it.get("level") if it.get("level") in ("info", "warn", "error", "security") else "info"
+        at = _num(it.get("at"), t - 7 * 86400, t + CLOCK_SKEW)
+        ex("INSERT INTO dv_logs(device_uid,level,type,message,data,at) VALUES(?,?,?,?,?,?)",
+           (g.dv["uid"], lvl, typ, _txt(it.get("message"), 500), json.dumps(it.get("data") or {}, ensure_ascii=False)[:2000], int(at or t)))
+        n += 1
+    return jsonify(ok=True, stored=n)
+
+
+# ------------------------------------------------------------------ quản trị: Đội màn hình
+def _fleet_item(dev, dv, t):
+    item = {"code": dev["code"], "name": dev["name"], "address": dev["address"] or "", "ward_slug": dev["ward_slug"],
+            "lat": dev["lat"], "lng": dev["lng"], "active": bool(dev["active"]), "paired": False}
+    if dv:
+        metrics = row2dict(dv, ("metrics", "info"))
+        item.update(paired=True, uid=dv["uid"], profile=dv["profile"], channel=dv["channel"], status=dv["status"], last_seen=dv["last_seen"],
+                    online=bool(dv["last_seen"] and t - dv["last_seen"] < ONLINE_SEC), metrics=metrics["metrics"],
+                    info=metrics["info"], paired_at=dv["paired_at"], paired_by=dv["paired_by"], has_pin=bool(dv["pin_hash"]))
+    return item
+
+
+@device_v1.route("/api/admin/fleet")
+@require("poi.read")
+def fleet_list():
+    if not enabled():
+        return jsonify(enabled=False, items=[], pending=[])
+    t = now()
+    dvs = {}
+    for r in q("SELECT * FROM dv_devices WHERE status='active'"):
+        dvs[r["device_code"]] = r
+    items = [_fleet_item(dev, dvs.get(dev["code"]), t) for dev in q("SELECT * FROM devices ORDER BY code")]
+    pending = []
+    if has_perm(g.user, "devices.manage"):
+        for p in q("SELECT code,info,created_at,expires_at FROM dv_pairings WHERE status='pending' AND expires_at>? ORDER BY created_at DESC", (t,)):
+            pending.append({"code": p["code"], "info": json.loads(p["info"] or "{}"), "created_at": p["created_at"], "expires_at": p["expires_at"]})
+    return jsonify(enabled=True, items=items, pending=pending, online_sec=ONLINE_SEC, server_time=t)
+
+
+@device_v1.route("/api/admin/fleet/pair", methods=["POST"])
+@require("devices.manage")
+def fleet_pair():
+    if not enabled():
+        return _off()
+    d = request.get_json(silent=True) or {}
+    code, dcode, profile = _txt(d.get("code"), 6), _txt(d.get("device_code"), 40), d.get("profile")
+    if not re.fullmatch(r"\d{6}", code):
+        return _err("Mã ghép nối gồm 6 chữ số")
+    if profile not in PROFILES:
+        return _err("Chọn loại màn hình: LCD cảm ứng hoặc LED")
+    if not _device_row(dcode):
+        return _err("Không có màn hình mã này. Thêm màn hình ở mục Màn hình kiosk trước")
+    t = now()
+    p = q("SELECT * FROM dv_pairings WHERE code=? AND status='pending' AND expires_at>?", (code, t), one=True)
+    if not p:
+        return _err("Mã không đúng hoặc đã hết hạn. Xem mã mới trên màn hình", 404)
+    old = q("SELECT uid FROM dv_devices WHERE device_code=? AND status='active'", (dcode,), one=True)
+    if old and not d.get("replace"):
+        return _err("Màn hình này đang gắn với một thiết bị khác. Chọn thay thế để thu hồi thiết bị cũ", 409, code="in_use")
+    if old:
+        ex("UPDATE dv_devices SET status='revoked', revoked_at=?, revoked_by=? WHERE uid=?", (t, g.user["username"], old["uid"]))
+    uid = "d_" + secrets.token_urlsafe(18)
+    ex("INSERT INTO dv_devices(uid,device_code,profile,public_key,status,info,metrics,paired_at,paired_by) VALUES(?,?,?,?,?,?,?,?,?)",
+       (uid, dcode, profile, p["public_key"], "active", p["info"], "{}", t, g.user["username"]))
+    ex("UPDATE dv_pairings SET status='claimed', device_uid=? WHERE pair_id=?", (uid, p["pair_id"]))
+    audit("device.pair", "device", dcode, {"uid": uid, "profile": profile, "replaced": old["uid"] if old else None})
+    return jsonify(ok=True, uid=uid)
+
+
+@device_v1.route("/api/admin/fleet/<uid>", methods=["PUT"])
+@require("devices.manage")
+def fleet_update(uid):
+    if not enabled():
+        return _off()
+    dv = q("SELECT * FROM dv_devices WHERE uid=? AND status='active'", (uid,), one=True)
+    if not dv:
+        return _err("Không tìm thấy thiết bị", 404)
+    d = request.get_json(silent=True) or {}
+    changed = {}
+    if "profile" in d:
+        if d["profile"] not in PROFILES:
+            return _err("Loại màn hình không hợp lệ")
+        ex("UPDATE dv_devices SET profile=? WHERE uid=?", (d["profile"], uid))
+        changed["profile"] = d["profile"]
+    if "pin" in d:
+        pin = str(d.get("pin") or "")
+        if not re.fullmatch(r"\d{6,8}", pin) or len(set(pin)) < 3:
+            return _err("PIN 6–8 chữ số, không dùng dãy lặp như 111111")
+        salt = secrets.token_hex(16)
+        ex("UPDATE dv_devices SET pin_salt=?, pin_hash=? WHERE uid=?", (salt, pin_hash(pin, salt), uid))
+        changed["pin"] = "đã đổi"
+    audit("device.update", "device", dv["device_code"], {"uid": uid, **changed})
+    return jsonify(ok=True)
+
+
+@device_v1.route("/api/admin/fleet/<uid>/revoke", methods=["POST"])
+@require("devices.manage")
+def fleet_revoke(uid):
+    if not enabled():
+        return _off()
+    dv = q("SELECT * FROM dv_devices WHERE uid=? AND status='active'", (uid,), one=True)
+    if not dv:
+        return _err("Không tìm thấy thiết bị", 404)
+    ex("UPDATE dv_devices SET status='revoked', revoked_at=?, revoked_by=? WHERE uid=?", (now(), g.user["username"], uid))
+    audit("device.revoke", "device", dv["device_code"], {"uid": uid})
+    return jsonify(ok=True)
+
+
+@device_v1.route("/api/admin/fleet/<uid>/logs")
+@require("poi.read")
+def fleet_logs(uid):
+    if not enabled():
+        return _off()
+    rows = [row2dict(r, ("data",)) for r in q("SELECT * FROM dv_logs WHERE device_uid=? ORDER BY at DESC, id DESC LIMIT 200", (uid,))]
+    return jsonify(items=rows)
+
+
+
+# ------------------------------------------------------------------ kho bản phát hành APK (riêng tư) + tự cập nhật
+# Hai nơi lưu file APK:
+#   supabase: bucket riêng tư trên Supabase Storage (SUPABASE_URL, SUPABASE_SERVICE_KEY, XANH24_RELEASE_BUCKET).
+#             CI tải file lên bucket rồi gọi POST /api/admin/releases để đăng ký. Máy chủ chỉ phát link ký sống 10 phút,
+#             nên không vướng giới hạn 4,5 MB của Vercel và link không dùng lại được.
+#   local:    thư mục XANH24_DATA_DIR/releases trên máy chủ thuê; tải lên trực tiếp (multipart, trường "apk").
+# Kênh: "pilot" (vài màn thử trước) và "stable" (mọi màn). Màn kênh pilot nhận cả bản pilot lẫn stable.
+CHANNELS = ("pilot", "stable")
+URL_TTL = 600
+
+
+def _release_dir():
+    from db import DATA_DIR
+    return os.path.join(DATA_DIR, "releases")
+
+
+def _sb():
+    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+    key = (os.environ.get("SUPABASE_SERVICE_KEY") or os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
+    return url, key, (os.environ.get("XANH24_RELEASE_BUCKET") or "kiosk-releases").strip()
+
+
+def _local_sig(rid, exp):
+    import hmac as _h
+    from auth import secret
+    return _h.new(str(secret()).encode(), f"release:{rid}:{exp}".encode(), hashlib.sha256).hexdigest()[:40]
+
+
+def release_url(r):
+    """Link tải có hạn 10 phút cho một bản phát hành. None nếu kho chưa cấu hình."""
+    if r["storage"] == "local":
+        exp = now() + URL_TTL
+        return f"/api/releases/file/{r['id']}?exp={exp}&sig={_local_sig(r['id'], exp)}"
+    if r["storage"] == "supabase":
+        import urllib.parse
+        import urllib.request
+        url, key, bucket = _sb()
+        if not url or not key:
+            return None
+        req = urllib.request.Request(f"{url}/storage/v1/object/sign/{bucket}/{urllib.parse.quote(r['path'])}",
+                                     data=json.dumps({"expiresIn": URL_TTL}).encode(), method="POST",
+                                     headers={"Authorization": f"Bearer {key}", "apikey": key, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                signed = json.loads(resp.read().decode()).get("signedURL") or ""
+        except Exception as e:  # noqa
+            print(f"  (release: không tạo được link ký: {type(e).__name__})")
+            return None
+        return f"{url}/storage/v1{signed}" if signed.startswith("/") else signed or None
+    return None
+
+
+def _release_view(r, with_url=False):
+    d = {k: r[k] for k in ("id", "app", "channel", "version_code", "version_name", "sha256", "signer_sha256", "size", "notes", "active", "created_at", "created_by")}
+    d["active"] = bool(d["active"])
+    if with_url:
+        d["url"] = release_url(r)
+    return d
+
+
+def latest_release(channel, above=0):
+    chans = ("pilot", "stable") if channel == "pilot" else ("stable",)
+    rows = q(f"SELECT * FROM dv_releases WHERE app='go-kiosk' AND active=1 AND version_code>? AND channel IN ({','.join('?' * len(chans))}) "
+             "ORDER BY version_code DESC LIMIT 1", (int(above), *chans))
+    return rows[0] if rows else None
+
+
+def _ci_token_ok():
+    import hmac as _h
+    tok = os.environ.get("XANH24_RELEASE_TOKEN", "")
+    got = request.headers.get("Authorization", "")
+    return bool(tok) and len(tok) >= 32 and _h.compare_digest(got, "Bearer " + tok)
+
+
+@device_v1.route("/api/admin/releases", methods=["POST"])
+def release_register():
+    if not enabled():
+        return _off()
+    if _ci_token_ok():
+        actor = "ci"
+    else:
+        from auth import _load_user_from_request
+        u = _load_user_from_request()
+        if not u:
+            return _err("Chưa đăng nhập", 401)
+        if not has_perm(u, "devices.manage"):
+            return _err("Không có quyền", 403)
+        g.user = u
+        actor = u["username"]
+    f = request.files.get("apk")
+    d = (request.form.to_dict() if f else request.get_json(silent=True)) or {}
+    try:
+        vc = int(d.get("version_code"))
+    except (TypeError, ValueError):
+        return _err("Thiếu version_code")
+    vn = _txt(d.get("version_name"), 30)
+    channel = d.get("channel") if d.get("channel") in CHANNELS else "pilot"
+    if not re.fullmatch(r"\d+(\.\d+){1,3}([-+][A-Za-z0-9.]+)?", vn) or vc <= 0:
+        return _err("version_name dạng 1.2.3, version_code > 0")
+    signer = _txt(d.get("signer_sha256"), 64).lower()
+    if signer and not re.fullmatch(r"[0-9a-f]{64}", signer):
+        return _err("signer_sha256 phải là 64 ký tự hex")
+    if q("SELECT 1 FROM dv_releases WHERE app='go-kiosk' AND version_code=?", (vc,), one=True):
+        return _err("Đã có bản phát hành với version_code này", 409)
+    if f:
+        raw = f.read(200 * 1024 * 1024 + 1)
+        if raw[:2] != b"PK" or len(raw) > 200 * 1024 * 1024:
+            return _err("Tệp không phải APK")
+        os.makedirs(_release_dir(), exist_ok=True)
+        path = f"go-kiosk-{vc}.apk"
+        with open(os.path.join(_release_dir(), path), "wb") as out:
+            out.write(raw)
+        storage, sha, size = "local", hashlib.sha256(raw).hexdigest(), len(raw)
+    else:
+        storage, path = "supabase", _txt(d.get("path"), 200)
+        sha = _txt(d.get("sha256"), 64).lower()
+        try:
+            size = int(d.get("size") or 0)
+        except (TypeError, ValueError):
+            size = 0
+        if not re.fullmatch(r"[A-Za-z0-9._/-]{3,200}", path) or ".." in path:
+            return _err("Đường dẫn tệp trên kho không hợp lệ")
+        if not re.fullmatch(r"[0-9a-f]{64}", sha):
+            return _err("sha256 phải là 64 ký tự hex")
+    ex("INSERT INTO dv_releases(app,channel,version_code,version_name,sha256,signer_sha256,size,storage,path,notes,active,created_at,created_by) "
+       "VALUES(?,?,?,?,?,?,?,?,?,?,1,?,?)", ("go-kiosk", channel, vc, vn, sha, signer, size, storage, path, _txt(d.get("notes"), 500), now(), actor))
+    r = q("SELECT * FROM dv_releases WHERE app='go-kiosk' AND version_code=?", (vc,), one=True)
+    try:
+        audit("release.add", "release", r["id"], {"version": vn, "channel": channel, "by": actor})
+    except Exception:
+        pass
+    return jsonify(ok=True, release=_release_view(r))
+
+
+@device_v1.route("/api/admin/releases")
+@require("poi.read")
+def release_list():
+    if not enabled():
+        return jsonify(enabled=False, items=[])
+    return jsonify(enabled=True, items=[_release_view(r) for r in q("SELECT * FROM dv_releases ORDER BY version_code DESC LIMIT 50")])
+
+
+@device_v1.route("/api/admin/releases/<int:rid>", methods=["PUT"])
+@require("devices.manage")
+def release_update(rid):
+    if not enabled():
+        return _off()
+    r = q("SELECT * FROM dv_releases WHERE id=?", (rid,), one=True)
+    if not r:
+        return _err("Không tìm thấy bản phát hành", 404)
+    d = request.get_json(silent=True) or {}
+    if "channel" in d:
+        if d["channel"] not in CHANNELS:
+            return _err("Kênh không hợp lệ")
+        ex("UPDATE dv_releases SET channel=? WHERE id=?", (d["channel"], rid))
+    if "active" in d:
+        ex("UPDATE dv_releases SET active=? WHERE id=?", (1 if d["active"] else 0, rid))
+    audit("release.update", "release", rid, {k: d[k] for k in ("channel", "active") if k in d})
+    return jsonify(ok=True)
+
+
+@device_v1.route("/api/admin/fleet/<uid>/channel", methods=["PUT"])
+@require("devices.manage")
+def fleet_channel(uid):
+    if not enabled():
+        return _off()
+    ch = (request.get_json(silent=True) or {}).get("channel")
+    if ch not in CHANNELS:
+        return _err("Kênh không hợp lệ")
+    ex("UPDATE dv_devices SET channel=? WHERE uid=? AND status='active'", (ch, uid))
+    audit("device.channel", "device", uid, {"channel": ch})
+    return jsonify(ok=True)
+
+
+@device_v1.route("/api/device/v1/update", methods=["POST"])
+@signed_device
+def device_update():
+    d = _json() or {}
+    try:
+        cur = int(d.get("version_code") or 0)
+    except (TypeError, ValueError):
+        cur = 0
+    r = latest_release(g.dv["channel"] or "stable", cur)
+    if not r:
+        return jsonify(available=False)
+    url = release_url(r)
+    if not url:
+        return jsonify(available=False, error="Kho bản phát hành chưa cấu hình")
+    out = _release_view(r)
+    out.update(available=True, url=url, url_expires_in=URL_TTL)
+    return jsonify(out)
+
+
+@device_v1.route("/api/releases/file/<int:rid>")
+def release_file(rid):
+    """Tải tệp APK lưu trên máy chủ (kho local) bằng link có chữ ký và hạn dùng."""
+    import hmac as _h
+    from flask import send_file
+    exp, sig = request.args.get("exp", ""), request.args.get("sig", "")
+    if not enabled() or not exp.isdigit() or int(exp) < now() or not _h.compare_digest(sig, _local_sig(rid, int(exp))):
+        return _err("Link tải đã hết hạn", 403)
+    r = q("SELECT * FROM dv_releases WHERE id=? AND storage='local'", (rid,), one=True)
+    p = os.path.join(_release_dir(), r["path"]) if r else ""
+    if not r or not os.path.isfile(p):
+        return _err("Không tìm thấy tệp", 404)
+    return send_file(p, mimetype="application/vnd.android.package-archive", as_attachment=True,
+                     download_name=f"Xanh24-Go-Kiosk-{r['version_name']}.apk")
+
+
+def download_page_items():
+    """Các bản Xanh24 Go! Kiosk hiện trên trang /download (đã qua PIN): bản stable mới nhất và bản pilot nếu mới hơn."""
+    if not enabled():
+        return []
+    try:
+        out, stable = [], latest_release("stable")
+        pilot = latest_release("pilot", stable["version_code"] if stable else 0)
+        for r, label in ((stable, "chính thức"), (pilot, "thử nghiệm")):
+            if r:
+                out.append({"id": f"go-kiosk-{r['id']}", "name": f"Xanh24-Go-Kiosk-{r['version_name']}.apk",
+                            "title": f"Xanh24 Go! Kiosk · {label}", "version": r["version_name"], "size": r["size"],
+                            "url": f"/api/download/release/{r['id']}", "sha256": r["sha256"]})
+        return out
+    except Exception as e:  # noqa
+        print(f"  (download: không đọc được bản phát hành: {type(e).__name__})")
+        return []
+
+
+@device_v1.route("/api/download/release/<int:rid>")
+def download_release(rid):
+    from flask import redirect, session
+    if session.get("download_access") is not True:
+        return _err("Cần nhập mã PIN trước khi tải ứng dụng", 401)
+    if not enabled():
+        return _off()
+    r = q("SELECT * FROM dv_releases WHERE id=? AND active=1", (rid,), one=True)
+    url = release_url(r) if r else None
+    if not url:
+        return _err("Không tìm thấy bản phát hành", 404)
+    return redirect(url, 302)
