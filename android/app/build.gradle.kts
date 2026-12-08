@@ -25,13 +25,15 @@ android {
 
     signingConfigs {
         // Khoá ký phát hành lấy từ GitHub Secrets (không bao giờ nằm trong repo). Xem android/README.md.
-        val ks = System.getenv("X24_KEYSTORE_FILE")
+        // Secret chưa tạo vẫn được GitHub truyền vào dưới dạng chuỗi rỗng → coi như không có.
+        fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotEmpty() }
+        val ks = env("X24_KEYSTORE_FILE")
         if (ks != null && File(ks).exists()) {
             create("release") {
                 storeFile = File(ks)
-                storePassword = System.getenv("X24_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("X24_KEY_ALIAS") ?: "xanh24-go-kiosk"
-                keyPassword = System.getenv("X24_KEY_PASSWORD") ?: System.getenv("X24_KEYSTORE_PASSWORD")
+                storePassword = env("X24_KEYSTORE_PASSWORD")
+                keyAlias = env("X24_KEY_ALIAS") ?: "xanh24-go-kiosk"
+                keyPassword = env("X24_KEY_PASSWORD") ?: env("X24_KEYSTORE_PASSWORD")
                 enableV1Signing = true
                 enableV2Signing = true
             }
