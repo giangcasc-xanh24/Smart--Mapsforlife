@@ -5,7 +5,7 @@ Gói `com.xanh24.go.kiosk`, khoá ký mới. Mỗi màn hình gỡ app cũ và c
 
 | | LCD cảm ứng (Android 11) | LED ngoài trời (Android box) |
 |---|---|---|
-| Nội dung | Trang kiosk Maps for Life (WebView, chỉ tên miền Xanh24) | Màn chờ + QR mời đặt quảng cáo (trình phát quảng cáo: giai đoạn 2) |
+| Nội dung | Trang kiosk Maps for Life (WebView, chỉ tên miền Xanh24) | Trình phát quảng cáo gốc (ảnh/video/trang Go!), QR mời đặt quảng cáo ở góc |
 | Menu kỹ thuật | Chạm nhanh 5 lần góc trên phải + PIN | Giữ phím MENU trên điều khiển + PIN |
 
 ## Giai đoạn 1 đã có
@@ -16,6 +16,16 @@ Gói `com.xanh24.go.kiosk`, khoá ký mới. Mỗi màn hình gỡ app cũ và c
 - Tự cập nhật: kiểm tra khi khởi động và mỗi ngày trong khung 2–4 giờ sáng; kiểm SHA-256 và chứng chỉ ký trước khi cài.
 - Device Owner: khoá màn (Lock task), tắt thanh trạng thái, chặn khởi động an toàn, làm màn hình chính.
 - QR “Quét để đặt quảng cáo” mở `xanh24.com/partner/?screen=<mã>&src=qr`.
+
+## Giai đoạn 2 đã có
+- Danh sách phát có ký `/api/device/v1/playlist`: quảng cáo đã duyệt của màn này + lịch 24 giờ tới.
+- LED: trình phát gốc. Ảnh/video tải sẵn về máy (HTTPS, tối đa 300 MB/tệp) nên phát tiếp khi mất mạng;
+  trang Go! (`/go/play/<id>?dev=<mã>&player=native`) phát khi có mạng. Không có quảng cáo → màn chờ QR lớn.
+- Mỗi lượt phát (đủ ≥ 3 giây và ≥ nửa thời lượng) được ghi với mã sự kiện ngẫu nhiên, gửi lô có ký `/api/device/v1/plays`;
+  mất mạng giữ tối đa 7 ngày. Lượt của chiến dịch Go! vào thẳng báo cáo Partner (gửi lại không đếm đôi).
+- LCD: chế độ chờ của trang kiosk báo từng quảng cáo đã hiển thị qua cầu nối `X24Go` → app ghi lượt phát có ký.
+- Admin → Đội màn hình: lượt phát 24 giờ qua, số lượt chờ gửi, đang phát gì.
+- Cập nhật thủ công (dự phòng): menu kỹ thuật → "Kiểm tra cập nhật ngay"; hoặc tải APK ở trang /download và cài đè.
 
 ## Lắp đặt một màn hình
 1. Gỡ app kiosk cũ (nếu có).
@@ -48,5 +58,5 @@ Máy cá nhân: `cd android && gradle assembleDebug` (cần Android SDK 34, JDK 
    Trên máy chủ thuê có thể bỏ Supabase: tải APK thẳng lên `POST /api/admin/releases` (trường `apk`), file nằm ở `XANH24_DATA_DIR/releases`.
 
 ## Còn làm ở các giai đoạn sau
-Trình phát quảng cáo gốc + lưu offline + đếm lượt phát có ký (2), đưa bản đồ/định vị/bàn phím ảo của app cũ vào LCD (3),
+Cổng Partner chọn màn theo danh sách Đội màn hình thay cho mã cố định CG-xx (2b), xuất trang Go! thành video để phát offline (2b), đưa bản đồ/định vị/bàn phím ảo của app cũ vào LCD (3),
 lệnh từ xa, chụp màn hình, lịch bật/tắt, cảnh báo (4), thí điểm rồi nhân rộng (5).

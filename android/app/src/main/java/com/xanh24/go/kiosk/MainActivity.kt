@@ -23,6 +23,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -40,7 +41,8 @@ import javax.crypto.spec.SecretKeySpec
  * Màn hình chính. Ba trạng thái:
  *  - Chưa ghép nối: hiện mã 6 số to để admin nhập ở /admin → Đội màn hình.
  *  - LCD cảm ứng: chạy trang kiosk Maps for Life trong WebView, chỉ cho phép tên miền Xanh24.
- *  - LED: màn chờ quảng cáo (trình phát gốc làm ở giai đoạn 2).
+ *  - LED: trình phát quảng cáo gốc (PlayerView, phát được khi mất mạng) + QR mời đặt quảng cáo ở góc;
+ *    không có quảng cáo nào thì hiện màn chờ với QR lớn.
  * Menu kỹ thuật: chạm nhanh 5 lần góc trên bên phải (hoặc giữ phím MENU trên điều khiển box) + PIN riêng từng màn.
  */
 class MainActivity : Activity() {
@@ -51,6 +53,7 @@ class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private val taps = ArrayList<Long>()
     private var shownState = ""
+    private var player: PlayerView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,10 +71,12 @@ class MainActivity : Activity() {
         hideSystemUi()
         KioskService.listener = { ev -> onServiceEvent(ev) }
         render()
+        player?.start()
     }
 
     override fun onPause() {
         KioskService.listener = null
+        player?.stop()
         super.onPause()
     }
 
@@ -90,6 +95,7 @@ class MainActivity : Activity() {
     private fun onServiceEvent(ev: String) {
         when {
             ev.startsWith("status:") -> statusView?.text = ev.removePrefix("status:")
+            ev == "playlist" -> Unit // trình phát tự đọc danh sách mới ở mục kế tiếp
             else -> render(force = ev == "config" || ev == "paired" || ev == "revoked")
         }
     }
@@ -105,6 +111,9 @@ class MainActivity : Activity() {
         shownState = state
         web?.let { root.removeView(it); it.destroy() }
         web = null
+        player?.stop()
+        player = null
+        KioskService.nowPlaying = ""
         root.removeAllViews()
         when {
             state.startsWith("pair:") -> showPairing()
@@ -143,6 +152,43 @@ class MainActivity : Activity() {
 
     private fun showLed() {
         val cfg = prefs.config()
+        val standby = standbyView(cfg)
+        root.addView(standby, FrameLayout.LayoutParams(-1, -1))
+        val p = PlayerView(this, PlaylistStore(this), MediaCache(this), allowedHosts()) { empty ->
+            player?.visibility = if (empty) View.GONE else View.VISIBLE
+            badge?.visibility = if (empty) View.GONE else View.VISIBLE
+        }
+        root.addView(p, FrameLayout.LayoutParams(-1, -1))
+        player = p
+        // QR nhỏ ở góc khi đang phát quảng cáo: ai muốn đặt quảng cáo vẫn quét được
+        val qr = QrView.parse(cfg?.optJSONArray("partner_qr"))
+        badge = null
+        if (qr.isNotEmpty()) {
+            val side = (minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels) * 0.16f).toInt()
+            val b = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setBackgroundColor(Color.WHITE); setPadding(10, 10, 10, 6)
+                addView(QrView(this@MainActivity, qr), LinearLayout.LayoutParams(side, side))
+                addView(TextView(this@MainActivity).apply { text = "Đặt quảng cáo"; textSize = 12f; setTextColor(Color.BLACK); gravity = Gravity.CENTER })
+            }
+            root.addView(b, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 24, 24) })
+            badge = b
+        }
+        ui.post(nowPlayingTick)
+        p.start()
+    }
+
+    private var badge: View? = null
+
+    private val nowPlayingTick = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            KioskService.nowPlaying = p.nowPlaying
+            ui.postDelayed(this, 5000)
+        }
+    }
+
+    private fun standbyView(cfg: org.json.JSONObject?): View {
         statusView = text(KioskService.lastStatus, 14f, color = Color.rgb(160, 200, 200))
         val col = column(
             text("Xanh24 Go!", 56f, bold = true),
@@ -156,7 +202,7 @@ class MainActivity : Activity() {
             col.addView(text("Quét mã để đặt quảng cáo trên màn hình này", 20f, bold = true, color = Color.rgb(242, 193, 78)))
         }
         col.addView(statusView!!)
-        root.addView(col, FrameLayout.LayoutParams(-1, -1))
+        return col
     }
 
     private fun allowedHosts(): Set<String> {
@@ -200,10 +246,30 @@ class MainActivity : Activity() {
                 return true
             }
         }
+        // Trang kiosk báo mỗi quảng cáo hiển thị ở chế độ chờ → app ghi lượt phát có chữ ký (thay cho proof của trang)
+        w.addJavascriptInterface(AdBridge(), "X24Go")
         root.addView(w, FrameLayout.LayoutParams(-1, -1))
         web = w
         statusView = null
         w.loadUrl(start)
+    }
+
+    /** Cầu nối cho trang kiosk (chỉ chạy trên tên miền cho phép). Chỉ nhận mã quảng cáo có trong danh sách phát của màn này. */
+    inner class AdBridge {
+        @JavascriptInterface
+        fun native(): Boolean = true
+
+        @JavascriptInterface
+        /** Gọi khi một quảng cáo vừa hiển thị xong; [ms] là thời gian đã hiển thị. */
+        fun played(adId: String, ms: String) {
+            val id = adId.toLongOrNull() ?: return
+            val t = System.currentTimeMillis() / 1000
+            val item = PlaylistStore(this@MainActivity).items().firstOrNull { it.id == id && it.activeAt(t) } ?: return
+            val dur = (ms.toLongOrNull() ?: item.durationSec * 1000L).coerceIn(0, item.durationSec * 1000L + 60_000L)
+            if (dur < 3000) return // hiển thị dưới 3 giây (khách chạm màn ngay) không tính
+            PlayLog.record(this@MainActivity, id, t - dur / 1000, dur, offline = false, minGapSec = (item.durationSec - 1).toLong().coerceAtLeast(2))
+            KioskService.nowPlaying = "$id:${item.title}".take(120)
+        }
     }
 
     // ---------------------------------------------------------------- menu kỹ thuật

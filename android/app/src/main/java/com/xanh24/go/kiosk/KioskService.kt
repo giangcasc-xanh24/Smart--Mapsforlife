@@ -36,6 +36,8 @@ class KioskService : Service() {
         /** Activity đăng ký để nhận sự kiện: "pairing", "paired", "config", "revoked", "status:<chữ>". */
         @Volatile var listener: ((String) -> Unit)? = null
         @Volatile var lastStatus: String = ""
+        /** Mục đang phát (MainActivity cập nhật), gửi kèm heartbeat. */
+        @Volatile var nowPlaying: String = ""
 
         fun start(ctx: Context) {
             val i = Intent(ctx, KioskService::class.java)
@@ -65,6 +67,9 @@ class KioskService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val startedAt = SystemClock.elapsedRealtime()
     private var checkedThisBoot = false
+    private lateinit var store: PlaylistStore
+    private lateinit var cache: MediaCache
+    private var lastPlaylistSync = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,6 +77,8 @@ class KioskService : Service() {
         super.onCreate()
         prefs = Prefs(this)
         api = Api(prefs)
+        store = PlaylistStore(this)
+        cache = MediaCache(this)
         startForeground(24, notification())
         val t = HandlerThread("x24go-worker").apply { start() }
         worker = Handler(t.looper)
@@ -157,6 +164,8 @@ class KioskService : Service() {
     private fun forget(reason: String) {
         prefs.resetIdentity()
         DeviceKeys.destroy()
+        store.clear()
+        PlayLog.drop(this, PlayLog.pending(this, Int.MAX_VALUE).map { it.optString("ev") }.toSet())
         emit("revoked")
         emit("status:" + if (reason == "revoked") "Màn hình đã bị thu hồi, đang chờ ghép nối lại" else "Đã huỷ ghép nối")
     }
@@ -178,6 +187,8 @@ class KioskService : Service() {
             }
             emit("status:Trực tuyến")
             flushLogs(uid)
+            runCatching { syncPlaylist(uid) }.onFailure { logLater(this, "warn", "playlist.sync", it.javaClass.simpleName) }
+            runCatching { while (PlayLog.flush(this, api, uid) > 0 && PlayLog.count(this) > 0) Unit }
         }
         maybeDailyUpdate()
         val hb = prefs.config()?.optInt("heartbeat_sec", 60) ?: 60
@@ -203,6 +214,22 @@ class KioskService : Service() {
             .getOrElse { "lỗi: ${it.javaClass.simpleName}" }
         logLater(this, "info", "update.check", "$source: $msg")
         emit("status:Cập nhật: $msg")
+    }
+
+    /** Lấy danh sách phát (gửi kèm version: không đổi thì máy chủ không gửi lại), rồi tải ảnh/video còn thiếu. */
+    private fun syncPlaylist(uid: String) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastPlaylistSync < 55_000L && lastPlaylistSync != 0L) return
+        lastPlaylistSync = now
+        val r = api.postSigned("/api/device/v1/playlist", JSONObject().put("version", store.version() ?: ""), uid)
+        if (!r.ok) return
+        var changed = false
+        if (!r.json.optBoolean("unchanged")) {
+            store.save(r.json)
+            changed = true
+        }
+        val got = cache.sync(store.items()) { l, t, m -> logLater(this, l, t, m) }
+        if (changed || got > 0) emit("playlist")
     }
 
     private fun flushLogs(uid: String) {
@@ -243,6 +270,7 @@ class KioskService : Service() {
             .put("net", net).put("screen", screen())
             .put("device_owner", dpm.isDeviceOwnerApp(packageName))
             .put("lock_task", am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE)
-            .put("now_playing", if (prefs.profile() == "lcd") "kiosk-web" else "standby")
+            .put("now_playing", nowPlaying.ifEmpty { if (prefs.profile() == "lcd") "kiosk-web" else "standby" })
+            .put("plays_pending", PlayLog.count(this))
     }
 }

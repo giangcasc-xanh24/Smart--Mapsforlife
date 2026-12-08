@@ -35,6 +35,13 @@ ONLINE_SEC = 150        # heartbeat mỗi 60 giây → quá 150 giây coi là m�
 HEARTBEAT_SEC = 60
 PIN_ITER = 60000        # PBKDF2-HMAC-SHA256 cho PIN menu kỹ thuật (app kiểm tra được khi mất mạng)
 MAX_BODY = 64 * 1024
+PLAYLIST_AHEAD = 24 * 3600   # gửi trước lịch 24 giờ tới để màn hình phát được khi mất mạng
+PLAYS_MAX_AGE = 7 * 86400    # nhật ký phát giữ trên máy tối đa 7 ngày khi mất mạng
+GO_PLAY_RE = re.compile(r"/go/play/(\d+)(?:[/?#]|$)")
+
+# Cổng Partner (go_routes) gắn hàm này để lượt phát có chữ ký được ghi vào báo cáo chiến dịch:
+#   sink(campaign_id, device_code, event_id, started_at_unix, duration_ms) -> None
+go_play_sink = None
 
 DV_SCHEMA = """
 CREATE TABLE IF NOT EXISTS dv_pairings(
@@ -94,7 +101,21 @@ CREATE TABLE IF NOT EXISTS dv_releases(
   active INTEGER DEFAULT 1,
   created_at INTEGER, created_by TEXT DEFAULT ''
 );
-CREATE UNIQUE INDEX IF NOT EXISTS dv_releases_ver ON dv_releases(app, version_code)
+CREATE UNIQUE INDEX IF NOT EXISTS dv_releases_ver ON dv_releases(app, version_code);
+CREATE TABLE IF NOT EXISTS dv_plays(
+  device_uid TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  device_code TEXT NOT NULL,
+  ad_id INTEGER,
+  campaign_id INTEGER,
+  started_at INTEGER NOT NULL,
+  duration_ms INTEGER DEFAULT 0,
+  offline INTEGER DEFAULT 0,
+  received_at INTEGER NOT NULL,
+  PRIMARY KEY(device_uid, event_id)
+);
+CREATE INDEX IF NOT EXISTS dv_plays_ad ON dv_plays(ad_id, started_at);
+CREATE INDEX IF NOT EXISTS dv_plays_dev ON dv_plays(device_code, started_at)
 """
 
 
@@ -350,7 +371,7 @@ def device_heartbeat():
     m = {"app_version": _txt(d.get("app_version"), 30), "android": _txt(d.get("android"), 20), "model": _txt(d.get("model"), 80),
          "net": _txt(d.get("net"), 20), "screen": _txt(d.get("screen"), 20), "now_playing": _txt(d.get("now_playing"), 120)}
     for k, hi in (("version_code", 1e9), ("uptime_s", 1e9), ("app_uptime_s", 1e9), ("ram_free_mb", 1e6), ("ram_total_mb", 1e6),
-                  ("storage_free_mb", 1e8), ("storage_total_mb", 1e8), ("signal", 100)):
+                  ("storage_free_mb", 1e8), ("storage_total_mb", 1e8), ("signal", 100), ("plays_pending", 1e6)):
         v = _num(d.get(k), -200, hi)
         if v is not None:
             m[k] = int(v)
@@ -390,6 +411,117 @@ def device_logs():
     return jsonify(ok=True, stored=n)
 
 
+# ------------------------------------------------------------------ danh sách phát & nhật ký phát có chữ ký (giai đoạn 2)
+def _abs_url(u, base):
+    u = (u or "").strip()
+    if not u or re.match(r"^https?://", u, re.I):
+        return u
+    if u.startswith("//"):
+        return "https:" + u
+    return (base or "") + (u if u.startswith("/") else "/" + u)
+
+
+def _with_query(u, **kw):
+    sep = "&" if "?" in u else "?"
+    return u + sep + "&".join(f"{k}={v}" for k, v in kw.items())
+
+
+def go_campaign_of(media_url):
+    """Quảng cáo do cổng Go!/Partner sinh ra có media_url .../go/play/<cid>."""
+    m = GO_PLAY_RE.search(media_url or "")
+    return int(m.group(1)) if m else None
+
+
+def playlist_for(code, t=None, ahead=PLAYLIST_AHEAD):
+    """Các quảng cáo đã duyệt cho một màn hình, gồm cả lịch trong `ahead` giây tới (để phát khi mất mạng).
+    Cùng luật lọc với /api/public/ads (thiết bị, phường, thời gian)."""
+    t = now() if t is None else t
+    dev = _device_row(code)
+    base = (os.environ.get("XANH24_PUBLIC_URL", "").strip().rstrip("/")) or request.host_url.rstrip("/")
+    out = []
+    for r in q("SELECT * FROM ads WHERE status='published' ORDER BY priority DESC, id"):
+        if r["start_at"] and r["start_at"] > t + ahead:
+            continue
+        if r["end_at"] and r["end_at"] < t:
+            continue
+        td = json.loads(r["target_devices"] or "[]")
+        tw = json.loads(r["target_wards"] or "[]")
+        if td and code not in td:
+            continue
+        if tw and (not dev or dev["ward_slug"] not in tw):
+            continue
+        kind = r["media_type"] if r["media_type"] in ("image", "video", "html", "url") else "image"
+        url = _abs_url(r["media_url"], base)
+        cid = go_campaign_of(url) if kind == "url" else None
+        if cid:
+            # Trang Go! biết đang ở màn nào; player=native: app tự ghi lượt phát có chữ ký, trang không gửi proof nữa
+            url = _with_query(url, dev=code, player="native")
+        item = {"id": r["id"], "kind": kind, "title": r["title"] or "", "url": url, "html": (r["html"] or "") if kind == "html" else "",
+                "duration_sec": max(3, min(int(r["duration_sec"] or 10), 600)), "start_at": r["start_at"], "end_at": r["end_at"],
+                "priority": r["priority"] or 0, "campaign_id": cid, "offline": kind in ("image", "video")}
+        item["rev"] = hashlib.sha256(json.dumps([item, r["updated_at"]], sort_keys=True, default=str).encode()).hexdigest()[:16]
+        out.append(item)
+    ver = hashlib.sha256("|".join(i["rev"] for i in out).encode()).hexdigest()[:16]
+    return {"version": ver, "items": out, "server_time": t, "valid_until": t + ahead}
+
+
+@device_v1.route("/api/device/v1/playlist", methods=["POST"])
+@signed_device
+def device_playlist():
+    pl = playlist_for(g.dv["device_code"])
+    d = _json() or {}
+    if d.get("version") and d.get("version") == pl["version"]:
+        return jsonify(unchanged=True, version=pl["version"], server_time=pl["server_time"], valid_until=pl["valid_until"])
+    return jsonify(pl)
+
+
+@device_v1.route("/api/device/v1/plays", methods=["POST"])
+@signed_device
+def device_plays():
+    """Màn hình gửi lô lượt phát (kể cả lượt phát khi mất mạng). Mỗi lượt có event_id do máy sinh, duy nhất theo máy:
+    gửi lại không bị đếm đôi. Lượt của chiến dịch Go! được chuyển sang báo cáo Partner."""
+    d = _json()
+    if d is None:
+        return _err("Yêu cầu quá lớn", 413)
+    items = d.get("items") if isinstance(d.get("items"), list) else []
+    dv, t = g.dv, now()
+    ads = {}
+    accepted, rejected = [], []
+    for it in items[:200]:
+        if not isinstance(it, dict):
+            continue
+        ev = _txt(it.get("ev"), 64)
+        if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", ev):
+            continue
+        at = _num(it.get("at"), t - PLAYS_MAX_AGE, t + CLOCK_SKEW)
+        ms = _num(it.get("ms"), 0, 3_600_000)
+        try:
+            ad_id = int(it.get("ad"))
+        except (TypeError, ValueError):
+            ad_id = None
+        if at is None or ad_id is None:
+            rejected.append(ev)
+            continue
+        if ad_id not in ads:
+            ads[ad_id] = q("SELECT id, media_url, target_devices FROM ads WHERE id=?", (ad_id,), one=True)
+        ad = ads[ad_id]
+        td = json.loads(ad["target_devices"] or "[]") if ad else []
+        if not ad or (td and dv["device_code"] not in td):
+            rejected.append(ev)  # quảng cáo không tồn tại / không dành cho màn này: không tính
+            continue
+        cid = go_campaign_of(ad["media_url"])
+        ex("INSERT INTO dv_plays(device_uid,event_id,device_code,ad_id,campaign_id,started_at,duration_ms,offline,received_at) "
+           "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+           (dv["uid"], ev, dv["device_code"], ad_id, cid, int(at), int(ms or 0), 1 if it.get("offline") else 0, t))
+        if cid and go_play_sink:
+            try:
+                go_play_sink(cid, dv["device_code"], f"dv:{dv['uid'][:16]}:{ev}", int(at), int(ms or 0))
+            except Exception as e:  # CSDL Partner lỗi: lượt phát vẫn nằm ở dv_plays, không mất
+                print(f"  (device_v1: không ghi được lượt phát Go! #{cid}: {type(e).__name__})")
+        accepted.append(ev)
+    return jsonify(ok=True, accepted=accepted, rejected=rejected)
+
+
 # ------------------------------------------------------------------ quản trị: Đội màn hình
 def _fleet_item(dev, dv, t):
     item = {"code": dev["code"], "name": dev["name"], "address": dev["address"] or "", "ward_slug": dev["ward_slug"],
@@ -412,6 +544,9 @@ def fleet_list():
     for r in q("SELECT * FROM dv_devices WHERE status='active'"):
         dvs[r["device_code"]] = r
     items = [_fleet_item(dev, dvs.get(dev["code"]), t) for dev in q("SELECT * FROM devices ORDER BY code")]
+    plays = {r["device_code"]: r["n"] for r in q("SELECT device_code, COUNT(*) AS n FROM dv_plays WHERE started_at>? GROUP BY device_code", (t - 86400,))}
+    for it in items:
+        it["plays_24h"] = plays.get(it["code"], 0)
     pending = []
     if has_perm(g.user, "devices.manage"):
         for p in q("SELECT code,info,created_at,expires_at FROM dv_pairings WHERE status='pending' AND expires_at>? ORDER BY created_at DESC", (t,)):
