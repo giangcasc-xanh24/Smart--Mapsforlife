@@ -35,7 +35,10 @@ CI: `.github/workflows/go-kiosk.yml` (build mọi nhánh; nhánh main + đủ se
 Máy cá nhân: `cd android && gradle assembleDebug` (cần Android SDK 34, JDK 17).
 
 ### Khoá ký và secrets (chủ dự án làm một lần)
-1. Chạy `tools/kiosk/new-keystore.sh` trên máy của mình, cất file `.jks` + mật khẩu ở hai nơi an toàn.
+1. Chạy `tools/kiosk/new-keystore.sh` (macOS/Linux) trên máy của mình, cất file `.jks` + mật khẩu ở hai nơi an toàn.
+   Trên Windows (PowerShell): `keytool -genkeypair -v -keystore xanh24-go-kiosk.jks -storetype PKCS12 -alias xanh24-go-kiosk -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Xanh24 Go! Kiosk, O=Xanh24, C=VN"`
+   rồi chép base64: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\xanh24-go-kiosk.jks")) | Set-Clipboard`.
+   CI tự bỏ dấu cách/xuống dòng thừa khi dán.
 2. GitHub → Settings → Secrets and variables → Actions:
    - `X24_KEYSTORE_B64`, `X24_KEYSTORE_PASSWORD` (và `X24_KEY_PASSWORD` nếu khác)
    - `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (service role, chỉ để CI tải file lên bucket riêng tư)

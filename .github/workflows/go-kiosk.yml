@@ -40,9 +40,33 @@ jobs:
         id: key
         env:
           KS_B64: ${{ secrets.X24_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.X24_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            # Chấp nhận cả bản dán từ Windows: bỏ \r\n, dấu cách, dòng -----BEGIN/END----- (certutil -encode),
+            # rồi chỉ giữ ký tự base64. Sai thì bước keytool bên dưới sẽ báo.
+            CLEAN=$(printf '%s' "$KS_B64" | tr -d '\r' | grep -v -- '-----' | tr -cd 'A-Za-z0-9+/=')
+            echo "Secret khoá ký: ${#KS_B64} ký tự, sau khi làm sạch ${#CLEAN} ký tự"
+            if ! printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/release.jks" 2>/dev/null || [ ! -s "$RUNNER_TEMP/release.jks" ]; then
+              echo "::error::Secret X24_KEYSTORE_B64 không phải base64 hợp lệ. Chép lại bằng lệnh trong android/README.md rồi dán lại."
+              exit 1
+            fi
+            echo "File khoá ký: $(stat -c %s "$RUNNER_TEMP/release.jks") byte, kiểu: $(file -b "$RUNNER_TEMP/release.jks" | cut -c1-60)"
+            # Mật khẩu dán vào GitHub đôi khi dính dấu cách / xuống dòng ở cuối: thử cả bản đã cắt.
+            PW_TRIM=$(printf '%s' "$KS_PW" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+            if keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KS_PW" > /dev/null 2>&1; then
+              :
+            elif [ "$PW_TRIM" != "$KS_PW" ] && keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$PW_TRIM" > /dev/null 2>&1; then
+              echo "::warning::Mật khẩu khoá ký có dấu cách/xuống dòng thừa ở đầu hoặc cuối; đã tự cắt bỏ."
+              echo "::add-mask::$PW_TRIM"
+              echo "X24_KEYSTORE_PASSWORD_FIXED=$PW_TRIM" >> "$GITHUB_ENV"
+            else
+              [ -z "$KS_PW" ] && echo "::error::Secret X24_KEYSTORE_PASSWORD đang trống."
+              # In thông báo lỗi của keytool (không chứa mật khẩu) để biết sai file hay sai mật khẩu.
+              keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$PW_TRIM" 2>&1 | grep -i -E "error|exception" | head -3 || true
+              echo "::error::Không mở được khoá ký: secret X24_KEYSTORE_B64 hoặc X24_KEYSTORE_PASSWORD sai."
+              exit 1
+            fi
             echo "X24_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
@@ -57,6 +81,10 @@ jobs:
           X24_KEY_PASSWORD: ${{ secrets.X24_KEY_PASSWORD }}
           X24_KEY_ALIAS: ${{ secrets.X24_KEY_ALIAS }}
         run: |
+          if [ -n "${X24_KEYSTORE_PASSWORD_FIXED:-}" ]; then
+            export X24_KEYSTORE_PASSWORD="$X24_KEYSTORE_PASSWORD_FIXED"
+            [ -n "${X24_KEY_PASSWORD:-}" ] || export X24_KEY_PASSWORD="$X24_KEYSTORE_PASSWORD_FIXED"
+          fi
           if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
             gradle --no-daemon assembleRelease
           else
