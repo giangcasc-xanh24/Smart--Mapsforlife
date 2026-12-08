@@ -40,9 +40,18 @@ jobs:
         id: key
         env:
           KS_B64: ${{ secrets.X24_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.X24_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            # Bỏ dấu cách, xuống dòng kiểu Windows (\r\n) và tab do bộ nhớ tạm/PowerShell thêm vào khi dán secret
+            if ! printf '%s' "$KS_B64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/release.jks" 2>/dev/null; then
+              echo "::error::Secret X24_KEYSTORE_B64 không phải base64 hợp lệ. Chép lại bằng lệnh trong android/README.md rồi dán lại."
+              exit 1
+            fi
+            if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KS_PW" > /dev/null 2>&1; then
+              echo "::error::Không mở được khoá ký: secret X24_KEYSTORE_B64 hoặc X24_KEYSTORE_PASSWORD sai."
+              exit 1
+            fi
             echo "X24_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
