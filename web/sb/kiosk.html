@@ -280,6 +280,9 @@ function load() {
   refresh();
   setInterval(refresh, 20000);
 }
+// Có mạng trở lại (trình duyệt báo, hoặc app gọi x24Online): lấy dữ liệu mới ngay, thử lại các quảng cáo lỗi
+window.x24Online = () => { Object.keys(BAD).forEach(k => delete BAD[k]); refresh(); };
+addEventListener("online", () => window.x24Online());
 function refresh() {
   fetch("/api/public/sb/" + SLUG + "/bundle" + (DEV ? "?device=" + encodeURIComponent(DEV) : ""), {cache: "no-store"})
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
@@ -650,13 +653,20 @@ function nextSlide() {
   const slot = SL[si];
   let s;
   if (slot.slot === "ad") {
-    if (PAID.length) { pi = (pi + 1) % PAID.length; const a = PAID[pi]; s = {ad: a, dur: Math.min(a.duration_sec || 10, slot.max)}; }
+    // bỏ qua quảng cáo vừa không tải được (mất mạng, chưa có trên máy) trong 2 phút, thay bằng slot khác
+    let a = null;
+    for (let k = 0; k < PAID.length; k++) { pi = (pi + 1) % PAID.length; if (!isBad(PAID[pi])) { a = PAID[pi]; break; } }
+    if (a) s = {ad: a, dur: Math.min(a.duration_sec || 10, slot.max)};
+    else if (!(SL.promo || []).length && !INFO.length) s = {html: "", dur: 5};
     else { const pr = SL.promo || []; s = Object.assign({}, pr[(pi = (pi + 1) % Math.max(pr.length, 1))] || INFO[0], {dur: slot.max}); }
   } else { ii = (ii + 1) % Math.max(INFO.length, 1); s = Object.assign({}, INFO[ii] || {html: ""}, {dur: slot.dur}); }
   const st = $("#stage"), el = document.createElement("div"), old = [...st.children];
+  // cùng một slide thông tin lặp lại (VD chỉ có 1 slide): giữ nguyên, không chạy hiệu ứng chuyển cảnh vào chính nó
+  if (!s.ad && old.length === 1 && old[0].dataset.html === s.html) { curAd = null; slideTimer = setTimeout(nextSlide, Math.max(s.dur || 8, 3) * 1000); return; }
   // slide cũ (kể cả khung cuối của video trước) giữ nguyên cho tới khi slide mới thật sự có hình → chuyển mờ dần, không chớp
   old.forEach(c => c.querySelectorAll("video").forEach(ov => { ov.onended = ov.onerror = null; }));
   el.className = "slide"; el.innerHTML = s.ad ? adHtml(s.ad, true) : s.html;
+  if (!s.ad) el.dataset.html = s.html;
   st.appendChild(el);
   let shown = false;
   const reveal = () => {
@@ -667,15 +677,27 @@ function nextSlide() {
   };
   curAd = s.ad || null; shownAt = Date.now();
   if (NATIVE && X24Go.showing) { try { X24Go.showing(String(curAd ? curAd.id : 0)); } catch (e) {} } // ảnh chụp màn hình ghi đúng quảng cáo
-  const v = el.querySelector("video");
+  const v = el.querySelector("video"), im = s.ad && s.ad.kind === "image" ? el.querySelector("img") : null;
+  // Không bao giờ hiện khung đen: slide cũ đứng yên cho tới khi video/ảnh mới thật sự có hình.
+  // Quá 4 giây chưa có hình (mất mạng, tệp chưa tải về máy) → bỏ qua quảng cáo đó, slide cũ vẫn giữ trên màn.
+  const fail = () => {
+    if (shown) return nextSlide();
+    markBad(s.ad); curAd = null; el.remove(); nextSlide();
+  };
+  const ready = dur => { if (shown) return; clearTimeout(slideTimer); requestAnimationFrame(reveal); slideTimer = setTimeout(nextSlide, dur); };
   if (v) {
-    v.muted = true; v.onended = nextSlide; v.onerror = () => { reveal(); nextSlide(); };
-    v.addEventListener("playing", () => requestAnimationFrame(reveal), {once: true});
-    setTimeout(reveal, 3000); // mạng chậm: vẫn chuyển sau 3 giây (nền đen, không có nút ▶)
-    slideTimer = setTimeout(nextSlide, Math.max(s.dur, 5) * 1000 + 600);
+    v.muted = true; v.onended = nextSlide; v.onerror = fail;
+    v.addEventListener("playing", () => ready(Math.max(s.dur, 5) * 1000 + 600), {once: true});
+    slideTimer = setTimeout(fail, 4000);
+  } else if (im) {
+    if (im.complete && im.naturalWidth) ready(Math.max(s.dur || 8, 3) * 1000);
+    else { im.onload = () => ready(Math.max(s.dur || 8, 3) * 1000); im.onerror = fail; slideTimer = setTimeout(fail, 4000); }
   } else { requestAnimationFrame(reveal); slideTimer = setTimeout(nextSlide, Math.max(s.dur || 8, 3) * 1000); }
   preloadNext();
 }
+const BAD = {};
+function markBad(a) { if (a && a.url) BAD[a.url] = Date.now(); }
+function isBad(a) { return a && a.url && BAD[a.url] && Date.now() - BAD[a.url] < 120e3; }
 // Tải trước video quảng cáo kế tiếp để lúc chuyển có hình ngay
 function preloadNext() {
   if (!PAID.length) return;

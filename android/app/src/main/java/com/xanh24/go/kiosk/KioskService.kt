@@ -84,6 +84,15 @@ class KioskService : Service() {
         val t = HandlerThread("x24go-worker").apply { start() }
         worker = Handler(t.looper)
         worker.post(loop)
+        // Có mạng trở lại: chạy ngay heartbeat + đồng bộ lịch phát + tải video thiếu, không chờ hết chu kỳ
+        runCatching {
+            (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    worker.removeCallbacks(kick)
+                    worker.postDelayed(kick, 3000)
+                }
+            })
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -109,6 +118,13 @@ class KioskService : Service() {
     private fun emit(ev: String) {
         if (ev.startsWith("status:")) lastStatus = ev.removePrefix("status:")
         main.post { listener?.invoke(ev) }
+    }
+
+    /** Chạy vòng chính ngay (bỏ lượt đang hẹn) — chỉ một vòng tồn tại tại mỗi thời điểm. */
+    private val kick = Runnable {
+        lastPlaylistSync = 0L
+        worker.removeCallbacks(loop)
+        loop.run()
     }
 
     private val loop = object : Runnable {

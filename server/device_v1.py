@@ -506,7 +506,8 @@ def playlist_for(code, t=None, ahead=PLAYLIST_AHEAD, targeted_only=False):
 @device_v1.route("/api/device/v1/playlist", methods=["POST"])
 @signed_device
 def device_playlist():
-    pl = playlist_for(g.dv["device_code"])
+    # Màn toà nhà (SB) chỉ phát quảng cáo đặt cho đúng màn (giống gói dữ liệu /sb/kiosk/): app chỉ tải về máy đúng các tệp đó
+    pl = playlist_for(g.dv["device_code"], targeted_only=g.dv["profile"] == "sb")
     d = _json() or {}
     if d.get("version") and d.get("version") == pl["version"]:
         return jsonify(unchanged=True, version=pl["version"], server_time=pl["server_time"], valid_until=pl["valid_until"])

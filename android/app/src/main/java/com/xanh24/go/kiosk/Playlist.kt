@@ -72,7 +72,15 @@ class PlaylistStore(ctx: Context) {
 class MediaCache(ctx: Context, private val maxTotal: Long = 4L * 1024 * 1024 * 1024) {
     private val dir = File(ctx.filesDir, "media").apply { mkdirs() }
 
-    private fun key(url: String) = MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+    /**
+     * Tệp /media/<…> của Xanh24 lưu theo đường dẫn (không theo tên miền, không theo tham số): trang kiosk và danh sách
+     * phát của app có thể ghi xanh24.com hoặc www.xanh24.com mà vẫn trúng cùng một tệp đã tải.
+     */
+    private fun key(url: String): String {
+        val u = runCatching { java.net.URI(url) }.getOrNull()
+        val id = if (u?.rawPath?.startsWith("/media/") == true) "media:" + u.rawPath else url
+        return MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
 
     fun fileFor(url: String): File = File(dir, key(url))
 
@@ -82,7 +90,9 @@ class MediaCache(ctx: Context, private val maxTotal: Long = 4L * 1024 * 1024 * 1
     fun sync(items: List<PlayItem>, log: (String, String, String) -> Unit): Int {
         val want = items.filter { it.offline && it.url.startsWith("https://") }.map { it.url }.distinct()
         val keep = want.map { key(it) }.toSet()
-        dir.listFiles()?.forEach { if (it.name !in keep) it.delete() }
+        // Video/ảnh không còn trong lịch phát (kể cả lịch 24 giờ tới) bị xoá khỏi bộ nhớ máy
+        dir.listFiles()?.forEach { if (it.name !in keep && !it.name.endsWith(".part")) it.delete() }
+        dir.listFiles()?.forEach { if (it.name.endsWith(".part") && System.currentTimeMillis() - it.lastModified() > 3_600_000L) it.delete() }
         var n = 0
         val free = dir.usableSpace
         for (u in want) {
