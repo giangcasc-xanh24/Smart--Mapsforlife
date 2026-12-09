@@ -643,6 +643,7 @@ function nextSlide() {
     old.forEach(c => setTimeout(() => c.remove(), 900)); // slide mới nằm trên, hiện dần đè lên slide cũ
   };
   curAd = s.ad || null; shownAt = Date.now();
+  if (NATIVE && X24Go.showing) { try { X24Go.showing(String(curAd ? curAd.id : 0)); } catch (e) {} } // ảnh chụp màn hình ghi đúng quảng cáo
   const v = el.querySelector("video");
   if (v) {
     v.muted = true; v.onended = nextSlide; v.onerror = () => { reveal(); nextSlide(); };
@@ -788,7 +789,7 @@ function goIdle() {
   $("#idle").classList.add("on"); $("#banner").classList.remove("on"); clearTimeout(bTimer);
   si = -1; nextSlide();
 }
-function startSession() { reportPlay(); clearTimeout(slideTimer); $("#idle").classList.remove("on"); $("#stage").innerHTML = ""; inSession = true; lastTouch = Date.now(); go("home"); }
+function startSession() { reportPlay(); if (NATIVE && X24Go.showing) { try { X24Go.showing("0"); } catch (e) {} } clearTimeout(slideTimer); $("#idle").classList.remove("on"); $("#stage").innerHTML = ""; inSession = true; lastTouch = Date.now(); go("home"); }
 function tick() {
   const d = new Date(), hm = d.toTimeString().slice(0, 5);
   $("#clk").textContent = hm; $("#iClk").textContent = hm;

@@ -612,7 +612,33 @@ PAGES.plays = async (tab) => {
   };
   $('#schQ').oninput = draw; $('#schEmpty').onchange = draw; draw();
 };
-const PLAYS_EXTRA_TABS = [], PLAYS_EXTRA = {};
+const PLAYS_EXTRA_TABS = [['shots', 'Ảnh chụp màn hình', 'eye']], PLAYS_EXTRA = {};
+// Ảnh chụp màn hình do app gửi lên (bằng chứng phát): theo màn và theo ngày
+PLAYS_EXTRA.shots = async (tabs) => {
+  const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+  const devs = (await api('/api/admin/devices')).items;
+  const device = qs.get('device') || devs.find(x => x.code === 'OP-01')?.code || devs[0]?.code || '';
+  if (!device) { $('#page').innerHTML = tabs + '<div class="empty">Chưa có màn hình</div>'; return; }
+  let d;
+  try { d = await api('/api/admin/shots?' + new URLSearchParams({ device, day: qs.get('day') || '' })); }
+  catch (e) { $('#page').innerHTML = tabs + `<div class="note warn">${esc(e.message)}</div>`; return; }
+  const manage = can('devices.manage');
+  $('#page').innerHTML = tabs + `<div class="note info" style="margin-bottom:16px">App trên màn tự chụp màn hình ${d.interval_min ? `mỗi <b>${d.interval_min} phút</b>` : '<b>(đang tắt)</b>'} và gửi về làm bằng chứng phát, ghi kèm quảng cáo đang hiển thị. Ảnh giữ ${d.keep_days} ngày. Cần app bản SB 0.2.0 / Kiosk 0.4.0 trở lên.</div>
+    <div class="toolbar" style="flex-wrap:wrap"><select class="in" id="shDev" style="max-width:300px">${devs.map(x => opt(x.code, x.code + ' — ' + x.name, device)).join('')}</select>
+      <select class="in" id="shDay" style="max-width:180px">${d.days.length ? d.days.map(x => opt(x, VNDAY(x), d.day)).join('') : opt('', 'Chưa có ảnh', '')}</select>
+      ${manage ? `<button class="btn pri sm" id="shNow">${icon('eye', 16)} Chụp ngay</button>` : ''}<span style="flex:1"></span>
+      ${manage ? `<label class="muted" style="font-size:.85rem">Tự chụp mỗi</label><input class="in" type="number" id="shInt" min="0" max="720" value="${d.interval_min}" style="max-width:90px"><span class="muted" style="font-size:.85rem">phút (0 = tắt)</span><button class="btn sec sm" id="shIntSave">Lưu</button>` : ''}</div>
+    <div class="grid g4" id="shGrid">${d.items.map(it => `<a class="card" href="${esc(it.url || '#')}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;overflow:hidden">
+      <div style="aspect-ratio:9/16;max-height:340px;background:#0D2554;display:flex;align-items:center;justify-content:center">${it.url ? `<img src="${esc(it.url)}" loading="lazy" alt="" style="max-width:100%;max-height:100%;object-fit:contain">` : '<span class="muted">không tải được</span>'}</div>
+      <div class="card-b" style="padding:10px 12px"><b>${fmtTime(it.at)}</b><div class="sub">${it.ad_title ? 'Đang phát: ' + esc(it.ad_title) : it.ad_id ? 'Quảng cáo #' + it.ad_id : 'Không có quảng cáo (khách đang dùng / màn thông tin)'}</div></div></a>`).join('') || '<div class="empty" style="grid-column:1/-1">Chưa có ảnh nào cho ngày này</div>'}</div>`;
+  const reload = (dev, day) => { const p = new URLSearchParams({ device: dev }); if (day) p.set('day', day); location.hash = '#/plays/shots?' + p; };
+  $('#shDev').onchange = () => reload($('#shDev').value, '');
+  $('#shDay').onchange = () => reload(device, $('#shDay').value);
+  $('#shNow') && ($('#shNow').onclick = async () => {
+    try { await api('/api/admin/shots/request', { method: 'POST', body: { device } }); toast('Đã gửi lệnh. Màn sẽ chụp trong khoảng 1 phút, trang tự tải lại.', 'ok'); setTimeout(() => { if (location.hash.startsWith('#/plays/shots')) PAGES.plays('shots'); }, 75000); } catch (e) { fail(e); }
+  });
+  $('#shIntSave') && ($('#shIntSave').onclick = async () => { try { const r = await api('/api/admin/shots/interval', { method: 'PUT', body: { minutes: +$('#shInt').value } }); toast(r.minutes ? `Tự chụp mỗi ${r.minutes} phút` : 'Đã tắt tự chụp', 'ok'); PAGES.plays('shots'); } catch (e) { fail(e); } });
+};
 async function playsLog(tabs) {
   const qs = new URLSearchParams(location.hash.split('?')[1] || '');
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);

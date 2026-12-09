@@ -1458,6 +1458,7 @@ function playSlide(i) {
   slides.forEach((s, k) => { s.classList.toggle('on', k === slideIdx); const v = s.querySelector('video'); if (v && k !== slideIdx) v.pause(); });
   $$('#idleDots i').forEach((d, k) => d.classList.toggle('on', k === slideIdx));
   const ad = S.ads[slideIdx]; const v = slides[slideIdx].querySelector('video');
+  if (NATIVE_ADS && window.X24Go.showing) { try { window.X24Go.showing(String(ad?.id || 0)); } catch (e) { } } // ảnh chụp màn hình ghi đúng quảng cáo
   if (v) { v.currentTime = 0; v.play().catch(() => { }); v.onended = () => playSlide(slideIdx + 1); slideT = setTimeout(() => playSlide(slideIdx + 1), Math.max(ad.duration_sec || 30, 5) * 1000 + 60000); }
   else slideT = setTimeout(() => playSlide(slideIdx + 1), Math.max(ad.duration_sec || 10, 3) * 1000);
   if (ad?.id) { track('ad_impression', { ad: ad.id }); shownAd = { id: ad.id, t0: Date.now() }; }
