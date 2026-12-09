@@ -161,8 +161,8 @@ pub = base64.b64encode(key.public_key().public_bytes(serialization.Encoding.DER,
 p = c.post("/api/device/v1/pair/start", json={"public_key": pub, "app": "go-sb", "profile_hint": "sb"}).json
 check(c.post("/api/admin/fleet/pair", headers=H, json={"code": p["code"], "device_code": "OP-01", "profile": "led"}).json.get("code") == "wrong_app",
       "app SB không ghép nhầm loại LED")
-r = c.post("/api/admin/fleet/pair", headers=H, json={"code": p["code"], "device_code": "OP-01", "profile": "sb"})
-check(r.status_code == 200, "ghép app SB vào màn OP-01")
+r = c.post("/api/admin/fleet/pair", headers=H, json={"code": p["code"], "device_code": "OP-01", "profile": "auto"})
+check(r.status_code == 200 and db.q("SELECT profile FROM dv_devices WHERE uid=?", (r.json["uid"],), one=True)["profile"] == "sb", "ghép app SB vào màn OP-01, tự nhận loại SB")
 uid = r.json["uid"]
 def signed(path, data):
     body = json.dumps(data).encode(); ts = str(int(time.time())); nonce = secrets.token_urlsafe(18)
