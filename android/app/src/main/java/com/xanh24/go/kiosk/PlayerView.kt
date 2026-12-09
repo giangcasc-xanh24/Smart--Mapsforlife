@@ -167,6 +167,7 @@ class PlayerView(
         settings.allowContentAccess = false
         settings.setSupportMultipleWindows(false)
         isFocusable = false
+        webChromeClient = NoPosterChrome()
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean = true // quảng cáo không được tự chuyển trang
         }

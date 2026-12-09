@@ -261,6 +261,8 @@ class MainActivity : Activity() {
                 return true
             }
         }
+        w.webChromeClient = NoPosterChrome()
+        w.setBackgroundColor(Color.BLACK)
         // Trang kiosk báo mỗi quảng cáo hiển thị ở chế độ chờ → app ghi lượt phát có chữ ký (thay cho proof của trang)
         w.addJavascriptInterface(AdBridge(), "X24Go")
         root.addView(w, FrameLayout.LayoutParams(-1, -1))
