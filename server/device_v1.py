@@ -298,7 +298,8 @@ def _config(dv):
         slug, scr = sb.screen_info(dv["device_code"])
         cfg["building"] = slug
         cfg["orientation"] = (scr or {}).get("orientation") or (dev["orientation"] if dev and dev["orientation"] in ("portrait", "landscape") else "portrait")
-        path = f"/sb/kiosk/?b={slug or ''}&device={dv['device_code']}"
+        cfg["rotation"] = 270 if (scr or {}).get("rotation") == 270 else 90
+        path = f"/sb/kiosk/?b={slug or ''}&device={dv['device_code']}&o={cfg['orientation']}"
         cfg["kiosk_url"] = f"{base}{path}"
         if slug:
             cfg["partner_url"] = f"{site}/partner/?building={slug}&screen={dv['device_code']}&src=sb"
@@ -451,7 +452,7 @@ def go_campaign_of(media_url):
     return int(m.group(1)) if m else None
 
 
-def playlist_for(code, t=None, ahead=PLAYLIST_AHEAD):
+def playlist_for(code, t=None, ahead=PLAYLIST_AHEAD, targeted_only=False):
     """Các quảng cáo đã duyệt cho một màn hình, gồm cả lịch trong `ahead` giây tới (để phát khi mất mạng).
     Cùng luật lọc với /api/public/ads (thiết bị, phường, thời gian)."""
     t = now() if t is None else t
@@ -467,6 +468,8 @@ def playlist_for(code, t=None, ahead=PLAYLIST_AHEAD):
         tw = json.loads(r["target_wards"] or "[]")
         if td and code not in td:
             continue
+        if targeted_only and code not in td:
+            continue  # màn toà nhà (SB): chỉ phát quảng cáo đặt cho đúng màn, không phát quảng cáo chung của kiosk công cộng
         if tw and (not dev or dev["ward_slug"] not in tw):
             continue
         kind = r["media_type"] if r["media_type"] in ("image", "video", "html", "url") else "image"

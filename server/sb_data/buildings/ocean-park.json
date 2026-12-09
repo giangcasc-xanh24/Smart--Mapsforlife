@@ -455,7 +455,8 @@
    "place": "Sảnh tầng G",
    "orientation": "portrait",
    "floor": "G",
-   "exit": "Cửa chính phố Đào Duy Anh: đi thẳng ra trước mặt kiosk"
+   "exit": "Cửa chính phố Đào Duy Anh: đi thẳng ra trước mặt kiosk",
+   "rotation": 90
   }
  ],
  "plan": "co-so",

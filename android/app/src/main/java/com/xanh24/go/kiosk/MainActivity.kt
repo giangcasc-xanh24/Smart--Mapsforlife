@@ -107,7 +107,7 @@ class MainActivity : Activity() {
             // App LED chỉ phát quảng cáo, kể cả khi cấu hình ghi nhầm LCD
             // LCD: trang Maps for Life; SB: trang kiosk toà nhà /sb/kiosk/ (cùng trình WebView, khác URL)
             BuildConfig.PROFILE != "led" && prefs.profile() == BuildConfig.PROFILE ->
-                "lcd:" + (prefs.config()?.optString("kiosk_url") ?: "") + "|" + (prefs.config()?.optString("orientation") ?: "")
+                "lcd:" + (prefs.config()?.optString("kiosk_url") ?: "") + "|" + (prefs.config()?.optString("orientation") ?: "") + (prefs.config()?.optInt("rotation", 90) ?: 90)
             else -> "led:" + (prefs.config()?.optString("device_code") ?: "")
         }
         if (state == shownState && !force) return
@@ -222,8 +222,11 @@ class MainActivity : Activity() {
         if (BuildConfig.PROFILE == "sb") {
             // Kiosk toà nhà: màn dọc mặc định, màn ngang tuỳ chọn (cấu hình từng màn ở hồ sơ toà nhà)
             requestedOrientation = when (cfg.optString("orientation")) {
-                "landscape" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                "portrait" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                // Ép hướng cố định (không theo cảm biến): màn kiosk thường không có cảm biến xoay.
+                // Nếu Android bỏ qua yêu cầu này (một số máy màn lớn), trang kiosk tự xoay nội dung.
+                "landscape" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                "portrait" -> if (cfg.optInt("rotation", 90) == 270) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+                              else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
         }
