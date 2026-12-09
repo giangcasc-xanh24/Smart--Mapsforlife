@@ -44,7 +44,7 @@ from auth import (PERMISSIONS, ROLE_LABEL, audit, check_password, current_user, 
 from db import (BASE_DIR, DATA_DIR, IS_PG, POI_JSON, UPLOAD_DIR, all_settings, ex, get_setting, init_db, load_media, now, q,  # noqa: E402
                 row2dict, set_setting)
 from geoutil import area_km2, bbox, centroid, haversine_m, point_in_geom, validate_geometry  # noqa: E402
-from media import save_upload  # noqa: E402
+from media import direct_upload_ticket, media_signed_url, save_upload  # noqa: E402
 from seed import seed_all  # noqa: E402
 
 VERSION = "1.3.0"
@@ -1094,6 +1094,34 @@ def admin_upload():
         return err("Không đọc được tệp ảnh")
     audit("media.upload", "media", res["url"])
     return jsonify(res)
+
+
+@app.route("/api/admin/upload/sign", methods=["POST"])
+@require("media.upload")
+def admin_upload_sign():
+    """Video/tệp lớn: cấp link tải thẳng lên kho (không qua máy chủ, tránh giới hạn 4,5 MB của Vercel)."""
+    d = body()
+    try:
+        res = direct_upload_ticket(d.get("filename"), d.get("size"))
+    except ValueError as e:
+        return err(str(e))
+    except RuntimeError as e:
+        return err(str(e), 503)
+    except Exception as e:  # noqa
+        print(f"  (upload/sign: {type(e).__name__}: {str(e)[:200]})")
+        return err("Không tạo được link tải lên, thử lại sau", 502)
+    audit("media.upload", "media", res["url"], {"direct": True, "size": res["size"]})
+    return jsonify(res)
+
+
+@app.route("/media/<path:p>")
+def media_file(p):
+    u = media_signed_url(p)
+    if not u:
+        abort(404)
+    resp = redirect(u, code=302)
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
 
 
 @app.route("/api/admin/import/template")

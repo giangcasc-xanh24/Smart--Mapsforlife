@@ -130,7 +130,19 @@ const actionTag = (a) => ({ create: '<span class="tag blue">Thêm mới</span>',
 const opt = (v, l, sel) => `<option value="${esc(v)}"${String(v) === String(sel ?? '') ? ' selected' : ''}>${esc(l)}</option>`;
 const wardOptions = (sel, empty = 'Tất cả phường') => opt('', empty, sel) + A.wards.map(w => opt(w.slug, w.name, sel)).join('');
 const catOptions = (sel, empty = 'Tất cả danh mục') => opt('', empty, sel) + A.cats.map(c => opt(c.id, c.name, sel)).join('');
-async function upload(file, kind = 'image') { const fd = new FormData(); fd.append('file', file); fd.append('kind', kind); return api('/api/admin/upload', { method: 'POST', body: fd }); }
+// Video hoặc tệp > 4 MB: tải thẳng lên kho lưu trữ (Vercel chặn yêu cầu > 4,5 MB, trước đây chỉ báo "Error")
+const DIRECT_UPLOAD_MIN = 4 * 1024 * 1024;
+async function upload(file, kind = 'image') {
+  const isVideo = kind === 'video' || /^video\//.test(file.type || '');
+  if (isVideo || file.size > DIRECT_UPLOAD_MIN) {
+    const t = await api('/api/admin/upload/sign', { method: 'POST', body: { filename: file.name, size: file.size, kind } });
+    const r = await fetch(t.upload_url, { method: 'PUT', headers: { 'Content-Type': file.type || t.content_type, 'x-upsert': 'false' }, body: file });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error('Tải tệp lên kho thất bại: ' + (d.message || d.error || r.status)); }
+    return { url: t.url };
+  }
+  const fd = new FormData(); fd.append('file', file); fd.append('kind', kind);
+  return api('/api/admin/upload', { method: 'POST', body: fd });
+}
 function pickFiles(accept, multiple = true) { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = multiple; i.onchange = () => res([...i.files]); i.click(); }); }
 function tileStyle() {
   return 'https://tiles.openfreemap.org/styles/liberty'; // bản đồ nền nguồn mở OpenFreeMap (không cần khoá)
