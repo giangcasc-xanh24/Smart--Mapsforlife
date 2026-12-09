@@ -39,6 +39,7 @@ ONLINE_SEC = 150        # heartbeat mỗi 60 giây → quá 150 giây coi là m�
 HEARTBEAT_SEC = 60
 PIN_ITER = 60000        # PBKDF2-HMAC-SHA256 cho PIN menu kỹ thuật (app kiểm tra được khi mất mạng)
 MAX_BODY = 64 * 1024
+SHOT_MAX_BODY = 600 * 1024  # ảnh chụp màn hình (JPEG ≤ 400 KB, base64)
 PLAYLIST_AHEAD = 24 * 3600   # gửi trước lịch 24 giờ tới để màn hình phát được khi mất mạng
 PLAYS_MAX_AGE = 7 * 86400    # nhật ký phát giữ trên máy tối đa 7 ngày khi mất mạng
 GO_PLAY_RE = re.compile(r"/go/play/(\d+)(?:[/?#]|$)")
@@ -157,7 +158,8 @@ def _ip():
 
 
 def _json():
-    if request.content_length and request.content_length > MAX_BODY:
+    limit = SHOT_MAX_BODY if request.path == "/api/device/v1/shot" else MAX_BODY
+    if request.content_length and request.content_length > limit:
         return None
     d = request.get_json(silent=True)
     return d if isinstance(d, dict) else {}
@@ -308,6 +310,11 @@ def _config(dv):
                 cfg["partner_qr"] = go_qr.encode(cfg["partner_url"])
             except Exception:
                 pass
+    try:
+        import screen_shots
+        cfg["shot_interval_sec"] = screen_shots.interval_sec()
+    except Exception:
+        cfg["shot_interval_sec"] = 0
     if dev and dev["lat"] is not None:
         cfg["location"] = {"lat": dev["lat"], "lng": dev["lng"], "mode": dev["location_mode"] or "auto"}
     return cfg
@@ -407,7 +414,16 @@ def device_heartbeat():
         if lat is not None and lng is not None:
             ex("UPDATE devices SET gps_lat=?, gps_lng=?, gps_acc=?, gps_src=?, gps_at=? WHERE code=?",
                (lat, lng, acc if acc is not None else 9999, _txt(loc.get("src"), 20), t, dv["device_code"]))
-    return jsonify(ok=True, server_time=t, config=_config(dv), commands=[])
+    import screen_shots
+    return jsonify(ok=True, server_time=t, config=_config(dv), commands=screen_shots.take_command(dv["uid"]))
+
+
+@device_v1.route("/api/device/v1/shot", methods=["POST"])
+@signed_device
+def device_shot():
+    """Ảnh chụp màn hình (bằng chứng phát) do app gửi lên."""
+    import screen_shots
+    return screen_shots.device_shot()
 
 
 @device_v1.route("/api/device/v1/logs", methods=["POST"])

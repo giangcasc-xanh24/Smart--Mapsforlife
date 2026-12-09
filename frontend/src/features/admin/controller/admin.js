@@ -612,7 +612,88 @@ PAGES.plays = async (tab) => {
   };
   $('#schQ').oninput = draw; $('#schEmpty').onchange = draw; draw();
 };
-const PLAYS_EXTRA_TABS = [], PLAYS_EXTRA = {};
+const PLAYS_EXTRA_TABS = [['shots', 'Ảnh chụp màn hình', 'eye']], PLAYS_EXTRA = {};
+// Ảnh chụp màn hình do app gửi lên (bằng chứng phát): theo màn và theo ngày
+PLAYS_EXTRA.shots = async (tabs) => {
+  const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+  const devs = (await api('/api/admin/devices')).items;
+  const device = qs.get('device') || devs.find(x => x.code === 'OP-01')?.code || devs[0]?.code || '';
+  if (!device) { $('#page').innerHTML = tabs + '<div class="empty">Chưa có màn hình</div>'; return; }
+  let d;
+  try { d = await api('/api/admin/shots?' + new URLSearchParams({ device, day: qs.get('day') || '' })); }
+  catch (e) { $('#page').innerHTML = tabs + `<div class="note warn">${esc(e.message)}</div>`; return; }
+  const manage = can('devices.manage');
+  $('#page').innerHTML = tabs + `<div class="note info" style="margin-bottom:16px">App trên màn tự chụp màn hình ${d.interval_min ? `mỗi <b>${d.interval_min} phút</b>` : '<b>(đang tắt)</b>'} và gửi về làm bằng chứng phát, ghi kèm quảng cáo đang hiển thị. Ảnh giữ ${d.keep_days} ngày. Cần app bản SB 0.2.0 / Kiosk 0.4.0 trở lên.</div>
+    <div class="toolbar" style="flex-wrap:wrap"><select class="in" id="shDev" style="max-width:300px">${devs.map(x => opt(x.code, x.code + ' — ' + x.name, device)).join('')}</select>
+      <select class="in" id="shDay" style="max-width:180px">${d.days.length ? d.days.map(x => opt(x, VNDAY(x), d.day)).join('') : opt('', 'Chưa có ảnh', '')}</select>
+      ${manage ? `<button class="btn pri sm" id="shNow">${icon('eye', 16)} Chụp ngay</button>` : ''}<span style="flex:1"></span>
+      ${manage ? `<label class="muted" style="font-size:.85rem">Tự chụp mỗi</label><input class="in" type="number" id="shInt" min="0" max="720" value="${d.interval_min}" style="max-width:90px"><span class="muted" style="font-size:.85rem">phút (0 = tắt)</span><button class="btn sec sm" id="shIntSave">Lưu</button>` : ''}</div>
+    <div class="grid g4" id="shGrid">${d.items.map(it => `<a class="card" href="${esc(it.url || '#')}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;overflow:hidden">
+      <div style="aspect-ratio:9/16;max-height:340px;background:#0D2554;display:flex;align-items:center;justify-content:center">${it.url ? `<img src="${esc(it.url)}" loading="lazy" alt="" style="max-width:100%;max-height:100%;object-fit:contain">` : '<span class="muted">không tải được</span>'}</div>
+      <div class="card-b" style="padding:10px 12px"><b>${fmtTime(it.at)}</b><div class="sub">${it.ad_title ? 'Đang phát: ' + esc(it.ad_title) : it.ad_id ? 'Quảng cáo #' + it.ad_id : 'Không có quảng cáo (khách đang dùng / màn thông tin)'}</div></div></a>`).join('') || '<div class="empty" style="grid-column:1/-1">Chưa có ảnh nào cho ngày này</div>'}</div>`;
+  const reload = (dev, day) => { const p = new URLSearchParams({ device: dev }); if (day) p.set('day', day); location.hash = '#/plays/shots?' + p; };
+  $('#shDev').onchange = () => reload($('#shDev').value, '');
+  $('#shDay').onchange = () => reload(device, $('#shDay').value);
+  $('#shNow') && ($('#shNow').onclick = async () => {
+    try { await api('/api/admin/shots/request', { method: 'POST', body: { device } }); toast('Đã gửi lệnh. Màn sẽ chụp trong khoảng 1 phút, trang tự tải lại.', 'ok'); setTimeout(() => { if (location.hash.startsWith('#/plays/shots')) PAGES.plays('shots'); }, 75000); } catch (e) { fail(e); }
+  });
+  $('#shIntSave') && ($('#shIntSave').onclick = async () => { try { const r = await api('/api/admin/shots/interval', { method: 'PUT', body: { minutes: +$('#shInt').value } }); toast(r.minutes ? `Tự chụp mỗi ${r.minutes} phút` : 'Đã tắt tự chụp', 'ok'); PAGES.plays('shots'); } catch (e) { fail(e); } });
+};
+// Duyệt quảng cáo đối tác (trước đây ở trang riêng /go/review): xem trước, duyệt/từ chối, xác nhận tiền
+PLAYS_EXTRA_TABS.push(['review', 'Duyệt quảng cáo đối tác', 'check']);
+const RV_TABS = [['in_review', 'Chờ duyệt'], ['draft', 'Chờ thanh toán'], ['scheduled', 'Đã lên lịch'], ['live', 'Đang phát'], ['ended', 'Đã phát xong'], ['rejected', 'Đã từ chối'], ['all', 'Tất cả']];
+const RV_ST = { draft: 'Nháp', in_review: 'Chờ duyệt', scheduled: 'Đã lên lịch', live: 'Đang phát', ended: 'Đã phát xong', rejected: 'Đã từ chối', cancelled: 'Đã huỷ', pending_payment: 'chờ thanh toán', paid: 'đã thanh toán', refunded: 'đã hoàn tiền' };
+PLAYS_EXTRA.review = async (tabs) => {
+  if (!can('users.manage')) { $('#page').innerHTML = tabs + '<div class="note warn">Tài khoản này không có quyền duyệt quảng cáo đối tác.</div>'; return; }
+  const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+  const st = RV_TABS.some(([k]) => k === qs.get('status')) ? qs.get('status') : 'in_review';
+  let d;
+  try { d = await api(PARTNER_API + '/go/campaigns?status=' + st); }
+  catch (e) { $('#page').innerHTML = tabs + `<div class="note warn">${esc(e.message)}</div>`; return; }
+  const sub = `<div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">${RV_TABS.map(([k, l]) => `<a class="btn ${k === st ? 'pri' : 'sec'} sm" href="#/plays/review?status=${k}">${l}</a>`).join('')}</div>`;
+  const card = (c) => {
+    const ct = c.content || {}, p = c.partner || {}, o = c.order || {};
+    const txt = [ct.a, ct.b, ct.h, ct.sub].concat(Object.values(ct.lay || {})).filter(Boolean).map(esc).join(' • ');
+    const scr = (c.screen_info || []).map(s => `${esc(s.code)} <span class="muted">${esc(String(s.name || '').replace(' — Công viên Cầu Giấy', ''))}</span>`).join(', ');
+    const rev = c.status === 'in_review' && c.order_status === 'in_review', pend = c.order_status === 'pending_payment';
+    const row = (k, v) => `<tr><td class="muted" style="width:120px;vertical-align:top">${k}</td><td>${v}</td></tr>`;
+    return `<div class="card" style="margin-bottom:14px"><div class="card-b" style="display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px">
+      <div><iframe src="/go/play/${c.id}?admin=1" title="Xem trước" loading="lazy" style="width:200px;aspect-ratio:9/16;border:0;border-radius:10px;background:#0D2554"></iframe></div>
+      <div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:1.05rem">${esc(c.name)}</b><span class="tag ${rev ? 'amber' : c.status === 'live' ? 'green' : c.status === 'rejected' ? 'red' : ''}">${esc(RV_ST[c.status] || c.status)} · ${esc(RV_ST[c.order_status] || c.order_status)}</span><span class="tag">${c.mode === 'custom' ? 'Chữ tự viết / ảnh riêng' : 'Lời chúc mẫu'}${c.play_now ? ' · Phát ngay' : ''}</span></div>
+        <table class="tbl" style="font-size:.88rem"><tbody>
+        ${row('Khách', `${esc(p.company || '')}${p.contact ? ' — ' + esc(p.contact) : ''}${p.phone ? ' — ' + esc(p.phone) : ''}${p.email ? ' — ' + esc(p.email) : ''}`)}
+        ${row('Nội dung chữ', txt || '<span class="muted">(chỉ ảnh)</span>')}
+        ${row('Đơn', `${esc(o.code || '')} · <b>${VND(o.amount_vnd)}</b> · thanh toán: ${o.paid_at ? isoTime(o.paid_at) : '—'}${o.review_due_at ? ` · <b>hạn duyệt ${isoTime(o.review_due_at)}</b>` : ''}`)}
+        ${row('Lịch', `${esc(c.starts_on || '')} → ${esc(c.ends_on || '')}${c.play_now ? ' (phát ngay)' : ' · khung: ' + esc((c.slot_keys || []).join(', '))} · ${c.dur_sec} giây/lượt`)}
+        ${row(`Màn (${(c.screens || []).length})`, scr)}
+        ${c.review_note ? row('Ghi chú duyệt', esc(c.review_note)) : ''}</tbody></table>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          ${rev ? `<button class="btn pri sm" data-rv="approve" data-id="${c.id}">${icon('check', 16)} Duyệt và lên lịch</button><button class="btn no sm" data-rv="reject" data-id="${c.id}">Từ chối và hoàn tiền</button>` : ''}
+          ${pend ? `<button class="btn sec sm" data-rv="pay" data-id="${c.id}">Xác nhận đã nhận tiền</button>` : ''}
+          <a class="btn sec sm" href="/go/play/${c.id}?admin=1" target="_blank" rel="noopener">${icon('eye', 16)} Xem toàn màn hình</a>
+          ${['live', 'ended'].includes(c.status) ? `<a class="btn sec sm" href="#/plays/log">${icon('history', 16)} Nhật ký phát</a>` : ''}</div></div></div></div>`;
+  };
+  $('#page').innerHTML = tabs + `<div class="note info" style="margin-bottom:14px">Đối tác tạo chiến dịch ở <a href="/go/" target="_blank" rel="noopener">xanh24.com/go</a> và thanh toán. Duyệt thì hệ thống tự lên lịch phát trên các màn đã chọn; từ chối thì đơn được ghi hoàn 100% và khách nhận lý do.</div>` + sub +
+    (d.items.length ? d.items.map(card).join('') : '<div class="empty">Không có chiến dịch ở mục này</div>');
+  $$('[data-rv]').forEach(b => b.onclick = async () => {
+    const c = d.items.find(x => String(x.id) === b.dataset.id), a = b.dataset.rv;
+    try {
+      if (a === 'approve') {
+        if (await confirmBox('Duyệt chiến dịch', `Duyệt nội dung và lên lịch phát cho <b>${esc(c.name)}</b> trên ${(c.screens || []).length} màn?`, { okText: 'Duyệt' }) === null) return;
+        await api(PARTNER_API + '/go/campaigns/' + c.id + '/review', { method: 'POST', body: { decision: 'approve', note: '' } }); toast('Đã duyệt, lịch phát đã tạo', 'ok');
+      } else if (a === 'reject') {
+        const note = await confirmBox('Từ chối chiến dịch', `Khách sẽ đọc lý do và đơn <b>${esc(c.order?.code || '')}</b> được ghi hoàn 100% (${VND(c.order?.amount_vnd)}). Bạn vẫn phải chuyển khoản hoàn lại ngoài hệ thống.`, { input: 'Lý do từ chối (bắt buộc)', okText: 'Từ chối', danger: true });
+        if (note === null) return; if (!note) { toast('Cần ghi lý do để khách sửa nội dung', 'err'); return; }
+        await api(PARTNER_API + '/go/campaigns/' + c.id + '/review', { method: 'POST', body: { decision: 'reject', note } }); toast('Đã từ chối và ghi hoàn tiền', 'ok');
+      } else if (a === 'pay') {
+        const ref = await confirmBox('Xác nhận đã nhận tiền', `Cần nhận <b>${VND(c.order.amount_vnd)}</b>, nội dung chuyển khoản <b>${esc(c.order.code)}</b>.`, { input: 'Mã giao dịch ngân hàng', okText: 'Xác nhận' });
+        if (!ref) return;
+        await api(PARTNER_API + '/orders/' + c.order.id + '/confirm-payment', { method: 'POST', body: { bank_ref: ref, amount_vnd: c.order.amount_vnd } }); toast('Đã xác nhận thanh toán', 'ok');
+      }
+      PAGES.plays('review');
+    } catch (e) { fail(e); }
+  });
+};
 async function playsLog(tabs) {
   const qs = new URLSearchParams(location.hash.split('?')[1] || '');
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);

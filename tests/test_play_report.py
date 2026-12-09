@@ -61,4 +61,9 @@ check({"Chiến dịch quán cà phê", "Quảng cáo chung"} <= set(cg), "màn 
 check(not cg["Chiến dịch quán cà phê"]["live"] and cg["Chiến dịch quán cà phê"]["kind"] == "partner", "chiến dịch chưa tới giờ: chưa phát")
 check(cg["Quảng cáo chung"]["status"] == "pending" and not cg["Quảng cáo chung"]["live"], "quảng cáo chờ duyệt hiện nhưng không phát")
 check(dv["OP-01"]["items"][0]["plays_24h"] == 5 and dv["OP-01"]["items"][0]["live"], "lượt 24h theo màn và quảng cáo")
+
+# trang duyệt cũ /go/review chuyển sang tab mới trong /admin
+if any(x.rule == "/go/review" for x in app.url_map.iter_rules()):  # module đối tác cần Postgres, có thể không bật khi thử
+    r = c.get("/go/review")
+    check(r.status_code == 302 and r.headers["Location"].endswith("/admin/#/plays/review"), "/go/review chuyển về /admin → Duyệt quảng cáo đối tác")
 print(f"OK {ok} checks")

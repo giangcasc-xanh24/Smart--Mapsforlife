@@ -72,10 +72,22 @@ class MainActivity : Activity() {
         KioskService.listener = { ev -> onServiceEvent(ev) }
         render()
         player?.start()
+        ui.removeCallbacks(shotTick)
+        ui.postDelayed(shotTick, 90_000L) // ảnh đầu tiên sau khi màn ổn định
+    }
+
+    /** Chụp màn hình định kỳ làm bằng chứng phát (khoảng cách do máy chủ cấu hình, 0 = tắt). */
+    private val shotTick = object : Runnable {
+        override fun run() {
+            val sec = prefs.config()?.optInt("shot_interval_sec", 0) ?: 0
+            if (sec > 0 && prefs.paired) ScreenShot.capture(this@MainActivity, root, ui, requested = false)
+            ui.postDelayed(this, (if (sec > 0) sec else 600).coerceAtLeast(300) * 1000L)
+        }
     }
 
     override fun onPause() {
         KioskService.listener = null
+        ui.removeCallbacks(shotTick)
         player?.stop()
         super.onPause()
     }
@@ -96,6 +108,7 @@ class MainActivity : Activity() {
         when {
             ev.startsWith("status:") -> statusView?.text = ev.removePrefix("status:")
             ev == "playlist" -> Unit // trình phát tự đọc danh sách mới ở mục kế tiếp
+            ev == "shot" -> if (prefs.paired) ScreenShot.capture(this, root, ui, requested = true)
             else -> render(force = ev == "config" || ev == "paired" || ev == "revoked")
         }
     }
@@ -275,6 +288,12 @@ class MainActivity : Activity() {
     inner class AdBridge {
         @JavascriptInterface
         fun native(): Boolean = true
+
+        @JavascriptInterface
+        /** Trang báo quảng cáo đang hiển thị ("0" khi không có), để ảnh chụp màn hình ghi đúng quảng cáo. */
+        fun showing(adId: String) {
+            ScreenShot.currentAdId = adId.toLongOrNull() ?: 0
+        }
 
         @JavascriptInterface
         /** Gọi khi một quảng cáo vừa hiển thị xong; [ms] là thời gian đã hiển thị. */

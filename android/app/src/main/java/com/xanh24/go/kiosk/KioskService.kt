@@ -32,6 +32,7 @@ class KioskService : Service() {
     companion object {
         const val ACTION_CHECK_UPDATE = "com.xanh24.go.kiosk.CHECK_UPDATE"
         const val ACTION_UNPAIR = "com.xanh24.go.kiosk.UNPAIR"
+        const val ACTION_SHOT = "com.xanh24.go.kiosk.SHOT"
 
         /** Activity đăng ký để nhận sự kiện: "pairing", "paired", "config", "revoked", "status:<chữ>". */
         @Volatile var listener: ((String) -> Unit)? = null
@@ -89,6 +90,7 @@ class KioskService : Service() {
         when (intent?.action) {
             ACTION_CHECK_UPDATE -> worker.post { runUpdate("menu") }
             ACTION_UNPAIR -> worker.post { forget("unpair") }
+            ACTION_SHOT -> worker.post { prefs.deviceUid?.let { uid -> runCatching { ScreenShot.upload(api, uid) } } }
         }
         return START_STICKY
     }
@@ -187,6 +189,11 @@ class KioskService : Service() {
                 emit("config")
             }
             emit("status:Trực tuyến")
+            // Lệnh từ quản trị (vd. "Chụp ngay")
+            r.json.optJSONArray("commands")?.let { arr ->
+                for (i in 0 until arr.length()) if (arr.optJSONObject(i)?.optString("type") == "shot") emit("shot")
+            }
+            runCatching { ScreenShot.upload(api, uid) } // ảnh chụp trước đó chưa gửi được (mất mạng)
             flushLogs(uid)
             runCatching { syncPlaylist(uid) }.onFailure { logLater(this, "warn", "playlist.sync", it.javaClass.simpleName) }
             runCatching { while (PlayLog.flush(this, api, uid) > 0 && PlayLog.count(this) > 0) Unit }
