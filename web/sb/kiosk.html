@@ -687,12 +687,13 @@ function nextSlide() {
   const ready = dur => { if (shown) return; clearTimeout(slideTimer); requestAnimationFrame(reveal); slideTimer = setTimeout(nextSlide, dur); };
   if (v) {
     // Màn chờ: video có tiếng theo cấu hình toà nhà (mặc định bật). Banner khi khách đang thao tác luôn tắt tiếng.
-    const ac = D.ads_config || {}, snd = ac.idle_sound !== 0 && s.ad;
+    const ac = D.ads_config || {}, snd = ac.idle_sound !== 0 && s.ad && s.ad.sound !== false; // tắt tiếng riêng từng video ở /admin → Quảng cáo chờ
     v.muted = !snd; v.volume = Math.max(0, Math.min(1, (ac.sound_volume == null ? 80 : ac.sound_volume) / 100));
     v.onended = nextSlide; v.onerror = fail;
     // trình duyệt chặn tự phát có tiếng (ngoài app) → phát tắt tiếng thay vì đứng hình
     if (snd) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { v.muted = true; v.play().catch(() => {}); }); }
-    v.addEventListener("playing", () => ready(Math.max(s.dur, 5) * 1000 + 600), {once: true});
+    // Video luôn phát hết (không cắt theo "thời lượng" 10–15 giây đặt cho ảnh); hẹn giờ chỉ để phòng video treo
+    v.addEventListener("playing", () => ready(isFinite(v.duration) && v.duration > 0 ? Math.min(v.duration, 600) * 1000 + 3000 : Math.max(s.dur, 5) * 1000 + 600), {once: true});
     slideTimer = setTimeout(fail, 4000);
   } else if (im) {
     if (im.complete && im.naturalWidth) ready(Math.max(s.dur || 8, 3) * 1000);

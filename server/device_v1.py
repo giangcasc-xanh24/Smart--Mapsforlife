@@ -462,6 +462,18 @@ def _with_query(u, **kw):
     return u + sep + "&".join(f"{k}={v}" for k, v in kw.items())
 
 
+def ad_sound(media_type, html):
+    """Video quảng cáo có phát tiếng không. Tuỳ chọn lưu dạng JSON {"sound": false} trong cột html
+    (cột này chỉ dùng cho loại HTML), mặc định có tiếng."""
+    if media_type != "video" or not html:
+        return True
+    try:
+        o = json.loads(html)
+        return not (isinstance(o, dict) and o.get("sound") is False)
+    except Exception:
+        return True
+
+
 def go_campaign_of(media_url):
     """Quảng cáo do cổng Go!/Partner sinh ra có media_url .../go/play/<cid>."""
     m = GO_PLAY_RE.search(media_url or "")
@@ -496,7 +508,8 @@ def playlist_for(code, t=None, ahead=PLAYLIST_AHEAD, targeted_only=False):
             url = _with_query(url, dev=code, player="native")
         item = {"id": r["id"], "kind": kind, "title": r["title"] or "", "url": url, "html": (r["html"] or "") if kind == "html" else "",
                 "duration_sec": max(3, min(int(r["duration_sec"] or 10), 600)), "start_at": r["start_at"], "end_at": r["end_at"],
-                "priority": r["priority"] or 0, "campaign_id": cid, "offline": kind in ("image", "video")}
+                "priority": r["priority"] or 0, "campaign_id": cid, "offline": kind in ("image", "video"),
+                "sound": ad_sound(kind, r["html"])}
         item["rev"] = hashlib.sha256(json.dumps([item, r["updated_at"]], sort_keys=True, default=str).encode()).hexdigest()[:16]
         out.append(item)
     ver = hashlib.sha256("|".join(i["rev"] for i in out).encode()).hexdigest()[:16]
