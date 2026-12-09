@@ -582,7 +582,8 @@ def fleet_pair():
     code, dcode, profile = _txt(d.get("code"), 6), _txt(d.get("device_code"), 40), d.get("profile")
     if not re.fullmatch(r"\d{6}", code):
         return _err("Mã ghép nối gồm 6 chữ số")
-    if profile not in PROFILES:
+    auto = profile in (None, "", "auto")
+    if not auto and profile not in PROFILES:
         return _err("Chọn loại màn hình: LCD cảm ứng, LED hoặc SB (toà nhà)")
     if not _device_row(dcode):
         return _err("Không có màn hình mã này. Thêm màn hình ở mục Màn hình kiosk trước")
@@ -591,6 +592,10 @@ def fleet_pair():
     if not p:
         return _err("Mã không đúng hoặc đã hết hạn. Xem mã mới trên màn hình", 404)
     app = (json.loads(p["info"] or "{}") or {}).get("app")
+    if auto:  # tự nhận loại theo ứng dụng cài trên máy (go-kiosk → LCD, go-kiosk-led → LED, go-sb → SB)
+        profile = APP_PROFILE.get(app)
+        if not profile:
+            return _err("Không nhận ra ứng dụng trên máy. Chọn loại màn hình bằng tay")
     if app in APP_PROFILE and APP_PROFILE[app] != profile:
         return _err(f"Màn hình này cài {APPS[app]}, chỉ ghép được loại {APP_PROFILE[app].upper()}", code="wrong_app")
     old = q("SELECT uid FROM dv_devices WHERE device_code=? AND status='active'", (dcode,), one=True)
