@@ -67,7 +67,7 @@ self.addEventListener('fetch', (e) => {
       e.respondWith(networkFirst(req, DATA, p.startsWith('/api/public/route') || p.startsWith('/api/public/reverse') ? 12000 : 6000));
       return;
     }
-    if (p.startsWith('/api/')) return;
+    if (p.startsWith('/api/') || p.startsWith('/media/')) return; // /media/ chuyển hướng sang link ký có hạn, không lưu
     if (p.startsWith('/uploads/')) { e.respondWith(cacheFirst(req, MEDIA, MAX_MEDIA)); return; }
     e.respondWith(staleWhileRevalidate(req, SHELL, e));
     return;

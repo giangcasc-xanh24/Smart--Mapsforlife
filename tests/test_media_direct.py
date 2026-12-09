@@ -53,4 +53,11 @@ n = len(calls); c.get(r.json["url"])
 check(len(calls) == n, "link ký được lưu đệm")
 check(c.get("/media/../secret.mp4").status_code == 404 and c.get("/media/2026/12/zz.mp4").status_code == 404, "chặn đường dẫn lạ")
 check(c.post("/api/admin/upload", data={}, headers=H).status_code == 400, "đường tải cũ (ảnh nhỏ) vẫn hoạt động")
+import app as A
+r = c.get("/admin")
+et = r.headers.get("ETag") or ""
+check(et.endswith("." + A.BUILD_TAG + '"') and "Last-Modified" not in r.headers, "ETag trang gắn mã bản triển khai")
+check(c.get("/admin", headers={"If-None-Match": et}).status_code == 304, "cùng bản triển khai → 304")
+check(c.get("/admin", headers={"If-None-Match": et.replace("." + A.BUILD_TAG, "")}).status_code == 200, "ETag của bản cũ → tải lại trang mới")
+check(c.get("/admin", headers={"If-Modified-Since": "Wed, 09 Dec 2099 00:00:00 GMT"}).status_code == 200, "bỏ qua If-Modified-Since (mtime trên Vercel cố định)")
 print(f"OK {ok} checks")
