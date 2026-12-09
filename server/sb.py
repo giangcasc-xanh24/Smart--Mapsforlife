@@ -504,7 +504,8 @@ def bundle(slug, code=None):
     out = {"building": pub, "screen": screen or ({"code": code} if code else None), "features": on, "config_version": ver,
            "notices": notices(slug) if on["notices"] else [], "events": events(slug) if on["events"] else [],
            "faq": faq(b) if on["assistant"] else [], "emergency": None, "ads": [], "server_time": now(),
-           "ads_config": ads_config(b), "session": session_config(b), "route_base": _public_base() + "/sb/kiosk/?b=" + slug}
+           "ads_config": ads_config(b), "session": session_config(b), "route_base": _public_base() + "/sb/kiosk/?b=" + slug,
+           "page_rev": _page_rev()}
     r = _db_row(slug)
     if r and r["emergency"]:
         try:
@@ -577,6 +578,22 @@ def go_codes():
     except Exception:
         pass
     return codes
+
+
+_PAGE_REV = None
+
+
+def _page_rev():
+    """Dấu phiên bản của trang kiosk: trang đang chạy thấy khác thì tự tải lại khi về màn chờ
+    (WebView chạy cả ngày không bao giờ tự lấy mã mới sau khi deploy)."""
+    global _PAGE_REV
+    if _PAGE_REV is None:
+        try:
+            with open(os.path.join(WEB_SB, "kiosk.html"), "rb") as f:
+                _PAGE_REV = hashlib.sha256(f.read()).hexdigest()[:12]
+        except OSError:
+            _PAGE_REV = ""
+    return _PAGE_REV
 
 
 @sb.route("/api/public/sb/<slug>/bundle")

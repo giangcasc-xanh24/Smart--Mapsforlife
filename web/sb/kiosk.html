@@ -280,13 +280,26 @@ function load() {
   refresh();
   setInterval(refresh, 20000);
 }
+// Trang kiosk mới được deploy: tải lại khi đang ở màn chờ (không ngắt khách đang dùng). Mã cũ chạy cả ngày trong WebView
+// nếu không tự tải lại → các bản sửa phát quảng cáo không tới được màn hình.
+let PAGE_REV = "", RELOAD = false;
+function checkPageRev(r) {
+  if (!r || MOBILE) return;
+  if (!PAGE_REV) { PAGE_REV = r; return; }
+  if (r !== PAGE_REV) RELOAD = true;
+}
+function maybeReload() {
+  if (!RELOAD || inSession || !navigator.onLine) return false;
+  location.reload();
+  return true;
+}
 // Có mạng trở lại (trình duyệt báo, hoặc app gọi x24Online): lấy dữ liệu mới ngay, thử lại các quảng cáo lỗi
 window.x24Online = () => { Object.keys(BAD).forEach(k => delete BAD[k]); refresh(); };
 addEventListener("online", () => window.x24Online());
 function refresh() {
   fetch("/api/public/sb/" + SLUG + "/bundle" + (DEV ? "?device=" + encodeURIComponent(DEV) : ""), {cache: "no-store"})
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
-    .then(j => { $("#off").style.display = "none"; try { localStorage.setItem(CACHE, JSON.stringify(j)); } catch (e) {} apply(j); flushQueue(); })
+    .then(j => { checkPageRev(j.page_rev); $("#off").style.display = "none"; try { localStorage.setItem(CACHE, JSON.stringify(j)); } catch (e) {} apply(j); flushQueue(); })
     .catch(() => { if (D) { $("#off").textContent = t("offlineV2"); $("#off").style.display = "block"; } });
 }
 function apply(j, first) {
@@ -648,6 +661,7 @@ const FX = ["fade", "slideL", "slideU", "zoomI", "zoomO", "wipe", "iris", "blind
 function pickFx() { let f; do f = FX[Math.floor(Math.random() * FX.length)]; while (f === lastFx); return (lastFx = f); }
 function nextSlide() {
   clearTimeout(slideTimer); reportPlay();
+  if (maybeReload()) return;
   if (!$("#idle").classList.contains("on") || !SL.length) return;
   si = (si + 1) % SL.length;
   const slot = SL[si];
