@@ -36,7 +36,7 @@ from cms_applications import applications  # noqa: E402
 from user_discovery import discovery  # noqa: E402
 from m4l import init_m4l, m4l  # noqa: E402
 from m4l_demo import demo as m4l_demo  # noqa: E402
-from device_v1 import device_v1, download_page_items, init_device_v1  # noqa: E402
+from device_v1 import device_v1, download_page_items, init_device_v1, ad_sound  # noqa: E402
 from sb import init_sb, sb  # noqa: E402
 from play_report import play_report  # noqa: E402
 from screen_shots import screen_shots  # noqa: E402
@@ -513,7 +513,8 @@ def public_ads():
             # Trang Go! cần biết màn hình để báo lượt phát đúng màn (trước đây thiếu → các màn dồn chung một mã)
             url += ("&" if "?" in url else "?") + "dev=" + dev["code"]
         out.append(dict(id=r["id"], title=r["title"], media_type=r["media_type"], media_url=url,
-                        html=r["html"], duration_sec=r["duration_sec"], link_poi=r["link_poi"]))
+                        html=r["html"] if r["media_type"] == "html" else "", duration_sec=r["duration_sec"], link_poi=r["link_poi"],
+                        sound=ad_sound(r["media_type"], r["html"])))
     return jsonify(items=out)
 
 
