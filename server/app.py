@@ -246,10 +246,33 @@ def public_settings():
 
 
 # ======================================================================= static
+# Trên Vercel mọi tệp tĩnh có cùng mtime (2018), nên ETag của Flask (mtime-cỡ-tên) và Last-Modified không đổi giữa các lần
+# triển khai nếu tệp đổi nội dung mà giữ nguyên cỡ (vd. /admin index.html chỉ đổi tên bundle) → trình duyệt nhận 304 và
+# chạy bản cũ. Gắn mã bản triển khai vào ETag và bỏ so sánh theo ngày để mỗi lần triển khai đều tải bản mới.
+BUILD_TAG = re.sub(r"[^A-Za-z0-9]", "", os.environ.get("VERCEL_DEPLOYMENT_ID") or os.environ.get("VERCEL_GIT_COMMIT_SHA") or "")[-16:] \
+    or secrets.token_hex(6)
+
+
+@app.before_request
+def _validators_for_this_build():
+    env = request.environ
+    env.pop("HTTP_IF_MODIFIED_SINCE", None)
+    inm = env.get("HTTP_IF_NONE_MATCH")
+    if inm:
+        if "." + BUILD_TAG + '"' in inm:
+            env["HTTP_IF_NONE_MATCH"] = inm.replace("." + BUILD_TAG + '"', '"')
+        else:
+            env.pop("HTTP_IF_NONE_MATCH", None)
+
+
 @app.after_request
 def headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    tag, weak = resp.get_etag()
+    if tag and not tag.endswith("." + BUILD_TAG):
+        resp.set_etag(tag + "." + BUILD_TAG, weak)
+    resp.headers.pop("Last-Modified", None)
     if request.path.startswith("/api/"):
         resp.headers.setdefault("Cache-Control", "no-store")
     return resp
