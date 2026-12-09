@@ -57,7 +57,12 @@ Chỉ ghép được loại LED. Không dùng thư viện native nên chạy c�
    ```
    Android box: bật gỡ lỗi USB/mạng trong Cài đặt → Tuỳ chọn nhà phát triển, rồi `adb connect <IP của box>` qua Wi-Fi/LAN.
    Nếu báo "already several accounts", gỡ mọi tài khoản trong Cài đặt rồi chạy lại.
-   Không làm bước này thì app vẫn chạy, nhưng mỗi lần cập nhật Android sẽ hỏi xác nhận trên màn và khách có thể thoát app.
+   Không làm bước này thì app vẫn chạy, nhưng mỗi lần cập nhật Android sẽ hỏi xác nhận trên màn và khách có thể thoát app
+   (app chỉ dùng được "ghim màn hình" của Android: chặn phần lớn thao tác nhưng không chắc chắn bằng Device Owner).
+   Khi là Device Owner, app khoá: không kéo thanh thông báo/cài đặt nhanh, không Home/đa nhiệm/menu nguồn, không mở app khác.
+   Kỹ thuật viên vào Cài đặt Android bằng menu kỹ thuật (PIN); quay lại kiosk là tự khoá lại.
+   Máy chưa có tài khoản nào (Cài đặt → Tài khoản trống) thì đặt Device Owner được ngay, không cần reset.
+   Kiểm tra: `/admin → Đội màn hình`, cột phiên bản ghi "Device Owner · khoá màn".
 3. Tải APK ở `https://www.xanh24.com/download` (cần PIN), mở app, đọc mã 6 số trên màn.
 4. Ở `/admin → Đội màn hình → Ghép nối màn hình`: nhập mã, chọn màn (CG-xx…), chọn LCD hoặc LED.
 5. Bấm “Quản lý” trên dòng của màn đó và đặt PIN menu kỹ thuật.

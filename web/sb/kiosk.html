@@ -697,7 +697,12 @@ function nextSlide() {
 }
 const BAD = {};
 function markBad(a) { if (a && a.url) BAD[a.url] = Date.now(); }
-function isBad(a) { return a && a.url && BAD[a.url] && Date.now() - BAD[a.url] < 120e3; }
+function isBad(a) { return a && a.url && ((BAD[a.url] && Date.now() - BAD[a.url] < 120e3) || !onDisk(a)); }
+// Trong app: chỉ phát ảnh/video đã tải sẵn về máy (mạng yếu không làm giật); tệp chưa tải xong thì đợi lượt sau
+function onDisk(a) {
+  if (!NATIVE || !window.X24Go || !X24Go.cached || !(a.kind === "video" || a.kind === "image")) return true;
+  try { return !!X24Go.cached(String(a.url)); } catch (e) { return true; }
+}
 // Tải trước video quảng cáo kế tiếp để lúc chuyển có hình ngay
 function preloadNext() {
   if (!PAID.length) return;
@@ -711,7 +716,7 @@ let bi = -1, bTimer = null;
 ads.banner = function () {
   clearTimeout(bTimer);
   const land = document.body.classList.contains("land"), slot = land ? $("#sideSlot") : $("#bannerSlot");
-  const list = D && D.features.ads_banner ? activeAds().filter(a => a.kind === "image" || a.kind === "video") : [];
+  const list = D && D.features.ads_banner ? activeAds().filter(a => (a.kind === "image" || a.kind === "video") && onDisk(a)) : [];
   const items = MOBILE ? [] : list.length ? list : (D && D.features.ads_selfbook && D.partner_qr ? [null] : []);
   $("#banner").classList.toggle("on", !land && inSession && items.length > 0);
   $("#side").classList.toggle("off", !items.length);
