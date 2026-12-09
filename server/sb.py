@@ -81,7 +81,8 @@ PLANS = {
 }
 PLAN_ALIASES = {"co-ban": "co-so", "tieu-chuan": "co-so", "base": "co-so"}
 # Quy tắc quảng cáo V2: vòng chờ 60 giây = 4 spot QC (tối đa 15 giây, tắt tiếng) + 1 slot thông tin toà nhà; banner 12% khi thao tác.
-ADS_DEFAULT = {"idle_ads_percent": 80, "idle_info_percent": 20, "max_spot_seconds": 15, "banner_height_percent": 12}
+# idle_sound: video quảng cáo ở màn chờ có tiếng (1) hay tắt tiếng (0); sound_volume: âm lượng % của trang (âm lượng máy vẫn theo Android)
+ADS_DEFAULT = {"idle_ads_percent": 80, "idle_info_percent": 20, "max_spot_seconds": 15, "banner_height_percent": 12, "idle_sound": 1, "sound_volume": 80}
 SESSION_DEFAULT = {"timeout_seconds": 60, "warn_seconds": 5}
 DELIVERY_ESCALATE_SEC = 180
 VISIT_RETENTION_DAYS = 30
@@ -270,6 +271,8 @@ def ads_config(b):
     a["idle_info_percent"] = 100 - a["idle_ads_percent"]
     a["max_spot_seconds"] = max(5, min(30, int(a["max_spot_seconds"])))
     a["banner_height_percent"] = max(8, min(15, int(a["banner_height_percent"])))
+    a["idle_sound"] = 1 if a["idle_sound"] else 0
+    a["sound_volume"] = max(0, min(100, int(a["sound_volume"])))
     return a
 
 

@@ -686,7 +686,12 @@ function nextSlide() {
   };
   const ready = dur => { if (shown) return; clearTimeout(slideTimer); requestAnimationFrame(reveal); slideTimer = setTimeout(nextSlide, dur); };
   if (v) {
-    v.muted = true; v.onended = nextSlide; v.onerror = fail;
+    // Màn chờ: video có tiếng theo cấu hình toà nhà (mặc định bật). Banner khi khách đang thao tác luôn tắt tiếng.
+    const ac = D.ads_config || {}, snd = ac.idle_sound !== 0 && s.ad;
+    v.muted = !snd; v.volume = Math.max(0, Math.min(1, (ac.sound_volume == null ? 80 : ac.sound_volume) / 100));
+    v.onended = nextSlide; v.onerror = fail;
+    // trình duyệt chặn tự phát có tiếng (ngoài app) → phát tắt tiếng thay vì đứng hình
+    if (snd) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { v.muted = true; v.play().catch(() => {}); }); }
     v.addEventListener("playing", () => ready(Math.max(s.dur, 5) * 1000 + 600), {once: true});
     slideTimer = setTimeout(fail, 4000);
   } else if (im) {
@@ -839,7 +844,7 @@ function goIdle() {
   $("#idle").classList.add("on"); $("#banner").classList.remove("on"); clearTimeout(bTimer);
   si = -1; nextSlide();
 }
-function startSession() { reportPlay(); if (NATIVE && X24Go.showing) { try { X24Go.showing("0"); } catch (e) {} } clearTimeout(slideTimer); $("#idle").classList.remove("on"); $("#stage").innerHTML = ""; inSession = true; lastTouch = Date.now(); go("home"); }
+function startSession() { document.querySelectorAll("#stage video").forEach(v => { v.muted = true; v.pause(); }); reportPlay(); if (NATIVE && X24Go.showing) { try { X24Go.showing("0"); } catch (e) {} } clearTimeout(slideTimer); $("#idle").classList.remove("on"); $("#stage").innerHTML = ""; inSession = true; lastTouch = Date.now(); go("home"); }
 function tick() {
   const d = new Date(), hm = d.toTimeString().slice(0, 5);
   $("#clk").textContent = hm; $("#iClk").textContent = hm;
