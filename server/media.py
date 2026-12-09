@@ -76,3 +76,88 @@ def save_upload(data, filename, kind="image"):
     if ext in VIDEO_EXT:
         return save_file_bytes(data, ext)
     raise ValueError("Định dạng tệp không được hỗ trợ: " + (ext or "?"))
+
+
+# ------------------------------------------------------------------ tệp lớn (video): tải thẳng lên Supabase Storage
+# Vercel giới hạn thân yêu cầu/phản hồi 4,5 MB nên video không thể đi qua máy chủ. Trình duyệt xin link tải lên có chữ ký
+# (/api/admin/upload/sign), gửi tệp thẳng lên bucket riêng tư, rồi dùng đường dẫn /media/<…>. Khi phát, /media/<…>
+# chuyển hướng 302 sang link ký có hạn, nên tệp vẫn riêng tư và máy chủ không phải truyền dữ liệu.
+import json as _json
+import re as _re
+import time as _time
+import urllib.parse as _up
+import urllib.request as _ur
+
+DIRECT_MAX_BYTES = 200 * 1024 * 1024
+MEDIA_PATH_RE = _re.compile(r"^\d{4}/\d{2}/[0-9a-f]{16}\.(mp4|webm|m4v|mov|jpg|jpeg|png|webp|gif)$")
+SIGN_TTL = 2 * 86400
+_sign_cache = {}
+
+
+def storage_cfg():
+    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+    key = (os.environ.get("SUPABASE_SERVICE_KEY") or os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
+    bucket = (os.environ.get("XANH24_MEDIA_BUCKET") or os.environ.get("XANH24_RELEASE_BUCKET") or "kiosk-releases").strip()
+    return url, key, bucket
+
+
+def _sb_post(path, payload):
+    url, key, _ = storage_cfg()
+    req = _ur.Request(f"{url}/storage/v1/{path}", data=_json.dumps(payload).encode(), method="POST",
+                      headers={"Authorization": f"Bearer {key}", "apikey": key, "Content-Type": "application/json"})
+    with _ur.urlopen(req, timeout=15) as resp:
+        return _json.loads(resp.read().decode() or "{}")
+
+
+def direct_upload_ticket(filename, size):
+    """Trả {upload_url, url, content_type} hoặc ném ValueError (lỗi người dùng) / RuntimeError (kho chưa sẵn sàng)."""
+    from datetime import datetime
+    ext = os.path.splitext(filename or "")[1].lower()
+    if ext not in VIDEO_EXT and ext not in IMAGE_EXT:
+        raise ValueError("Định dạng tệp không được hỗ trợ: " + (ext or "?"))
+    try:
+        size = int(size or 0)
+    except (TypeError, ValueError):
+        size = 0
+    if size <= 0:
+        raise ValueError("Tệp rỗng")
+    if size > DIRECT_MAX_BYTES:
+        raise ValueError(f"Tệp quá lớn ({size / 1048576:.0f} MB). Tối đa {DIRECT_MAX_BYTES // 1048576} MB")
+    url, key, bucket = storage_cfg()
+    if not url or not key:
+        raise RuntimeError("Chưa cấu hình kho lưu trữ tệp lớn (SUPABASE_URL / SUPABASE_SERVICE_KEY)")
+    d = datetime.now()
+    rel = f"{d:%Y}/{d:%m}/{uuid.uuid4().hex[:16]}{ext}"
+    obj = "media/" + rel
+    res = _sb_post(f"object/upload/sign/{bucket}/{_up.quote(obj)}", {})
+    signed = res.get("url") or res.get("signedURL") or ""
+    if not signed:
+        raise RuntimeError("Kho lưu trữ không trả về link tải lên")
+    upload_url = f"{url}/storage/v1{signed}" if signed.startswith("/") else signed
+    return {"upload_url": upload_url, "url": "/media/" + rel, "content_type": MIME.get(ext, "application/octet-stream"), "size": size}
+
+
+def media_signed_url(rel):
+    """Link đọc có hạn cho /media/<rel>; lưu đệm trong bộ nhớ để mỗi lượt phát không phải gọi Supabase."""
+    if not MEDIA_PATH_RE.match(rel or ""):
+        return None
+    hit = _sign_cache.get(rel)
+    t = _time.time()
+    if hit and hit[1] > t + 3600:
+        return hit[0]
+    url, key, bucket = storage_cfg()
+    if not url or not key:
+        return None
+    try:
+        res = _sb_post(f"object/sign/{bucket}/{_up.quote('media/' + rel)}", {"expiresIn": SIGN_TTL})
+    except Exception as e:  # noqa
+        print(f"  (media: không tạo được link ký: {type(e).__name__})")
+        return None
+    s = res.get("signedURL") or res.get("signedUrl") or ""
+    if not s:
+        return None
+    full = f"{url}/storage/v1{s}" if s.startswith("/") else s
+    if len(_sign_cache) > 2000:
+        _sign_cache.clear()
+    _sign_cache[rel] = (full, t + SIGN_TTL)
+    return full
