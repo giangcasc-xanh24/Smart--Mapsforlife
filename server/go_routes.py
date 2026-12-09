@@ -1374,7 +1374,8 @@ def register(app, ctx, h, web_dir):
     @app.route("/go/review", endpoint=f"mod_{KEY}_go_page_review")
     @app.route("/go/review/", endpoint=f"mod_{KEY}_go_page_review2")
     def page_review():
-        return page("admin.html")
+        # Duyệt quảng cáo đối tác đã gộp vào /admin → Lịch phát & Báo cáo; giữ địa chỉ cũ để link/bookmark vẫn chạy
+        return redirect("/admin/#/plays/review", 302)
 
     @app.route("/go/studio", endpoint=f"mod_{KEY}_go_page_studio")
     @app.route("/go/studio/", endpoint=f"mod_{KEY}_go_page_studio2")
