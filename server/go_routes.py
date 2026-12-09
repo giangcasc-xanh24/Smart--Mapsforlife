@@ -24,6 +24,7 @@ import go_mail
 import go_notify
 import go_qr
 import go_sched as gs
+import go_venue
 import partner_logic as pl
 from sb import go_codes  # màn CG-xx (điểm công cộng) + màn của các toà nhà Smart Building
 from db import all_settings, ex as main_ex, now as main_now, q as main_q
@@ -101,6 +102,15 @@ def register(app, ctx, h, web_dir):
         items = [{"code": r["code"], "name": r["name"], "address": r["address"] or "", "lat": r["lat"], "lng": r["lng"],
                   "online": bool(r["last_seen"] and main_now() - r["last_seen"] < 600)}
                  for r in main_q("SELECT code,name,address,lat,lng,last_seen FROM devices WHERE active=1 AND code LIKE 'CG-%' ORDER BY code")]
+        # màn trong toà nhà văn phòng (Smart Building): chỉ nhận quảng cáo doanh nghiệp
+        bs = go_venue.building_screens()
+        if bs:
+            live = {r["code"]: r for r in main_q("SELECT code,last_seen FROM devices WHERE active=1")}
+            for code in sorted(c for c in bs if c in live):
+                b, ls = bs[code], live[code]["last_seen"]
+                items.append({"code": code, "name": f"{b['building_name']} · {b['place'] or b['name']}", "address": b["address"], "lat": b["lat"], "lng": b["lng"],
+                              "online": bool(ls and main_now() - ls < 600), "building": b["building"], "building_name": b["building_name"],
+                              "place": b["place"], "biz_only": True})
         resp = jsonify(items=items)
         resp.headers["Cache-Control"] = "public, max-age=60"
         return resp
@@ -416,6 +426,20 @@ def register(app, ctx, h, web_dir):
             content["asset"] = str(asset_id)
         if play_now and mode != "pre":
             return err("Phát ngay chỉ dùng được với lời chúc mẫu đã duyệt sẵn")
+        own = bool(asset_id or d.get("utpl"))
+        if not own and any(x in go_venue.building_screens() for x in screens):
+            db_tag = None
+            if content["tid"] >= go_venue.DB_TPL_OFFSET:
+                try:
+                    with tx() as cur:
+                        cur.execute("SELECT tag FROM partner.go_templates WHERE id=%s", (content["tid"] - go_venue.DB_TPL_OFFSET,))
+                        r = cur.fetchone()
+                        db_tag = r[0] if r else None
+                except Exception as e:
+                    return h.db_failure("go_tpl_tag", e)
+            bad = go_venue.venue_problem(screens, go_venue.is_personal(content["tid"], os.path.join(web_dir, "app.html"), db_tag), own)
+            if bad:
+                return err(bad)
         p["pre"] = mode == "pre"
         p["earliest"] = now_dt + gs.lead(p["pre"])
         content["start"] = first.isoformat()
@@ -923,6 +947,35 @@ def register(app, ctx, h, web_dir):
         if not c:
             return err("Không tìm thấy chiến dịch", 404)
         resp = jsonify(campaign=c)
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.route("/api/go/campaigns/<int:cid>/shots", endpoint=f"mod_{KEY}_go_shots")
+    @h.partner_required
+    def campaign_shots(cid):
+        """Bằng chứng phát: ảnh màn hình do app chụp đúng lúc quảng cáo của khách đang hiển thị."""
+        try:
+            with tx() as cur:
+                cur.execute("SELECT target_devices, ad_ids, starts_on, ends_on FROM partner.campaigns WHERE id=%s AND kind='go' AND account_id=%s",
+                            (cid, g.cms_user["id"]))
+                r = cur.fetchone()
+        except Exception as e:
+            return h.db_failure("go_shots", e)
+        if not r:
+            return err("Không tìm thấy chiến dịch", 404)
+        devs, ad_ids, d0, d1 = r
+        ad_ids = ad_ids if isinstance(ad_ids, list) else json.loads(ad_ids or "[]")
+        try:
+            import screen_shots
+            items = screen_shots.campaign_shots(list(devs or []), ad_ids, d0, d1)
+            keep = screen_shots.SHOT_KEEP_DAYS
+        except Exception as e:  # noqa
+            print(f"  (go shots: đọc kho lỗi: {type(e).__name__}: {str(e)[:200]})")
+            return err("Chưa tải được ảnh, thử lại sau", 502)
+        devm = device_map([i["device"] for i in items])
+        for i in items:
+            i["name"] = devm.get(i["device"], {}).get("name", i["device"])
+        resp = jsonify(items=items, keep_days=keep)
         resp.headers["Cache-Control"] = "no-store"
         return resp
 
