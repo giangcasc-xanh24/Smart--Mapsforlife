@@ -96,8 +96,10 @@ async function load() {
     <div class="card"><h2>Quảng cáo <small>· vòng chờ 60 giây</small></h2>
       ${(() => { const a = b.ads || {}; return `<div class="grid2"><label>QC khi chờ (%) <input type="number" class="in" id="aI" min="0" max="100" value="${a.idle_ads_percent}" ${ro || !s0 ? "disabled" : ""}></label>
         <label>Tối đa mỗi spot (giây) <input type="number" class="in" id="aM" min="5" max="30" value="${a.max_spot_seconds}" ${ro || !s0 ? "disabled" : ""}></label>
-        <label>Banner khi thao tác (% chiều cao) <input type="number" class="in" id="aB" min="8" max="15" value="${a.banner_height_percent}" ${ro || !s0 ? "disabled" : ""}></label></div>
-        <p class="mu">${a.idle_ads_percent}% quảng cáo / ${a.idle_info_percent}% thông tin toà nhà. Banner khi thao tác bật/tắt ở dòng "Banner quảng cáo khi thao tác" phía trên. Quảng cáo luôn tắt tiếng, không che nút.</p>
+        <label>Banner khi thao tác (% chiều cao) <input type="number" class="in" id="aB" min="8" max="15" value="${a.banner_height_percent}" ${ro || !s0 ? "disabled" : ""}></label>
+        <label>Tiếng video ở màn chờ <select class="in" id="aS" ${ro || !s0 ? "disabled" : ""}><option value="1" ${a.idle_sound !== 0 ? "selected" : ""}>Bật tiếng</option><option value="0" ${a.idle_sound === 0 ? "selected" : ""}>Tắt tiếng</option></select></label>
+        <label>Âm lượng (%) <input type="number" class="in" id="aV" min="0" max="100" value="${a.sound_volume == null ? 80 : a.sound_volume}" ${ro || !s0 ? "disabled" : ""}></label></div>
+        <p class="mu">${a.idle_ads_percent}% quảng cáo / ${a.idle_info_percent}% thông tin toà nhà. Banner khi thao tác bật/tắt ở dòng "Banner quảng cáo khi thao tác" phía trên. Video ở màn chờ phát tiếng theo cài đặt trên; banner khi khách đang thao tác luôn tắt tiếng, không che nút.</p>
         ${s0 ? `<button class="btn s" id="aSave" ${ro ? "disabled" : ""}>Lưu</button>` : ""}`; })()}</div>
     ${s0 ? `<div class="card"><h2>Hạ tầng toà nhà <small>· S0 khai báo sau khảo sát</small></h2><div class="grid2">
       ${Object.entries(B.infra).filter(([k]) => k !== "wifi").map(([k, v]) => `<label class="ck"><input type="checkbox" data-infra="${k}" ${(b.infra || {})[k] ? "checked" : ""} ${ro ? "disabled" : ""}> ${esc(v)}</label>`).join("")}</div></div>` : ""}
@@ -124,7 +126,7 @@ function bind() {
   document.querySelectorAll("[data-legal]").forEach(c => c.onclick = () => confirm("Xác nhận đã có đánh giá pháp lý (Nghị định 13/2023, Luật BVDLCN) cho tính năng này?") && put({features: {[c.dataset.legal]: {legal_attest: true}}}));
   document.querySelectorAll("[data-infra]").forEach(c => c.onchange = () => { const inf = {}; document.querySelectorAll("[data-infra]").forEach(x => inf[x.dataset.infra] = x.checked); put({infra: inf}); });
   const pl = $("#plan"); if (pl) pl.onchange = () => put({plan: pl.value});
-  if ($("#aSave")) $("#aSave").onclick = () => put({ads: {idle_ads_percent: +$("#aI").value, max_spot_seconds: +$("#aM").value, banner_height_percent: +$("#aB").value}});
+  if ($("#aSave")) $("#aSave").onclick = () => put({ads: {idle_ads_percent: +$("#aI").value, max_spot_seconds: +$("#aM").value, banner_height_percent: +$("#aB").value, idle_sound: +$("#aS").value, sound_volume: +$("#aV").value}});
   const em = async body => { try { await api(`/api/admin/sb/${SLUG}/emergency`, {method: "POST", body}); } catch (e) { alert(e.message); } load(); };
   if ($("#emOn")) $("#emOn").onclick = () => confirm("Phát thông báo khẩn lên mọi kiosk của toà nhà?") && em({active: true, title: $("#emT").value, body: $("#emB").value});
   if ($("#emOff")) $("#emOff").onclick = () => em({active: false});
