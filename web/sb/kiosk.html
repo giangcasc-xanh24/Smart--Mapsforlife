@@ -909,8 +909,11 @@ $("#lang").onclick = e => { e.stopPropagation(); LANG = LANG === "vi" ? "en" : "
 // ---------------------------------------------------------------- hướng màn hình: dọc mặc định, ngang tuỳ chọn
 // Nhiều màn kiosk là tấm LCD ngang dựng đứng: Android vẫn báo màn ngang dù app đã xin màn dọc.
 // Khi màn hình muốn dọc mà cửa sổ đang ngang, trang tự xoay 90° (hướng xoay theo cấu hình màn, ?r=90|270).
-// Kỹ thuật viên lắp ngược: chạm 5 lần nhanh vào logo ở đầu trang để lật 180°, lưu trên máy.
-const ROT_KEY = "x24sb.rotflip";
+// Kỹ thuật viên lắp ngược: Menu kỹ thuật (có PIN) → "Xoay màn hình 180°" gọi x24Flip(), lưu trên máy.
+// Trước đây là chạm 5 lần vào logo: trùng vùng mở menu kỹ thuật (góc trên phải khi trang xoay 90°) và
+// khách chạm vào cũng lật được, nên đã bỏ. Khoá cũ x24sb.rotflip bị xoá để màn nào lỡ lật tự về đúng chiều.
+const ROT_KEY = "x24sb.flip";
+try { localStorage.removeItem("x24sb.rotflip"); } catch (e) {}
 function orient() {
   const scr = (D && D.screen) || {};
   const o = P.get("o") || window.SB_ORIENT || scr.orientation || "portrait";
@@ -927,11 +930,7 @@ function orient() {
   document.documentElement.style.setProperty("--bh", Math.round(H * (((D && D.ads_config) || {}).banner_height_percent || 12) / 100) + "px");
   if (D && inSession) render();
 }
-let logoTaps = [];
-document.querySelector("header .logo").addEventListener("click", e => {
-  const t = Date.now(); logoTaps = logoTaps.filter(x => t - x < 2500); logoTaps.push(t);
-  if (logoTaps.length >= 5) { logoTaps = []; try { localStorage.setItem(ROT_KEY, (+(localStorage.getItem(ROT_KEY) || 0) + 180) % 360); } catch (er) {} orient(); }
-});
+window.x24Flip = () => { try { localStorage.setItem(ROT_KEY, (+(localStorage.getItem(ROT_KEY) || 0) + 180) % 360); } catch (er) {} orient(); };
 addEventListener("resize", orient);
 document.body ? orient() : 0;
 setInterval(tick, 1000); tick();
