@@ -175,6 +175,33 @@ def signed_urls(code, day, names):
     return {n: f"/api/admin/shots/file/{code}/{day}/{n}?exp={exp}&sig={_local_sig(f'{code}/{day}/{n}', exp)}" for n in names}
 
 
+def campaign_shots(devices, ad_ids, d0, d1, limit=48, max_lists=60):
+    """Ảnh chụp lúc quảng cáo thuộc ad_ids đang hiển thị, trên các màn devices, ngày d0..d1 (date, giờ VN).
+    Chỉ xét những ngày còn giữ ảnh; tối đa max_lists lần đọc kho. Trả về list mới nhất trước."""
+    ads = {int(a) for a in ad_ids or []}
+    if not ads or not devices:
+        return []
+    today = datetime.now(VN).date()
+    a, z = max(d0, today - timedelta(days=SHOT_KEEP_DAYS)), min(d1, today)
+    days = []
+    while z >= a:
+        days.append(z.isoformat())
+        z -= timedelta(days=1)
+    out, lists = [], 0
+    for day in days:
+        for code in sorted(devices):
+            if lists >= max_lists or len(out) >= limit or not CODE_RE.match(code):
+                break
+            lists += 1
+            names = [n for n in list_files(code, day) if int(n[:-4].split("-")[1]) in ads][:limit - len(out)]
+            urls = signed_urls(code, day, names)
+            for n in names:
+                ts = int(datetime.strptime(f"{day} {n[:6]}", "%Y-%m-%d %H%M%S").replace(tzinfo=VN).timestamp())
+                out.append({"device": code, "at": ts, "url": urls.get(n)})
+    out.sort(key=lambda x: -x["at"])
+    return out
+
+
 # ------------------------------------------------------------------ app gửi ảnh (gắn vào device_v1, có chữ ký)
 def device_shot():
     """Gọi từ route /api/device/v1/shot (đã qua signed_device)."""
