@@ -84,7 +84,7 @@ function passwordModal(force = false) {
 const NAV = [
   ['Tổng quan', [['dashboard', 'Bảng điều khiển', 'chart', 'stats.read']]],
   ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read']]],
-  ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
+  ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
   ['Hệ thống', [['users', 'Người dùng', 'user', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
 ];
 async function start() {
@@ -577,6 +577,79 @@ PAGES.ads = async () => {
   $('#adNew') && ($('#adNew').onclick = () => edit());
   $$('[data-edit]').forEach(b => b.onclick = () => edit(d.items.find(x => x.id === +b.dataset.edit)));
 };
+
+// ---- Lịch phát & Báo cáo: lịch theo màn (quảng cáo nội bộ + đối tác) và nhật ký lượt phát có chữ ký từ app
+const VNDAY = (d) => d.split('-').reverse().join('/');
+const dur = (ms) => { const s = Math.round((ms || 0) / 1000); return s < 60 ? s + ' giây' : s < 3600 ? Math.round(s / 60) + ' phút' : (s / 3600).toFixed(1) + ' giờ'; };
+const kindTag = (k) => k === 'partner' ? '<span class="tag green">Đối tác</span>' : '<span class="tag blue">Nội bộ</span>';
+PAGES.plays = async (tab) => {
+  tab = String(tab || '').split('?')[0]; if (!['schedule', 'log', 'shots', 'review'].includes(tab)) tab = 'schedule';
+  setHead('Lịch phát & Báo cáo', 'Màn nào phát gì, đã phát bao nhiêu lượt', '');
+  const tabs = `<div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">${[['schedule', 'Lịch phát theo màn', 'calendar'], ['log', 'Nhật ký phát', 'history']].concat(PLAYS_EXTRA_TABS).map(([k, l, ic]) => `<a class="btn ${k === tab ? 'pri' : 'sec'} sm" href="#/plays/${k}">${icon(ic, 16)} ${l}</a>`).join('')}</div>`;
+  if (tab === 'log') return playsLog(tabs);
+  if (PLAYS_EXTRA[tab]) return PLAYS_EXTRA[tab](tabs);
+  const d = await api('/api/admin/schedule');
+  const days = 14, t0 = (() => { const x = new Date(); x.setHours(0, 0, 0, 0); return x.getTime() / 1000; })(), t1 = t0 + days * 86400;
+  const head = Array.from({ length: days }, (_, i) => { const x = new Date((t0 + i * 86400) * 1000); return `<span style="flex:1;text-align:center;font-size:.68rem;letter-spacing:0" class="muted">${x.getDate()}${i === 0 || x.getDate() === 1 ? '/' + (x.getMonth() + 1) : ''}</span>`; }).join('');
+  const bar = (it) => {
+    const a = Math.max(t0, it.start_at || t0), z = Math.min(t1, it.end_at || t1);
+    if (z <= t0 || a >= t1) return '<div class="muted" style="font-size:.75rem">ngoài 14 ngày tới</div>';
+    const l = (a - t0) / (t1 - t0) * 100, w = Math.max(1, (z - a) / (t1 - t0) * 100);
+    const col = it.status !== 'published' ? '#E8A23A' : it.kind === 'partner' ? 'var(--green)' : 'var(--series-1, #2A62B8)';
+    return `<div style="position:relative;height:14px;background:#EEF2F8;border-radius:7px"><span title="${esc(fmtTime(it.start_at) + ' → ' + (it.end_at ? fmtTime(it.end_at) : 'không hạn'))}" style="position:absolute;left:${l}%;width:${w}%;top:0;bottom:0;border-radius:7px;background:${col};${it.status !== 'published' ? 'opacity:.6' : ''}"></span></div>`;
+  };
+  const devs = d.devices.filter(dv => dv.active);
+  $('#page').innerHTML = tabs + `<div class="note info" style="margin-bottom:16px">Mỗi màn hiển thị các quảng cáo sẽ phát, theo đúng luật lọc của danh sách phát (thiết bị, phường, thời gian). Màn toà nhà chỉ phát quảng cáo đặt riêng cho màn. Thanh màu: <b style="color:var(--series-1,#2A62B8)">nội bộ</b>, <b style="color:var(--green)">đối tác</b>, <b style="color:#C27C12">chờ duyệt</b>. Lượt 24h lấy từ nhật ký phát của app.</div>
+    <div class="toolbar"><input class="in" id="schQ" placeholder="Tìm màn (mã, tên)…" style="max-width:280px"><label style="display:flex;gap:6px;align-items:center;font-size:.85rem"><input type="checkbox" id="schEmpty"> Hiện cả màn chưa có quảng cáo</label></div>
+    <div id="schList"></div>`;
+  const draw = () => {
+    const qv = $('#schQ').value.trim().toLowerCase(), showEmpty = $('#schEmpty').checked;
+    const list = devs.filter(dv => (showEmpty || dv.items.length) && (!qv || (dv.code + ' ' + dv.name).toLowerCase().includes(qv)));
+    $('#schList').innerHTML = list.map(dv => `<div class="card" style="margin-bottom:14px"><div class="card-b">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><b>${esc(dv.code)}</b><span>${esc(dv.name)}</span>${dv.building ? '<span class="tag violet">Toà nhà</span>' : ''}<span class="sp" style="flex:1"></span><span class="muted" style="font-size:.8rem">${dv.items.filter(i => i.live).length} đang phát · ${dv.items.reduce((n, i) => n + i.plays_24h, 0)} lượt 24h</span><a class="btn sec sm" href="#/plays/log?device=${encodeURIComponent(dv.code)}">${icon('history', 14)} Nhật ký</a></div>
+      ${dv.items.length ? `<table class="tbl"><thead><tr><th style="width:28%">Quảng cáo</th><th>Loại</th><th>Thời lượng</th><th style="width:38%"><div style="display:flex">${head}</div></th><th>Lượt 24h</th></tr></thead><tbody>
+      ${dv.items.map(it => `<tr><td><div class="name">${esc(it.title)}</div><div class="sub">${it.live ? '<span class="tag green">Đang phát</span>' : it.status !== 'published' ? '<span class="tag amber">Chờ duyệt</span>' : '<span class="tag">Chưa tới giờ</span>'} ưu tiên ${it.priority}${it.targeted ? '' : ' · phát chung'}</div></td><td>${kindTag(it.kind)}</td><td>${it.duration_sec}s · ${esc(it.media_type)}</td><td>${bar(it)}</td><td><b>${it.plays_24h}</b></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Chưa có quảng cáo nào cho màn này</div>'}</div></div>`).join('') || '<div class="empty">Không có màn nào phù hợp</div>';
+  };
+  $('#schQ').oninput = draw; $('#schEmpty').onchange = draw; draw();
+};
+const PLAYS_EXTRA_TABS = [], PLAYS_EXTRA = {};
+async function playsLog(tabs) {
+  const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const from = qs.get('from') || new Date(Date.now() - 6 * 86400000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), to = qs.get('to') || today, device = qs.get('device') || '';
+  const params = new URLSearchParams({ from, to }); if (device) params.set('device', device);
+  const [d, devs] = await Promise.all([api('/api/admin/plays?' + params), api('/api/admin/devices')]);
+  if (!d.enabled) { $('#page').innerHTML = tabs + `<div class="note warn">${esc(d.error || 'Chưa có nhật ký phát')}</div>`; return; }
+  $('#page').innerHTML = tabs + `<div class="toolbar" style="flex-wrap:wrap">
+      <label class="muted" style="font-size:.85rem">Từ</label><input class="in" type="date" id="lgFrom" value="${esc(from)}" style="max-width:170px">
+      <label class="muted" style="font-size:.85rem">đến</label><input class="in" type="date" id="lgTo" value="${esc(to)}" style="max-width:170px">
+      <select class="in" id="lgDev" style="max-width:280px">${opt('', 'Tất cả màn', device)}${devs.items.map(x => opt(x.code, x.code + ' — ' + x.name, device)).join('')}</select>
+      <button class="btn pri sm" id="lgGo">Xem</button><span style="flex:1"></span><button class="btn sec sm" id="lgCsv">${icon('download', 16)} Tải Excel (CSV)</button></div>
+    <div class="grid g4" style="margin-bottom:16px">
+      <div class="card kpi"><span class="ki">${icon('chart')}</span><span><b>${d.total.toLocaleString('vi-VN')}</b><small>Lượt phát</small><div class="delta">${VNDAY(from)} → ${VNDAY(to)}</div></span></div>
+      <div class="card kpi"><span class="ki" style="background:#E9F8F1;color:var(--green)">${icon('clock')}</span><span><b>${dur(d.total_ms)}</b><small>Tổng thời gian hiển thị</small></span></div>
+      <div class="card kpi"><span class="ki" style="background:#EFE9FF;color:var(--violet)">${icon('device')}</span><span><b>${d.by_device.length}</b><small>Màn có phát</small></span></div>
+      <div class="card kpi"><span class="ki" style="background:#FFF5E6;color:#A8640F">${icon('ad')}</span><span><b>${d.by_ad.length}</b><small>Quảng cáo đã phát</small></span></div></div>
+    <div class="card" style="margin-bottom:16px"><div class="card-b"><b>Lượt phát theo ngày</b><div id="lgChart" style="margin-top:8px"></div></div></div>
+    <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px">
+      <div class="card"><div class="card-b"><b>Theo màn</b><table class="tbl" style="margin-top:8px"><thead><tr><th>Màn</th><th>Lượt</th><th>Thời gian</th><th>Lần cuối</th></tr></thead><tbody>${d.by_device.map(x => `<tr><td><div class="name">${esc(x.code)}</div><div class="sub">${esc(x.name)}</div></td><td><b>${x.plays}</b></td><td>${dur(x.ms)}</td><td class="sub">${fmtTime(x.last)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Chưa có lượt phát</td></tr>'}</tbody></table></div></div>
+      <div class="card"><div class="card-b"><b>Theo quảng cáo</b><table class="tbl" style="margin-top:8px"><thead><tr><th>Quảng cáo</th><th>Loại</th><th>Lượt</th><th>Màn</th></tr></thead><tbody>${d.by_ad.map(x => `<tr><td><div class="name">${esc(x.title)}</div><div class="sub">${dur(x.ms)}</div></td><td>${x.kind ? kindTag(x.kind) : ''}</td><td><b>${x.plays}</b></td><td class="sub">${esc(x.devices.join(', '))}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Chưa có lượt phát</td></tr>'}</tbody></table></div></div></div>
+    <div class="card"><div class="card-b"><b>Nhật ký chi tiết</b> <span class="muted" style="font-size:.8rem">${d.log_truncated ? `(hiện 1.000 lượt mới nhất, tải CSV để xem đủ ${d.total.toLocaleString('vi-VN')} lượt)` : ''}</span>
+      <table class="tbl" style="margin-top:8px"><thead><tr><th>Thời điểm</th><th>Màn</th><th>Quảng cáo</th><th>Hiển thị</th><th>Ghi chú</th></tr></thead><tbody>
+      ${d.log.map(r => `<tr><td>${fmtTime(r.at)}</td><td>${esc(r.device)}</td><td>${esc(r.title)}${r.campaign_id ? ` <span class="sub">· chiến dịch #${r.campaign_id}</span>` : ''}</td><td>${dur(r.ms)}</td><td class="sub">${r.offline ? 'ghi khi mất mạng, gửi lúc ' + fmtTime(r.received_at) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Chưa có lượt phát trong khoảng này</td></tr>'}</tbody></table></div></div>`;
+  lineChart($('#lgChart'), d.days, [{ key: 'plays', label: 'Lượt phát', color: 'var(--series-1, #2A62B8)' }]);
+  const go = () => { const p = new URLSearchParams({ from: $('#lgFrom').value, to: $('#lgTo').value }); if ($('#lgDev').value) p.set('device', $('#lgDev').value); location.hash = '#/plays/log?' + p; };
+  $('#lgGo').onclick = go;
+  $('#lgCsv').onclick = async () => {
+    try {
+      const p = new URLSearchParams({ from: $('#lgFrom').value, to: $('#lgTo').value, format: 'csv' }); if ($('#lgDev').value) p.set('device', $('#lgDev').value);
+      const r = await fetch('/api/admin/plays?' + p, { headers: A.token ? { Authorization: 'Bearer ' + A.token } : {} });
+      if (!r.ok) throw new Error('Không tải được tệp (' + r.status + ')');
+      const url = URL.createObjectURL(await r.blob()); const a = document.createElement('a');
+      a.href = url; a.download = (r.headers.get('Content-Disposition') || '').split('filename=')[1] || 'nhat-ky-phat.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (e) { fail(e); }
+  };
+}
 
 // ---- Devices
 PAGES.devices = async () => {
