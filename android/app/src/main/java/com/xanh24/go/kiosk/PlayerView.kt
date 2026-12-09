@@ -11,12 +11,12 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.VideoView
 
 /**
  * Trình phát quảng cáo gốc (không cần trình duyệt cho ảnh/video):
@@ -24,6 +24,8 @@ import android.widget.VideoView
  *  - html: WebView nội bộ, không mạng ngoài;
  *  - url (trang Go!): WebView, chỉ khi có mạng và tên miền nằm trong danh sách cho phép.
  * Mỗi mục phát xong được ghi vào [PlayLog] (lượt phát có chữ ký, gửi lên máy chủ).
+ * Chuyển cảnh: mục mới nằm trên mục cũ, chỉ hiện khi đã có hình (video có khung đầu, trang web tải xong),
+ * rồi chạy một hiệu ứng ngẫu nhiên ([Fx]) → không chớp đen, không giật.
  * Mục ưu tiên cao phát trước, các mục cùng mức xoay vòng.
  */
 @SuppressLint("ViewConstructor")
@@ -41,7 +43,6 @@ class PlayerView(
     private var current: PlayItem? = null
     private var startedAt = 0L
     private var startedUp = 0L
-    private var web: WebView? = null
     private var stopped = true
     private var lastEmpty: Boolean? = null
     var nowPlaying: String = ""
@@ -102,40 +103,68 @@ class PlayerView(
     }
 
     private fun clear() {
-        web?.let { removeView(it); it.destroy() }
-        web = null
+        for (i in childCount - 1 downTo 0) dispose(getChildAt(i))
         removeAllViews()
     }
 
+    private fun dispose(v: View) {
+        v.animate().cancel()
+        when (v) {
+            is WebView -> { removeView(v); v.destroy() }
+            is VideoTexture -> { v.release(); removeView(v) }
+            else -> removeView(v)
+        }
+    }
+
+    /** Thêm [nv] lên trên cảnh đang chiếu; gọi hàm trả về khi [nv] đã có hình để chuyển cảnh (gọi lại nhiều lần cũng chỉ chạy một lần). */
+    private fun stageIn(nv: View, item: PlayItem): () -> Unit {
+        val old = (0 until childCount).map { getChildAt(it) }
+        nv.alpha = 0f
+        addView(nv, LayoutParams(-1, -1, Gravity.CENTER))
+        var done = false
+        val reveal = {
+            if (!done && current === item && nv.parent === this) {
+                done = true
+                Fx.run(this, nv, old) { old.forEach { if (it.parent === this) dispose(it) } }
+            }
+        }
+        ui.postDelayed({ reveal() }, 3000) // mạng/máy chậm: vẫn chuyển sau 3 giây
+        return reveal
+    }
+
     private fun play(item: PlayItem) {
-        clear()
         current = item
         ScreenShot.currentAdId = item.id
         startedAt = System.currentTimeMillis() / 1000
         startedUp = SystemClock.elapsedRealtime()
         nowPlaying = "${item.id}:${item.title}".take(120)
-        val lp = LayoutParams(-1, -1, Gravity.CENTER)
         when (item.kind) {
             "image" -> {
                 val bmp = decode(cache.fileFor(item.url).path)
                 if (bmp == null) return skip(item, "image.decode")
-                addView(ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageBitmap(bmp) }, lp)
+                val iv = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageBitmap(bmp); setBackgroundColor(Color.BLACK) }
+                val reveal = stageIn(iv, item)
+                iv.post { reveal() }
                 ui.postDelayed({ next() }, item.durationSec * 1000L)
             }
             "video" -> {
-                val v = VideoView(context)
-                addView(v, lp)
-                v.setVideoPath(cache.fileFor(item.url).path)
-                v.setOnPreparedListener { mp -> mp.setVolume(0f, 0f); mp.isLooping = false; v.start() }
-                v.setOnCompletionListener { next() }
-                v.setOnErrorListener { _, what, _ -> skip(item, "video.error.$what"); true }
+                lateinit var reveal: () -> Unit
+                val v = VideoTexture(context, cache.fileFor(item.url).path,
+                    onFirstFrame = { ui.post { reveal() } },
+                    onDone = { ui.post { if (current === item) next() } },
+                    onError = { what -> ui.post { if (current === item) skip(item, "video.error.$what") } })
+                reveal = stageIn(v, item)
                 // Phòng video treo: tối đa thời lượng khai báo + 60 giây
                 ui.postDelayed({ if (current === item) next() }, item.durationSec * 1000L + 60_000L)
             }
             "html", "url" -> {
                 val w = webView(item)
-                addView(w, lp)
-                web = w
+                w.setBackgroundColor(Color.BLACK)
+                val reveal = stageIn(w, item)
+                w.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean = true // quảng cáo không được tự chuyển trang
+                    override fun onPageFinished(view: WebView, url: String?) { ui.postDelayed({ reveal() }, 250) }
+                }
                 if (item.kind == "html") w.loadDataWithBaseURL(null, item.html, "text/html", "utf-8", null) else w.loadUrl(item.url)
                 ui.postDelayed({ next() }, item.durationSec * 1000L)
             }
