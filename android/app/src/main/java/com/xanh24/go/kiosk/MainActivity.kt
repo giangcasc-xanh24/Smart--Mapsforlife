@@ -26,6 +26,9 @@ import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.net.ConnectivityManager
+import android.net.Network
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.RenderProcessGoneDetail
@@ -54,6 +57,11 @@ class MainActivity : Activity() {
     private val taps = ArrayList<Long>()
     private var shownState = ""
     private var player: PlayerView? = null
+    /** Trang kiosk chưa tải được (mất mạng ngay lúc khởi động, chưa có bản lưu): đang hiện màn chờ kết nối. */
+    private var webDown = false
+    private var webStart = ""
+    private var failedUrl: String? = null
+    private var netCb: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,6 +72,45 @@ class MainActivity : Activity() {
         applyDeviceOwnerPolicies()
         KioskService.start(this)
         render(force = true)
+        watchNetwork()
+    }
+
+    override fun onDestroy() {
+        netCb?.let { cb -> runCatching { (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) } }
+        netCb = null
+        ui.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    /**
+     * Có mạng trở lại: tải lại trang kiosk nếu lúc trước không tải được, và báo trang lấy dữ liệu mới ngay
+     * (không phải chờ chu kỳ 20 giây). Dịch vụ nền cũng đồng bộ lịch phát + tải video ngay lúc này.
+     */
+    private fun watchNetwork() {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                ui.postDelayed({ onNetworkBack() }, 2500) // chờ DNS/route ổn định
+            }
+        }
+        runCatching { cm.registerDefaultNetworkCallback(cb); netCb = cb }
+    }
+
+    private fun onNetworkBack() {
+        val w = web ?: return
+        if (webDown) { KioskService.logLater(this, "info", "web.reconnect", "Có mạng, tải lại trang kiosk"); failedUrl = null; w.loadUrl(webStart) }
+        else w.evaluateJavascript("window.x24Online&&window.x24Online()", null)
+    }
+
+    /** Màn chờ kết nối (nền tối, không trắng) khi chưa từng tải được trang kiosk và đang mất mạng. */
+    private fun offlineHtml(): String {
+        val name = prefs.config()?.optString("name").orEmpty().replace(Regex("[<>&\"']"), "")
+        return "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>" +
+            "<body style='margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;" +
+            "background:#0b0f14;color:#e8eef5;font-family:sans-serif;text-align:center'>" +
+            "<div style='font-size:7vmin;font-weight:800'>Xanh24 <span style='color:#ff7a1a'>Go!</span></div>" +
+            "<div style='font-size:3vmin;margin-top:2vmin;opacity:.8'>$name</div>" +
+            "<div style='font-size:2.6vmin;margin-top:6vmin;opacity:.7'>Đang chờ kết nối mạng… màn hình sẽ tự mở lại khi có mạng</div></body>"
     }
 
     override fun onResume() {
@@ -245,6 +292,9 @@ class MainActivity : Activity() {
         }
         val start = Api(prefs).absolute(cfg.optString("kiosk_url", "/?mode=kiosk"))
         val hosts = allowedHosts()
+        val offline = WebOffline(this, MediaCache(this), hosts)
+        webStart = start
+        webDown = false
         val w = WebView(this)
         w.settings.apply {
             javaScriptEnabled = true
@@ -264,8 +314,22 @@ class MainActivity : Activity() {
                 return !ok
             }
 
+            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? = offline.intercept(req)
+
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
-                if (req.isForMainFrame) ui.postDelayed({ web?.loadUrl(start) }, 15_000)
+                if (!req.isForMainFrame) return
+                // Không để WebView hiện trang lỗi trắng: hiện màn chờ tối, thử lại mỗi 15 giây và ngay khi có mạng
+                webDown = true
+                failedUrl = req.url.toString()
+                view.stopLoading()
+                view.loadDataWithBaseURL(null, offlineHtml(), "text/html", "utf-8", null)
+                ui.removeCallbacks(retryWeb)
+                ui.postDelayed(retryWeb, 15_000)
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                // onPageFinished cũng chạy cho lượt tải vừa lỗi: chỉ coi là đã mở được khi không phải URL vừa lỗi
+                if (url != null && url.startsWith("https://") && url != failedUrl) { webDown = false; ui.removeCallbacks(retryWeb) }
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -282,6 +346,14 @@ class MainActivity : Activity() {
         web = w
         statusView = null
         w.loadUrl(start)
+    }
+
+    private val retryWeb = object : Runnable {
+        override fun run() {
+            if (!webDown) return
+            failedUrl = null
+            web?.loadUrl(webStart)
+        }
     }
 
     /** Cầu nối cho trang kiosk (chỉ chạy trên tên miền cho phép). Chỉ nhận mã quảng cáo có trong danh sách phát của màn này. */
