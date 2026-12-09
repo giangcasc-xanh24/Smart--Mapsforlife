@@ -15,7 +15,7 @@ import java.io.ByteArrayOutputStream
 
 /**
  * Ảnh chụp màn hình làm bằng chứng phát. Chỉ chụp cửa sổ của chính app (không cần quyền chụp màn hình hệ thống),
- * thu nhỏ còn cạnh dài 720 px, JPEG ≤ ~380 KB. Video phát bằng VideoView (SurfaceView) được chụp riêng rồi ghép vào.
+ * thu nhỏ còn cạnh dài 720 px, JPEG ≤ ~380 KB. Video trong PlayerView phát bằng TextureView nên nằm sẵn trong ảnh cửa sổ; SurfaceView (nếu có, vd video trong WebView) được chụp riêng rồi ghép vào.
  */
 object ScreenShot {
     private const val MAX_SIDE = 720f

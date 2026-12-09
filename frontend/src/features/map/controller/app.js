@@ -1440,9 +1440,12 @@ async function loadAds() {
     return `<div class="idle-slide" data-i="${i}">${inner}</div>`;
   }).join('');
   $('#idleDots').innerHTML = S.ads.length > 1 ? S.ads.map(() => '<i></i>').join('') : '';
-  if (Idle.active) playSlide(0);
+  slideIdx = -1; if (Idle.active) playSlide(0);
 }
-let slideT, slideIdx = 0;
+let slideT, slideIdx = -1;
+const FX = ["fade", "slideL", "slideU", "zoomI", "zoomO", "wipe", "iris", "blinds", "flip"]; let lastFx = "";
+// Chọn ngẫu nhiên một hiệu ứng chuyển cảnh, không lặp lại hiệu ứng vừa dùng
+function pickFx() { let f; do f = FX[Math.floor(Math.random() * FX.length)]; while (f === lastFx); return (lastFx = f); }
 // App Xanh24 Go! Kiosk: báo từng quảng cáo đã hiển thị để app ghi lượt phát có chữ ký (trang Go! không tự gửi proof nữa)
 const NATIVE_ADS = !!(window.X24Go && window.X24Go.native && window.X24Go.native());
 let shownAd = null;
@@ -1454,8 +1457,15 @@ function playSlide(i) {
   clearTimeout(slideT);
   reportShown();
   const slides = $$('.idle-slide'); if (!slides.length) return;
+  const prev = slideIdx;
   slideIdx = (i + slides.length) % slides.length;
-  slides.forEach((s, k) => { s.classList.toggle('on', k === slideIdx); const v = s.querySelector('video'); if (v && k !== slideIdx) v.pause(); });
+  // chuyển cảnh: hiệu ứng ngẫu nhiên, cảnh cũ ra cùng lúc cảnh mới vào (lần đầu hiện ngay)
+  const fx = prev >= 0 && prev !== slideIdx && slides[prev] ? pickFx() : '';
+  slides.forEach((s, k) => {
+    s.className = 'idle-slide' + (k === slideIdx ? ' on' + (fx ? ' fx-go fx-' + fx : '') : k === prev && fx ? ' off fx-' + fx : '');
+    const v = s.querySelector('video'); if (v && k !== slideIdx && !(k === prev && fx)) v.pause();
+  });
+  if (fx && slides[prev]) { const o = slides[prev]; setTimeout(() => { if (o.classList.contains('off')) { o.className = 'idle-slide'; o.querySelector('video')?.pause(); } }, 950); }
   $$('#idleDots i').forEach((d, k) => d.classList.toggle('on', k === slideIdx));
   const ad = S.ads[slideIdx]; const v = slides[slideIdx].querySelector('video');
   if (NATIVE_ADS && window.X24Go.showing) { try { window.X24Go.showing(String(ad?.id || 0)); } catch (e) { } } // ảnh chụp màn hình ghi đúng quảng cáo

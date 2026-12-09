@@ -283,8 +283,29 @@ mark{background:#FFF2B8;color:inherit;border-radius:3px;padding:0 1px}
 /* ---------------- idle / ads */
 .idle{position:fixed;inset:0;z-index:70;background:#0B1B3F;color:#fff;overflow:hidden;animation:fade .4s}
 .idle-stage{position:absolute;inset:0}
-.idle-slide{position:absolute;inset:0;opacity:0;transition:opacity .9s ease}
-.idle-slide.on{opacity:1}
+.idle-slide{position:absolute;inset:0;opacity:0;will-change:transform,opacity}
+.idle-slide.on{opacity:1;z-index:2}
+.idle-slide.off{z-index:1}
+.idle-slide.on.fx-go,.idle-slide.off{animation-duration:.9s;animation-timing-function:cubic-bezier(.4,0,.2,1);animation-fill-mode:both}
+/* Hiệu ứng chuyển cảnh giữa các quảng cáo: mỗi lần chuyển chọn ngẫu nhiên một kiểu (JS gắn lớp fx-<kiểu>). Cảnh mới vào (.on), cảnh cũ ra (.off). */
+@keyframes fade-in{from{opacity:0}to{opacity:1}}@keyframes fade-out{from{opacity:1}to{opacity:0}}
+@keyframes slideL-in{from{opacity:1;transform:translateX(100%)}to{opacity:1;transform:none}}@keyframes slideL-out{from{opacity:1;transform:none}to{opacity:.4;transform:translateX(-35%)}}
+@keyframes slideU-in{from{opacity:1;transform:translateY(100%)}to{opacity:1;transform:none}}@keyframes slideU-out{from{opacity:1;transform:none}to{opacity:.4;transform:translateY(-35%)}}
+@keyframes zoomI-in{from{opacity:0;transform:scale(1.18)}to{opacity:1;transform:none}}@keyframes zoomI-out{from{opacity:1;transform:none}to{opacity:0;transform:scale(.9)}}
+@keyframes zoomO-in{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:none}}@keyframes zoomO-out{from{opacity:1;transform:none}to{opacity:0;transform:scale(1.12)}}
+@keyframes wipe-in{from{opacity:1;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}@keyframes wipe-out{from{opacity:1}to{opacity:1}}
+@keyframes iris-in{from{opacity:1;clip-path:circle(0% at 50% 50%)}to{opacity:1;clip-path:circle(75% at 50% 50%)}}@keyframes iris-out{from{opacity:1}to{opacity:.6}}
+@keyframes blinds-in{from{opacity:1;clip-path:inset(50% 0 50% 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}@keyframes blinds-out{from{opacity:1;transform:none}to{opacity:.5;transform:scale(.96)}}
+@keyframes flip-in{from{opacity:0;transform:perspective(1400px) rotateY(70deg)}to{opacity:1;transform:none}}@keyframes flip-out{from{opacity:1;transform:none}to{opacity:0;transform:perspective(1400px) rotateY(-70deg)}}
+.fx-fade.on.fx-go{animation-name:fade-in}.fx-fade.off{animation-name:fade-out}
+.fx-slideL.on.fx-go{animation-name:slideL-in}.fx-slideL.off{animation-name:slideL-out}
+.fx-slideU.on.fx-go{animation-name:slideU-in}.fx-slideU.off{animation-name:slideU-out}
+.fx-zoomI.on.fx-go{animation-name:zoomI-in}.fx-zoomI.off{animation-name:zoomI-out}
+.fx-zoomO.on.fx-go{animation-name:zoomO-in}.fx-zoomO.off{animation-name:zoomO-out}
+.fx-wipe.on.fx-go{animation-name:wipe-in}.fx-wipe.off{animation-name:wipe-out}
+.fx-iris.on.fx-go{animation-name:iris-in}.fx-iris.off{animation-name:iris-out}
+.fx-blinds.on.fx-go{animation-name:blinds-in}.fx-blinds.off{animation-name:blinds-out}
+.fx-flip.on.fx-go{animation-name:flip-in}.fx-flip.off{animation-name:flip-out}
 .idle-slide img,.idle-slide video{width:100%;height:100%;object-fit:cover}
 .idle-slide iframe{width:100%;height:100%;border:0}
 .idle-top{position:absolute;left:0;right:0;top:0;padding:28px 40px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(6,16,40,.55),transparent)}
