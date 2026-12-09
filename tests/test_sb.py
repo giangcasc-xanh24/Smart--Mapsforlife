@@ -171,6 +171,11 @@ def signed(path, data):
 cfg = signed("/api/device/v1/config", {}).json["config"]
 check(cfg["profile"] == "sb" and cfg["building"] == "ocean-park" and "/sb/kiosk/?b=ocean-park&device=OP-01" in cfg["kiosk_url"], "cấu hình app SB trỏ tới kiosk Ocean Park")
 check(cfg["orientation"] == "portrait" and "building=ocean-park" in cfg["partner_url"], "màn dọc mặc định, QR đặt QC theo toà nhà")
+check(cfg["rotation"] == 90 and "&o=portrait" in cfg["kiosk_url"], "màn dọc: app ép dọc, trang kiosk tự xoay nếu máy vẫn báo ngang")
+db.ex("INSERT INTO ads(title,media_type,media_url,status,target_devices,target_wards,duration_sec,priority) VALUES(?,?,?,?,?,?,?,?)", ("QC chung", "image", "/x.png", "published", "[]", "[]", 10, 0))
+db.ex("INSERT INTO ads(title,media_type,media_url,status,target_devices,target_wards,duration_sec,priority) VALUES(?,?,?,?,?,?,?,?)", ("QC Ocean Park", "image", "/y.png", "published", '["OP-01"]', "[]", 10, 0))
+titles = [a["title"] for a in c.get("/api/public/sb/ocean-park/bundle?device=OP-01").json["ads"]]
+check("QC Ocean Park" in titles and "QC chung" not in titles, "màn toà nhà chỉ phát quảng cáo đặt cho đúng màn, không phát QC chung của kiosk công cộng")
 check(device_v1.APPS["go-sb"] == "Xanh24 Go! SB", "bản phát hành Xanh24 Go! SB có trên trang tải")
 
 print(f"OK {ok} kiểm tra")

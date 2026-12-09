@@ -515,7 +515,7 @@ def bundle(slug, code=None):
     if (on["ads_idle"]) and code and screen:
         try:
             import device_v1
-            out["ads"] = device_v1.playlist_for(code)["items"]
+            out["ads"] = device_v1.playlist_for(code, targeted_only=True)["items"]
         except Exception as e:
             print(f"  (sb: không lấy được quảng cáo cho {code}: {type(e).__name__})")
     body = json.dumps(out, sort_keys=True, default=str, ensure_ascii=False)
