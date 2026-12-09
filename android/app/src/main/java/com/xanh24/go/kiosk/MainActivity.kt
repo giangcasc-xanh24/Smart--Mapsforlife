@@ -62,6 +62,8 @@ class MainActivity : Activity() {
     private var webStart = ""
     private var failedUrl: String? = null
     private var netCb: ConnectivityManager.NetworkCallback? = null
+    private val mediaCache by lazy { MediaCache(this) }
+    private var pinAsked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,6 +118,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         hideSystemUi()
+        ensureLocked()
         KioskService.listener = { ev -> onServiceEvent(ev) }
         render()
         player?.start()
@@ -183,6 +186,7 @@ class MainActivity : Activity() {
             state.startsWith("lcd:") -> showLcd()
             else -> showLed()
         }
+        ensureLocked() // vừa ghép nối xong: khoá luôn, không chờ lần mở lại
     }
 
     private fun text(s: String, size: Float, bold: Boolean = false, color: Int = Color.WHITE) = TextView(this).apply {
@@ -292,7 +296,7 @@ class MainActivity : Activity() {
         }
         val start = Api(prefs).absolute(cfg.optString("kiosk_url", "/?mode=kiosk"))
         val hosts = allowedHosts()
-        val offline = WebOffline(this, MediaCache(this), hosts)
+        val offline = WebOffline(this, mediaCache, hosts)
         webStart = start
         webDown = false
         val w = WebView(this)
@@ -360,6 +364,13 @@ class MainActivity : Activity() {
     inner class AdBridge {
         @JavascriptInterface
         fun native(): Boolean = true
+
+        @JavascriptInterface
+        /**
+         * Ảnh/video đã nằm sẵn trên máy chưa. Trang chỉ phát quảng cáo đã tải về (không phát trực tiếp từ mạng)
+         * để mạng yếu không làm giật; tệp chưa tải xong thì chờ lượt sau. Link không tải về được (không phải https) → true.
+         */
+        fun cached(url: String): Boolean = !url.startsWith("https://") || mediaCache.has(url)
 
         @JavascriptInterface
         /** Trang báo quảng cáo đang hiển thị ("0" khi không có), để ảnh chụp màn hình ghi đúng quảng cáo. */
@@ -474,7 +485,7 @@ class MainActivity : Activity() {
                     .setNegativeButton("Không", null).show()
             })
         }
-        items.add("Cài đặt Android (Wi-Fi, giờ)" to { leaveLockTask(); startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
+        items.add("Cài đặt Android (Wi-Fi, giờ)" to { leaveLockTask(); pinAsked = false; startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
         if (!limited) items.add("Thoát ứng dụng" to { KioskService.logLater(this, "security", "app.exit", "Thoát từ menu"); leaveLockTask(); finishAndRemoveTask() })
         AlertDialog.Builder(this).setTitle("Menu kỹ thuật").setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }.show()
     }
@@ -506,6 +517,8 @@ class MainActivity : Activity() {
             dpm.setKeyguardDisabled(admin(), true)
             dpm.addUserRestriction(admin(), UserManager.DISALLOW_SAFE_BOOT)
             dpm.addUserRestriction(admin(), UserManager.DISALLOW_ADD_USER)
+            // Khoá chặt: trong chế độ khoá không có nút Home, đa nhiệm, thanh thông báo/cài đặt nhanh, menu nguồn
+            if (Build.VERSION.SDK_INT >= 28) dpm.setLockTaskFeatures(admin(), DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
             val home = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_HOME); addCategory(Intent.CATEGORY_DEFAULT) }
             dpm.addPersistentPreferredActivity(admin(), home, ComponentName(this, MainActivity::class.java))
             startLockTask()
@@ -513,6 +526,23 @@ class MainActivity : Activity() {
     }
 
     private fun leaveLockTask() { runCatching { stopLockTask() } }
+
+    /**
+     * Mỗi lần màn kiosk hiện lại (kể cả sau khi kỹ thuật viên vào Cài đặt bằng PIN): khoá lại.
+     *  - Device Owner: khoá màn hoàn toàn (không kéo được thanh cài đặt nhanh, không Home/đa nhiệm, không mở app khác).
+     *  - Chưa phải Device Owner: dùng "ghim màn hình" của Android (Android hỏi xác nhận lần đầu) — chặn được
+     *    phần lớn thao tác, nhưng chỉ Device Owner mới khoá chắc chắn. Admin thấy trạng thái này ở Đội màn hình.
+     */
+    private fun ensureLocked() {
+        if (!prefs.paired) return
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        if (am.lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE) return
+        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        if (dpm.isDeviceOwnerApp(packageName)) return applyDeviceOwnerPolicies()
+        if (pinAsked) return // không hỏi ghim liên tục nếu người dùng từ chối; hỏi lại sau khi kỹ thuật viên rời menu
+        pinAsked = true
+        runCatching { startLockTask() }.onFailure { KioskService.logLater(this, "warn", "lock.pin", it.javaClass.simpleName) }
+    }
 }
 
 /** PBKDF2-HMAC-SHA256 tự viết: Android 7 (API 24–25) chưa có PBKDF2WithHmacSHA256. */
