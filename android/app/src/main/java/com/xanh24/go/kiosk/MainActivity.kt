@@ -478,6 +478,7 @@ class MainActivity : Activity() {
         items.add("Thông tin thiết bị" to { info() })
         if (!limited) {
             items.add("Tải lại nội dung" to { render(force = true) })
+            items.add("Xoay màn hình 180°" to { web?.evaluateJavascript("window.x24Flip&&window.x24Flip()", null) })
             items.add("Kiểm tra cập nhật ngay" to { KioskService.send(this, KioskService.ACTION_CHECK_UPDATE); toast("Đang kiểm tra…") })
             items.add("Huỷ ghép nối màn hình" to {
                 AlertDialog.Builder(this).setMessage("Huỷ ghép nối? Màn hình sẽ cần admin ghép lại.")

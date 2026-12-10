@@ -16,7 +16,7 @@ Chỉ ghép được loại LED. Không dùng thư viện native nên chạy c�
 | | LCD cảm ứng (Android 11) | LED ngoài trời (Android box) |
 |---|---|---|
 | Nội dung | Trang kiosk Maps for Life (WebView, chỉ tên miền Xanh24) | Trình phát quảng cáo gốc (ảnh/video/trang Go!), QR mời đặt quảng cáo ở góc |
-| Menu kỹ thuật | Chạm nhanh 5 lần góc trên phải + PIN | Giữ phím MENU trên điều khiển + PIN |
+| Menu kỹ thuật | Chạm nhanh 5 lần góc trên phải + PIN (màn SB lắp ngược: menu → "Xoay màn hình 180°") | Giữ phím MENU trên điều khiển + PIN |
 
 ## Giai đoạn 1 đã có
 - Ghép nối: màn hiện mã 6 số, admin nhập ở `/admin → Đội màn hình`, chọn màn và loại LCD/LED.
