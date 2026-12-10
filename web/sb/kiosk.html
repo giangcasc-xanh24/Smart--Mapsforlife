@@ -633,7 +633,7 @@ const NOPOSTER = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAA
 function adHtml(a, muted) {
   if (a.kind === "image") return `<img src="${esc(a.url)}" alt="">`;
   // poster trong suốt: không để WebView vẽ nút ▶ mặc định khi video chưa có khung hình đầu
-  if (a.kind === "video") return `<video src="${esc(a.url)}" poster="${NOPOSTER}" preload="auto" autoplay ${muted ? "muted" : ""} playsinline disablepictureinpicture></video>`;
+  if (a.kind === "video") return `<video src="${esc(MEM[a.url] || a.url)}" poster="${NOPOSTER}" preload="auto" autoplay ${muted ? "muted" : ""} playsinline disablepictureinpicture></video>`;
   if (a.kind === "html") return `<iframe sandbox="allow-scripts" srcdoc="${esc(AD_CSS + a.html)}"></iframe>`;
   return `<iframe src="${esc(a.url)}" sandbox="allow-scripts allow-same-origin"></iframe>`;
 }
@@ -650,6 +650,7 @@ function buildIdle() {
   for (let k = 0; k < 5; k++) SL.push(k < adSlots ? {slot: "ad", max: ac.max_spot_seconds || 15} : {slot: "info", dur: infoDur || 12});
   if (!PAID.length && !promo.length) SL = SL.filter(x => x.slot === "info");
   SL.promo = promo;
+  memSync();
   $("#iQr").innerHTML = D.features.ads_selfbook && D.partner_qr ? qrSvg(D.partner_qr, vmin(14)) + `<span>${t("ads")}</span>` : "";
 }
 function reportPlay() {
@@ -720,8 +721,27 @@ function markBad(a) { if (a && a.url) BAD[a.url] = Date.now(); }
 function isBad(a) { return a && a.url && ((BAD[a.url] && Date.now() - BAD[a.url] < 120e3) || !onDisk(a)); }
 // Trong app: chỉ phát ảnh/video đã tải sẵn về máy (mạng yếu không làm giật); tệp chưa tải xong thì đợi lượt sau
 function onDisk(a) {
-  if (!NATIVE || !window.X24Go || !X24Go.cached || !(a.kind === "video" || a.kind === "image")) return true;
+  if (!DISK()) return a.kind !== "video" || !!MEM[a.url] || !!MEMFAIL[a.url]; // chưa có bộ nhớ ổ đĩa: video phải nằm trọn trong RAM
+  if (!(a.kind === "video" || a.kind === "image")) return true;
   try { return !!X24Go.cached(String(a.url)); } catch (e) { return true; }
+}
+// App cũ (chưa có bộ nhớ đệm trên ổ, VD 0.1.x) hoặc trình duyệt: video được tải TRỌN về RAM rồi mới phát.
+// Phát trực tiếp qua mạng làm video khựng, hiện đen hoặc bị cắt giữa chừng khi Wi-Fi chập chờn.
+const MEM = {}, MEMING = {}, MEMFAIL = {};
+function DISK() { return !!(NATIVE && window.X24Go && X24Go.cached); }
+function memFetch(a) {
+  if (DISK() || !a || a.kind !== "video" || !a.url || MEM[a.url] || MEMING[a.url] || MEMFAIL[a.url] > Date.now()) return;
+  MEMING[a.url] = 1;
+  fetch(a.url).then(r => r.ok ? r.blob() : Promise.reject(r.status))
+    .then(b => { if (b.size > 1000) { MEM[a.url] = URL.createObjectURL(b); delete MEMFAIL[a.url]; } else return Promise.reject("small"); })
+    .catch(() => { MEMFAIL[a.url] = Date.now() + 300e3; }) // không tải trọn được (CORS, mạng): tạm phát trực tiếp, thử lại sau 5 phút
+    .finally(() => { delete MEMING[a.url]; });
+}
+function memSync() {
+  if (DISK() || !D) return;
+  const live = activeAds(), keep = new Set(live.map(a => a.url));
+  Object.keys(MEM).forEach(u => { if (!keep.has(u)) { URL.revokeObjectURL(MEM[u]); delete MEM[u]; } }); // hết lịch phát: giải phóng
+  live.forEach(memFetch);
 }
 // Tải trước video quảng cáo kế tiếp để lúc chuyển có hình ngay
 function preloadNext() {
