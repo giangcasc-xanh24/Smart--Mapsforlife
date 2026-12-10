@@ -5,7 +5,7 @@
 - Lưu ở Supabase Storage (bucket riêng tư như video quảng cáo), đường dẫn shots/<mã màn>/<YYYY-MM-DD>/<HHMMSS>-<mã QC>.jpg (giờ VN).
   Không có Supabase (máy chủ thuê): lưu ở XANH24_DATA_DIR/shots/… . Không tạo bảng mới.
 - Lệnh "Chụp ngay" để trong bảng settings (khoá dv_cmd:<uid>), app nhận ở heartbeat kế tiếp.
-- Giữ ảnh SHOT_KEEP_DAYS ngày, dọn ảnh cũ tối đa một lần/ngày/màn khi có ảnh mới.
+- Giữ ảnh SHOT_KEEP_DAYS ngày (mặc định 30), dọn ảnh cũ tối đa một lần/ngày/màn khi có ảnh mới.
 """
 import base64
 import hashlib
@@ -26,7 +26,7 @@ from db import DATA_DIR, ex, get_setting, now, q, set_setting
 screen_shots = Blueprint("screen_shots", __name__)
 VN = timezone(timedelta(hours=7))
 SHOT_MAX_BYTES = 400 * 1024
-SHOT_KEEP_DAYS = int(os.environ.get("XANH24_SHOT_KEEP_DAYS", "14") or 14)
+SHOT_KEEP_DAYS = int(os.environ.get("XANH24_SHOT_KEEP_DAYS", "30") or 30)
 DEFAULT_INTERVAL_SEC = 1800
 MIN_GAP_SEC = 50
 CODE_RE = re.compile(r"^[A-Za-z0-9_-]{2,20}$")
@@ -226,6 +226,8 @@ def device_shot():
     except Exception as e:  # noqa
         print(f"  (shots: lưu ảnh {code} lỗi: {type(e).__name__}: {str(e)[:200]})")
         return device_v1._err("Chưa lưu được ảnh, thử lại sau", 503, code="storage")
+    import screen_watch
+    screen_watch.on_shot(dict(dv), rel, data, int(ad_id))
     return jsonify(ok=True, path=rel)
 
 
@@ -245,12 +247,17 @@ def admin_shots():
         print(f"  (shots: đọc kho lỗi: {type(e).__name__}: {str(e)[:200]})")
         return jsonify(error="Không đọc được kho ảnh, thử lại sau"), 502
     ads = {r["id"]: r["title"] for r in q("SELECT id, title FROM ads")}
+    import screen_watch
+    screen_watch.sweep()
+    w = screen_watch.status(code)
     items = []
     for n in names:
         hhmmss, ad = n[:-4].split("-")
         ts = int(datetime.strptime(f"{day} {hhmmss}", "%Y-%m-%d %H%M%S").replace(tzinfo=VN).timestamp())
-        items.append({"name": n, "at": ts, "ad_id": int(ad) or None, "ad_title": ads.get(int(ad)) if int(ad) else None, "url": urls.get(n)})
-    return jsonify(device=code, days=days, day=day, items=items, interval_min=interval_sec() // 60, keep_days=SHOT_KEEP_DAYS)
+        items.append({"name": n, "at": ts, "ad_id": int(ad) or None, "ad_title": ads.get(int(ad)) if int(ad) else None, "url": urls.get(n),
+                      "check": w["recent"].get(n)})
+    return jsonify(device=code, days=days, day=day, items=items, interval_min=interval_sec() // 60, keep_days=SHOT_KEEP_DAYS,
+                   issues=w["issues"], issue_names=screen_watch.ISSUE_VI)
 
 
 @screen_shots.route("/api/admin/shots/file/<code>/<day>/<name>")

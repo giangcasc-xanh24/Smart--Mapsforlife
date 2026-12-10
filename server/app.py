@@ -40,6 +40,7 @@ from device_v1 import device_v1, download_page_items, init_device_v1, ad_sound  
 from sb import init_sb, sb  # noqa: E402
 from play_report import play_report  # noqa: E402
 from screen_shots import screen_shots  # noqa: E402
+from screen_watch import screen_watch  # noqa: E402
 from auth import (PERMISSIONS, ROLE_LABEL, audit, check_password, current_user, has_perm, hash_password,  # noqa: E402
                   issue_token, login_failed, login_ok, login_throttled, password_problem, public_user, require,
                   secret as auth_secret, ward_allowed)
@@ -66,6 +67,7 @@ app.register_blueprint(device_v1)
 app.register_blueprint(sb)
 app.register_blueprint(play_report)
 app.register_blueprint(screen_shots)
+app.register_blueprint(screen_watch)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
 app.json.ensure_ascii = False
 app.json.sort_keys = False

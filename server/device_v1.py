@@ -415,6 +415,8 @@ def device_heartbeat():
             ex("UPDATE devices SET gps_lat=?, gps_lng=?, gps_acc=?, gps_src=?, gps_at=? WHERE code=?",
                (lat, lng, acc if acc is not None else 9999, _txt(loc.get("src"), 20), t, dv["device_code"]))
     import screen_shots
+    import screen_watch
+    screen_watch.sweep()  # màn khác mất kết nối? (tối đa 1 lần/phút)
     return jsonify(ok=True, server_time=t, config=_config(dv), commands=screen_shots.take_command(dv["uid"]))
 
 
