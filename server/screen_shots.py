@@ -275,14 +275,44 @@ def admin_shot_request():
     if not CODE_RE.match(code):
         return jsonify(error="Chọn màn hình"), 400
     try:
-        dv = q("SELECT uid FROM dv_devices WHERE device_code=? AND status='active'", (code,), one=True)
+        dv = q("SELECT uid, info, metrics FROM dv_devices WHERE device_code=? AND status='active'", (code,), one=True)
     except Exception:
         dv = None
     if not dv:
         return jsonify(error="Màn này chưa ghép nối app"), 404
     set_setting(f"dv_cmd:{dv['uid']}", [{"type": "shot"}])
     audit("devices.shot_request", "device", code)
+    ver, need = shot_support(dict(dv))
+    if need:
+        return jsonify(ok=True, warning=f"Màn {code} đang chạy app {ver or 'cũ'}: bản này chưa biết chụp màn hình. "
+                                        f"Cần {need} trở lên, cập nhật app trên màn rồi bấm lại.")
     return jsonify(ok=True)
+
+
+# Bản app đầu tiên biết chụp màn hình: Xanh24 Go! SB 0.2.0, Xanh24 Go! Kiosk (và LED) 0.4.0
+SHOT_MIN = {"go-sb": ((0, 2), "SB 0.2.0"), "go-kiosk": ((0, 4), "Kiosk 0.4.0"), "go-kiosk-led": ((0, 4), "Kiosk LED 0.4.0")}
+
+
+def shot_support(dv):
+    """(phiên bản app, "" nếu chụp được | tên bản tối thiểu nếu app trên màn quá cũ)."""
+    def _j(v):
+        if isinstance(v, dict):
+            return v
+        try:
+            return json.loads(v or "{}")
+        except (TypeError, ValueError):
+            return {}
+    info, met = _j(dv.get("info")), _j(dv.get("metrics"))
+    ver = str(met.get("app_version") or info.get("app_version") or "")
+    app = str(info.get("app") or "")
+    if app not in SHOT_MIN or not ver:
+        return ver, ""
+    try:
+        mm = tuple(int(x) for x in ver.split(".")[:2])
+    except ValueError:
+        return ver, ""
+    floor, label = SHOT_MIN[app]
+    return ver, (label if mm < floor else "")
 
 
 @screen_shots.route("/api/admin/shots/interval", methods=["PUT"])

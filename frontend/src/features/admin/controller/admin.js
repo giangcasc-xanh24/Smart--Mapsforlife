@@ -638,7 +638,7 @@ PLAYS_EXTRA.shots = async (tabs) => {
   $('#shDev').onchange = () => reload($('#shDev').value, '');
   $('#shDay').onchange = () => reload(device, $('#shDay').value);
   $('#shNow') && ($('#shNow').onclick = async () => {
-    try { await api('/api/admin/shots/request', { method: 'POST', body: { device } }); toast('Đã gửi lệnh. Màn sẽ chụp trong khoảng 1 phút, trang tự tải lại.', 'ok'); setTimeout(() => { if (location.hash.startsWith('#/plays/shots')) PAGES.plays('shots'); }, 75000); } catch (e) { fail(e); }
+    try { const r = await api('/api/admin/shots/request', { method: 'POST', body: { device } }); if (r && r.warning) { toast(r.warning, 'err'); return; } toast('Đã gửi lệnh. Màn sẽ chụp trong khoảng 1 phút, trang tự tải lại.', 'ok'); setTimeout(() => { if (location.hash.startsWith('#/plays/shots')) PAGES.plays('shots'); }, 75000); } catch (e) { fail(e); }
   });
   $('#shIntSave') && ($('#shIntSave').onclick = async () => { try { const r = await api('/api/admin/shots/interval', { method: 'PUT', body: { minutes: +$('#shInt').value } }); toast(r.minutes ? `Tự chụp mỗi ${r.minutes} phút` : 'Đã tắt tự chụp', 'ok'); PAGES.plays('shots'); } catch (e) { fail(e); } });
 };

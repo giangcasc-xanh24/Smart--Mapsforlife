@@ -50,6 +50,16 @@ class Updater(private val ctx: Context, private val prefs: Prefs, private val ap
             log("security", "update.bad_signer", "Chứng chỉ ký APK khác app đang chạy")
             return "chứng chỉ ký không khớp, đã huỷ"
         }
+        val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
+        if (!dpm.isDeviceOwnerApp(ctx.packageName) && Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) {
+            // Chưa được phép "cài app từ nguồn này": Android sẽ lặng lẽ không hiện hộp thoại cài. Mở thẳng trang cấp quyền.
+            log("warn", "update.need_permission", "Chưa bật 'Cho phép cài từ nguồn này' cho app, mở trang cài đặt")
+            runCatching {
+                ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + ctx.packageName))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return "cần bật 'Cho phép cài từ nguồn này' rồi kiểm tra cập nhật lại"
+        }
         install(file)
         log("info", "update.install", "Cài bản ${j.optString("version_name")} ($vc)")
         return "đang cài bản ${j.optString("version_name")}"
@@ -141,9 +151,12 @@ class UpdateReceiver : BroadcastReceiver() {
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                 confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                if (confirm != null) runCatching { context.startActivity(confirm) }
+                val r = if (confirm != null) runCatching { context.startActivity(confirm) } else Result.failure(IllegalStateException("không có hộp thoại"))
+                KioskService.logLater(context, if (r.isSuccess) "info" else "error", "update.confirm",
+                    if (r.isSuccess) "Đang chờ bấm Cài đặt trên màn" else "Không mở được hộp thoại cài: ${r.exceptionOrNull()?.javaClass?.simpleName}")
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // MY_PACKAGE_REPLACED sẽ mở lại app
+            PackageInstaller.STATUS_FAILURE_ABORTED -> KioskService.logLater(context, "warn", "update.aborted", "Người dùng bấm Huỷ hoặc hộp thoại cài bị đóng")
             else -> KioskService.logLater(context, "error", "update.failed", intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "")
         }
     }
