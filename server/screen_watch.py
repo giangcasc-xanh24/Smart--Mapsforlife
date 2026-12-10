@@ -1,0 +1,289 @@
+"""Giám sát màn hình từ ảnh chụp: phát hiện màn đen / trắng xoá / đứng hình / mất kết nối, cảnh báo Telegram.
+
+- Mỗi ảnh app gửi lên (screen_shots.device_shot) được phân tích ngay bằng Pillow: thu nhỏ 64×36, đo độ sáng
+  trung bình và độ tương phản (độ lệch chuẩn), tính dấu vân tay ảnh (dHash 64 bit) để so với ảnh trước.
+    · black   : rất tối và gần như một màu (màn đen, mất hình)
+    · blank   : rất sáng và gần như một màu (trắng xoá, trang lỗi)
+    · flat    : một màu bất kỳ, không có nội dung
+    · frozen  : FROZEN_N ảnh liên tiếp gần như giống hệt (màn quảng cáo luôn đổi nội dung nên giống hệt = đứng hình)
+- Mất kết nối: heartbeat cũ hơn OFFLINE_SEC. Kiểm tra khi có heartbeat bất kỳ, khi mở trang quản trị và qua
+  /api/public/screens/cron (đặt cron-job.org gọi mỗi 5 phút, header Authorization: Bearer <CRON_SECRET>).
+- Trạng thái từng màn trong bảng settings (khoá watch:<mã màn>), không tạo bảng mới. Mỗi sự cố ghi vào dv_logs.
+- Telegram: token bot ở biến môi trường TELEGRAM_BOT_TOKEN (bí mật), chat nhận cảnh báo đặt trong /admin.
+  Cùng một sự cố một màn chỉ báo lại sau REMIND_SEC; hết sự cố thì báo "đã bình thường".
+"""
+import io
+import json
+import os
+import time
+import urllib.parse
+import urllib.request
+import uuid
+
+from flask import Blueprint, jsonify, request
+
+from auth import audit, require
+from db import ex, get_setting, now, q, set_setting
+
+screen_watch = Blueprint("screen_watch", __name__)
+
+OFFLINE_SEC = 10 * 60
+FROZEN_N = 3
+REMIND_SEC = 3 * 3600
+RECENT_MAX = 300
+_last_sweep = [0]
+
+ISSUE_VI = {
+    "black": "Màn hình đen",
+    "blank": "Màn hình trắng xoá",
+    "flat": "Màn hình chỉ một màu, không có nội dung",
+    "frozen": "Màn hình đứng hình",
+    "offline": "Mất kết nối",
+}
+
+
+# ------------------------------------------------------------------ phân tích ảnh
+def analyze(jpeg):
+    """→ {"mean", "std", "hash", "verdict"}; verdict ∈ ok | black | blank | flat. Lỗi đọc ảnh → None."""
+    try:
+        from PIL import Image, ImageStat
+        im = Image.open(io.BytesIO(jpeg)).convert("L")
+    except Exception:
+        return None
+    small = im.resize((64, 36))
+    st = ImageStat.Stat(small)
+    mean, std = st.mean[0], st.stddev[0]
+    h = im.resize((9, 8)).getdata()
+    px = list(h)
+    bits = 0
+    for r in range(8):
+        for c in range(8):
+            bits = (bits << 1) | (1 if px[r * 9 + c] > px[r * 9 + c + 1] else 0)
+    verdict = "ok"
+    if std < 6 and mean < 18:
+        verdict = "black"
+    elif std < 6 and mean > 238:
+        verdict = "blank"
+    elif std < 2.5:
+        verdict = "flat"
+    return {"mean": round(mean, 1), "std": round(std, 1), "hash": f"{bits:016x}", "verdict": verdict}
+
+
+def _hamming(a, b):
+    try:
+        return bin(int(a, 16) ^ int(b, 16)).count("1")
+    except (TypeError, ValueError):
+        return 64
+
+
+def _is_video(ad_id):
+    if not ad_id:
+        return False
+    try:
+        r = q("SELECT media_type FROM ads WHERE id=?", (int(ad_id),), one=True)
+        return bool(r) and r["media_type"] == "video"
+    except Exception:
+        return False
+
+
+def _state(code):
+    s = get_setting(f"watch:{code}", None)
+    return s if isinstance(s, dict) else {}
+
+
+def _save(code, s):
+    set_setting(f"watch:{code}", s)
+
+
+# ------------------------------------------------------------------ nhận một ảnh mới
+def on_shot(dv, rel, jpeg, ad_id):
+    """Gọi sau khi lưu ảnh. Không bao giờ làm hỏng việc nhận ảnh."""
+    try:
+        _on_shot(dv, rel, jpeg, ad_id)
+    except Exception as e:  # noqa
+        print(f"  (watch: phân tích ảnh {dv.get('device_code')} lỗi: {type(e).__name__}: {str(e)[:200]})")
+
+
+def _on_shot(dv, rel, jpeg, ad_id):
+    code = dv["device_code"]
+    a = analyze(jpeg)
+    if not a:
+        return
+    s = _state(code)
+    same = s.get("same", 0) + 1 if s.get("hash") and _hamming(s["hash"], a["hash"]) <= 2 else 1
+    s.update(hash=a["hash"], same=same, shot_at=now())
+    verdict = a["verdict"]
+    if verdict in ("black", "flat") and _is_video(ad_id):
+        # Video trong WebView có thể vẽ trên lớp phủ phần cứng mà ảnh chụp cửa sổ không thấy (ra đen):
+        # không kết luận màn đen khi đang phát video, chỉ dựa vào đứng hình / mất kết nối.
+        verdict = "ok"
+    issue = verdict if verdict != "ok" else ("frozen" if same >= FROZEN_N else "")
+    recent = s.get("recent") or {}
+    recent[rel.rsplit("/", 1)[-1]] = issue or "ok"
+    if len(recent) > RECENT_MAX:
+        recent = dict(sorted(recent.items())[-RECENT_MAX:])
+    s["recent"] = recent
+    s["last"] = {"mean": a["mean"], "std": a["std"], "verdict": issue or "ok"}
+    _transition(dv, s, "screen", issue, jpeg)
+    _save(code, s)
+
+
+def _transition(dv, s, slot, issue, jpeg=None):
+    """slot "screen" (từ ảnh) hoặc "net" (mất kết nối): báo khi bắt đầu, nhắc sau REMIND_SEC, báo khi hết."""
+    code, t = dv["device_code"], now()
+    cur = (s.get("issues") or {}).get(slot) or {}
+    issues = s.setdefault("issues", {})
+    if issue:
+        if cur.get("kind") != issue:
+            issues[slot] = {"kind": issue, "since": t, "alerted": t}
+            _log(dv, "warn", f"watch.{issue}", ISSUE_VI.get(issue, issue))
+            alert(code, f"⚠️ [CẢNH BÁO] Màn {code}: {ISSUE_VI.get(issue, issue)} lúc {_hm(t)}.\n{_hint(issue)}", jpeg)
+        elif t - cur.get("alerted", 0) >= REMIND_SEC:
+            cur["alerted"] = t
+            alert(code, f"⏰ Màn {code} vẫn còn: {ISSUE_VI.get(issue, issue)} (từ {_hm(cur.get('since', t))}).", jpeg)
+    elif cur:
+        issues.pop(slot, None)
+        _log(dv, "info", "watch.ok", f"Hết sự cố: {ISSUE_VI.get(cur.get('kind'), cur.get('kind'))}")
+        alert(code, f"✅ Màn {code} đã bình thường lại lúc {_hm(t)} (sự cố: {ISSUE_VI.get(cur.get('kind'), '')}, "
+                    f"kéo dài {max(1, (t - cur.get('since', t)) // 60)} phút).", jpeg)
+
+
+def _hint(issue):
+    return {
+        "black": "Kiểm tra nguồn/đèn nền màn, cáp tín hiệu, hoặc app đang phát video lỗi.",
+        "blank": "Thường do trang kiosk lỗi hoặc mất mạng ở app cũ: thử 'Tải lại nội dung' trong menu kỹ thuật.",
+        "flat": "Màn không có nội dung: kiểm tra app và quảng cáo đang phát.",
+        "frozen": "Nhiều ảnh liên tiếp giống hệt nhau: app có thể bị treo, hãy khởi động lại app.",
+        "offline": "Màn không gửi tín hiệu: kiểm tra điện, Wi-Fi/mạng của màn.",
+    }.get(issue, "")
+
+
+def _hm(t):
+    from datetime import datetime, timedelta, timezone
+    return datetime.fromtimestamp(t, timezone(timedelta(hours=7))).strftime("%H:%M %d/%m")
+
+
+def _log(dv, level, typ, msg):
+    try:
+        ex("INSERT INTO dv_logs(device_uid,level,type,message,data,at) VALUES(?,?,?,?,?,?)",
+           (dv["uid"], level, typ, msg[:500], "{}", now()))
+    except Exception:
+        pass
+
+
+# ------------------------------------------------------------------ mất kết nối
+def sweep(force=False):
+    """Kiểm tra màn mất kết nối; chạy tối đa 1 lần/phút mỗi tiến trình (trừ khi force)."""
+    t = now()
+    if not force and t - _last_sweep[0] < 60:
+        return 0
+    _last_sweep[0] = t
+    n = 0
+    try:
+        rows = q("SELECT uid, device_code, last_seen FROM dv_devices WHERE status='active'")
+    except Exception:
+        return 0
+    for r in rows:
+        dv = dict(r)
+        if not dv.get("device_code"):
+            continue
+        try:
+            s = _state(dv["device_code"])
+            off = bool(dv.get("last_seen")) and t - int(dv["last_seen"]) > OFFLINE_SEC
+            before = json.dumps(s.get("issues") or {}, sort_keys=True)
+            _transition(dv, s, "net", "offline" if off else "")
+            if json.dumps(s.get("issues") or {}, sort_keys=True) != before:
+                _save(dv["device_code"], s)
+                n += 1
+        except Exception as e:  # noqa
+            print(f"  (watch: kiểm tra {dv.get('device_code')} lỗi: {type(e).__name__})")
+    return n
+
+
+def status(code):
+    s = _state(code)
+    return {"issues": s.get("issues") or {}, "last": s.get("last") or {}, "recent": s.get("recent") or {}}
+
+
+# ------------------------------------------------------------------ Telegram
+def _token():
+    return (os.environ.get("TELEGRAM_BOT_TOKEN") or "").strip()
+
+
+def _chats():
+    v = get_setting("watch_telegram_chats", "") or ""
+    return [c.strip() for c in str(v).replace(";", ",").split(",") if c.strip()]
+
+
+def alert(code, text, jpeg=None, chats=None):
+    """Gửi tới mọi chat đã cấu hình; ảnh kèm theo nếu có. Trả số chat gửi thành công."""
+    tok, ok = _token(), 0
+    if not tok:
+        return 0
+    for chat in (chats or _chats()):
+        try:
+            if jpeg:
+                _tg_photo(tok, chat, text, jpeg)
+            else:
+                _tg(tok, "sendMessage", {"chat_id": chat, "text": text})
+            ok += 1
+        except Exception as e:  # noqa
+            print(f"  (watch: gửi Telegram tới {chat} lỗi: {type(e).__name__}: {str(e)[:200]})")
+    return ok
+
+
+def _tg(tok, method, payload):
+    req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/{method}", data=urllib.parse.urlencode(payload).encode(),
+                                 headers={"Content-Type": "application/x-www-form-urlencoded"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.loads(r.read().decode() or "{}")
+
+
+def _tg_photo(tok, chat, caption, jpeg):
+    b = uuid.uuid4().hex
+    parts = []
+    for k, v in (("chat_id", chat), ("caption", caption[:1000])):
+        parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    parts.append(f'--{b}\r\nContent-Disposition: form-data; name="photo"; filename="screen.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'.encode() + jpeg + b"\r\n")
+    parts.append(f"--{b}--\r\n".encode())
+    req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendPhoto", data=b"".join(parts),
+                                 headers={"Content-Type": f"multipart/form-data; boundary={b}"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.loads(r.read().decode() or "{}")
+
+
+# ------------------------------------------------------------------ quản trị
+@screen_watch.route("/api/admin/watch/config", methods=["GET", "PUT"])
+@require("devices.manage")
+def admin_watch_config():
+    if request.method == "PUT":
+        d = request.get_json(silent=True) or {}
+        chats = [c.strip() for c in str(d.get("chats") or "").replace(";", ",").split(",") if c.strip()]
+        if any(not c.lstrip("-").isdigit() and not c.startswith("@") for c in chats) or len(chats) > 10:
+            return jsonify(error="Chat Telegram là số (VD 123456789 hoặc -100… cho nhóm) hoặc @tên_kênh, cách nhau dấu phẩy"), 400
+        set_setting("watch_telegram_chats", ",".join(chats))
+        audit("devices.watch_config", "settings", "watch_telegram_chats")
+    return jsonify(chats=",".join(_chats()), token_set=bool(_token()), offline_min=OFFLINE_SEC // 60, frozen_n=FROZEN_N)
+
+
+@screen_watch.route("/api/admin/watch/test", methods=["POST"])
+@require("devices.manage")
+def admin_watch_test():
+    if not _token():
+        return jsonify(error="Chưa đặt biến môi trường TELEGRAM_BOT_TOKEN trên Vercel (đặt xong cần Redeploy)"), 400
+    if not _chats():
+        return jsonify(error="Chưa nhập chat nhận cảnh báo"), 400
+    n = alert("", "✅ Xanh24 Go!: cảnh báo màn hình đã kết nối Telegram. Khi màn đen, đứng hình hoặc mất kết nối, tin sẽ gửi về đây.")
+    if not n:
+        return jsonify(error="Telegram không nhận. Kiểm tra token, và bot đã được thêm vào nhóm/đã có người nhắn /start cho bot chưa"), 502
+    return jsonify(ok=True, sent=n)
+
+
+@screen_watch.route("/api/public/screens/cron", methods=["GET", "POST"])
+def screens_cron():
+    import hmac
+    want = os.environ.get("CRON_SECRET") or os.environ.get("GO_CRON_TOKEN") or ""
+    got = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip() or (request.args.get("key") or "")
+    if not want or not hmac.compare_digest(want, got):
+        return jsonify(error="Không có quyền"), 401
+    return jsonify(ok=True, changed=sweep(force=True), at=int(time.time()))
