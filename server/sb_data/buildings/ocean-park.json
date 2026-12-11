@@ -458,8 +458,17 @@
    "floor": "G",
    "exit": "Cửa chính phố Đào Duy Anh: đi thẳng ra trước mặt kiosk",
    "rotation": 90
+  },
+  {
+   "code": "OP-02",
+   "name": "OP kiosk 02",
+   "place": "Ocean Park",
+   "orientation": "portrait",
+   "floor": "G",
+   "rotation": 90
   }
  ],
+ "screen_prefix": "OP-",
  "plan": "co-so",
  "infra": {
   "crm": true,
