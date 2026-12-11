@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.os.UserManager
+import android.speech.tts.TextToSpeech
 import android.text.InputType
 import android.view.Gravity
 import android.view.KeyEvent
@@ -81,6 +82,8 @@ class MainActivity : Activity() {
         netCb?.let { cb -> runCatching { (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) } }
         netCb = null
         ui.removeCallbacksAndMessages(null)
+        runCatching { tts?.shutdown() }
+        tts = null
         super.onDestroy()
     }
 
@@ -386,6 +389,31 @@ class MainActivity : Activity() {
         }
     }
 
+    // ---------------------------------------------------------------- giọng nói (lời chào khi khách chạm "Chạm để bắt đầu")
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var ttsPending: Pair<String, String>? = null
+
+    /** Đọc [text] bằng giọng Android (Google TTS có tiếng Việt). Khởi tạo lần đầu mất ~1 giây: câu đầu được giữ lại và đọc khi sẵn sàng. */
+    private fun sayNow(text: String, lang: String) {
+        val e = tts
+        if (e == null) {
+            ttsPending = text to lang
+            tts = TextToSpeech(this) { st ->
+                ttsReady = st == TextToSpeech.SUCCESS
+                if (!ttsReady) KioskService.logLater(this@MainActivity, "warn", "tts.init", "TextToSpeech không khởi tạo được ($st)")
+                ui.post { ttsPending?.let { (t, l) -> ttsPending = null; if (ttsReady) sayNow(t, l) } }
+            }
+            return
+        }
+        if (!ttsReady) { ttsPending = text to lang; return }
+        val loc = java.util.Locale.forLanguageTag(lang)
+        val ok = runCatching { e.isLanguageAvailable(loc) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+        if (ok >= TextToSpeech.LANG_AVAILABLE) e.language = loc
+        else KioskService.logLater(this, "warn", "tts.lang", "Máy chưa có giọng $lang (cài Google Text-to-Speech + gói tiếng Việt)")
+        e.speak(text, TextToSpeech.QUEUE_FLUSH, null, "x24welcome")
+    }
+
     /** Cầu nối cho trang kiosk (chỉ chạy trên tên miền cho phép). Chỉ nhận mã quảng cáo có trong danh sách phát của màn này. */
     inner class AdBridge {
         @JavascriptInterface
@@ -416,6 +444,14 @@ class MainActivity : Activity() {
             }
             val t = type.filter { it.isLetterOrDigit() || it == '.' || it == '_' }.take(40)
             KioskService.logLater(this@MainActivity, "warn", "page.$t", message.take(300))
+        }
+
+        @JavascriptInterface
+        /** Trang nhờ app đọc một câu (lời chào khi khách bắt đầu phiên). [lang] dạng vi-VN / en-US. */
+        fun speak(text: String, lang: String) {
+            val t = text.take(300)
+            val l = if (lang.matches(Regex("^[a-zA-Z]{2}(-[a-zA-Z]{2})?$"))) lang else "vi-VN"
+            ui.post { sayNow(t, l) }
         }
 
         @JavascriptInterface
