@@ -49,6 +49,8 @@ check(c.post("/api/admin/upload/sign", json={**V, "size": 500 * 1024 * 1024}, he
 g = c.get(r.json["url"])
 check(g.status_code == 302 and g.headers["Location"].startswith("https://x.supabase.co/storage/v1/object/sign/kiosk-releases/media/" + rel),
       "/media/… chuyển hướng sang link ký")
+g2 = c.get("/media-net/" + rel)
+check(g2.status_code == 302 and "/kiosk-releases/media/" + rel in g2.headers["Location"], "/media-net/… (kiosk bỏ qua bản trên ổ) cũng chuyển sang link ký")
 n = len(calls); c.get(r.json["url"])
 check(len(calls) == n, "link ký được lưu đệm")
 check(c.get("/media/../secret.mp4").status_code == 404 and c.get("/media/2026/12/zz.mp4").status_code == 404, "chặn đường dẫn lạ")
