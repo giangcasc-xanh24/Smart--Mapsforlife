@@ -801,8 +801,10 @@ function maiStop() { const v = $("#maiV"); if (v) { v.onended = v.onerror = null
 function maiPlay() {
   const v = $("#maiV"), m = (D && D.mai) || {}; if (!v) return;
   const lastFrame = () => { v.onended = v.onerror = null; if (!m.video_intro) return; v.loop = false; v.muted = true; v.src = maiSrc(m.video_intro); v.addEventListener("loadedmetadata", () => { try { v.currentTime = Math.max(0, v.duration - 0.15); } catch (e) {} }, {once: true}); };
-  const loop = () => { v.onended = null; if (!m.video_loop) return lastFrame(); v.onerror = lastFrame; v.loop = true; v.muted = true; v.src = maiSrc(m.video_loop); v.play().catch(() => {}); };
-  if (!MAI_SEEN && m.video_intro) {
+  // video lặp (tắt tiếng); chưa có thì lặp tạm chính video chào không tiếng để Mai không đứng hình
+  const loop = () => { v.onended = null; const u = m.video_loop || m.video_intro; if (!u) return; v.onerror = lastFrame; v.loop = true; v.muted = true; v.src = maiSrc(u); v.play().catch(() => {}); };
+  // chưa có video lặp: mỗi lần khách vào Lễ tân ảo đều phát lại video chào từ đầu (không đứng hình)
+  if (m.video_intro && (!MAI_SEEN || !m.video_loop)) {
     MAI_SEEN = true; v.loop = false; v.muted = false; v.volume = 1; v.onended = loop; v.onerror = loop; v.src = maiSrc(m.video_intro);
     v.play().catch(() => { v.muted = true; v.play().catch(loop); }); // trình duyệt chặn tiếng: phát không tiếng
   } else loop();
@@ -1219,6 +1221,7 @@ function emergency() {
 
 // ---------------------------------------------------------------- chạm
 document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
+document.addEventListener("input", () => { lastTouch = Date.now(); }, true); // đang gõ bằng bàn phím ảo: chưa hết phiên
 document.addEventListener("click", e => {
   if ($("#emg").classList.contains("on")) return;
   if ($("#idle").classList.contains("on")) { startSession(); return; }
@@ -1260,7 +1263,10 @@ $("#lang").onclick = e => { e.stopPropagation(); lastTouch = Date.now(); setLang
 // khách chạm vào cũng lật được, nên đã bỏ. Khoá cũ x24sb.rotflip bị xoá để màn nào lỡ lật tự về đúng chiều.
 const ROT_KEY = "x24sb.flip";
 try { localStorage.removeItem("x24sb.rotflip"); } catch (e) {}
-function orient() {
+let ORIENT_KEY = "";
+function typing() { const ae = document.activeElement; return !!ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName); }
+function orient(ev) {
+  if (ev && typing()) return; // bàn phím ảo làm đổi kích thước cửa sổ: giữ nguyên bố cục, không xoay / vẽ lại
   const scr = (D && D.screen) || {};
   const o = P.get("o") || window.SB_ORIENT || scr.orientation || "portrait";
   const landWin = innerWidth > innerHeight * 1.15;
@@ -1274,6 +1280,11 @@ function orient() {
   if (NATIVE && X24Go.orient) { try { X24Go.orient(String(rot)); } catch (e) {} } // ảnh chụp màn hình được xoay lại đúng chiều
   const H = rot === 90 || rot === 270 ? innerWidth : innerHeight;
   b.classList.toggle("land", !rot || rot === 180 ? (o === "landscape" || (o === "auto" && landWin)) : false);
+  // Chỉ vẽ lại khi chiều xoay / bố cục thật sự đổi. Bàn phím ảo bật lên cũng gây "resize": nếu vẽ lại lúc đó,
+  // ô nhập bị thay mới → mất focus → bàn phím tắt ngay (lỗi "bàn phím nháy rồi biến mất").
+  const key = rot + "|" + b.classList.contains("land");
+  if (key === ORIENT_KEY) return;
+  ORIENT_KEY = key;
   if (D && inSession) render();
 }
 window.x24Flip = () => { try { localStorage.setItem(ROT_KEY, (+(localStorage.getItem(ROT_KEY) || 0) + 180) % 360); } catch (er) {} orient(); };
