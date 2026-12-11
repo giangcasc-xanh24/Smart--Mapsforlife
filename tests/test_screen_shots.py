@@ -75,6 +75,18 @@ screen_shots._last.clear()
 signed("/api/device/v1/shot", {"jpeg": jpg})
 check(not os.path.exists(old), f"dọn ảnh cũ hơn {screen_shots.SHOT_KEEP_DAYS} ngày")
 
+# Ảnh nhiều chi tiết (base64 > 64 KB): trước đây bị 401 "quá lớn" ở bước kiểm chữ ký
+import random
+rnd = random.Random(3); big = Image.new("RGB", (405, 720)); px = big.load()
+for y in range(720):
+    for x in range(405):
+        px[x, y] = (rnd.randint(0, 255), rnd.randint(0, 255), rnd.randint(0, 255))
+bb = io.BytesIO(); big.save(bb, "JPEG", quality=60); bigb = bb.getvalue()
+check(64 * 1024 < len(base64.b64encode(bigb)) < 560 * 1024, "ảnh thử lớn hơn 64 KB khi mã hoá")
+r = signed("/api/device/v1/shot", {"jpeg": base64.b64encode(bigb).decode(), "requested": True})
+check(r.status_code == 200, "nhận ảnh chụp nhiều chi tiết (> 64 KB) có chữ ký")
+check(signed("/api/device/v1/heartbeat", {"pad": "x" * 70000}).status_code == 401, "yêu cầu khác vẫn giới hạn 64 KB")
+
 # Ảnh nằm ngang do trang tự xoay 90° trên màn dọc → máy chủ xoay lại đúng chiều
 def land(w=720, h=405):
     im = Image.new("RGB", (w, h), (0, 0, 0)); im.paste((255, 255, 255), (w - 60, 0, w, h))  # CSS rotate(90deg) đưa đỉnh nội dung sang mép phải cửa sổ

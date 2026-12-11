@@ -75,29 +75,37 @@ with app.app_context():
     db.ex("INSERT INTO ads(title,media_type,media_url,status,created_at,updated_at) VALUES('v','video','/media/x.mp4','published',0,0)")
     vid = db.q("SELECT id FROM ads WHERE title='v'", one=True)["id"]
 shot(jpeg((2, 2, 2)), vid)
-check(len(sent) == 2, "đang phát video thì ảnh đen không bị coi là màn đen (video vẽ trên lớp phủ)")
-for s in range(3):
+check(len(sent) == 2, "đang phát video: 1 ảnh đen (có thể cảnh đen trong video) chưa báo")
+shot(jpeg((2, 2, 2)), vid)
+check(len(sent) == 3 and "đen" in sent[2][1], "đang phát video: 2 ảnh đen liên tiếp → báo màn đen")
+for s_ in range(3):
     shot(jpeg(noise=1, seed=7))
-check(len(sent) == 3 and "đứng hình" in sent[2][1], "3 ảnh giống hệt liên tiếp: cảnh báo đứng hình")
+check(len(sent) == 5 and "bình thường" in sent[3][1] and "đứng hình" in sent[4][1], "hết đen báo bình thường; 3 ảnh giống hệt liên tiếp: cảnh báo đứng hình")
 shot(jpeg(noise=1, seed=8))
-check(len(sent) == 4 and "bình thường" in sent[3][1], "hình chạy lại: báo bình thường")
-
+check(len(sent) == 6 and "bình thường" in sent[5][1], "hình chạy lại: báo bình thường")
+# Vùng quảng cáo đen, chỉ còn thanh logo/QR sáng ở mép (như ảnh OP-01 9:19): vẫn là màn đen
+im = Image.new("RGB", (720, 405), (0, 0, 0)); im.paste((240, 120, 40), (0, 0, 40, 405)); im.paste((255, 255, 255), (680, 0, 720, 405))
+b = io.BytesIO(); im.save(b, "JPEG", quality=80)
+a_ = screen_watch.analyze(b.getvalue())
+check(a_["verdict"] == "black" and a_["std"] > 6, "ảnh đen phần lớn (còn thanh sáng ở mép) vẫn là màn đen")
+check(screen_watch.analyze(jpeg((40, 25, 15)))["verdict"] != "black", "nền tối nhưng có màu (cảnh quảng cáo tối) không tính là đen")
+sent_before = len(sent)
 d = c.get("/api/admin/shots?device=OP-01", headers=H).json
 check(d["items"] and all(i["check"] in ("ok", "black", "frozen") for i in d["items"] if i["check"]) and any(i["check"] for i in d["items"]), "quản trị thấy kết quả kiểm tra từng ảnh")
 
 with app.app_context():
     db.ex("UPDATE dv_devices SET last_seen=? WHERE device_code='OP-01'", (int(time.time()) - 3600,))
     screen_watch.sweep(force=True)
-check(len(sent) == 5 and "Mất kết nối" in sent[4][1], "màn mất tín hiệu quá 10 phút: cảnh báo mất kết nối")
+check(len(sent) == 7 and "Mất kết nối" in sent[6][1], "màn mất tín hiệu quá 10 phút: cảnh báo mất kết nối")
 with app.app_context():
     screen_watch.sweep(force=True)
-check(len(sent) == 5, "mất kết nối không báo lặp")
+check(len(sent) == 7, "mất kết nối không báo lặp")
 d = c.get("/api/admin/shots?device=OP-01", headers=H).json
 check(d["issues"].get("net", {}).get("kind") == "offline", "trang quản trị hiện sự cố đang có")
 signed("/api/device/v1/heartbeat", {})
 with app.app_context():
     screen_watch.sweep(force=True)
-check(len(sent) == 6 and "bình thường" in sent[5][1], "có tín hiệu lại: báo bình thường")
+check(len(sent) == 8 and "bình thường" in sent[7][1], "có tín hiệu lại: báo bình thường")
 with app.app_context():
     logs = [r["type"] for r in db.q("SELECT type FROM dv_logs ORDER BY id")]
 check("watch.black" in logs and "watch.offline" in logs and "watch.ok" in logs, "sự cố ghi vào nhật ký màn")

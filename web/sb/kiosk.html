@@ -695,7 +695,8 @@ function nextSlide() {
   const v = el.querySelector("video"), im = s.ad && s.ad.kind === "image" ? el.querySelector("img") : null;
   // Không bao giờ hiện khung đen: slide cũ đứng yên cho tới khi video/ảnh mới thật sự có hình.
   // Quá 4 giây chưa có hình (mất mạng, tệp chưa tải về máy) → bỏ qua quảng cáo đó, slide cũ vẫn giữ trên màn.
-  const fail = () => {
+  const fail = why => {
+    plog("ad_fail", `QC ${s.ad && s.ad.id} (${s.ad && s.ad.kind}) không phát được: ${typeof why === "string" ? why : (v && v.error ? "lỗi video " + v.error.code : "lỗi tải")}${shown ? " (giữa chừng)" : ""}`, s.ad && s.ad.id);
     if (shown) return nextSlide();
     markBad(s.ad); curAd = null; el.remove(); nextSlide();
   };
@@ -709,13 +710,26 @@ function nextSlide() {
     if (snd) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { v.muted = true; v.play().catch(() => {}); }); }
     // Video luôn phát hết (không cắt theo "thời lượng" 10–15 giây đặt cho ảnh); hẹn giờ chỉ để phòng video treo
     v.addEventListener("playing", () => ready(isFinite(v.duration) && v.duration > 0 ? Math.min(v.duration, 600) * 1000 + 3000 : Math.max(s.dur, 5) * 1000 + 600), {once: true});
-    slideTimer = setTimeout(fail, 4000);
+    slideTimer = setTimeout(() => fail("quá 4 giây chưa có hình"), 4000);
   } else if (im) {
     if (im.complete && im.naturalWidth) ready(Math.max(s.dur || 8, 3) * 1000);
-    else { im.onload = () => ready(Math.max(s.dur || 8, 3) * 1000); im.onerror = fail; slideTimer = setTimeout(fail, 4000); }
+    else { im.onload = () => ready(Math.max(s.dur || 8, 3) * 1000); im.onerror = () => fail("lỗi tải ảnh"); slideTimer = setTimeout(() => fail("quá 4 giây chưa có ảnh"), 4000); }
   } else { requestAnimationFrame(reveal); slideTimer = setTimeout(nextSlide, Math.max(s.dur || 8, 3) * 1000); }
   preloadNext();
 }
+// Nhật ký chẩn đoán gửi về máy chủ qua app (Đội màn hình → nhật ký): mỗi quảng cáo tối đa 1 dòng/10 phút
+const PLOG = {};
+function plog(type, msg, key) {
+  if (!(NATIVE && X24Go.log)) return;
+  const k = type + ":" + (key || msg); if (PLOG[k] && Date.now() - PLOG[k] < 600e3) return; PLOG[k] = Date.now();
+  try { X24Go.log(type, msg); } catch (e) {}
+}
+// Mỗi 10 phút: quảng cáo nào đã lên lịch cho màn mà chưa phát được vì tệp chưa nằm trên máy
+setInterval(() => {
+  if (!D || !PAID.length) return;
+  const miss = PAID.filter(a => (a.kind === "video" || a.kind === "image") && !onDisk(a)).map(a => a.id);
+  if (miss.length) plog("ads_missing", `${PAID.length} quảng cáo, chưa có trên máy: ${miss.join(",")}`, "m");
+}, 600e3);
 const BAD = {};
 function markBad(a) { if (a && a.url) BAD[a.url] = Date.now(); }
 function isBad(a) { return a && a.url && ((BAD[a.url] && Date.now() - BAD[a.url] < 120e3) || !onDisk(a)); }
