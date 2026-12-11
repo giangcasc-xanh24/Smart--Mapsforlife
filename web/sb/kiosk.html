@@ -336,7 +336,7 @@ const T = {
     about:"Giới thiệu", ads:"Đặt quảng cáo", adsS:"Quét để đặt quảng cáo trên màn hình này", wifi:"Wi-Fi khách", wifiS:"Quét để kết nối",
     searchPh:"Tìm công ty, tầng, dịch vụ…", searchSh:"Tìm công ty…", all:"Tất cả", back:"Quay lại", home:"Trang chính", floor:"Tầng", route:"Chỉ đường", plan:"Xem mặt bằng tầng", you:"Bạn đang ở", hours:"Giờ làm việc", phone:"Điện thoại",
     none:"Không tìm thấy kết quả", noEvents:"Chưa có sự kiện sắp diễn ra", noNotices:"Không có thông báo mới", warnT:"Phiên sắp kết thúc", warnB:"Màn hình sẽ trở về trang chờ và xoá thông tin bạn vừa nhập.", cont:"Tiếp tục", end:"Kết thúc",
-    ask:"Nhập câu hỏi cho Mai…", send:"Gửi", hello:"Xin chào! Tôi là Mai, lễ tân số của toà nhà. Bạn cần tìm công ty nào, hay hỏi về gửi xe, thị thực, ăn uống?", fallback:"Hiện tôi chưa có dữ liệu để trả lời ngay câu hỏi này. Mong bạn thông cảm và tiếp tục hỏi câu hỏi khác!", refuse:"Mai xin phép không trả lời câu hỏi này do không phù hợp dữ liệu!", sugT:"Câu hỏi thường gặp", showRoute:"Xem đường đi",
+    ask:"Nhập câu hỏi cho Mai…", send:"Gửi", hello:"Xin chào! Tôi là Mai, lễ tân số của toà nhà. Bạn cần tìm công ty nào, hay hỏi về gửi xe, thị thực, ăn uống?", fallback:"Hiện tôi chưa có dữ liệu để trả lời ngay câu hỏi này. Mong bạn thông cảm và tiếp tục hỏi câu hỏi khác!", refuse:"Mai xin phép không trả lời câu hỏi này do không phù hợp dữ liệu!", sugT:"Câu hỏi thường gặp", thinking:"Mai đang suy nghĩ…", showRoute:"Xem đường đi",
     offline:"Đang ngoại tuyến · hiển thị dữ liệu đã lưu", owner:"Chủ đầu tư", manager:"Quản lý vận hành", address:"Địa chỉ", where:"ở", now:"Đang diễn ra", srcX:"xanh24.com", srcN:"Mạng Xanh24 Go!", srcB:"Toà nhà",
     welcome:"Chào mừng đến", adBook:"Quảng cáo tại toà nhà này", adBookS:"Quét mã để đặt lịch phát trên màn hình sảnh, mọi toà nhà Smart Building hoặc điểm công cộng Xanh24 Go!", nextEv:"Sắp diễn ra", visaS:"Các trung tâm thị thực trong toà nhà",
     lifts:"Thang máy", callB:"Gọi lễ tân", offlineV2:"Đang ngoại tuyến, vẫn tìm đường và xem thông tin", wheel:"Lối không bậc", sendPhone:"Quét để mở đường đi trên điện thoại", calling:"Đang gọi lễ tân / bảo vệ", callingS:"Vui lòng đợi tại kiosk hoặc tới quầy:", close:"Đóng",
@@ -353,7 +353,7 @@ const T = {
     about:"About", ads:"Advertise here", adsS:"Scan to book this screen", wifi:"Guest Wi-Fi", wifiS:"Scan to connect",
     searchPh:"Search company, floor, service…", searchSh:"Search…", all:"All", back:"Back", home:"Home", floor:"Floor", route:"Directions", plan:"View floor plan", you:"You are at", hours:"Opening hours", phone:"Phone",
     none:"No results", noEvents:"No upcoming events", noNotices:"No new notices", warnT:"Session ending", warnB:"The screen will return to standby and clear what you entered.", cont:"Continue", end:"End",
-    ask:"Ask Mai a question…", send:"Send", hello:"Hello! I'm Mai, the building's digital receptionist. Which company are you looking for? You can also ask about parking, visas or food.", fallback:"I don't have the information to answer this question yet. Sorry about that, please feel free to ask me something else!", refuse:"Sorry, Mai can't answer this question as it isn't appropriate.", sugT:"Popular questions", showRoute:"Show directions",
+    ask:"Ask Mai a question…", send:"Send", hello:"Hello! I'm Mai, the building's digital receptionist. Which company are you looking for? You can also ask about parking, visas or food.", fallback:"I don't have the information to answer this question yet. Sorry about that, please feel free to ask me something else!", refuse:"Sorry, Mai can't answer this question as it isn't appropriate.", sugT:"Popular questions", thinking:"Mai is thinking…", showRoute:"Show directions",
     offline:"Offline · showing saved data", owner:"Owner", manager:"Property manager", address:"Address", where:"is on", now:"Happening now", srcX:"xanh24.com", srcN:"Xanh24 Go! network", srcB:"Building",
     welcome:"Welcome to", adBook:"Advertise in this building", adBookS:"Scan to book the lobby screen, all Smart Buildings or Xanh24 Go! public screens", nextEv:"Coming up", visaS:"Visa centres in this building",
     lifts:"Lifts", callB:"Call reception", offlineV2:"Offline, wayfinding and info still work", wheel:"Step-free", sendPhone:"Scan to open directions on your phone", calling:"Calling reception / security", callingS:"Please wait at the kiosk or go to:", close:"Close",
@@ -820,10 +820,27 @@ function chatInit() {
   $("#askF").onsubmit = e => { e.preventDefault(); const v = $("#ask").value.trim(); if (v) { askBot(v); $("#ask").value = ""; } };
 }
 function drawChat() { const c = $("#chat"); if (!c) return; c.innerHTML = CHAT.map(m => `<div class="msg ${m.bot ? "bot" : "me"}">${m.html}</div>`).join(""); $("#main").scrollTop = 1e6; }
+// Có mạng + máy chủ bật AI: Mai phân tích ý câu hỏi (VD "không biết ăn gì" → chỗ ăn uống trong toà nhà) và trả lời từ dữ liệu toà nhà.
+// Câu bấm từ gợi ý, câu bất lịch sự, sự kiện, tên đơn vị khớp đủ: trả lời ngay tại máy. AI lỗi / mất mạng: dùng bộ não tại máy (botAnswer).
 function askBot(qs, kid) {
   CHAT.push({bot: false, html: esc(qs)});
-  CHAT.push({bot: true, html: botAnswer(qs, kid)});
-  drawChat();
+  const n = " " + norm(qs) + " ", kb = D.mai_kb || {};
+  const local = kid || maiBad(qs) || /su kien|event|hoi thao/.test(n) || unitHits(qs, true).length;
+  if (local || !kb.ai || navigator.onLine === false) { CHAT.push({bot: true, html: botAnswer(qs, kid)}); drawChat(); return; }
+  const m = {bot: true, html: `<span class="mu">${esc(t("thinking"))}</span>`}; CHAT.push(m); drawChat();
+  const hist = CHAT.filter(x => x.q && x.a).slice(-3).map(x => ({q: x.q, a: x.a}));
+  maiAsk(qs, hist).then(r => {
+    m.html = esc(r.text) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
+      + (r.kind === "unknown" ? `<button data-call="1">${ic("phone")}${t("callB")}</button>` : "");
+    if (r.kind === "answer" || r.kind === "general") { m.q = qs; m.a = r.text; }
+    if (CHAT.includes(m) && $("#chat")) maiSay(r.text);
+  }).catch(() => { m.html = botAnswer(qs); }).finally(drawChat);
+}
+function maiAsk(qs, hist) {
+  const ac = typeof AbortController === "function" ? new AbortController() : null, tm = setTimeout(() => ac && ac.abort(), 20000);
+  return fetch("/api/public/sb/" + SLUG + "/mai/ask", {method: "POST", headers: {"Content-Type": "application/json"}, signal: ac ? ac.signal : undefined,
+    body: JSON.stringify({q: qs, lang: LANG, screen: DEV, hist})})
+    .then(x => x.json()).then(r => { if (!r.ok || !r.text) throw 0; return r; }).finally(() => clearTimeout(tm));
 }
 // Trả lời chỉ khi khớp chắc với dữ liệu toà nhà; không chắc thì nói thật là chưa có dữ liệu (không đoán).
 const ASK_FILLER = /\b(cho toi hoi|cho minh hoi|cho hoi|xin hoi|toi can tim|toi can|toi muon tim|toi muon|minh can|minh muon|can tim|muon tim|tim kiem|tim|van phong cua|van phong|cong ty|o dau|o tang nao|o tang may|tang nao|tang may|nam o|nam tai|duong den|di den|di toi|lam sao|nhu the nao|the nao|vay a|vay|a|nhe|nha|oi|please|where is|where are|how do i get to|i need|i want|find|the)\b/g;
@@ -879,6 +896,17 @@ function maiSay(text) {
   const v = $("#maiV"); if (v && !v.muted) v.muted = true;  // video chào đang có tiếng: tắt để Mai đọc câu trả lời
   say(text);
 }
+// strict: mọi từ có nghĩa của câu hỏi đều nằm trong tên đơn vị (VD "VIMC ở tầng nào") → trả lời ngay, không cần AI
+function unitHits(qs, strict) {
+  const n = " " + norm(qs) + " ", qw = [...new Set(askWords(qs))];
+  const need = strict ? qw.length : Math.ceil(qw.length * 0.75);
+  const hit = qw.length ? units().map(u => {
+    const nn = " " + norm(u.name) + " ", m = qw.filter(w => nn.includes(" " + w + " ")).length;
+    return {u, m, ab: qw.some(w => norm(u.name).endsWith(w) && u.name.includes("(")) ? 1 : 0};
+  }).filter(x => x.m >= need && x.m > 0).sort((a, b) => b.m - a.m || b.ab - a.ab || a.u.name.length - b.u.name.length) : [];
+  const generic = /visa|thi thuc|gui xe|do xe|an trua|an uong|nha hang|wifi|su kien|event/.test(n);
+  return hit.length && (!generic || hit[0].m >= 2) ? hit : [];
+}
 function botAnswer(qs, kid) {
   const n = " " + norm(qs) + " ";
   let ans = null;
@@ -887,14 +915,8 @@ function botAnswer(qs, kid) {
   // câu hỏi gợi ý: đã có sẵn câu trả lời trong kho kiến thức
   if (kid) { const it = ((D.mai_kb || {}).items || []).find(x => x.id === kid); if (it) { const a = LANG === "en" && it.a_en ? it.a_en : it.a; maiSay(a); return esc(a); } }
   // 1) tên đơn vị: phải khớp gần đủ các từ có nghĩa của câu hỏi (>= 3/4), không chỉ 1–2 từ chung như "phòng", "thảo"
-  const qw = [...new Set(askWords(qs))];
-  const need = Math.ceil(qw.length * 0.75);
-  const hit = qw.length ? units().map(u => {
-    const nn = " " + norm(u.name) + " ", m = qw.filter(w => nn.includes(" " + w + " ")).length;
-    return {u, m, ab: qw.some(w => norm(u.name).endsWith(w) && u.name.includes("(")) ? 1 : 0};
-  }).filter(x => x.m >= need && x.m > 0).sort((a, b) => b.m - a.m || b.ab - a.ab || a.u.name.length - b.u.name.length) : [];
-  const generic = /visa|thi thuc|gui xe|do xe|an trua|an uong|nha hang|wifi|su kien|event/.test(n);
-  if (hit.length && (!generic || hit[0].m >= 2)) {
+  const hit = unitHits(qs);
+  if (hit.length) {
     ans = hit.slice(0, 4).map(({u}) => `<b>${esc(u.name)}</b> ${t("where")} ${t("floor").toLowerCase()} ${esc(floorsText(u.floors))}.${u.hours ? " · " + esc(u.hours) : ""}<button data-route="${esc(u.name)}">${ic("find")}${t("showRoute")}</button>`).join("<br>");
   }
   // 2) sự kiện

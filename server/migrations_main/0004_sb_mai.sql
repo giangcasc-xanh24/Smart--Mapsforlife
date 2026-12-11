@@ -6,7 +6,7 @@
 CREATE TABLE IF NOT EXISTS sb_mai_questions(
   id BIGSERIAL PRIMARY KEY,
   building TEXT NOT NULL,
-  kind TEXT NOT NULL DEFAULT 'unanswered',   -- unanswered | warning | doc
+  kind TEXT NOT NULL DEFAULT 'unanswered',   -- unanswered | warning | doc | ai
   question TEXT NOT NULL,
   qnorm TEXT DEFAULT '',
   lang TEXT DEFAULT 'vi',
