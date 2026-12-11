@@ -834,7 +834,7 @@ function maiPlay() {
   const v = $("#maiV"), m = (D && D.mai) || {}; if (!v) return;
   const lastFrame = () => { v.onended = v.onerror = null; if (!m.video_intro) return; v.loop = false; v.muted = true; v.src = maiSrc(m.video_intro); v.addEventListener("loadedmetadata", () => { try { v.currentTime = Math.max(0, v.duration - 0.15); } catch (e) {} }, {once: true}); };
   // video lặp (tắt tiếng); chưa có thì lặp tạm chính video chào không tiếng để Mai không đứng hình
-  const loop = () => { v.onended = null; const u = m.video_loop || m.video_intro; if (!u) return; v.onerror = lastFrame; v.loop = true; v.muted = true; v.src = maiSrc(u); v.play().catch(() => {}); };
+  const loop = () => { v.onended = null; const u = m.video_loop || m.video_intro; if (!u) return; v.onerror = lastFrame; v.loop = true; v.muted = !m.video_loop; v.volume = 1; v.src = maiSrc(u); v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }; // video lặp có tiếng môi trường
   // chưa có video lặp: mỗi lần khách vào Lễ tân ảo đều phát lại video chào từ đầu (không đứng hình)
   if (m.video_intro && (!MAI_SEEN || !m.video_loop)) {
     MAI_SEEN = true; v.loop = false; v.muted = false; v.volume = 1; v.onended = loop; v.onerror = loop; v.src = maiSrc(m.video_intro);
