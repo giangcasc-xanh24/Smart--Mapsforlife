@@ -90,6 +90,11 @@ def public_user(u):
         d["mai_perms"] = sb_mai.perms_of(d)
     except Exception:
         d["mai_perms"] = []
+    try:  # quyền đăng sự kiện (xanh24.com/events): S0 giao toà nhà / sự kiện chung
+        import x24_events
+        d["event_scopes"] = x24_events.scopes_of(d)
+    except Exception:
+        d["event_scopes"] = []
     return d
 
 

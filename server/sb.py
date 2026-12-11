@@ -50,7 +50,7 @@ CATALOG = {
     "notices":         ("Thông báo của BQL", "Go Cơ sở", True, (), (), False),
     "emergency":       ("Thông báo khẩn, ghi đè 100%, chỉ lối thoát", "Go Cơ sở", True, (), (), False),
     "wayfinding":      ("Tìm đường tự do (xe lăn, QR gửi sang điện thoại)", "Go Cơ sở", False, (), ("directory",), False),
-    "events":          ("Sự kiện sắp diễn ra (xanh24.com)", "Go Cơ sở", False, (), (), False),
+    "events":          ("Sự kiện chung + sự kiện toà nhà (xanh24.com/events, check-in)", "Go Cơ sở", False, (), (), False),
     "assistant":       ("Lễ tân ảo cơ bản (FAQ đã duyệt)", "Go Cơ sở", False, (), ("directory",), False),
     "wifi_qr":         ("Wi-Fi khách bằng QR", "Go Cơ sở", False, ("wifi",), (), False),
     "ads_idle":        ("Quảng cáo khi chờ (80% QC / 20% thông tin)", "Go Cơ sở", False, (), (), False),
@@ -428,8 +428,9 @@ def _clean_event(e, source="building"):
             "image_url": img if img.startswith(("https://", "/")) else "", "building": str(e.get("building") or "*"), "source": source}
 
 
-def events(slug, t=None, limit=12):
-    """Sự kiện sắp diễn ra / đang diễn ra: của toà nhà, của cả mạng ('*') và nguồn xanh24.com."""
+def events(slug, t=None, limit=12, screen=None):
+    """Sự kiện sắp diễn ra / đang diễn ra: sự kiện chung + của toà nhà trên xanh24.com/events (server/x24_events.py,
+    có QR check-in), sự kiện nhập trong /sb/admin (sb_events) và nguồn ngoài XANH24_SB_EVENTS_URL."""
     t = now() if t is None else t
     b, _ = building(slug)
     items = [ev for ev in (_clean_event(e) for e in (b or {}).get("events") or []) if ev]
@@ -443,6 +444,11 @@ def events(slug, t=None, limit=12):
         except Exception:
             pass
     items += [e for e in _external_events() if e["building"] in ("*", slug)]
+    try:
+        import x24_events
+        items += x24_events.for_kiosk(slug, screen)
+    except Exception as e:
+        print(f"  (sb: không đọc được sự kiện xanh24.com/events: {type(e).__name__})")
     items = [e for e in items if (e["ends_at"] or e["starts_at"] + 7200) > t]
     items.sort(key=lambda e: e["starts_at"])
     return items[:limit]
@@ -534,7 +540,7 @@ def bundle(slug, code=None):
     if code and not screen and screen_building(code) == slug:
         screen = {"code": code}  # màn thuộc toà nhà (tiền tố mã / cấu hình màn) nhưng chưa khai chi tiết: vẫn phát quảng cáo đặt cho màn
     out = {"building": pub, "screen": screen or ({"code": code} if code else None), "features": on, "config_version": ver,
-           "notices": notices(slug) if on["notices"] else [], "events": events(slug) if on["events"] else [],
+           "notices": notices(slug) if on["notices"] else [], "events": events(slug, screen=code) if on["events"] else [],
            "faq": faq(b) if on["assistant"] else [], "mai": mai_media(b) if on["assistant"] else {},
            "mai_kb": _mai_kb(slug) if on["assistant"] else {}, "emergency": None, "ads": [], "server_time": now(),
            "ads_config": ads_config(b), "session": session_config(b), "route_base": _public_base() + "/sb/kiosk/?b=" + slug,

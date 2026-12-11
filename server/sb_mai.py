@@ -383,6 +383,96 @@ def chat_context(slug):
     return "\n".join(lines)
 
 
+# ---- dịch vụ ngoài toà nhà: quảng cáo đang phát trên màn + địa điểm trên bản đồ xanh24.com
+_out_cache = {}
+
+
+def _public_base():
+    return (os.environ.get("XANH24_PUBLIC_URL", "").strip().rstrip("/")) or "https://www.xanh24.com"
+
+
+def _place_card(r, b):
+    from geoutil import haversine_m
+    d = None
+    if r["lat"] is not None and r["lng"] is not None and b.get("lat") and b.get("lng"):
+        d = round(haversine_m(b["lat"], b["lng"], r["lat"], r["lng"]))
+    url = f"{_public_base()}/?poi={r['id']}&dir=foot&mode=web" + (f"&from={b['lat']},{b['lng']}" if b.get("lat") and b.get("lng") else "")
+    return {"id": f"P{r['id']}", "poi": r["id"], "name": r["name"], "category": r["category"] or "", "address": r["address"] or "",
+            "phone": r["phone"] or "", "hours": r["hours"] or "", "desc": (r["description"] or "")[:160], "lat": r["lat"], "lng": r["lng"],
+            "distance": d, "walk_min": max(1, round(d * 1.3 / 75)) if d is not None else None, "map_url": url}
+
+
+def outside(slug, screen=None):
+    """Quảng cáo đang phát trên màn của toà nhà (kèm địa điểm liên kết) + địa điểm gần toà nhà trên bản đồ xanh24.com."""
+    import sb as sbm
+    b, _ = sbm.building(slug)
+    b = b or {}
+    codes = [x.get("code") for x in b.get("screens") or [] if x.get("code")]
+    if screen in codes:
+        codes = [screen]
+    key = (slug, tuple(codes))
+    c = _out_cache.get(key)
+    if c and time.time() - c[0] < 120:
+        return c[1]
+    ads, places, seen, fail = [], {}, set(), False
+    try:
+        import device_v1
+        for code in codes:
+            for it in device_v1.playlist_for(code, targeted_only=True)["items"]:
+                if it["id"] in seen:
+                    continue
+                seen.add(it["id"])
+                ads.append({"id": f"A{it['id']}", "ad": it["id"], "title": it.get("title") or "", "kind": it["kind"],
+                            "url": it["url"] if it["kind"] in ("image", "video") else "", "poi": None})
+    except Exception as e:
+        fail = True
+        print(f"  (mai: không đọc được quảng cáo của {slug}: {type(e).__name__})")
+    try:
+        if ads:
+            ids = [a["ad"] for a in ads]
+            links = {r["id"]: r["link_poi"] for r in q(f"SELECT id, link_poi FROM ads WHERE id IN ({','.join('?' * len(ids))})", tuple(ids))}
+            for a in ads:
+                pid = links.get(a["ad"])
+                if pid:
+                    r = q("SELECT * FROM pois WHERE id=? AND status='published'", (pid,), one=True)
+                    if r:
+                        places[r["id"]] = _place_card(r, b)
+                        a["poi"] = r["id"]
+        if b.get("lat") and b.get("lng"):
+            near = []
+            for r in q("SELECT * FROM pois WHERE status='published' AND lat IS NOT NULL AND lng IS NOT NULL"):
+                pc = _place_card(r, b)
+                if pc["distance"] is not None and pc["distance"] <= int(os.environ.get("MAI_NEAR_M", "2000")):
+                    near.append(pc)
+            for pc in sorted(near, key=lambda x: x["distance"])[:40]:
+                places.setdefault(pc["poi"], pc)
+    except Exception as e:
+        fail = True
+        print(f"  (mai: không đọc được địa điểm gần {slug}: {type(e).__name__}: {e})")
+    out = {"ads": ads, "places": list(places.values())}
+    if len(_out_cache) > 200:
+        _out_cache.clear()
+    if not fail:  # lỗi tạm thời: không giữ kết quả rỗng
+        _out_cache[key] = (time.time(), out)
+    return out
+
+
+def _outside_text(o):
+    lines = []
+    if o["ads"]:
+        pm = {p["poi"]: p for p in o["places"]}
+        lines.append("\nQUẢNG CÁO ĐANG PHÁT TRÊN MÀN HÌNH (id | tiêu đề | địa điểm của nhà quảng cáo):")
+        for a in o["ads"]:
+            p = pm.get(a["poi"])
+            lines.append(f"- [{a['id']}] {a['title']}" + (f" | {p['name']} [{p['id']}], {p['address']}" if p else ""))
+    if o["places"]:
+        lines.append("\nĐỊA ĐIỂM NGOÀI TOÀ NHÀ TRÊN BẢN ĐỒ XANH24 (id | tên | loại | địa chỉ | khoảng cách | giờ | điện thoại | mô tả):")
+        for p in o["places"]:
+            dist = f"{p['distance']} m" if p["distance"] is not None else ""
+            lines.append(f"- [{p['id']}] {p['name']} | {p['category']} | {p['address']} | {dist} | {p['hours']} | {p['phone']} | {p['desc']}")
+    return "\n".join(lines)
+
+
 CHAT_SYSTEM = """Bạn là Mai, lễ tân ảo trên màn hình cảm ứng ở sảnh toà nhà văn phòng. Khách gõ hoặc nói câu hỏi; câu trả lời của bạn
 được hiện lên màn hình và đọc to.
 
@@ -392,6 +482,9 @@ Cách làm:
    "đi vệ sinh" = nhà vệ sinh; "chờ bạn ở đâu" = sảnh, quán cà phê.
 2. Gợi ý và hướng dẫn khách tới đúng điểm cung cấp dịch vụ TRONG toà nhà (tên, tầng, giờ, cách đi) dựa trên DỮ LIỆU bên dưới.
    Có nhiều lựa chọn thì nêu tối đa 3 lựa chọn phù hợp nhất. Có thể hỏi lại ngắn một câu nếu ý khách thật sự mơ hồ.
+   Nếu nhu cầu của khách khớp với dịch vụ trong QUẢNG CÁO ĐANG PHÁT TRÊN MÀN HÌNH, giới thiệu ngắn dịch vụ đó và đưa id quảng cáo vào "ads"
+   (màn hình sẽ hiện ảnh quảng cáo). Trong toà nhà không có dịch vụ phù hợp, hoặc khách hỏi chỗ bên ngoài, gợi ý tối đa 3 ĐỊA ĐIỂM NGOÀI TOÀ NHÀ
+   gần nhất phù hợp, nói khoảng cách đi bộ, đưa id vào "places" (màn hình sẽ hiện bản đồ chỉ đường và mã QR mở trên điện thoại).
 3. Mọi thông tin về toà nhà (tầng, giờ, giá, số điện thoại, đơn vị thuê, dịch vụ) CHỈ được lấy từ DỮ LIỆU. Tuyệt đối không bịa,
    không đoán tầng hay giá. Dữ liệu không có thì không nói như thể có.
 4. Câu xã giao (chào, cảm ơn, khen) thì đáp tự nhiên, thân thiện. Câu hỏi kiến thức phổ thông vô hại, ổn định, không liên quan toà nhà
@@ -405,6 +498,7 @@ không emoji, không liên kết. Trả lời bằng ngôn ngữ của khách (l
 Trả lời CHỈ một đối tượng JSON:
 {"kind": "answer|general|unknown|refuse", "intent": "ý của khách, 3–8 từ tiếng Việt", "text": "câu trả lời",
  "units": ["tên đơn vị CHÉP ĐÚNG từ danh bạ mà khách nên tới (tối đa 3), để hiện nút chỉ đường"],
+ "ads": ["id quảng cáo liên quan, dạng A12 (tối đa 2)"], "places": ["id địa điểm ngoài toà nhà, dạng P33 (tối đa 3)"],
  "ids": ["id mục kho kiến thức đã dùng"]}
 kind: answer = dựa trên dữ liệu toà nhà; general = xã giao / kiến thức phổ thông."""
 
@@ -412,14 +506,15 @@ _chat_cache = {}
 _chat_lock = threading.Lock()
 
 
-def think(slug, question, lang="vi", hist=None):
+def think(slug, question, lang="vi", hist=None, screen=None):
     """AI hiểu ý câu hỏi và trả lời từ dữ liệu toà nhà. Trả về dict kind/text/units/ids/intent. Lỗi AI → AIError."""
     question = re.sub(r"\s+", " ", str(question or "")).strip()[:MAX_Q]
     lang = "en" if lang == "en" else "vi"
     bad = is_bad(question)
     if bad:
         return {"kind": "refused", "text": REFUSE if lang == "vi" else "Sorry, Mai can't answer this question as it isn't appropriate.", "reason": bad}
-    ctx = chat_context(slug)
+    o = outside(slug, screen)
+    ctx = chat_context(slug) + _outside_text(o)
     hist = [h for h in (hist or []) if isinstance(h, dict) and h.get("q") and h.get("a")][-3:]
     key = (slug, lang, mnorm(question), hash(ctx)) if not hist else None
     if key:
@@ -448,6 +543,14 @@ def think(slug, question, lang="vi", hist=None):
     res = {"kind": kind, "intent": str(out.get("intent") or "")[:80], "model": j.get("model"),
            "units": [names[norm(x)] for x in (out.get("units") or []) if isinstance(x, str) and norm(x) in names][:3],
            "ids": [str(x)[:12] for x in (out.get("ids") or [])][:5]}
+    am = {a["id"]: a for a in o["ads"]}
+    pm = {p["id"]: p for p in o["places"]}
+    pid = {p["poi"]: p for p in o["places"]}
+    res["ads"] = [dict(am[x], place=pid.get(am[x]["poi"])) for x in (out.get("ads") or []) if isinstance(x, str) and x in am][:2]
+    res["places"] = [pm[x] for x in (out.get("places") or []) if isinstance(x, str) and x in pm
+                     and not any(a["place"] and a["place"]["id"] == x for a in res["ads"])][:3]
+    if kind not in ("answer", "general"):
+        res["ads"], res["places"] = [], []
     if kind == "refuse":
         res.update(kind="refused", text=REFUSE if lang == "vi" else "Sorry, Mai can't answer this question as it isn't appropriate.", reason="AI đánh giá không phù hợp")
     elif kind == "unknown":
@@ -495,7 +598,7 @@ def public_ask(slug):
         return jsonify(ok=False, error="AI chưa bật"), 503
     lang = "en" if d.get("lang") == "en" else "vi"
     try:
-        res = think(slug, question, lang, d.get("hist") if isinstance(d.get("hist"), list) else None)
+        res = think(slug, question, lang, d.get("hist") if isinstance(d.get("hist"), list) else None, str(d.get("screen") or "")[:20] or None)
     except AIError as e:
         print(f"  (mai ask: {e})")
         return jsonify(ok=False, error="AI tạm thời không trả lời được"), 503
@@ -508,7 +611,22 @@ def public_ask(slug):
             log_ai(slug, question, res, d.get("screen"), lang)
     except Exception as e:
         print(f"  (mai ask log: {type(e).__name__}: {e})")
-    return jsonify(ok=True, **{k: res.get(k) for k in ("kind", "text", "units", "intent")})
+    out = {k: res.get(k) for k in ("kind", "text", "units", "intent")}
+    out["ads"] = [{k: a[k] for k in ("id", "title", "kind", "url")} | {"place": _with_qr(a.get("place"))} for a in res.get("ads") or []]
+    out["places"] = [_with_qr(p) for p in res.get("places") or []]
+    return jsonify(ok=True, **out)
+
+
+def _with_qr(p):
+    if not p:
+        return None
+    p = dict(p)
+    try:
+        import go_qr
+        p["qr"] = go_qr.encode(p["map_url"])
+    except Exception:
+        p["qr"] = None
+    return p
 
 # ------------------------------------------------------------------ phân quyền
 PERM_KEYS = ("review", "warn")
