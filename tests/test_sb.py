@@ -180,6 +180,12 @@ db.ex("INSERT INTO ads(title,media_type,media_url,status,target_devices,target_w
 db.ex("INSERT INTO ads(title,media_type,media_url,status,target_devices,target_wards,duration_sec,priority) VALUES(?,?,?,?,?,?,?,?)", ("QC Ocean Park", "image", "/y.png", "published", '["OP-01"]', "[]", 10, 0))
 titles = [a["title"] for a in c.get("/api/public/sb/ocean-park/bundle?device=OP-01").json["ads"]]
 check("QC Ocean Park" in titles and "QC chung" not in titles, "màn toà nhà chỉ phát quảng cáo đặt cho đúng màn, không phát QC chung của kiosk công cộng")
+mai = c.get("/api/public/sb/ocean-park/bundle?device=OP-01").json["mai"]
+check(mai["video_intro"] == "/sb/media/mai-intro.mp4" and mai["poster"].endswith(".jpg"), "lễ tân ảo có video chào của Mai")
+check(mai["video_loop"] == "" or os.path.isfile(os.path.join(sb.MAI_MEDIA, "mai-loop.mp4")), "video lặp chưa có thì để trống (giữ khung hình cuối)")
+rv = c.get("/sb/media/mai-intro.mp4", headers={"Range": "bytes=0-99"})
+check(rv.status_code == 206 and len(rv.data) == 100 and rv.headers.get("Content-Type", "").startswith("video/mp4"), "video Mai phục vụ được theo Range")
+check(c.get("/sb/media/../kiosk.html").status_code == 404, "không đọc được tệp ngoài thư mục media")
 check(device_v1.APPS["go-sb"] == "Xanh24 Go! SB", "bản phát hành Xanh24 Go! SB có trên trang tải")
 
 print(f"OK {ok} kiểm tra")

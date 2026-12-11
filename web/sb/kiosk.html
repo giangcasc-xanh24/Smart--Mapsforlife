@@ -183,6 +183,12 @@ header .clk span{font-size:calc(var(--u)*1.7);color:var(--mu)}
 .msg.me{background:var(--tx);color:#fff;align-self:flex-end;border-top-right-radius:calc(var(--u)*.5);font-weight:600}
 .msg button{color:var(--or);font-weight:800;margin-top:calc(var(--u)*1);display:flex;align-items:center;gap:calc(var(--u)*.6)}
 .mai{width:calc(var(--u)*9);height:calc(var(--u)*9);flex:none;display:block;border-radius:50%;background:var(--mai) center/cover;border:3px solid #fff;box-shadow:0 0 0 2px var(--cy),var(--sh)}
+.maiv{position:relative;flex:none;width:calc(var(--u)*21);height:calc(var(--u)*37.3);border-radius:calc(var(--u)*2.4);overflow:hidden;background:#DDEFEA var(--mai) center/cover;box-shadow:0 0 0 3px #fff,0 0 0 5px var(--cy),var(--sh)}
+.maiv video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.maiv .tag{position:absolute;left:calc(var(--u)*1);bottom:calc(var(--u)*1);display:flex;align-items:center;gap:calc(var(--u)*.6);padding:calc(var(--u)*.4) calc(var(--u)*1.2);border-radius:99px;background:rgba(15,30,46,.55);color:#fff;font-size:calc(var(--u)*1.6);font-weight:700}
+.maiv .tag i{width:calc(var(--u)*1);height:calc(var(--u)*1);border-radius:50%;background:var(--cy);box-shadow:0 0 0 0 rgba(0,191,176,.6);animation:mpulse 1.6s infinite}
+@keyframes mpulse{70%{box-shadow:0 0 0 calc(var(--u)*1) rgba(0,191,176,0)}100%{box-shadow:0 0 0 0 rgba(0,191,176,0)}}
+.maihead{display:flex;gap:calc(var(--u)*2.4);align-items:flex-end;margin-bottom:calc(var(--u)*2)}
 /* ---------- hộp thoại */
 #modal{position:fixed;inset:0;background:rgba(15,30,46,.42);z-index:40;display:none;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
 #modal.on{display:flex}
@@ -530,7 +536,7 @@ function apply(j, first) {
   const emgChanged = JSON.stringify((D || {}).emergency || null) !== JSON.stringify(j.emergency || null);
   if (!changed && !first) return;
   if (!first && inSession && !emgChanged) { pending = j; return; }  // phiên đang chạy không bị ngắt; áp dụng khi về màn chờ
-  D = j;
+  D = j; maiPrefetch();
   document.title = "Xanh24 Go! SB · " + (D.building.short || D.building.name);
   $("#hName").textContent = bName();
   $("#hMk").innerHTML = $("#iMk").innerHTML = ic("find");
@@ -561,6 +567,7 @@ function buildNav() {}
 function go(v, arg) { VIEW = [v, arg]; render(); const m = $("#main"); if (m) m.scrollTop = 0; }
 function render() {
   const [v, arg] = VIEW;
+  maiStop();
   const f = {home, find, directory, events, notices, assistant, delivery, dpick, dform, dwait, about, wifi, ads: ads_}[v] || home;
   $("#main").innerHTML = f(arg) || "";
   if (v === "assistant") chatInit();
@@ -771,12 +778,37 @@ const ads = {}; // trình phát quảng cáo, định nghĩa bên dưới
 let CHAT = [];
 function assistant() {
   const sug = LANG === "vi" ? ["Gửi xe ở đâu?", "Trung tâm visa Anh ở tầng mấy?", "Ăn trưa ở đâu?", "VIMC ở tầng nào?", "Hôm nay có sự kiện gì?"] : ["Where is parking?", "UK visa centre?", "Where to eat?", "Where is VIMC?", "Any events today?"];
-  return `${subHead("assistant", t("assistant"))}<div class="card" style="display:flex;gap:calc(var(--u)*2);align-items:center;margin-bottom:calc(var(--u)*2)">${MAI}<div><b style="font-size:calc(var(--u)*2.8)">Mai</b><div class="mu" style="font-size:calc(var(--u)*1.9)">${t("maiRole")} · Xanh24 Go!</div></div></div>
+  const m = D.mai || {}, vid = m.video_intro || m.video_loop;
+  const head = vid ? `<div class="maihead"><div class="maiv"><video id="maiV" playsinline preload="auto"${m.poster ? ` poster="${esc(m.poster)}"` : ""}></video><span class="tag"><i></i>Mai</span></div><div style="padding-bottom:calc(var(--u)*1)"><b style="font-size:calc(var(--u)*3.2)">Mai</b><div class="mu" style="font-size:calc(var(--u)*2)">${t("maiRole")} · Xanh24 Go!</div></div></div>`
+    : `<div class="card" style="display:flex;gap:calc(var(--u)*2);align-items:center;margin-bottom:calc(var(--u)*2)">${MAI}<div><b style="font-size:calc(var(--u)*2.8)">Mai</b><div class="mu" style="font-size:calc(var(--u)*1.9)">${t("maiRole")} · Xanh24 Go!</div></div></div>`;
+  return `${subHead("assistant", t("assistant"))}${head}
     <div class="chat" id="chat"></div>
     <div class="chips" style="flex-wrap:wrap">${sug.map(s => `<button class="chip" data-ask="${esc(s)}">${esc(s)}</button>`).join("")}</div>
     <form class="search" id="askF" style="margin-top:calc(var(--u)*1)"><input id="ask" placeholder="${esc(t("ask"))}" autocomplete="off"><button class="btn p" style="min-height:0;padding:calc(var(--u)*1.2) calc(var(--u)*2.6)">${ic("send")}${t("send")}</button></form>`;
 }
+// Video Mai: video chào phát 1 lần mỗi phiên (có tiếng), xong nối video lặp (tắt tiếng) trong khung cho tới khi khách rời Lễ tân ảo.
+// Chưa có video lặp thì giữ khung hình cuối. Tải sẵn vào RAM để bấm là phát ngay và vẫn phát khi mất mạng.
+const MAIM = {}; let MAI_SEEN = false;
+function maiPrefetch() {
+  const m = (D && D.mai) || {};
+  [m.video_intro, m.video_loop].forEach(u => {
+    if (!u || MAIM[u]) return; MAIM[u] = 1;
+    fetch(u).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => { MAIM[u] = URL.createObjectURL(b); }).catch(() => { delete MAIM[u]; });
+  });
+}
+function maiSrc(u) { return typeof MAIM[u] === "string" ? MAIM[u] : u; }
+function maiStop() { const v = $("#maiV"); if (v) { v.onended = v.onerror = null; v.pause(); } }
+function maiPlay() {
+  const v = $("#maiV"), m = (D && D.mai) || {}; if (!v) return;
+  const lastFrame = () => { v.onended = v.onerror = null; if (!m.video_intro) return; v.loop = false; v.muted = true; v.src = maiSrc(m.video_intro); v.addEventListener("loadedmetadata", () => { try { v.currentTime = Math.max(0, v.duration - 0.15); } catch (e) {} }, {once: true}); };
+  const loop = () => { v.onended = null; if (!m.video_loop) return lastFrame(); v.onerror = lastFrame; v.loop = true; v.muted = true; v.src = maiSrc(m.video_loop); v.play().catch(() => {}); };
+  if (!MAI_SEEN && m.video_intro) {
+    MAI_SEEN = true; v.loop = false; v.muted = false; v.volume = 1; v.onended = loop; v.onerror = loop; v.src = maiSrc(m.video_intro);
+    v.play().catch(() => { v.muted = true; v.play().catch(loop); }); // trình duyệt chặn tiếng: phát không tiếng
+  } else loop();
+}
 function chatInit() {
+  maiPlay();
   if (!CHAT.length) CHAT.push({bot: true, html: esc(t("hello"))});
   drawChat();
   $("#askF").onsubmit = e => { e.preventDefault(); const v = $("#ask").value.trim(); if (v) { askBot(v); $("#ask").value = ""; } };
@@ -1142,7 +1174,7 @@ function flushQueue() {
 
 // ---------------------------------------------------------------- phiên: 30 giây không chạm → cảnh báo 5 giây → xoá dữ liệu → màn chờ
 function goIdle() {
-  inSession = false; CHAT = []; VIEW = ["home"]; WHEEL = false; FS = {fl: "", unit: "", route: false, q: ""}; dReset(); closeModal();
+  inSession = false; CHAT = []; MAI_SEEN = false; maiStop(); VIEW = ["home"]; WHEEL = false; FS = {fl: "", unit: "", route: false, q: ""}; dReset(); closeModal();
   if (LANG !== "vi") setLang("vi");
   $("#main").innerHTML = ""; $("#warn").classList.remove("on"); clearInterval(warnT); clearTimeout(bTimer); $("#spon").innerHTML = "";
   if (pending) { const p = pending; pending = null; D = null; apply(p, true); return; }
