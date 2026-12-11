@@ -11,12 +11,14 @@ import android.view.TextureView
 /**
  * Phát video trên TextureView (thay VideoView/SurfaceView) để làm được hiệu ứng chuyển cảnh:
  * TextureView mờ dần, trượt, phóng, lật được như view thường, SurfaceView thì không.
- * Giữ tỉ lệ khung hình (vừa khít, viền đen), luôn tắt tiếng.
+ * Co giãn theo cấu hình khung hình LED (mặc định vừa khít, viền đen), luôn tắt tiếng.
  */
 @SuppressLint("ViewConstructor")
 class VideoTexture(
     ctx: Context,
     private val path: String,
+    /** contain | cover | stretch */
+    private val fitMode: String,
     /** Khung hình đầu tiên đã hiện: lúc này mới chạy hiệu ứng chuyển cảnh. */
     private val onFirstFrame: () -> Unit,
     private val onDone: () -> Unit,
@@ -62,10 +64,12 @@ class VideoTexture(
 
     override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
 
-    /** Thu video vừa khít khung (như VideoView), căn giữa. */
+    /** Co video theo [fitMode]: vừa khít (viền đen), lấp đầy (cắt mép) hoặc kéo giãn; căn giữa. */
     private fun fit() {
         if (vw <= 0 || vh <= 0 || width <= 0 || height <= 0) return
-        val k = minOf(width / vw.toFloat(), height / vh.toFloat())
+        if (fitMode == "stretch") { setTransform(Matrix()); return } // TextureView mặc định kéo hình phủ kín khung
+        val kx = width / vw.toFloat(); val ky = height / vh.toFloat()
+        val k = if (fitMode == "cover") maxOf(kx, ky) else minOf(kx, ky)
         setTransform(Matrix().apply { setScale(vw * k / width, vh * k / height, width / 2f, height / 2f) })
     }
 

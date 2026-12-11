@@ -467,6 +467,27 @@ PAGES.approvals = async () => {
 
 // ---- Ads
 // ---- Đội màn hình (Xanh24 Go! Kiosk): ghép nối, loại LCD/LED, PIN, kênh cập nhật, thu hồi, bản phát hành
+// Khung hình màn LED: bộ điều khiển LED chỉ lấy một vùng của tín hiệu HDMI → app chỉ vẽ quảng cáo trong vùng đó
+const ledDisplayForm = (v) => {
+  const d = v.display || {}; const scr = String((v.metrics && v.metrics.screen) || '').split('x');
+  const bw = d.base_w || +scr[0] || 1920, bh = d.base_h || +scr[1] || 1080;
+  const n = (id, val, ph) => `<input class="in" id="${id}" type="number" min="0" value="${val == null ? '' : val}" placeholder="${ph}">`;
+  return `<div class="field" id="fd_box"><label>Khung hình LED</label>
+    <p class="sub" style="margin:0 0 8px">Box đang xuất ${esc((v.metrics && v.metrics.screen) || 'chưa rõ')}. Nếu card LED chỉ lấy một phần hình (vd. 384×192 ở góc trên trái), nhập vùng đó để quảng cáo vừa khít màn LED. Để trống vùng = dùng toàn màn hình.</p>
+    <div class="row2"><div class="field"><label>Tín hiệu HDMI rộng × cao (px)</label><div style="display:flex;gap:6px">${n('fd_bw', bw, '1920')}${n('fd_bh', bh, '1080')}</div></div>
+    <div class="field"><label>Vùng LED: X, Y (px, tính từ góc trên trái)</label><div style="display:flex;gap:6px">${n('fd_x', d.w ? d.x : '', '0')}${n('fd_y', d.w ? d.y : '', '0')}</div></div></div>
+    <div class="row2"><div class="field"><label>Vùng LED: rộng × cao (px)</label><div style="display:flex;gap:6px">${n('fd_w', d.w, 'toàn màn')}${n('fd_h', d.h, 'toàn màn')}</div></div>
+    <div class="field"><label>Cách co giãn nội dung</label><select class="in" id="fd_fit"><option value="contain" ${d.fit !== 'cover' && d.fit !== 'stretch' ? 'selected' : ''}>Vừa khít (giữ tỉ lệ, có viền đen)</option><option value="cover" ${d.fit === 'cover' ? 'selected' : ''}>Lấp đầy (giữ tỉ lệ, cắt bớt mép)</option><option value="stretch" ${d.fit === 'stretch' ? 'selected' : ''}>Kéo giãn (méo hình, phủ kín)</option></select></div></div>
+    <div class="row2"><div class="field"><label>Xoay nội dung</label><select class="in" id="fd_rot">${[0, 90, 180, 270].map(r => `<option value="${r}" ${(d.rotate || 0) === r ? 'selected' : ''}>${r}°</option>`).join('')}</select></div>
+    <div class="field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fd_qr" ${d.qr !== false ? 'checked' : ''}> Hiện QR "Đặt quảng cáo" ở góc</label>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fd_test" ${d.test ? 'checked' : ''}> Hiện khung căn chỉnh (lưới + kích thước) thay cho quảng cáo</label></div></div>
+    <button class="btn sec sm" id="fd_full" type="button">Dùng toàn màn hình</button></div>`;
+};
+const ledDisplayRead = () => {
+  const v = id => { const s = $('#' + id).value.trim(); return s === '' ? null : +s; };
+  return { base_w: v('fd_bw'), base_h: v('fd_bh'), x: v('fd_x'), y: v('fd_y'), w: v('fd_w'), h: v('fd_h'), fit: $('#fd_fit').value, rotate: +$('#fd_rot').value, qr: $('#fd_qr').checked, test: $('#fd_test').checked };
+};
+
 PAGES.fleet = async () => {
   const mng = can('devices.manage');
   setHead('Đội màn hình', 'Ứng dụng Xanh24 Go! Kiosk trên màn LCD cảm ứng và màn LED quảng cáo', (mng ? `<a class="btn sm" href="/sb/admin/" target="_blank" rel="noopener">Smart Building</a> <button class="btn pri sm" id="flPair">${icon('plus', 16)} Ghép nối màn hình</button>` : ''));
@@ -520,13 +541,16 @@ PAGES.fleet = async () => {
       <div class="row2"><div class="field"><label>Loại màn hình</label><select class="in" id="fm_prof"><option value="lcd" ${v.profile === 'lcd' ? 'selected' : ''}>LCD cảm ứng</option><option value="led" ${v.profile === 'led' ? 'selected' : ''}>LED quảng cáo</option><option value="sb" ${v.profile === 'sb' ? 'selected' : ''}>SB · kiosk toà nhà</option></select></div>
       <div class="field"><label>Kênh cập nhật</label><select class="in" id="fm_ch"><option value="stable" ${v.channel !== 'pilot' ? 'selected' : ''}>Chính thức</option><option value="pilot" ${v.channel === 'pilot' ? 'selected' : ''}>Thử nghiệm (nhận bản mới trước)</option></select></div></div>
       <div class="field"><label>PIN menu kỹ thuật (6–8 số, để trống nếu không đổi)</label><input class="in" id="fm_pin" inputmode="numeric" maxlength="8" autocomplete="off"></div>
+      ${v.profile === 'led' ? ledDisplayForm(v) : ''}
       <p class="sub">Ghép lúc ${fmtTime(v.paired_at)} bởi ${esc(v.paired_by || '')} · mã thiết bị ${esc(v.uid)}</p>
       <div id="fm_logs" class="sub">Đang tải nhật ký…</div></div>
       <div class="mf"><button class="btn no" id="fm_rev" style="margin-right:auto">Thu hồi</button><button class="btn sec" data-close>Đóng</button><button class="btn pri" id="fm_save">Lưu</button></div>`, { wide: true });
+    $('#fd_full') && ($('#fd_full').onclick = () => { ['fd_x', 'fd_y', 'fd_w', 'fd_h'].forEach(k => { $('#' + k).value = ''; }); });
     api(`/api/admin/fleet/${encodeURIComponent(v.uid)}/logs`).then(r => { $('#fm_logs').innerHTML = r.items.length ? `<b>Nhật ký gần đây</b><br>${r.items.slice(0, 20).map(l => `${fmtTime(l.at)} · ${esc(l.level)} · ${esc(l.type)} ${esc(l.message || '')}`).join('<br>')}` : 'Chưa có nhật ký'; }).catch(() => { $('#fm_logs').textContent = ''; });
     $('#fm_save').onclick = async () => {
       try {
         const body = { profile: $('#fm_prof').value }; if ($('#fm_pin').value) body.pin = $('#fm_pin').value;
+        if ($('#fd_box')) body.display = ledDisplayRead();
         await api(`/api/admin/fleet/${encodeURIComponent(v.uid)}`, { method: 'PUT', body });
         if ($('#fm_ch').value !== (v.channel || 'stable')) await api(`/api/admin/fleet/${encodeURIComponent(v.uid)}/channel`, { method: 'PUT', body: { channel: $('#fm_ch').value } });
         closeModal(); toast('Đã lưu', 'ok'); PAGES.fleet();

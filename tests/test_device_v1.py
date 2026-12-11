@@ -173,6 +173,27 @@ check(ids[a_go]["campaign_id"] == 77 and "dev=LED-01" in ids[a_go]["url"] and "p
 check(d2.post("/api/device/v1/playlist", {"version": pl["version"]}).json.get("unchanged"), "không đổi thì không gửi lại danh sách")
 legacy = {i["id"]: i for i in c.get("/api/public/ads?device=LED-01").json["items"]}
 check(legacy[a_go]["media_url"].endswith("?dev=LED-01"), "API cũ: trang Go! có mã màn (sửa lỗi dồn lượt phát)")
+html_items = [i for i in pl["items"] if i["kind"] == "html"]
+check(html_items and all("<style>" in i["html"] and ".ad-hero" in i["html"] and i["html"].startswith("<!doctype html>") for i in html_items),
+      "quảng cáo HTML gửi cho app LED đã kèm kiểu dáng (không còn chữ đen trên nền đen)")
+check(device_v1.ad_document("<html><body>x</body></html>") == "<html><body>x</body></html>", "trang HTML hoàn chỉnh giữ nguyên")
+
+# --- khung hình LED (vùng card LED lấy từ tín hiệu HDMI)
+check(d2.post("/api/device/v1/heartbeat", {}).json["config"].get("display") == {}, "LED chưa cấu hình: toàn màn hình")
+bad = c.put(f"/api/admin/fleet/{d2.id}", headers=H, json={"display": {"base_w": 1920, "base_h": 1080, "x": 1800, "y": 0, "w": 384, "h": 192}})
+check(bad.status_code == 400 and "vượt" in bad.json["error"], "vùng LED vượt khung bị từ chối")
+check(c.put(f"/api/admin/fleet/{d2.id}", headers=H, json={"display": {"base_w": 1920, "base_h": 1080, "w": 384}}).status_code == 400, "thiếu chiều cao bị từ chối")
+check(c.put(f"/api/admin/fleet/{d2.id}", headers=H, json={"display": {"fit": "zoom"}}).status_code == 400, "cách co giãn lạ bị từ chối")
+ok_disp = {"base_w": 1920, "base_h": 1080, "x": 0, "y": 0, "w": 384, "h": 192, "fit": "cover", "rotate": 90, "qr": False, "test": True}
+check(c.put(f"/api/admin/fleet/{d2.id}", headers=H, json={"display": ok_disp}).status_code == 200, "lưu khung hình LED")
+cfg = d2.post("/api/device/v1/heartbeat", {}).json["config"]
+check(cfg["display"] == ok_disp, "màn LED nhận khung hình qua cấu hình")
+fl = {i["code"]: i for i in c.get("/api/admin/fleet", headers=H).json["items"]}
+check(fl["LED-01"]["display"]["w"] == 384, "Đội màn hình hiện khung hình đã lưu")
+c.put("/api/admin/devices/" + str(db.q("SELECT id FROM devices WHERE code='LED-01'", one=True)["id"]), headers=H, json={"name": "LED thử 2"})
+check(d2.post("/api/device/v1/heartbeat", {}).json["config"]["display"]["w"] == 384, "sửa thông tin màn không xoá khung hình")
+check(c.put(f"/api/admin/fleet/{d2.id}", headers=H, json={"display": {}}).status_code == 200
+      and d2.post("/api/device/v1/heartbeat", {}).json["config"]["display"] == {}, "xoá khung hình → về toàn màn hình")
 
 sunk = []
 device_v1.go_play_sink = lambda *a: sunk.append(a)

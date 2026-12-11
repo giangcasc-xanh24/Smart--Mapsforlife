@@ -296,6 +296,8 @@ def _config(dv):
         cfg["partner_qr"] = go_qr.encode(cfg["partner_url"])
     except Exception:
         cfg["partner_qr"] = None
+    if dv["profile"] == "led":
+        cfg["display"] = device_display(dev)
     if dv["profile"] == "lcd":
         cfg["kiosk_url"] = f"{base}/?device={dv['device_code']}&mode=kiosk" if base else f"/?device={dv['device_code']}&mode=kiosk"
         cfg["idle_timeout"] = (dev["idle_timeout"] if dev and dev["idle_timeout"] else None)
@@ -482,6 +484,99 @@ def ad_sound(media_type, html):
         return True
 
 
+# Quảng cáo HTML viết sẵn (ad-hero, ad-g1…) chỉ là đoạn <div>, kiểu chữ/nền nằm ở trang kiosk.
+# Trình phát gốc trên app (màn LED) nạp đoạn này vào WebView trống → chữ đen trên nền đen = màn đen.
+# Bọc thành trang đầy đủ kèm kiểu dáng. Cỡ chữ theo vw (khung LED có thể rất nhỏ); khai báo kép để
+# WebView cũ (không hiểu clamp) vẫn có cỡ chữ hợp lý.
+AD_CSS = (
+    '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    "<style>html,body{margin:0;height:100%;background:#0D2554;color:#fff;"
+    'font-family:Inter,"Be Vietnam Pro",Roboto,system-ui,sans-serif;overflow:hidden}'
+    ".ad-hero{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;justify-content:center;padding:0 8vw;color:#fff}"
+    ".ad-hero h1{font-size:4.6vw;font-size:clamp(14px,4.6vw,4.4rem);line-height:1.08;margin:.3em 0;font-weight:800}"
+    ".ad-hero p{font-size:1.8vw;font-size:clamp(10px,1.8vw,1.5rem);max-width:60vw;opacity:.9;line-height:1.5;margin:0}"
+    ".ad-kicker{display:inline-block;align-self:flex-start;padding:.5em 1em;border-radius:999px;background:rgba(255,255,255,.16);"
+    "font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:1.2vw;font-size:clamp(9px,1.2vw,.9rem)}"
+    ".ad-g1{background:radial-gradient(circle at 85% 20%,rgba(34,201,138,.55),transparent 45%),"
+    "radial-gradient(circle at 10% 90%,rgba(31,163,184,.5),transparent 45%),linear-gradient(135deg,#14346F,#0D2554)}"
+    ".ad-g2{background:radial-gradient(circle at 80% 80%,rgba(42,98,184,.7),transparent 45%),linear-gradient(135deg,#0E6B58,#14346F)}"
+    ".ad-g3{background:radial-gradient(circle at 20% 20%,rgba(255,255,255,.12),transparent 45%),linear-gradient(135deg,#1E4FA0,#17A673)}"
+    "@media (max-height:320px){.ad-hero h1{font-size:9vh}.ad-hero p{font-size:5vh;max-width:none}.ad-kicker{display:none}}"
+    "</style>"
+)
+
+
+def ad_document(html):
+    """Đoạn HTML quảng cáo → trang đầy đủ có kiểu dáng (giữ nguyên nếu đã là trang hoàn chỉnh)."""
+    h = html or ""
+    low = h[:2000].lower()
+    if "<html" in low or "<body" in low:
+        return h
+    return f"<!doctype html><html><head>{AD_CSS}</head><body>{h}</body></html>"
+
+
+# Khung hình màn LED: bộ điều khiển LED (Novastar, Colorlight…) chỉ lấy một vùng của tín hiệu HDMI.
+# Lưu ở devices.config.display; app LED chỉ vẽ quảng cáo trong vùng này.
+FITS = ("contain", "cover", "stretch")
+
+
+def clean_display(raw):
+    """Kiểm tra cấu hình khung hình; trả về dict sạch, hoặc chuỗi lỗi."""
+    if raw in (None, "", {}):
+        return {}
+    if not isinstance(raw, dict):
+        return "Cấu hình khung hình không hợp lệ"
+
+    def num(k, lo, hi):
+        v = raw.get(k)
+        if v in (None, ""):
+            return None
+        try:
+            v = int(round(float(v)))
+        except (TypeError, ValueError):
+            raise ValueError(k)
+        if not lo <= v <= hi:
+            raise ValueError(k)
+        return v
+
+    try:
+        out = {}
+        bw, bh = num("base_w", 64, 8192), num("base_h", 64, 8192)
+        x, y, w, h = num("x", 0, 8191), num("y", 0, 8191), num("w", 8, 8192), num("h", 8, 8192)
+    except ValueError as e:
+        return f"Giá trị {e.args[0]} không hợp lệ"
+    if (w is None) != (h is None):
+        return "Nhập đủ cả rộng và cao của vùng LED"
+    if w is not None:
+        if not (bw and bh):
+            return "Nhập độ phân giải tín hiệu HDMI (rộng × cao)"
+        x, y = x or 0, y or 0
+        if x + w > bw or y + h > bh:
+            return f"Vùng LED ({x}+{w} × {y}+{h}) vượt ra ngoài khung {bw}×{bh}"
+        out.update(base_w=bw, base_h=bh, x=x, y=y, w=w, h=h)
+    fit = raw.get("fit") or "contain"
+    if fit not in FITS:
+        return "Cách co giãn không hợp lệ"
+    rot = raw.get("rotate") or 0
+    try:
+        rot = int(rot)
+    except (TypeError, ValueError):
+        rot = -1
+    if rot not in (0, 90, 180, 270):
+        return "Góc xoay chỉ được 0, 90, 180 hoặc 270"
+    out.update(fit=fit, rotate=rot, qr=bool(raw.get("qr", True)), test=bool(raw.get("test", False)))
+    return out
+
+
+def device_display(dev):
+    try:
+        d = (json.loads((dev["config"] if dev else None) or "{}") or {}).get("display")
+    except Exception:
+        return {}
+    c = clean_display(d)
+    return c if isinstance(c, dict) else {}
+
+
 def go_campaign_of(media_url):
     """Quảng cáo do cổng Go!/Partner sinh ra có media_url .../go/play/<cid>."""
     m = GO_PLAY_RE.search(media_url or "")
@@ -514,7 +609,7 @@ def playlist_for(code, t=None, ahead=PLAYLIST_AHEAD, targeted_only=False):
         if cid:
             # Trang Go! biết đang ở màn nào; player=native: app tự ghi lượt phát có chữ ký, trang không gửi proof nữa
             url = _with_query(url, dev=code, player="native")
-        item = {"id": r["id"], "kind": kind, "title": r["title"] or "", "url": url, "html": (r["html"] or "") if kind == "html" else "",
+        item = {"id": r["id"], "kind": kind, "title": r["title"] or "", "url": url, "html": ad_document(r["html"]) if kind == "html" else "",
                 "duration_sec": max(3, min(int(r["duration_sec"] or 10), 600)), "start_at": r["start_at"], "end_at": r["end_at"],
                 "priority": r["priority"] or 0, "campaign_id": cid, "offline": kind in ("image", "video"),
                 "sound": ad_sound(kind, r["html"])}
@@ -591,6 +686,7 @@ def _fleet_item(dev, dv, t):
         item.update(paired=True, uid=dv["uid"], profile=dv["profile"], channel=dv["channel"], status=dv["status"], last_seen=dv["last_seen"],
                     online=bool(dv["last_seen"] and t - dv["last_seen"] < ONLINE_SEC), metrics=metrics["metrics"],
                     info=metrics["info"], paired_at=dv["paired_at"], paired_by=dv["paired_by"], has_pin=bool(dv["pin_hash"]))
+    item["display"] = device_display(dev)
     return item
 
 
@@ -674,6 +770,21 @@ def fleet_update(uid):
         salt = secrets.token_hex(16)
         ex("UPDATE dv_devices SET pin_salt=?, pin_hash=? WHERE uid=?", (salt, pin_hash(pin, salt), uid))
         changed["pin"] = "đã đổi"
+    if "display" in d:
+        disp = clean_display(d.get("display"))
+        if isinstance(disp, str):
+            return _err(disp)
+        dev = _device_row(dv["device_code"])
+        try:
+            conf = json.loads((dev["config"] if dev else None) or "{}") or {}
+        except Exception:
+            conf = {}
+        if disp:
+            conf["display"] = disp
+        else:
+            conf.pop("display", None)
+        ex("UPDATE devices SET config=? WHERE code=?", (json.dumps(conf, ensure_ascii=False), dv["device_code"]))
+        changed["display"] = disp
     audit("device.update", "device", dv["device_code"], {"uid": uid, **changed})
     return jsonify(ok=True)
 
