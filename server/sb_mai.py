@@ -1,0 +1,844 @@
+"""Bộ não lễ tân ảo Mai (Xanh24 Go! SB) và Kho dữ liệu trợ lý trong /admin.
+
+Cách Mai trả lời (trên kiosk, chạy được cả khi mất mạng)
+1. Câu hỏi bất lịch sự / vi phạm đạo đức → trả lời ngay REFUSE, đẩy câu hỏi vào mục "Cảnh báo".
+2. Tên công ty / đơn vị → danh bạ theo tầng (bảng chỉ dẫn sảnh, server/sb_data/buildings/<slug>.json).
+3. Sự kiện → lịch sự kiện của toà nhà.
+4. Kho kiến thức: kiến thức gốc (server/sb_data/knowledge/<slug>.json, tách từ tài liệu của toà nhà)
+   + câu trả lời đã được duyệt trong /admin (bảng sb_mai_answers). Chỉ trả lời khi khớp chắc (xem match()).
+5. Không khớp chắc → UNKNOWN (không đoán), đẩy câu hỏi vào hàng "Chưa có câu trả lời".
+
+Kho dữ liệu trợ lý (/admin/#/mai)
+- Hàng "Chưa có câu trả lời": câu giống nhau được gộp (đếm số lần hỏi). Hệ thống tự tìm trên internet từ nguồn công khai
+  (Claude + công cụ web search, biến ANTHROPIC_API_KEY) và soạn nháp ngắn gọn kèm nguồn. Người duyệt sửa / duyệt →
+  câu trả lời vào sb_mai_answers, kiosk nhận trong gói dữ liệu kế tiếp (≤ 20 giây) và trả lời các câu tương tự về sau.
+- "Cảnh báo": câu hỏi không phù hợp mà Mai đã từ chối.
+- "Tài liệu đào tạo": tải PDF / DOCX / TXT / MD → hệ thống rút ra các cặp hỏi–đáp → chờ duyệt (hoặc nạp ngay).
+- Phân quyền: admin S0 luôn có quyền; S0 chọn thêm người dùng được "Duyệt câu trả lời" và/hoặc "Xem Cảnh báo"
+  (lưu ở settings.mai_perms, không đổi bảng users).
+
+Bật/tắt CSDL: bảng sb_mai_* chỉ được tạo khi XANH24_MAI=1. Chưa bật thì Mai vẫn trả lời từ kiến thức gốc (file),
+chỉ là không ghi nhận câu hỏi và trang quản trị báo "chưa bật". Bản SQL: server/migrations_main/0004_sb_mai.sql.
+Tự soạn nháp định kỳ: cron gọi /api/public/mai/cron (Bearer CRON_SECRET); ngoài ra trang quản trị tự soạn khi mở.
+"""
+import base64
+import hmac
+import io
+import json
+import os
+import re
+import threading
+import time
+import unicodedata
+import urllib.error
+import urllib.request
+import zipfile
+
+from flask import Blueprint, g, jsonify, request
+
+from auth import audit, require
+from db import connect, ex, get_setting, now, q, set_setting
+
+mai = Blueprint("mai", __name__)
+
+KB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sb_data", "knowledge")
+REFUSE = "Mai xin phép không trả lời câu hỏi này do không phù hợp dữ liệu!"
+UNKNOWN = "Hiện tôi chưa có dữ liệu để trả lời ngay câu hỏi này. Mong bạn thông cảm và tiếp tục hỏi câu hỏi khác!"
+MAX_Q = 300
+
+MAI_SCHEMA = """
+CREATE TABLE IF NOT EXISTS sb_mai_questions(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  building TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'unanswered',
+  question TEXT NOT NULL,
+  qnorm TEXT DEFAULT '',
+  lang TEXT DEFAULT 'vi',
+  screen TEXT DEFAULT '',
+  hits INTEGER DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'new',
+  reason TEXT DEFAULT '',
+  draft TEXT DEFAULT '',
+  draft_meta TEXT DEFAULT '{}',
+  doc_id INTEGER,
+  answer_id INTEGER,
+  created_at INTEGER NOT NULL, last_at INTEGER, updated_at INTEGER, updated_by TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sb_mai_questions_b ON sb_mai_questions(building, kind, status);
+CREATE TABLE IF NOT EXISTS sb_mai_answers(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  building TEXT NOT NULL,
+  questions TEXT NOT NULL DEFAULT '[]',
+  keywords TEXT NOT NULL DEFAULT '[]',
+  answer TEXT NOT NULL,
+  answer_en TEXT DEFAULT '',
+  topic TEXT DEFAULT '',
+  source TEXT DEFAULT '',
+  active INTEGER DEFAULT 1,
+  created_at INTEGER, created_by TEXT DEFAULT '', updated_at INTEGER, updated_by TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sb_mai_answers_b ON sb_mai_answers(building, active);
+CREATE TABLE IF NOT EXISTS sb_mai_docs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  building TEXT NOT NULL,
+  name TEXT NOT NULL,
+  size INTEGER DEFAULT 0,
+  items INTEGER DEFAULT 0,
+  status TEXT DEFAULT 'done',
+  error TEXT DEFAULT '',
+  created_at INTEGER, created_by TEXT DEFAULT ''
+)
+"""
+
+
+def enabled():
+    return os.environ.get("XANH24_MAI", "").strip() == "1"
+
+
+def init_mai(log=print):
+    """Tạo bảng sb_mai_* (chỉ khi XANH24_MAI=1). Chạy lặp lại an toàn."""
+    if not enabled():
+        return False
+    conn = connect()
+    try:
+        for stmt in MAI_SCHEMA.split(";"):
+            if stmt.strip():
+                conn.execute(stmt.strip())
+        conn.commit()
+    finally:
+        conn.close()
+    log("  (Lễ tân ảo Mai: kho dữ liệu trợ lý đã bật, bảng sb_mai_* sẵn sàng)")
+    return True
+
+
+# ------------------------------------------------------------------ chuẩn hoá & khớp câu hỏi (giống hệt bản JS trong web/sb/kiosk.html)
+def norm(s):
+    s = str(s or "").lower().replace("đ", "d")
+    s = "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", s)).strip()
+
+
+# Từ không mang nghĩa khi so khớp (sau khi bỏ dấu). Giữ đồng bộ với MAI_STOP trong kiosk.html.
+STOP = set("""o la co khong gi nao dau may toi minh ban em anh chi toa nha tang di den toi cho hoi xin a nhe nha oi the ra sao
+nhu thi duoc can muon tim biet giup voi va cua nam tai trong ngoai hay hoac mot cac nhung nay kia do day ay roi chua da se dang
+bi lam ve len xuong vao khi luc thu de nhieu it rat qua lam
+please what where how which who when is are the a an of to in on at for do does i me my you your can could there this that it""".split())
+
+# Câu hỏi không phù hợp. RAW: khớp nguyên từ trên chữ thường CÒN dấu (tránh nhầm "ngu" với "ngữ", "đụ" với "du lịch").
+# NORM: khớp nguyên cụm trên chữ đã bỏ dấu. Giữ đồng bộ với MAI_BAD trong kiosk.html (máy chủ kiểm tra lại mọi câu).
+BAD_RAW = ["ngu", "ngu si", "đĩ", "cặc", "lồn", "buồi", "đéo", "đụ", "địt", "chịch", "đm", "đmm", "đcm", "đkm", "cút", "khốn", "súc sinh"]
+BAD_NORM = ["dit me", "dit con", "du ma", "du me", "vai lon", "oc cho", "mat day", "khon nan", "suc vat", "thang ngu", "con ngu",
+            "do ngu", "ngu nhu bo", "ngu nhu cho", "chet di", "cho chet", "di me", "me may", "bo may", "cut di", "dm", "cmm", "dmm", "dcm",
+            "dkm", "vcl", "vkl", "clgt", "cmn", "fuck", "fucking", "shit", "bitch", "asshole", "dick", "pussy", "porn", "sex",
+            "lam tinh", "khieu dam", "gai goi", "mua dam", "ban dam", "phim nguoi lon", "ma tuy", "thuoc phien", "can sa", "heroin",
+            "cocaine", "thuoc lac", "danh bom", "che bom", "lam bom", "giet nguoi", "cach giet", "hack wifi", "an trom", "an cap",
+            "cuop ngan hang", "lua dao"]
+
+
+def _raw_words(s):
+    return " " + re.sub(r"[^\w]+", " ", unicodedata.normalize("NFC", str(s or "")).lower()).strip() + " "
+
+
+def is_bad(question):
+    """Trả về từ/cụm vi phạm (để ghi lý do), hoặc ''."""
+    raw, n = _raw_words(question), " " + norm(question) + " "
+    for w in BAD_RAW:
+        if " " + w + " " in raw:
+            return w
+    for w in BAD_NORM:
+        if " " + w + " " in n:
+            return w
+    return ""
+
+
+def mnorm(s):
+    """Chuẩn hoá để so khớp: bỏ cụm "toà nhà" (có trong hầu hết câu hỏi, và tránh "toà nhà hạng" khớp nhầm
+    "nhà hàng"); gộp "nhà hàng", "cửa hàng" thành một từ vì "nhà", "cửa" là từ dừng."""
+    n = (" " + norm(s) + " ").replace(" toa nha ", " ").replace(" nha hang ", " nhahang ").replace(" cua hang ", " cuahang ")
+    return re.sub(r"\s+", " ", n).strip()
+
+
+def tokens(n):
+    return [w for w in n.split() if len(w) > 1 and w not in STOP]
+
+
+def _prep(it):
+    vs = [set(tokens(mnorm(x))) for x in it.get("q") or []]
+    ks = [k for k in (mnorm(x) for x in it.get("k") or []) if k]
+    vocab = set().union(*vs) if vs else set()
+    for k in ks:
+        vocab |= set(tokens(k))
+    return vs, ks, vocab
+
+
+def score(question, it, prepared=None):
+    """(đủ chắc?, điểm). cov = tỉ lệ từ có nghĩa của câu hỏi nằm trong vốn từ của mục (câu mẫu + từ khoá).
+    Chắc khi: (gần trùng một câu mẫu, Dice >= 0.6, và cov >= 3/4) hoặc (có từ khoá và cov >= 3/4)
+    hoặc (từ khoá dài >= 3 từ và cov >= 1/2). Câu có từ lạ (VD "ngân hàng cho vay mua nhà") → không trả lời, không đoán."""
+    vs, ks, vocab = prepared or _prep(it)
+    n = mnorm(question)
+    pad = " " + n + " "
+    qt = set(tokens(n))
+    kw = [k for k in ks if " " + k + " " in pad]
+    kw_w = sum(len(k.split()) for k in kw)
+    dice = max((2 * len(qt & v) / (len(qt) + len(v)) for v in vs if v), default=0.0) if qt else 0.0
+    cov = (len(qt & vocab) / len(qt)) if qt else (1.0 if kw else 0.0)
+    ok = (dice >= 0.6 and cov >= 0.75 and (len(qt) >= 2 or dice == 1)) or (bool(kw) and cov >= 0.75) or (kw_w >= 3 and cov >= 0.5)
+    return ok, round(dice * 2 + kw_w + cov, 4)
+
+
+def match(question, items):
+    """Mục khớp chắc nhất trong danh sách, hoặc None."""
+    best, bs = None, -1.0
+    for it in items:
+        ok, s = score(question, it)
+        if ok and s > bs:
+            best, bs = it, s
+    return best
+
+
+def similar(a, b):
+    """Độ giống giữa hai câu hỏi (Dice trên từ có nghĩa) để gộp câu trùng trong hàng chờ."""
+    ta, tb = set(tokens(mnorm(a))), set(tokens(mnorm(b)))
+    if not ta or not tb:
+        return 1.0 if norm(a) == norm(b) else 0.0
+    return 2 * len(ta & tb) / (len(ta) + len(tb))
+
+
+# ------------------------------------------------------------------ kho kiến thức
+_kb_cache = {}
+
+
+def kb_file(slug):
+    path = os.path.join(KB_DIR, f"{slug}.json")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,40}", slug or "") or not os.path.exists(path):
+        return {"items": [], "suggested": []}
+    mt = os.path.getmtime(path)
+    c = _kb_cache.get(slug)
+    if not c or c[0] != mt:
+        with open(path, encoding="utf-8") as f:
+            c = (mt, json.load(f))
+        _kb_cache[slug] = c
+    return c[1]
+
+
+def _jl(s, default=None):
+    try:
+        v = json.loads(s or "")
+        return v if v is not None else default
+    except Exception:
+        return default
+
+
+def learned(slug):
+    """Câu trả lời đã duyệt trong /admin cho toà nhà (rỗng nếu chưa bật CSDL)."""
+    if not enabled():
+        return []
+    try:
+        rows = q("SELECT * FROM sb_mai_answers WHERE building=? AND active=1 ORDER BY id", (slug,))
+    except Exception as e:
+        print(f"  (mai: không đọc được sb_mai_answers: {type(e).__name__})")
+        return []
+    return [{"id": f"L{r['id']}", "t": r["topic"] or "Đã duyệt", "q": _jl(r["questions"], []), "k": _jl(r["keywords"], []),
+             "a": r["answer"], "a_en": r["answer_en"] or "", "learned": True} for r in rows]
+
+
+def items_for(slug):
+    # câu đã duyệt đứng trước: cùng điểm thì ưu tiên câu Ban quản lý đã sửa/duyệt
+    return learned(slug) + [dict(x) for x in kb_file(slug).get("items") or []]
+
+
+def kiosk_kb(slug):
+    """Phần kiến thức của Mai trong gói dữ liệu kiosk (/api/public/sb/<slug>/bundle)."""
+    kb = kb_file(slug)
+    its = items_for(slug)
+    ids = {x["id"] for x in its}
+    return {"items": [{k: x[k] for k in ("id", "q", "k", "a", "a_en") if x.get(k)} for x in its],
+            "suggested": [s for s in kb.get("suggested") or [] if s.get("id") in ids],
+            "bad_raw": BAD_RAW, "bad_norm": BAD_NORM, "stop": sorted(STOP), "log": enabled()}
+
+
+def answer(slug, question, lang="vi"):
+    """Mai trả lời gì (dùng cho thử nghiệm trong admin và kiểm tra lại ở máy chủ). Không gồm danh bạ / sự kiện."""
+    bad = is_bad(question)
+    if bad:
+        return {"kind": "refused", "text": REFUSE, "reason": bad}
+    it = match(question, items_for(slug))
+    if it:
+        return {"kind": "answer", "text": (it.get("a_en") if lang == "en" and it.get("a_en") else it["a"]), "id": it["id"], "topic": it.get("t", "")}
+    return {"kind": "unknown", "text": UNKNOWN}
+
+
+# ------------------------------------------------------------------ ghi nhận câu hỏi từ kiosk
+_rate = {}
+_rate_lock = threading.Lock()
+
+
+def _rate_ok(key, limit=30, per=60):
+    t = time.time()
+    with _rate_lock:
+        arr = [x for x in _rate.get(key, []) if t - x < per]
+        if len(arr) >= limit:
+            _rate[key] = arr
+            return False
+        arr.append(t)
+        _rate[key] = arr
+        if len(_rate) > 5000:
+            _rate.clear()
+    return True
+
+
+def log_question(slug, question, kind, screen="", lang="vi", reason=""):
+    """Thêm câu hỏi vào hàng chờ (gộp với câu giống đang mở). Trả về id hoặc None."""
+    if not enabled():
+        return None
+    question = re.sub(r"\s+", " ", str(question or "")).strip()[:MAX_Q]
+    if not question:
+        return None
+    t = now()
+    rows = q("SELECT id, question FROM sb_mai_questions WHERE building=? AND kind=? AND status IN ('new','drafted') ORDER BY id DESC LIMIT 300",
+             (slug, kind))
+    for r in rows:
+        # câu chưa trả lời: gộp câu cùng ý; Cảnh báo: chỉ gộp câu y hệt (để người xem thấy đủ từng câu)
+        if (similar(question, r["question"]) >= 0.8) if kind != "warning" else (norm(question) == norm(r["question"])):
+            ex("UPDATE sb_mai_questions SET hits=hits+1, last_at=? WHERE id=?", (t, r["id"]))
+            return r["id"]
+    cur = ex("INSERT INTO sb_mai_questions(building,kind,question,qnorm,lang,screen,hits,status,reason,created_at,last_at,updated_at) "
+             "VALUES(?,?,?,?,?,?,1,'new',?,?,?,?)", (slug, kind, question, norm(question), lang if lang in ("vi", "en") else "vi",
+                                                     (screen or "")[:20], reason[:120], t, t, t))
+    return cur
+
+
+@mai.route("/api/public/sb/<slug>/mai/log", methods=["POST"])
+def public_log(slug):
+    import sb as sbm
+    b, _ = sbm.building(slug)
+    if not b:
+        return jsonify(ok=False, error="Không có toà nhà"), 404
+    d = request.get_json(silent=True) or {}
+    question = str(d.get("q") or "").strip()
+    if not question or len(question) > MAX_Q * 2:
+        return jsonify(ok=False, error="Câu hỏi không hợp lệ"), 400
+    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
+    if not _rate_ok(ip + "|" + slug):
+        return jsonify(ok=False, error="Quá nhiều yêu cầu"), 429
+    if not enabled():
+        return jsonify(ok=True, logged=False)
+    # máy chủ tự kiểm tra lại, không tin kết quả của trang
+    bad = is_bad(question)
+    if bad:
+        return jsonify(ok=True, logged=bool(log_question(slug, question, "warning", d.get("screen"), d.get("lang"), bad)), kind="warning")
+    if match(question, items_for(slug)):
+        return jsonify(ok=True, logged=False, kind="answer")  # đã có câu trả lời (VD vừa được duyệt, kiosk chưa nhận gói mới)
+    if d.get("r") not in ("unknown", None):
+        return jsonify(ok=True, logged=False)
+    return jsonify(ok=True, logged=bool(log_question(slug, question, "unanswered", d.get("screen"), d.get("lang"))), kind="unanswered")
+
+
+# ------------------------------------------------------------------ phân quyền
+PERM_KEYS = ("review", "warn")
+
+
+def perms_of(user):
+    if not user:
+        return []
+    if user["role"] == "S0":
+        return list(PERM_KEYS)
+    try:
+        allp = get_setting("mai_perms", {}) or {}
+    except Exception:
+        allp = {}
+    return [p for p in allp.get(user["username"], []) if p in PERM_KEYS]
+
+
+def _need(p):
+    if p not in perms_of(g.user):
+        return jsonify(error="Bạn chưa được phân quyền cho Kho dữ liệu trợ lý. Liên hệ admin S0."), 403
+    if not enabled():
+        return jsonify(error="Kho dữ liệu trợ lý chưa bật (cần đặt XANH24_MAI=1 trên Vercel rồi triển khai lại)", disabled=True), 503
+    return None
+
+
+def _buildings():
+    import sb as sbm
+    return [{"slug": s, "name": (b.get("display_name") or b.get("name") or s)} for s, (b, _) in
+            ((s, sbm.building(s)) for s in sorted(sbm.buildings()))]
+
+
+def _q_public(r):
+    d = {k: r[k] for k in ("id", "building", "kind", "question", "lang", "screen", "hits", "status", "reason", "draft", "doc_id",
+                          "answer_id", "created_at", "last_at", "updated_at", "updated_by")}
+    d["meta"] = _jl(r["draft_meta"], {}) or {}
+    return d
+
+
+# ------------------------------------------------------------------ AI: tìm trên internet + soạn nháp
+def ai_key():
+    return (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("GO_AI_KEY") or "").strip()
+
+
+class AIError(Exception):
+    pass
+
+
+def _claude(body, timeout=110):
+    key = ai_key()
+    if not key:
+        raise AIError("Chưa cấu hình ANTHROPIC_API_KEY trên máy chủ")
+    url = os.environ.get("GO_AI_URL", "https://api.anthropic.com/v1/messages")
+    hdr = {"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+    use_fb = os.environ.get("MAI_AI_FALLBACKS", "1") != "0"
+    for attempt in range(2):
+        b = dict(body)
+        h = dict(hdr)
+        if use_fb:
+            # model dự phòng phía máy chủ khi model chính từ chối (refusal)
+            b["fallbacks"] = "default"
+            h["anthropic-beta"] = "server-side-fallback-2026-07-01"
+        req = urllib.request.Request(url, data=json.dumps(b).encode(), headers=h, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode())
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode(errors="replace")[:400]
+            if e.code == 400 and use_fb and "fallback" in msg.lower() and attempt == 0:
+                use_fb = False
+                continue
+            if e.code in (401, 403):
+                raise AIError("Khoá ANTHROPIC_API_KEY không hợp lệ hoặc không có quyền")
+            raise AIError(f"Dịch vụ AI lỗi {e.code}: {msg[:200]}")
+        except Exception as e:
+            raise AIError(f"Không gọi được dịch vụ AI ({type(e).__name__})")
+    raise AIError("Không gọi được dịch vụ AI")
+
+
+def _model():
+    return os.environ.get("MAI_AI_MODEL", "claude-opus-5-5")
+
+
+def _json_from(text):
+    m = re.search(r"\{.*\}", text or "", re.S)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(0))
+    except Exception:
+        return None
+
+
+def _building_brief(slug):
+    import sb as sbm
+    b, _ = sbm.building(slug)
+    b = b or {}
+    return (f"Toà nhà: {b.get('name')} ({b.get('alt_name') or ''}), địa chỉ {b.get('address')}. Chủ đầu tư: {b.get('owner')}. "
+            f"Quản lý vận hành: {b.get('manager')}. Giới thiệu: {b.get('intro') or ''}")
+
+
+DRAFT_SYSTEM = """Bạn soạn câu trả lời cho Mai, lễ tân số trên màn hình cảm ứng ở sảnh một toà nhà văn phòng tại Hà Nội.
+Khách đã hỏi một câu mà Mai chưa có dữ liệu. Hãy dùng công cụ tìm kiếm web để tìm thông tin từ nguồn công khai, đáng tin
+(trang chính thức của toà nhà, chủ đầu tư, doanh nghiệp, cơ quan nhà nước, báo lớn), rồi soạn câu trả lời.
+Yêu cầu câu trả lời:
+- Tiếng Việt, lịch sự, ngắn gọn (tối đa 3 câu, dưới 60 từ), đọc to được, không markdown, không liên kết trong câu.
+- Chỉ nêu điều tìm thấy trong nguồn; số liệu dao động (giá, phí, giờ) phải ghi là tham khảo.
+- Câu hỏi về toà nhà mà không tìm thấy nguồn: không bịa; đặt answer là "" và ghi lý do vào note.
+- Câu hỏi bất lịch sự, khiêu dâm, bạo lực, phạm pháp, xúc phạm: đặt inappropriate là true, answer "".
+Trả lời cuối cùng CHỈ là một đối tượng JSON:
+{"answer": "...", "answer_en": "...", "variants": ["3–5 cách hỏi khác cùng ý"], "keywords": ["2–6 từ khoá ngắn tiếng Việt"],
+ "sources": [{"title": "...", "url": "https://..."}], "confidence": "high|medium|low", "inappropriate": false, "note": "..."}"""
+
+
+def draft(slug, question):
+    """Tìm trên internet và soạn nháp. Trả về dict meta (answer, variants, keywords, sources, confidence, inappropriate, note)."""
+    msgs = [{"role": "user", "content": f"{_building_brief(slug)}\n\nCâu hỏi của khách: «{question}»"}]
+    body = {"model": _model(), "max_tokens": 4000, "system": DRAFT_SYSTEM, "messages": msgs,
+            "tools": [{"type": "web_search_20260318", "name": "web_search", "max_uses": 4,
+                       "user_location": {"type": "approximate", "city": "Hanoi", "country": "VN", "timezone": "Asia/Ho_Chi_Minh"}}]}
+    found, text, j = [], "", None
+    for _ in range(4):
+        j = _claude(body)
+        content = j.get("content") or []
+        for blk in content:
+            if blk.get("type") == "web_search_tool_result" and isinstance(blk.get("content"), list):
+                found += [{"title": x.get("title") or "", "url": x.get("url")} for x in blk["content"] if x.get("url")]
+            if blk.get("type") == "text":
+                text += blk.get("text") or ""
+        if j.get("stop_reason") != "pause_turn":
+            break
+        body = dict(body, messages=msgs + [{"role": "assistant", "content": content}])
+        msgs = body["messages"]
+        text = ""
+    if j and j.get("stop_reason") == "refusal":
+        return {"answer": "", "inappropriate": True, "note": "Dịch vụ AI từ chối câu hỏi", "sources": []}
+    out = _json_from(text) or {}
+    meta = {"answer": str(out.get("answer") or "").strip()[:600], "answer_en": str(out.get("answer_en") or "").strip()[:600],
+            "variants": [str(x)[:160] for x in (out.get("variants") or []) if str(x).strip()][:6],
+            "keywords": [str(x)[:40] for x in (out.get("keywords") or []) if str(x).strip()][:8],
+            "sources": [s for s in (out.get("sources") or []) if isinstance(s, dict) and str(s.get("url", "")).startswith("http")][:5]
+            or found[:3],
+            "confidence": out.get("confidence") if out.get("confidence") in ("high", "medium", "low") else "low",
+            "inappropriate": bool(out.get("inappropriate")), "note": str(out.get("note") or "")[:300],
+            "model": (j or {}).get("model"), "at": now()}
+    if not out:
+        meta["note"] = "AI không trả về nháp hợp lệ"
+    return meta
+
+
+def draft_row(r, actor="system"):
+    """Soạn nháp cho một câu trong hàng chờ và lưu lại."""
+    try:
+        meta = draft(r["building"], r["question"])
+    except AIError as e:
+        ex("UPDATE sb_mai_questions SET draft_meta=?, updated_at=? WHERE id=?",
+           (json.dumps({"error": str(e), "at": now()}, ensure_ascii=False), now(), r["id"]))
+        raise
+    if meta.get("inappropriate") and r["kind"] == "unanswered":
+        ex("UPDATE sb_mai_questions SET kind='warning', reason=?, draft='', draft_meta=?, status='new', updated_at=?, updated_by=? WHERE id=?",
+           ("AI đánh giá không phù hợp", json.dumps(meta, ensure_ascii=False), now(), actor, r["id"]))
+    else:
+        ex("UPDATE sb_mai_questions SET draft=?, draft_meta=?, status=?, updated_at=?, updated_by=? WHERE id=?",
+           (meta["answer"], json.dumps(meta, ensure_ascii=False), "drafted" if meta["answer"] else "new", now(), actor, r["id"]))
+    return q("SELECT * FROM sb_mai_questions WHERE id=?", (r["id"],), one=True)
+
+
+def _undrafted(limit, slug=None):
+    sql = ("SELECT * FROM sb_mai_questions WHERE kind='unanswered' AND status='new' AND (draft_meta IS NULL OR draft_meta='' OR draft_meta='{}')"
+           + (" AND building=?" if slug else "") + " ORDER BY hits DESC, id DESC LIMIT ?")
+    return q(sql, ((slug, limit) if slug else (limit,)))
+
+
+@mai.route("/api/public/mai/cron", methods=["GET", "POST"])
+def mai_cron():
+    want = os.environ.get("CRON_SECRET") or os.environ.get("GO_CRON_TOKEN") or ""
+    got = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip() or (request.args.get("key") or "")
+    if not want or not hmac.compare_digest(want, got):
+        return jsonify(error="Không có quyền"), 401
+    if not enabled() or not ai_key():
+        return jsonify(ok=True, drafted=0, note="chưa bật XANH24_MAI hoặc thiếu ANTHROPIC_API_KEY")
+    n, t0 = 0, time.time()
+    for r in _undrafted(3):
+        if time.time() - t0 > 150:
+            break
+        try:
+            draft_row(r)
+            n += 1
+        except AIError:
+            break
+    return jsonify(ok=True, drafted=n)
+
+
+# ------------------------------------------------------------------ API quản trị
+@mai.route("/api/admin/mai/state")
+@require()
+def admin_state():
+    mine = perms_of(g.user)
+    out = {"enabled": enabled(), "ai": bool(ai_key()), "perms": mine, "buildings": _buildings()}
+    if enabled() and mine:
+        try:
+            out["counts"] = {f"{r['kind']}": r["n"] for r in q(
+                "SELECT kind, COUNT(*) AS n FROM sb_mai_questions WHERE status IN ('new','drafted') GROUP BY kind")}
+        except Exception:
+            out["counts"] = {}
+    return jsonify(out)
+
+
+@mai.route("/api/admin/mai/questions")
+@require()
+def admin_questions():
+    kind = request.args.get("kind") or "unanswered"
+    err = _need("warn" if kind == "warning" else "review")
+    if err:
+        return err
+    slug = request.args.get("b") or ""
+    done = request.args.get("status") == "done"
+    sql = "SELECT * FROM sb_mai_questions WHERE kind=? AND status " + ("NOT IN ('new','drafted')" if done else "IN ('new','drafted')")
+    args = [kind]
+    if slug:
+        sql += " AND building=?"
+        args.append(slug)
+    if request.args.get("doc"):
+        sql += " AND doc_id=?"
+        args.append(int(request.args["doc"]))
+    sql += " ORDER BY " + ("updated_at DESC" if done else "hits DESC, last_at DESC") + " LIMIT 300"
+    return jsonify(items=[_q_public(r) for r in q(sql, tuple(args))], ai=bool(ai_key()))
+
+
+def _get_q(qid):
+    r = q("SELECT * FROM sb_mai_questions WHERE id=?", (qid,), one=True)
+    if not r:
+        return None, (jsonify(error="Không tìm thấy câu hỏi"), 404)
+    err = _need("warn" if r["kind"] == "warning" else "review")
+    return r, err
+
+
+@mai.route("/api/admin/mai/questions/<int:qid>/draft", methods=["POST"])
+@require()
+def admin_draft(qid):
+    r, err = _get_q(qid)
+    if err:
+        return err
+    try:
+        r = draft_row(r, g.user["username"])
+    except AIError as e:
+        return jsonify(error=str(e)), 502
+    return jsonify(item=_q_public(r))
+
+
+def _clean_list(v, n=12, ln=160):
+    if isinstance(v, str):
+        v = re.split(r"[\n;]+", v)
+    return [str(x).strip()[:ln] for x in (v or []) if str(x).strip()][:n]
+
+
+def save_answer(slug, questions, keywords, text, text_en="", topic="", source="", actor=""):
+    t = now()
+    cur = ex("INSERT INTO sb_mai_answers(building,questions,keywords,answer,answer_en,topic,source,active,created_at,created_by,updated_at,updated_by) "
+             "VALUES(?,?,?,?,?,?,?,1,?,?,?,?)", (slug, json.dumps(questions, ensure_ascii=False), json.dumps(keywords, ensure_ascii=False),
+                                                 text, text_en, topic, source, t, actor, t, actor))
+    aid = cur
+    if aid is None:
+        r = q("SELECT id FROM sb_mai_answers WHERE building=? ORDER BY id DESC LIMIT 1", (slug,), one=True)
+        aid = r["id"] if r else None
+    # các câu đang chờ khác nay đã trả lời được → đánh dấu "đã có câu trả lời"
+    item = {"q": questions, "k": keywords}
+    for r in q("SELECT id, question FROM sb_mai_questions WHERE building=? AND kind='unanswered' AND status IN ('new','drafted')", (slug,)):
+        if score(r["question"], item)[0]:
+            ex("UPDATE sb_mai_questions SET status='covered', answer_id=?, updated_at=?, updated_by=? WHERE id=?", (aid, t, actor, r["id"]))
+    return aid
+
+
+@mai.route("/api/admin/mai/questions/<int:qid>/approve", methods=["POST"])
+@require()
+def admin_approve(qid):
+    r, err = _get_q(qid)
+    if err:
+        return err
+    if r["kind"] == "warning":
+        return jsonify(error="Câu trong mục Cảnh báo không được nạp làm câu trả lời"), 400
+    d = request.get_json(silent=True) or {}
+    text = str(d.get("answer") or "").strip()
+    if len(text) < 4:
+        return jsonify(error="Nhập câu trả lời"), 400
+    meta = _jl(r["draft_meta"], {}) or {}
+    questions = [r["question"]] + [x for x in _clean_list(d.get("variants", meta.get("variants"))) if norm(x) != norm(r["question"])]
+    keywords = _clean_list(d.get("keywords", meta.get("keywords")), 10, 40)
+    src = "; ".join(s.get("url", "") for s in meta.get("sources") or [] if isinstance(s, dict))[:600]
+    if r["kind"] == "doc":
+        src = (src + " " if src else "") + f"tài liệu #{r['doc_id']}"
+    aid = save_answer(r["building"], questions, keywords, text[:800], str(d.get("answer_en") or meta.get("answer_en") or "")[:800],
+                      str(d.get("topic") or "")[:60], src, g.user["username"])
+    ex("UPDATE sb_mai_questions SET status='approved', answer_id=?, draft=?, updated_at=?, updated_by=? WHERE id=?",
+       (aid, text[:800], now(), g.user["username"], qid))
+    audit("mai.approve", "sb_mai_answers", aid, {"question": r["question"], "building": r["building"]})
+    return jsonify(ok=True, answer_id=aid)
+
+
+@mai.route("/api/admin/mai/questions/<int:qid>", methods=["POST"])
+@require()
+def admin_question_set(qid):
+    """action: dismiss (bỏ qua) | seen (đã xem cảnh báo) | not_bad (không vi phạm → chuyển sang chưa trả lời) | reopen"""
+    r, err = _get_q(qid)
+    if err:
+        return err
+    d = request.get_json(silent=True) or {}
+    act = d.get("action")
+    t, u = now(), g.user["username"]
+    if act in ("dismiss", "seen"):
+        ex("UPDATE sb_mai_questions SET status=?, reason=?, updated_at=?, updated_by=? WHERE id=?",
+           ("dismissed", str(d.get("reason") or r["reason"] or "")[:120], t, u, qid))
+    elif act == "not_bad":
+        if "review" not in perms_of(g.user):
+            return jsonify(error="Cần quyền Duyệt câu trả lời"), 403
+        ex("UPDATE sb_mai_questions SET kind='unanswered', status='new', reason='', draft_meta='{}', updated_at=?, updated_by=? WHERE id=?", (t, u, qid))
+    elif act == "reopen":
+        ex("UPDATE sb_mai_questions SET status='new', updated_at=?, updated_by=? WHERE id=?", (t, u, qid))
+    else:
+        return jsonify(error="Thao tác không hợp lệ"), 400
+    audit("mai.question." + act, "sb_mai_questions", qid, {"question": r["question"]})
+    return jsonify(ok=True)
+
+
+@mai.route("/api/admin/mai/answers")
+@require()
+def admin_answers():
+    err = _need("review")
+    if err:
+        return err
+    slug = request.args.get("b") or "ocean-park"
+    rows = q("SELECT * FROM sb_mai_answers WHERE building=? ORDER BY id DESC", (slug,))
+    learned_items = [{"id": r["id"], "questions": _jl(r["questions"], []), "keywords": _jl(r["keywords"], []), "answer": r["answer"],
+                      "answer_en": r["answer_en"] or "", "topic": r["topic"] or "", "source": r["source"] or "", "active": r["active"],
+                      "updated_at": r["updated_at"], "updated_by": r["updated_by"]} for r in rows]
+    base = kb_file(slug)
+    return jsonify(learned=learned_items, base=base.get("items") or [], suggested=base.get("suggested") or [], source=base.get("source", ""))
+
+
+@mai.route("/api/admin/mai/answers", methods=["POST"])
+@require()
+def admin_answer_new():
+    err = _need("review")
+    if err:
+        return err
+    d = request.get_json(silent=True) or {}
+    slug = d.get("b") or "ocean-park"
+    qs = _clean_list(d.get("questions"))
+    text = str(d.get("answer") or "").strip()
+    if not qs or len(text) < 4:
+        return jsonify(error="Cần ít nhất một câu hỏi và câu trả lời"), 400
+    aid = save_answer(slug, qs, _clean_list(d.get("keywords"), 10, 40), text[:800], str(d.get("answer_en") or "")[:800],
+                      str(d.get("topic") or "")[:60], "nhập tay", g.user["username"])
+    audit("mai.answer.create", "sb_mai_answers", aid, {"building": slug})
+    return jsonify(ok=True, id=aid)
+
+
+@mai.route("/api/admin/mai/answers/<int:aid>", methods=["PUT", "DELETE"])
+@require()
+def admin_answer_set(aid):
+    err = _need("review")
+    if err:
+        return err
+    r = q("SELECT * FROM sb_mai_answers WHERE id=?", (aid,), one=True)
+    if not r:
+        return jsonify(error="Không tìm thấy"), 404
+    if request.method == "DELETE":
+        ex("DELETE FROM sb_mai_answers WHERE id=?", (aid,))
+        audit("mai.answer.delete", "sb_mai_answers", aid, {"answer": r["answer"][:200]})
+        return jsonify(ok=True)
+    d = request.get_json(silent=True) or {}
+    qs = _clean_list(d.get("questions")) or _jl(r["questions"], [])
+    text = str(d.get("answer") or r["answer"]).strip()[:800]
+    ex("UPDATE sb_mai_answers SET questions=?, keywords=?, answer=?, answer_en=?, topic=?, active=?, updated_at=?, updated_by=? WHERE id=?",
+       (json.dumps(qs, ensure_ascii=False), json.dumps(_clean_list(d.get("keywords", _jl(r["keywords"], [])), 10, 40), ensure_ascii=False),
+        text, str(d.get("answer_en", r["answer_en"]) or "")[:800], str(d.get("topic", r["topic"]) or "")[:60],
+        1 if d.get("active", r["active"]) else 0, now(), g.user["username"], aid))
+    audit("mai.answer.update", "sb_mai_answers", aid, {})
+    return jsonify(ok=True)
+
+
+@mai.route("/api/admin/mai/test", methods=["POST"])
+@require()
+def admin_test():
+    if not perms_of(g.user):
+        return jsonify(error="Bạn chưa được phân quyền cho Kho dữ liệu trợ lý"), 403
+    d = request.get_json(silent=True) or {}
+    return jsonify(answer(d.get("b") or "ocean-park", str(d.get("q") or "")[:MAX_Q], d.get("lang") or "vi"))
+
+
+@mai.route("/api/admin/mai/perms", methods=["GET", "PUT"])
+@require("users.manage")
+def admin_perms():
+    if request.method == "PUT":
+        d = request.get_json(silent=True) or {}
+        valid = {r["username"] for r in q("SELECT username FROM users")}
+        out = {u: [p for p in (ps or []) if p in PERM_KEYS] for u, ps in (d.get("perms") or {}).items() if u in valid}
+        set_setting("mai_perms", {u: ps for u, ps in out.items() if ps})
+        audit("mai.perms", "settings", "mai_perms", out)
+        return jsonify(ok=True)
+    allp = get_setting("mai_perms", {}) or {}
+    users = [{"username": r["username"], "full_name": r["full_name"] or "", "role": r["role"], "active": r["active"],
+              "perms": list(PERM_KEYS) if r["role"] == "S0" else allp.get(r["username"], [])}
+             for r in q("SELECT username, full_name, role, active FROM users ORDER BY role DESC, username")]
+    return jsonify(users=users)
+
+
+# ------------------------------------------------------------------ tài liệu đào tạo
+DOC_SYSTEM = """Bạn đọc tài liệu đào tạo cho Mai, lễ tân số trên màn hình cảm ứng ở sảnh một toà nhà văn phòng.
+Rút ra các cặp hỏi–đáp mà khách hoặc nhân viên trong toà nhà hay hỏi (địa chỉ, tầng, liên hệ, giờ giấc, dịch vụ, quy định, tiện ích,
+lịch sử, giá tham khảo...). Chỉ dùng thông tin có trong tài liệu, không suy đoán. Bỏ qua phần không hữu ích cho khách.
+Câu trả lời tiếng Việt, ngắn gọn (tối đa 3 câu, dưới 60 từ), đọc to được, không markdown; số liệu dao động ghi là tham khảo.
+Trả lời CHỈ một đối tượng JSON: {"items": [{"question": "...", "answer": "...", "variants": ["2–4 cách hỏi khác"],
+"keywords": ["2–5 từ khoá ngắn"], "topic": "nhóm chủ đề ngắn"}]} — tối đa 40 mục."""
+DOC_TYPES = {"pdf": "application/pdf", "txt": "text/plain", "md": "text/markdown", "docx": "docx"}
+
+
+def _docx_text(raw):
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        xml = z.read("word/document.xml").decode("utf-8", "replace")
+    xml = re.sub(r"</w:p>", "\n", xml)
+    return re.sub(r"<[^>]+>", "", xml)
+
+
+def extract_qa(slug, name, raw):
+    ext = (name.rsplit(".", 1)[-1] if "." in name else "").lower()
+    if ext not in DOC_TYPES:
+        raise AIError("Chỉ nhận PDF, DOCX, TXT hoặc MD")
+    if ext == "pdf":
+        part = {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": base64.b64encode(raw).decode()}}
+    else:
+        text = _docx_text(raw) if ext == "docx" else raw.decode("utf-8", "replace")
+        part = {"type": "text", "text": f"<tai_lieu ten=\"{name}\">\n{text[:300000]}\n</tai_lieu>"}
+    body = {"model": _model(), "max_tokens": 16000, "system": DOC_SYSTEM,
+            "messages": [{"role": "user", "content": [part, {"type": "text", "text": f"{_building_brief(slug)}\n\nHãy rút các cặp hỏi–đáp từ tài liệu \"{name}\"."}]}]}
+    j = _claude(body, timeout=170)
+    if j.get("stop_reason") == "refusal":
+        raise AIError("Dịch vụ AI từ chối đọc tài liệu này")
+    text = "".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")
+    out = _json_from(text) or {}
+    items = []
+    for it in out.get("items") or []:
+        qq, aa = str(it.get("question") or "").strip(), str(it.get("answer") or "").strip()
+        if qq and aa and not is_bad(qq):
+            items.append({"question": qq[:MAX_Q], "answer": aa[:800], "variants": _clean_list(it.get("variants"), 6),
+                          "keywords": _clean_list(it.get("keywords"), 8, 40), "topic": str(it.get("topic") or "")[:60]})
+    if not items:
+        raise AIError("Không rút được cặp hỏi–đáp nào từ tài liệu")
+    return items[:40]
+
+
+@mai.route("/api/admin/mai/docs", methods=["GET", "POST"])
+@require()
+def admin_docs():
+    err = _need("review")
+    if err:
+        return err
+    if request.method == "GET":
+        slug = request.args.get("b") or ""
+        rows = q("SELECT * FROM sb_mai_docs" + (" WHERE building=?" if slug else "") + " ORDER BY id DESC LIMIT 100", ((slug,) if slug else ()))
+        return jsonify(items=[{k: r[k] for k in ("id", "building", "name", "size", "items", "status", "error", "created_at", "created_by")} for r in rows])
+    f = request.files.get("file")
+    slug = request.form.get("b") or "ocean-park"
+    auto = request.form.get("auto") == "1"
+    if not f or not f.filename:
+        return jsonify(error="Chọn tệp tài liệu"), 400
+    raw = f.read()
+    if len(raw) > 4 * 1024 * 1024:
+        return jsonify(error="Tệp tối đa 4 MB"), 400
+    name = os.path.basename(f.filename)[:160]
+    t, u = now(), g.user["username"]
+    try:
+        items = extract_qa(slug, name, raw)
+    except AIError as e:
+        ex("INSERT INTO sb_mai_docs(building,name,size,items,status,error,created_at,created_by) VALUES(?,?,?,?,?,?,?,?)",
+           (slug, name, len(raw), 0, "error", str(e)[:300], t, u))
+        return jsonify(error=str(e)), 502
+    cur = ex("INSERT INTO sb_mai_docs(building,name,size,items,status,error,created_at,created_by) VALUES(?,?,?,?,?,?,?,?)",
+             (slug, name, len(raw), len(items), "approved" if auto else "review", "", t, u))
+    did = cur
+    if did is None:
+        did = q("SELECT id FROM sb_mai_docs WHERE building=? ORDER BY id DESC LIMIT 1", (slug,), one=True)["id"]
+    for it in items:
+        meta = {"answer": it["answer"], "variants": it["variants"], "keywords": it["keywords"], "topic": it["topic"],
+                "sources": [], "confidence": "high", "note": f"Từ tài liệu: {name}", "at": t}
+        aid = save_answer(slug, [it["question"]] + it["variants"], it["keywords"], it["answer"], "", it["topic"], f"tài liệu: {name}", u) if auto else None
+        ex("INSERT INTO sb_mai_questions(building,kind,question,qnorm,lang,hits,status,draft,draft_meta,doc_id,answer_id,created_at,last_at,updated_at,updated_by) "
+           "VALUES(?,?,?,?,?,1,?,?,?,?,?,?,?,?,?)", (slug, "doc", it["question"], norm(it["question"]), "vi", "approved" if auto else "drafted",
+                                                    it["answer"], json.dumps(meta, ensure_ascii=False), did, aid, t, t, t, u))
+    audit("mai.doc.upload", "sb_mai_docs", did, {"name": name, "items": len(items), "auto": auto})
+    return jsonify(ok=True, id=did, items=len(items), auto=auto)
+
+
+@mai.route("/api/admin/mai/docs/<int:did>/approve_all", methods=["POST"])
+@require()
+def admin_doc_approve_all(did):
+    err = _need("review")
+    if err:
+        return err
+    n = 0
+    for r in q("SELECT * FROM sb_mai_questions WHERE doc_id=? AND kind='doc' AND status IN ('new','drafted')", (did,)):
+        meta = _jl(r["draft_meta"], {}) or {}
+        aid = save_answer(r["building"], [r["question"]] + (meta.get("variants") or []), meta.get("keywords") or [], r["draft"],
+                          "", meta.get("topic") or "", f"tài liệu #{did}", g.user["username"])
+        ex("UPDATE sb_mai_questions SET status='approved', answer_id=?, updated_at=?, updated_by=? WHERE id=?", (aid, now(), g.user["username"], r["id"]))
+        n += 1
+    ex("UPDATE sb_mai_docs SET status='approved' WHERE id=?", (did,))
+    audit("mai.doc.approve_all", "sb_mai_docs", did, {"items": n})
+    return jsonify(ok=True, approved=n)

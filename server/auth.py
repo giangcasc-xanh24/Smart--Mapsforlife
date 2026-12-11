@@ -85,6 +85,11 @@ def public_user(u):
     d.pop("password_hash", None)
     d["role_label"] = ROLE_LABEL.get(d["role"], d["role"])
     d["permissions"] = sorted(p for p, r in PERMISSIONS.items() if ROLE_LEVEL[d["role"]] >= ROLE_LEVEL[r])
+    try:  # quyền riêng cho Kho dữ liệu trợ lý Mai (S0 chọn người duyệt / người xem Cảnh báo)
+        import sb_mai
+        d["mai_perms"] = sb_mai.perms_of(d)
+    except Exception:
+        d["mai_perms"] = []
     return d
 
 

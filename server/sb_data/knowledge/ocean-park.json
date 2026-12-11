@@ -1,0 +1,832 @@
+{
+ "building": "ocean-park",
+ "version": 1,
+ "source": "Hồ sơ Dữ liệu Lõi Đào tạo AI Trợ lý Tòa nhà Ocean Park (Giang gửi 11/12/2026, tổng hợp từ VIMC, HPM JSC, dữ liệu thuế 2025–2026 và sàn môi giới)",
+ "note": "Mỗi mục: q = các cách hỏi mẫu, k = từ khoá/cụm từ (khớp nguyên từ, không dấu), a = câu trả lời ngắn (Mai đọc to được), a_en = bản tiếng Anh (nếu có). Con số giá/phí chỉ là tham khảo, luôn kèm lời nhắc. Danh bạ theo tầng lấy từ bảng chỉ dẫn sảnh (ocean-park.json), không lấy từ tài liệu này.",
+ "suggested": [
+  {
+   "id": "address",
+   "vi": "Địa chỉ toà nhà là gì?",
+   "en": "What is the building address?"
+  },
+  {
+   "id": "parking-where",
+   "vi": "Gửi xe ở đâu?",
+   "en": "Where can I park?"
+  },
+  {
+   "id": "banks",
+   "vi": "Có ngân hàng, ATM nào?",
+   "en": "Any banks or ATMs here?"
+  },
+  {
+   "id": "hall",
+   "vi": "Hội trường tầng 3 thuê thế nào?",
+   "en": "How to book the 3rd-floor hall?"
+  },
+  {
+   "id": "hpm-contact",
+   "vi": "Liên hệ Ban quản lý ở đâu?",
+   "en": "How to contact building management?"
+  },
+  {
+   "id": "uk-visa",
+   "vi": "Nộp hồ sơ visa Anh ở đâu?",
+   "en": "Where is the UK visa centre?"
+  },
+  {
+   "id": "hours",
+   "vi": "Toà nhà mở cửa mấy giờ?",
+   "en": "Opening hours?"
+  },
+  {
+   "id": "bus",
+   "vi": "Xe buýt nào đi qua đây?",
+   "en": "Which buses stop nearby?"
+  },
+  {
+   "id": "pickleball",
+   "vi": "Sân Pickleball ở đâu?",
+   "en": "Where is the pickleball court?"
+  },
+  {
+   "id": "history",
+   "vi": "Toà nhà xây năm nào?",
+   "en": "When was it built?"
+  }
+ ],
+ "items": [
+  {
+   "id": "address",
+   "t": "Định danh & địa chỉ",
+   "q": [
+    "Địa chỉ toà nhà là gì",
+    "Toà nhà ở số mấy đường nào",
+    "Địa chỉ mới của toà nhà",
+    "Toà nhà thuộc phường nào",
+    "Mã bưu chính ở đây là gì",
+    "Phường Phương Mai Đống Đa có phải đây không"
+   ],
+   "k": [
+    "dia chi",
+    "so nha",
+    "phuong nao",
+    "ma buu chinh",
+    "ma buu dien",
+    "zip code",
+    "postal code",
+    "phuong mai",
+    "phuong lien",
+    "kim lien",
+    "dong da",
+    "address"
+   ],
+   "a": "Toà nhà Ocean Park ở Số 1 Đào Duy Anh, Phường Kim Liên, Thành phố Hà Nội, mã bưu chính 11520. Địa chỉ cũ trước khi sắp xếp hành chính là Phường Phương Mai, Quận Đống Đa.",
+   "a_en": "Ocean Park Building, No. 1 Dao Duy Anh, Kim Lien Ward, Hanoi (postal code 11520). Old address: Phuong Mai Ward, Dong Da District."
+  },
+  {
+   "id": "names",
+   "t": "Định danh & địa chỉ",
+   "q": [
+    "Toà nhà này tên là gì",
+    "Toà nhà Hàng Hải có phải đây không",
+    "Ocean Park Building là toà nào",
+    "Tên gọi khác của toà nhà"
+   ],
+   "k": [
+    "ten toa nha",
+    "toa nha hang hai",
+    "trung tam thuong mai hang hai",
+    "ocean park building",
+    "ten goi",
+    "building name"
+   ],
+   "a": "Đây là Toà nhà Ocean Park, còn gọi là Toà nhà Hàng Hải hoặc Trung tâm Thương mại Hàng hải Quốc tế, Số 1 Đào Duy Anh, Hà Nội.",
+   "a_en": "This is Ocean Park Building, also called the Maritime Building, No. 1 Dao Duy Anh, Hanoi."
+  },
+  {
+   "id": "not-vinhomes",
+   "t": "Định danh & địa chỉ",
+   "q": [
+    "Đặt xe công nghệ sao hay bị nhầm sang Vinhomes Ocean Park",
+    "Có phải Vinhomes Ocean Park không",
+    "Tài xế chở nhầm sang Gia Lâm",
+    "Tìm Ocean Park trên Google Maps ra chỗ khác"
+   ],
+   "k": [
+    "vinhomes",
+    "gia lam",
+    "ocean park 2",
+    "nham dia chi",
+    "dat xe",
+    "grab",
+    "taxi",
+    "google maps",
+    "ban do"
+   ],
+   "a": "Toà nhà không phải khu đô thị Vinhomes Ocean Park ở Gia Lâm. Khi đặt xe hay tìm đường, bạn nhập đầy đủ \"Ocean Park Building, số 1 Đào Duy Anh\" và kiểm tra ghim trên bản đồ trước khi đi.",
+   "a_en": "This is not Vinhomes Ocean Park (Gia Lam). When booking a ride, enter \"Ocean Park Building, 1 Dao Duy Anh\" and check the map pin."
+  },
+  {
+   "id": "neighbor-9",
+   "t": "Định danh & địa chỉ",
+   "q": [
+    "VCCI Tower có phải toà này không",
+    "Số 9 Đào Duy Anh ở đâu",
+    "Đào Duy Anh Tower ở đâu",
+    "Bắc Á Building ở đâu"
+   ],
+   "k": [
+    "vcci",
+    "so 9",
+    "dao duy anh tower",
+    "bac a building",
+    "toa ben canh",
+    "gp bank",
+    "so 7"
+   ],
+   "a": "Ocean Park là số 1, ở đầu phố Đào Duy Anh gần nút giao hầm Kim Liên. VCCI Tower và Đào Duy Anh Tower là cụm tháp số 9 bên cạnh; toà GP Bank ở số 7 Đào Duy Anh.",
+   "a_en": "Ocean Park is No. 1, at the start of Dao Duy Anh street near the Kim Lien tunnel. VCCI Tower and Dao Duy Anh Tower are at No. 9 nearby."
+  },
+  {
+   "id": "owner",
+   "t": "Chủ đầu tư & quản lý",
+   "q": [
+    "Ai là chủ đầu tư toà nhà",
+    "Toà nhà của ai",
+    "Chủ sở hữu toà nhà là ai",
+    "Vinalines có phải chủ toà nhà không"
+   ],
+   "k": [
+    "chu dau tu",
+    "chu so huu",
+    "cua ai",
+    "vinalines",
+    "owner",
+    "investor"
+   ],
+   "a": "Chủ đầu tư và sở hữu là Tổng công ty Hàng hải Việt Nam – CTCP (VIMC, tên cũ Vinalines). Đơn vị trực tiếp quản lý, vận hành là Công ty CP Quản lý và Kinh doanh Bất động sản Hà Nội (HPM JSC).",
+   "a_en": "Owner and investor: Vietnam Maritime Corporation (VIMC, formerly Vinalines). Operated by HPM JSC."
+  },
+  {
+   "id": "hpm-contact",
+   "t": "Chủ đầu tư & quản lý",
+   "q": [
+    "Liên hệ Ban quản lý ở đâu",
+    "Số điện thoại ban quản lý toà nhà",
+    "Văn phòng HPM ở đâu",
+    "Email ban quản lý",
+    "Tôi muốn khiếu nại với toà nhà",
+    "Hotline toà nhà"
+   ],
+   "k": [
+    "ban quan ly",
+    "bql",
+    "hpm",
+    "quan ly toa nha",
+    "van hanh",
+    "hotline",
+    "so dien thoai",
+    "email",
+    "khieu nai",
+    "phan anh",
+    "management"
+   ],
+   "a": "Ban Quản lý HPM JSC ở Phòng 312, Tầng 3. Điện thoại 0914 655 558 hoặc 024 3577 0713, email hpmhanoi@gmail.com. Văn phòng làm việc 9:00–18:00 thứ Hai đến thứ Sáu và 9:00–12:00 thứ Bảy.",
+   "a_en": "Building management (HPM JSC): Room 312, 3rd floor. Phone 0914 655 558 or 024 3577 0713, email hpmhanoi@gmail.com. Office hours Mon–Fri 9:00–18:00, Sat 9:00–12:00."
+  },
+  {
+   "id": "incident",
+   "t": "Chủ đầu tư & quản lý",
+   "q": [
+    "Tôi bị mất thẻ xe",
+    "Mất đồ thì báo ai",
+    "Muốn làm việc ngoài giờ",
+    "Đăng ký thi công ngoài giờ",
+    "Cấp quyền ra vào buổi tối",
+    "Báo sự cố trong toà nhà"
+   ],
+   "k": [
+    "mat the",
+    "mat the xe",
+    "mat do",
+    "that lac",
+    "ngoai gio",
+    "thi cong",
+    "su co",
+    "lam them",
+    "buoi toi",
+    "cuoi tuan",
+    "ra vao"
+   ],
+   "a": "Việc này cần Ban Quản lý xử lý trực tiếp: Phòng 312, Tầng 3, điện thoại 0914 655 558 hoặc 024 3577 0713. Làm việc hay thi công ngoài giờ cần đăng ký trước với Ban Quản lý và bảo vệ.",
+   "a_en": "Please contact building management directly: Room 312, 3rd floor, 0914 655 558 or 024 3577 0713. After-hours work must be registered in advance."
+  },
+  {
+   "id": "hours",
+   "t": "Vận hành",
+   "q": [
+    "Toà nhà mở cửa mấy giờ",
+    "Giờ làm việc của toà nhà",
+    "Thứ bảy có mở cửa không",
+    "Chủ nhật toà nhà có mở không",
+    "Mấy giờ đóng cửa"
+   ],
+   "k": [
+    "gio mo cua",
+    "mo cua",
+    "dong cua",
+    "gio lam viec",
+    "thu bay",
+    "chu nhat",
+    "cuoi tuan",
+    "opening hours"
+   ],
+   "a": "Toà nhà thường mở 7:00–18:00 từ thứ Hai đến thứ Sáu và 7:00–12:00 thứ Bảy (có nguồn ghi 8:00). Bảo vệ và camera trực 24/7. Ngoài giờ, bạn cần đăng ký trước với Ban Quản lý.",
+   "a_en": "Usually open Mon–Fri 7:00–18:00 and Sat 7:00–12:00. Security on duty 24/7. After-hours access needs prior registration."
+  },
+  {
+   "id": "parking-where",
+   "t": "Gửi xe & giao thông",
+   "q": [
+    "Gửi xe ở đâu",
+    "Hầm để xe ô tô",
+    "Để xe máy ở tầng nào",
+    "Bãi đỗ xe ở đâu",
+    "Có chỗ đỗ ô tô không"
+   ],
+   "k": [
+    "gui xe",
+    "do xe",
+    "de xe",
+    "bai xe",
+    "ham xe",
+    "parking",
+    "o to",
+    "xe may",
+    "xe hoi",
+    "b1",
+    "b2",
+    "park",
+    "car park",
+    "where to park"
+   ],
+   "a": "Toà nhà có 2 tầng hầm: hầm B1 để ô tô, hầm B2 để xe máy. Khách đi đoàn đông hoặc cần gửi xe theo lượt nên hỏi trước bảo vệ hầm hoặc Ban Quản lý.",
+   "a_en": "Two basements: B1 for cars, B2 for motorbikes. For groups or hourly parking, please ask the basement guard or management."
+  },
+  {
+   "id": "parking-fee",
+   "t": "Gửi xe & giao thông",
+   "q": [
+    "Phí gửi xe bao nhiêu",
+    "Gửi xe máy theo tháng bao nhiêu tiền",
+    "Vé tháng ô tô bao nhiêu",
+    "Gửi xe có mất tiền không"
+   ],
+   "k": [
+    "phi gui xe",
+    "gia gui xe",
+    "ve thang",
+    "bao nhieu tien",
+    "phi do xe",
+    "parking fee"
+   ],
+   "a": "Mức tham khảo từ các trang môi giới: ô tô khoảng 2–2,5 triệu đồng/xe/tháng, xe máy khoảng 180.000 đồng/xe/tháng. Giá gửi theo lượt cho khách vãng lai chưa được công bố, bạn hỏi bảo vệ hầm hoặc Ban Quản lý để có giá chính xác.",
+   "a_en": "Reference prices: cars about 2–2.5 million VND/month, motorbikes about 180,000 VND/month. Ask the basement guard for per-visit rates."
+  },
+  {
+   "id": "bus",
+   "t": "Gửi xe & giao thông",
+   "q": [
+    "Xe buýt nào đi qua đây",
+    "Có tuyến buýt nào dừng gần toà nhà",
+    "Đi xe buýt đến toà nhà thế nào",
+    "Bến xe buýt gần nhất"
+   ],
+   "k": [
+    "xe buyt",
+    "buyt",
+    "bus",
+    "diem dung",
+    "e08",
+    "21a",
+    "vinbus",
+    "buyt 28",
+    "buyt 44",
+    "tuyen buyt"
+   ],
+   "a": "Có 4 tuyến buýt đi qua trục Đào Duy Anh: 21A (Yên Nghĩa – Giáp Bát), 28 (điểm dừng gần GP Bank, số 7 Đào Duy Anh), 44 (Trần Khánh Dư – Mỹ Đình) và buýt điện VinBus E08 (đi Times City).",
+   "a_en": "Bus lines along Dao Duy Anh: 21A, 28 (stop near GP Bank, No. 7), 44 and VinBus E08 (to Times City)."
+  },
+  {
+   "id": "ev-charge",
+   "t": "Gửi xe & giao thông",
+   "q": [
+    "Có trạm sạc xe điện không",
+    "Sạc VinFast ở đâu",
+    "Sạc ô tô điện ở toà nhà"
+   ],
+   "k": [
+    "tram sac",
+    "sac xe",
+    "sac dien",
+    "xe dien",
+    "vinfast",
+    "ev",
+    "charging"
+   ],
+   "a": "Có trạm sạc VinFast tại Toà nhà Hàng hải, số 1 Đào Duy Anh, đã có trên ứng dụng tìm trạm sạc. Bạn hỏi bảo vệ để được chỉ vị trí cụ thể.",
+   "a_en": "There is a VinFast charging station at the building. Ask security for the exact spot."
+  },
+  {
+   "id": "nearby-transport",
+   "t": "Gửi xe & giao thông",
+   "q": [
+    "Toà nhà gần ngã tư nào",
+    "Từ hầm Kim Liên đi vào thế nào",
+    "Toà nhà gần công viên nào"
+   ],
+   "k": [
+    "nga tu",
+    "ham kim lien",
+    "giai phong",
+    "dai co viet",
+    "xa dan",
+    "pham ngoc thach",
+    "cong vien thong nhat",
+    "ho bay mau"
+   ],
+   "a": "Toà nhà nằm sát nút giao hầm Kim Liên – Đại Cồ Việt – Giải Phóng – Xã Đàn – Phạm Ngọc Thạch, mặt chính hướng Đông nhìn ra Công viên Thống Nhất và hồ Bảy Mẫu.",
+   "a_en": "Next to the Kim Lien tunnel junction, facing east toward Thong Nhat Park and Bay Mau lake."
+  },
+  {
+   "id": "banks",
+   "t": "Tiện ích trong toà",
+   "q": [
+    "Trong toà nhà có ngân hàng nào",
+    "Cây ATM ở đâu",
+    "Rút tiền ở đâu",
+    "Có ATM Vietcombank không",
+    "Ngân hàng MBV ở đâu"
+   ],
+   "k": [
+    "ngan hang",
+    "atm",
+    "rut tien",
+    "nop tien",
+    "cdm",
+    "mbv",
+    "oceanbank",
+    "msb",
+    "maritime bank",
+    "agribank",
+    "bac a",
+    "vietcombank",
+    "pgbank",
+    "bank"
+   ],
+   "a": "Tại tầng 1 và khu vực toà nhà có MBV Bank chi nhánh Đào Duy Anh (024 3574 6638), OceanBank, MSB, Agribank, ATM Bac A Bank, ATM Vietcombank 24/24 và điểm ATM/CDM của PGBank; văn phòng PGBank ở tầng 11.",
+   "a_en": "On the 1st floor and around the building: MBV Bank, OceanBank, MSB, Agribank, Bac A Bank ATM, 24/7 Vietcombank ATM and a PGBank ATM/CDM. PGBank office: 11th floor."
+  },
+  {
+   "id": "hall",
+   "t": "Tiện ích trong toà",
+   "q": [
+    "Hội trường tầng 3 thuê thế nào",
+    "Thuê phòng hội thảo ở đâu",
+    "Phòng họp lớn bao nhiêu chỗ",
+    "Đại hội cổ đông tổ chức ở đâu",
+    "Họp cổ đông VIMC đi lối nào"
+   ],
+   "k": [
+    "hoi truong",
+    "hoi thao",
+    "hoi nghi",
+    "phong hop",
+    "co dong",
+    "dhdcd",
+    "dai hoi",
+    "400 cho",
+    "thue hoi truong"
+   ],
+   "a": "Hội trường và phòng hội thảo lớn ở tầng 3, sức chứa tới 400 người, thường dùng cho Đại hội cổ đông VIMC, VLG và hội nghị. Để thuê, liên hệ Ban Quản lý HPM JSC, Phòng 312 tầng 3, 0914 655 558; công ty đang thuê văn phòng trong toà được giá ưu đãi.",
+   "a_en": "The conference hall (up to 400 seats) is on the 3rd floor. To book, contact HPM JSC, Room 312, 0914 655 558. Tenants get a discount."
+  },
+  {
+   "id": "food",
+   "t": "Tiện ích trong toà",
+   "q": [
+    "Ăn trưa ở đâu",
+    "Trong toà có nhà hàng không",
+    "Quán cà phê gần đây",
+    "Có canteen không"
+   ],
+   "k": [
+    "an trua",
+    "an uong",
+    "nha hang",
+    "quan an",
+    "ca phe",
+    "cafe",
+    "coffee",
+    "canteen",
+    "good food",
+    "do an"
+   ],
+   "a": "Khối đế toà nhà có khu ăn uống \"Good Food\" ở sảnh tầng 1 và các nhà hàng, quán cà phê. Quanh phố có Highlands Coffee, Cafe Quân, Bonjour Cafe, Long Vĩ Palace và Lẩu Phan Buffet. Xem mục Danh bạ, nhóm Ăn uống để biết tầng cụ thể.",
+   "a_en": "There is the \"Good Food\" area in the lobby plus restaurants and cafés in the podium. Nearby: Highlands Coffee, Bonjour Cafe, Lau Phan Buffet. See Directory > Food for floors."
+  },
+  {
+   "id": "pickleball",
+   "t": "Tiện ích trong toà",
+   "q": [
+    "Sân Pickleball ở đâu",
+    "Đặt sân pickleball",
+    "Có sân thể thao không",
+    "Sân Pick Ocean Park"
+   ],
+   "k": [
+    "pickleball",
+    "pick ocean park",
+    "san the thao",
+    "the thao",
+    "dat san",
+    "tennis"
+   ],
+   "a": "Sân Pick Ocean Park là cụm sân Pickleball trong khuôn viên số 1 Đào Duy Anh, thường dùng cho giao lưu, giải đấu của doanh nghiệp. Bạn hỏi lễ tân hoặc bảo vệ để được chỉ lối ra sân và giờ mở cửa.",
+   "a_en": "Pick Ocean Park is the pickleball court inside the No. 1 Dao Duy Anh compound. Ask reception for directions and opening hours."
+  },
+  {
+   "id": "gym-shop",
+   "t": "Tiện ích trong toà",
+   "q": [
+    "Có phòng gym không",
+    "Trong toà có cửa hàng gì",
+    "Có trung tâm thể hình không",
+    "Mua sắm ở đâu"
+   ],
+   "k": [
+    "gym",
+    "the hinh",
+    "cua hang",
+    "mua sam",
+    "thoi trang",
+    "bao hiem",
+    "shop"
+   ],
+   "a": "Khối đế 4 tầng có cửa hàng thời trang, nhà hàng, cà phê, trung tâm thể hình và dịch vụ bảo hiểm nhân thọ. Xem mục Danh bạ để biết tầng của từng đơn vị.",
+   "a_en": "The 4-storey podium has shops, restaurants, cafés, a fitness centre and insurance services. See the Directory for floors."
+  },
+  {
+   "id": "uk-visa",
+   "t": "Thị thực",
+   "q": [
+    "Nộp hồ sơ visa Anh ở đâu",
+    "VFS Global ở đâu",
+    "Trung tâm thị thực Anh",
+    "Giờ nộp hồ sơ visa Anh"
+   ],
+   "k": [
+    "visa anh",
+    "thi thuc anh",
+    "vfs",
+    "vfs global",
+    "uk visa",
+    "anh quoc",
+    "vuong quoc anh",
+    "united kingdom"
+   ],
+   "a": "Trung tâm tiếp nhận hồ sơ thị thực Vương quốc Anh (VFS Global) đặt tại toà nhà, số 1 Đào Duy Anh; vị trí xem ở mục Danh bạ, nhóm Trung tâm thị thực. Có khung nộp hồ sơ ngoài giờ 15:00–16:30 từ thứ Hai đến thứ Sáu. Nhớ mang giấy hẹn và hộ chiếu.",
+   "a_en": "The UK Visa Application Centre (VFS Global) is in this building; see Directory > Visa centres for the floor. Extra submission window 15:00–16:30 Mon–Fri. Bring your appointment letter and passport."
+  },
+  {
+   "id": "coworking",
+   "t": "Thuê văn phòng",
+   "q": [
+    "Có văn phòng chia sẻ không",
+    "Thuê chỗ ngồi coworking",
+    "5S Office ở đâu",
+    "Laros Coworking ở đâu",
+    "Thuê chỗ làm việc cho vài người"
+   ],
+   "k": [
+    "coworking",
+    "van phong chia se",
+    "van phong tron goi",
+    "5s office",
+    "laros",
+    "cho ngoi",
+    "ban lam viec",
+    "vai nguoi",
+    "cho lam viec"
+   ],
+   "a": "Toà nhà có văn phòng trọn gói và chỗ làm việc chia sẻ: 5S Office ở tầng 4 (từ 9 đến 30 m², tham khảo từ 2,1 triệu đồng/người/tháng) và Laros Coworking Space. Giá chỉ là tham khảo, bạn liên hệ trực tiếp đơn vị để có báo giá.",
+   "a_en": "Serviced offices and coworking: 5S Office on the 4th floor (9–30 m², from about 2.1 million VND/person/month) and Laros Coworking Space. Prices are indicative."
+  },
+  {
+   "id": "virtual-office",
+   "t": "Thuê văn phòng",
+   "q": [
+    "Thuê văn phòng ảo ở đây",
+    "Văn phòng ảo giá bao nhiêu",
+    "Đặt địa chỉ đăng ký kinh doanh tại toà nhà"
+   ],
+   "k": [
+    "van phong ao",
+    "dia chi dang ky",
+    "dang ky kinh doanh",
+    "virtual office"
+   ],
+   "a": "HPM JSC cho thuê văn phòng ảo, giá tham khảo từ 300.000 đồng/tháng. Liên hệ Ban Quản lý ở Phòng 312, tầng 3, điện thoại 0914 655 558.",
+   "a_en": "HPM JSC offers virtual offices from about 300,000 VND/month. Contact Room 312, 3rd floor, 0914 655 558."
+  },
+  {
+   "id": "leasing",
+   "t": "Thuê văn phòng",
+   "q": [
+    "Thuê văn phòng ở toà nhà này",
+    "Giá thuê văn phòng bao nhiêu",
+    "Còn diện tích trống không",
+    "Điều kiện thuê văn phòng",
+    "Phí dịch vụ bao nhiêu"
+   ],
+   "k": [
+    "thue van phong",
+    "gia thue",
+    "dien tich trong",
+    "cho thue",
+    "phi dich vu",
+    "hop dong thue",
+    "dat coc",
+    "leasing",
+    "rent"
+   ],
+   "a": "Giá chào thuê tham khảo khoảng 12–15 USD/m²/tháng chưa gồm phí dịch vụ (khoảng 5 USD/m²) và VAT, thường hợp đồng tối thiểu 3 năm, cọc 3 tháng. Đây chỉ là khung tham khảo; để biết diện tích trống và giá chính xác, liên hệ HPM JSC, Phòng 312 tầng 3, 0914 655 558.",
+   "a_en": "Indicative rent about 12–15 USD/m²/month plus ~5 USD/m² service fee and VAT, usually a 3-year minimum. Contact HPM JSC (Room 312, 0914 655 558) for availability."
+  },
+  {
+   "id": "history",
+   "t": "Lịch sử & kiến trúc",
+   "q": [
+    "Toà nhà xây năm nào",
+    "Toà nhà đưa vào sử dụng khi nào",
+    "Lịch sử toà nhà",
+    "Toà nhà hoàn thành năm nào"
+   ],
+   "k": [
+    "xay nam nao",
+    "nam nao",
+    "lich su",
+    "hoan thanh",
+    "khoi cong",
+    "dua vao su dung",
+    "bao nhieu nam",
+    "built"
+   ],
+   "a": "Toà nhà khởi công năm 2002 và chính thức vận hành từ tháng 1/2005, tổng vốn đầu tư gần 170 tỷ đồng. Khu đất trước đó từng dự kiến làm khách sạn 5 sao nhưng dừng sau khủng hoảng tài chính châu Á 1997–1998; Vinalines (nay là VIMC) tiếp nhận và chuyển thành toà văn phòng, thương mại.",
+   "a_en": "Construction began in 2002 and the building opened in January 2005 (about 170 billion VND). The site was once planned for a 5-star hotel."
+  },
+  {
+   "id": "scale",
+   "t": "Lịch sử & kiến trúc",
+   "q": [
+    "Toà nhà có bao nhiêu tầng",
+    "Diện tích toà nhà bao nhiêu",
+    "Quy mô toà nhà",
+    "Toà nhà hạng mấy"
+   ],
+   "k": [
+    "bao nhieu tang",
+    "may tang",
+    "quy mo",
+    "dien tich",
+    "hang b",
+    "hang a",
+    "phan hang",
+    "mat do xay dung",
+    "khoi de",
+    "khoi thap"
+   ],
+   "a": "Toà nhà văn phòng hạng B gồm 19 tầng nổi (khối đế 4 tầng và khối tháp 15 tầng) cùng 2 tầng hầm, tổng diện tích sàn khoảng 34.640 m², diện tích cho thuê khoảng 22.000 m², trên khu đất 4.800 m².",
+   "a_en": "A grade-B office building: 19 floors (4-storey podium + 15-storey tower) and 2 basements, about 34,640 m² floor area on a 4,800 m² site."
+  },
+  {
+   "id": "floor-13",
+   "t": "Lịch sử & kiến trúc",
+   "q": [
+    "Có tầng 13 không",
+    "Tầng 13 ở đâu",
+    "Sao không thấy tầng 13"
+   ],
+   "k": [
+    "tang 13",
+    "13th floor"
+   ],
+   "a": "Bảng chỉ dẫn và thang máy của toà nhà không có tầng 13: sau tầng 12 là tầng 14.",
+   "a_en": "There is no 13th floor on the lift panel: floor 12 is followed by floor 14."
+  },
+  {
+   "id": "tech",
+   "t": "Lịch sử & kiến trúc",
+   "q": [
+    "Toà nhà dùng điều hoà gì",
+    "Có máy phát điện dự phòng không",
+    "Hệ thống PCCC thế nào",
+    "Thông số kỹ thuật toà nhà",
+    "Trần cao bao nhiêu"
+   ],
+   "k": [
+    "dieu hoa",
+    "daikin",
+    "may phat",
+    "mat dien",
+    "pccc",
+    "bao chay",
+    "sprinkler",
+    "ky thuat",
+    "tran cao",
+    "thong so",
+    "chua chay",
+    "phong chay"
+   ],
+   "a": "Toà nhà dùng điều hoà trung tâm Daikin VRV II, 2 máy phát dự phòng đáp ứng 100% công suất khi mất điện, báo cháy tự động Siemens với đầu phun sprinkler ở các tầng, tổng đài Siemens và an ninh, camera 24/7. Trần cao khoảng 2,65 m.",
+   "a_en": "Daikin VRV II central air-conditioning, 2 backup generators (100% load), Siemens fire alarm with sprinklers, 24/7 security and CCTV. Ceiling height about 2.65 m."
+  },
+  {
+   "id": "lifts",
+   "t": "Lịch sử & kiến trúc",
+   "q": [
+    "Toà nhà có mấy thang máy",
+    "Thang máy ở đâu",
+    "Thang máy hãng gì"
+   ],
+   "k": [
+    "thang may",
+    "may thang",
+    "mitsubishi",
+    "lift",
+    "elevator"
+   ],
+   "a": "Toà nhà có thang máy Mitsubishi tốc độ cao ở sảnh, lối vào hành lang thang máy ở phía bên phải sảnh lễ tân. Cấu hình gốc 6 thang, VIMC đã triển khai lắp thêm 2 thang.",
+   "a_en": "High-speed Mitsubishi lifts are in the lobby, through the corridor to the right of reception. Originally 6 lifts, with 2 more added."
+  },
+  {
+   "id": "green",
+   "t": "Lịch sử & kiến trúc",
+   "q": [
+    "Toà nhà có giải thưởng gì",
+    "Toà nhà tiết kiệm năng lượng không",
+    "Toà nhà có chứng nhận xanh không"
+   ],
+   "k": [
+    "giai thuong",
+    "tiet kiem nang luong",
+    "cong trinh xanh",
+    "vgbc",
+    "chung nhan",
+    "award",
+    "green"
+   ],
+   "a": "Toà nhà đạt Giải Nhất \"Toà nhà tiết kiệm năng lượng\", Giải Ba \"Mô hình quản lý toà nhà của châu Á\" và là thành viên Hội đồng Công trình xanh Việt Nam (VGBC). Toàn bộ vách kính đã được sơn cách nhiệt.",
+   "a_en": "Winner of First Prize for energy-efficient buildings and Third Prize for Asian building management; member of the Vietnam Green Building Council."
+  },
+  {
+   "id": "upgrades",
+   "t": "Lịch sử & kiến trúc",
+   "q": [
+    "Toà nhà đã cải tạo những gì",
+    "Toà nhà có nâng cấp gần đây không"
+   ],
+   "k": [
+    "cai tao",
+    "nang cap",
+    "sua chua",
+    "renovation"
+   ],
+   "a": "Theo VIMC (11/2018), toà nhà đã sơn cách nhiệt toàn bộ vách kính, hiện đại hoá bãi đỗ xe, lắp thêm 2 thang máy, nâng cấp thông gió, điều hoà, khu vệ sinh và cải tạo phòng họp.",
+   "a_en": "Upgrades include insulated glass coating, modernised parking, 2 extra lifts, and upgraded HVAC, restrooms and meeting rooms."
+  },
+  {
+   "id": "wc",
+   "t": "Vận hành",
+   "q": [
+    "Nhà vệ sinh ở đâu",
+    "Toilet ở đâu",
+    "WC ở tầng nào"
+   ],
+   "k": [
+    "nha ve sinh",
+    "ve sinh",
+    "toilet",
+    "wc",
+    "restroom"
+   ],
+   "a": "Mỗi tầng đều có khu vệ sinh nam, nữ riêng. Bạn hỏi lễ tân sảnh nếu cần chỉ lối gần nhất.",
+   "a_en": "Every floor has separate men's and women's restrooms. Ask reception for the nearest one."
+  },
+  {
+   "id": "reception",
+   "t": "Vận hành",
+   "q": [
+    "Quầy lễ tân ở đâu",
+    "Hỏi lễ tân ở đâu",
+    "Bảo vệ ở đâu"
+   ],
+   "k": [
+    "quay le tan",
+    "le tan",
+    "bao ve",
+    "reception",
+    "security"
+   ],
+   "a": "Quầy lễ tân ở bên trái sảnh tầng 1, lối vào thang máy ở bên phải. Bạn cũng có thể bấm nút \"Gọi lễ tân\" trên màn hình này.",
+   "a_en": "Reception is on the left side of the lobby; the lifts are on the right. You can also tap \"Call reception\" on this screen."
+  },
+  {
+   "id": "kangaroo",
+   "t": "Danh bạ",
+   "q": [
+    "Kangaroo ở tầng mấy",
+    "Văn phòng Kangaroo ở đâu",
+    "Tập đoàn Kangaroo"
+   ],
+   "k": [
+    "kangaroo"
+   ],
+   "a": "Tập đoàn Kangaroo từng đặt văn phòng ở tầng 5 nhưng đã chuyển khỏi toà nhà. Bạn kiểm tra lại địa chỉ mới của đơn vị trước khi đến.",
+   "a_en": "Kangaroo Group used to be on the 5th floor but has moved out of the building."
+  },
+  {
+   "id": "former-tenants",
+   "t": "Danh bạ",
+   "q": [
+    "Những công ty lớn nào từng thuê ở đây",
+    "Khách thuê nổi bật của toà nhà"
+   ],
+   "k": [
+    "khach thue",
+    "tung thue",
+    "cong ty lon",
+    "doanh nghiep lon"
+   ],
+   "a": "Toà nhà từng là văn phòng của nhiều doanh nghiệp lớn như OceanBank, Nissin, Neste, GMO-Z.com Runsystem, Siemens, Daikin và Humphreys. Danh sách đơn vị hiện tại theo tầng xem ở mục Danh bạ.",
+   "a_en": "Past tenants include OceanBank, Nissin, Neste, GMO-Z.com Runsystem, Siemens, Daikin and Humphreys. See the Directory for current tenants."
+  },
+  {
+   "id": "kiosk",
+   "t": "Xanh24 Go!",
+   "q": [
+    "Màn hình này dùng để làm gì",
+    "Mai là ai",
+    "Bạn là ai",
+    "Lễ tân số là gì"
+   ],
+   "k": [
+    "man hinh nay",
+    "mai la ai",
+    "ban la ai",
+    "le tan so",
+    "xanh24",
+    "kiosk",
+    "tro ly"
+   ],
+   "a": "Tôi là Mai, lễ tân số Xanh24 Go! của toà nhà. Tôi giúp bạn tìm công ty theo tầng, chỉ đường, xem sự kiện, thông báo và hỗ trợ giao hàng. Câu nào chưa có dữ liệu, tôi sẽ ghi nhận để Ban quản lý bổ sung.",
+   "a_en": "I'm Mai, the Xanh24 Go! digital receptionist. I can find companies by floor, give directions, show events and notices, and help with deliveries."
+  },
+  {
+   "id": "greeting",
+   "t": "Xanh24 Go!",
+   "q": [
+    "Xin chào",
+    "Chào Mai",
+    "Hello",
+    "Chào bạn"
+   ],
+   "k": [
+    "xin chao",
+    "chao mai",
+    "chao ban",
+    "hello",
+    "hi mai"
+   ],
+   "a": "Xin chào! Tôi là Mai. Bạn cần tìm công ty nào, hỏi về gửi xe, ngân hàng, hội trường hay thị thực?",
+   "a_en": "Hello! I'm Mai. Looking for a company, parking, banks, the hall or a visa centre?"
+  },
+  {
+   "id": "thanks",
+   "t": "Xanh24 Go!",
+   "q": [
+    "Cảm ơn",
+    "Cảm ơn Mai",
+    "Thank you"
+   ],
+   "k": [
+    "cam on",
+    "thank you",
+    "thanks"
+   ],
+   "a": "Rất vui được giúp bạn. Chúc bạn một ngày tốt lành!",
+   "a_en": "Happy to help. Have a nice day!"
+  }
+ ]
+}

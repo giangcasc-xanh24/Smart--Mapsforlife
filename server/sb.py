@@ -510,6 +510,16 @@ def _wifi_qr(w):
         return None
 
 
+def _mai_kb(slug):
+    """Kho kiến thức của lễ tân ảo Mai (server/sb_mai.py): kiến thức gốc + câu trả lời đã duyệt."""
+    try:
+        import sb_mai
+        return sb_mai.kiosk_kb(slug)
+    except Exception as e:
+        print(f"  (sb: không tải được kho kiến thức Mai: {type(e).__name__}: {e})")
+        return {}
+
+
 def bundle(slug, code=None):
     b, ver = building(slug)
     if not b:
@@ -525,7 +535,8 @@ def bundle(slug, code=None):
         screen = {"code": code}  # màn thuộc toà nhà (tiền tố mã / cấu hình màn) nhưng chưa khai chi tiết: vẫn phát quảng cáo đặt cho màn
     out = {"building": pub, "screen": screen or ({"code": code} if code else None), "features": on, "config_version": ver,
            "notices": notices(slug) if on["notices"] else [], "events": events(slug) if on["events"] else [],
-           "faq": faq(b) if on["assistant"] else [], "mai": mai_media(b) if on["assistant"] else {}, "emergency": None, "ads": [], "server_time": now(),
+           "faq": faq(b) if on["assistant"] else [], "mai": mai_media(b) if on["assistant"] else {},
+           "mai_kb": _mai_kb(slug) if on["assistant"] else {}, "emergency": None, "ads": [], "server_time": now(),
            "ads_config": ads_config(b), "session": session_config(b), "route_base": _public_base() + "/sb/kiosk/?b=" + slug,
            "page_rev": _page_rev()}
     r = _db_row(slug)

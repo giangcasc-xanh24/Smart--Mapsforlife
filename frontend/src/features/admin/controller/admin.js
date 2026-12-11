@@ -12,7 +12,7 @@ const fmtTime = (t) => t ? new Date(t * 1000).toLocaleString('vi-VN', { hour: '2
 const ago = (t) => { if (!t) return 'chưa kết nối'; const s = Date.now() / 1000 - t; if (s < 90) return 'vừa xong'; if (s < 3600) return Math.round(s / 60) + ' phút trước'; if (s < 86400) return Math.round(s / 3600) + ' giờ trước'; return Math.round(s / 86400) + ' ngày trước'; };
 
 const A = { token: store.get('x24_admin_token'), user: null, meta: {}, cats: [], catMap: {}, wards: [], wardMap: {}, pending: 0 };
-const can = (p) => A.user?.permissions?.includes(p);
+const can = (p) => p === 'mai' ? (A.user?.mai_perms || []).length > 0 : A.user?.permissions?.includes(p);
 
 async function api(path, opt = {}) {
   const headers = { ...(opt.headers || {}) };
@@ -84,7 +84,7 @@ function passwordModal(force = false) {
 const NAV = [
   ['Tổng quan', [['dashboard', 'Bảng điều khiển', 'chart', 'stats.read']]],
   ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read']]],
-  ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
+  ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
   ['Hệ thống', [['users', 'Người dùng', 'user', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
 ];
 async function start() {
@@ -1037,6 +1037,135 @@ PAGES.partner = async (tab) => {
       $('#b_save').onclick = async () => { try { await api(PARTNER_API + '/settings', { method: 'PUT', body: { bank_name: $('#b_bank').value, account_number: $('#b_num').value, account_holder: $('#b_holder').value } }); toast('Đã lưu', 'ok'); } catch (e) { fail(e); } };
     }
   } catch (e) { off(e); }
+};
+
+// ---- Kho dữ liệu trợ lý (lễ tân ảo Mai trên kiosk toà nhà)
+const MAI_TABS = [['queue', 'Chưa có câu trả lời', 'inbox', 'review'], ['warn', 'Cảnh báo', 'flag', 'warn'], ['docs', 'Tài liệu đào tạo', 'upload', 'review'], ['kb', 'Kiến thức của Mai', 'list', 'review'], ['perms', 'Phân quyền', 'shield', 's0']];
+const MAI = { b: store.get('x24_mai_b') || 'ocean-park', drafting: new Set() };
+const maiConf = { high: '<span class="tag green">Tin cậy cao</span>', medium: '<span class="tag amber">Tin cậy vừa</span>', low: '<span class="tag red">Tin cậy thấp</span>' };
+PAGES.mai = async (arg) => {
+  const [tab0, qstr] = (arg || 'queue').split('?'); const qs = new URLSearchParams(qstr || '');
+  const st = await api('/api/admin/mai/state');
+  const allowed = MAI_TABS.filter(t => t[3] === 's0' ? can('users.manage') : st.perms.includes(t[3]));
+  const tab = allowed.find(t => t[0] === tab0) ? tab0 : (allowed[0] || [])[0];
+  const bsel = `<select class="in" id="maiB" style="max-width:240px">${st.buildings.map(b => opt(b.slug, b.name, MAI.b)).join('')}</select>`;
+  setHead('Kho dữ liệu trợ lý', 'Lễ tân ảo Mai · câu hỏi chưa trả lời, cảnh báo, tài liệu đào tạo', bsel);
+  $('#maiB').onchange = (e) => { MAI.b = e.target.value; store.set('x24_mai_b', MAI.b); PAGES.mai(tab); };
+  const cnt = st.counts || {};
+  const tabs = `<div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">${allowed.map(([k, l, ic]) => `<a class="btn ${k === tab ? 'pri' : 'sec'} sm" href="#/mai/${k}">${icon(ic, 16)} ${l}${k === 'queue' && cnt.unanswered ? ` (${cnt.unanswered})` : ''}${k === 'warn' && cnt.warning ? ` (${cnt.warning})` : ''}${k === 'docs' && cnt.doc ? ` (${cnt.doc})` : ''}</a>`).join('')}</div>`;
+  if (!allowed.length) { $('#page').innerHTML = '<div class="empty">Bạn chưa được phân quyền cho Kho dữ liệu trợ lý. Liên hệ admin S0.</div>'; return; }
+  if (!st.enabled && tab !== 'perms') {
+    $('#page').innerHTML = tabs + `<div class="note warn">Kho dữ liệu trợ lý chưa bật. Mai vẫn trả lời từ kiến thức gốc của toà nhà, nhưng chưa ghi nhận câu hỏi.
+      Để bật: đặt biến <code>XANH24_MAI=1</code> trên Vercel rồi triển khai lại (máy chủ tự tạo 3 bảng sb_mai_*).</div>`; return;
+  }
+  const P = $('#page');
+  // ---------- hàng chờ "Chưa có câu trả lời" (+ câu rút từ tài liệu khi lọc theo tài liệu)
+  if (tab === 'queue' || tab === 'warn') {
+    const kind = tab === 'warn' ? 'warning' : (qs.get('doc') ? 'doc' : 'unanswered'), done = qs.get('status') === 'done';
+    const p = new URLSearchParams({ kind, b: MAI.b }); if (done) p.set('status', 'done'); if (qs.get('doc')) p.set('doc', qs.get('doc'));
+    const d = await api('/api/admin/mai/questions?' + p);
+    const sub = `<div style="display:flex;gap:6px;margin-bottom:12px;align-items:center;flex-wrap:wrap"><a class="btn ${done ? 'sec' : 'pri'} sm" href="#/mai/${tab}${qs.get('doc') ? '?doc=' + qs.get('doc') : ''}">Đang chờ</a><a class="btn ${done ? 'pri' : 'sec'} sm" href="#/mai/${tab}?status=done${qs.get('doc') ? '&doc=' + qs.get('doc') : ''}">Đã xử lý</a>
+      <span class="sp" style="flex:1"></span>${tab === 'queue' && !st.ai ? '<span class="tag amber">Chưa đặt ANTHROPIC_API_KEY: chưa tự tìm được trên internet</span>' : ''}${qs.get('doc') ? `<button class="btn pri sm" id="docAll">${icon('check', 16)} Duyệt tất cả từ tài liệu này</button>` : ''}</div>`;
+    const intro = tab === 'warn'
+      ? '<div class="note" style="margin-bottom:12px">Câu hỏi bất lịch sự hoặc không phù hợp. Mai đã trả lời: “Mai xin phép không trả lời câu hỏi này do không phù hợp dữ liệu!”</div>'
+      : '<div class="note" style="margin-bottom:12px">Câu khách hỏi mà Mai chưa có dữ liệu (câu giống nhau được gộp). Hệ thống tự tìm trên internet từ nguồn công khai và soạn nháp; bạn sửa rồi bấm Duyệt, Mai sẽ tự trả lời các câu tương tự từ lần sau.</div>';
+    const row = (x) => {
+      const m = x.meta || {};
+      const src = (m.sources || []).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || s.url)}</a>`).join(' · ');
+      const head = `<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1;min-width:0"><b style="font-size:1rem">“${esc(x.question)}”</b>
+        <div class="sub">${x.hits > 1 ? `<b>${x.hits} lần hỏi</b> · ` : ''}${fmtTime(x.last_at || x.created_at)}${x.screen ? ' · màn ' + esc(x.screen) : ''}${x.lang === 'en' ? ' · tiếng Anh' : ''}${x.reason ? ' · ' + esc(x.reason) : ''}${x.updated_by ? ' · ' + esc(x.updated_by) : ''}</div></div>
+        ${done ? `<span class="tag ${x.status === 'approved' || x.status === 'covered' ? 'green' : ''}">${{ approved: 'Đã duyệt', covered: 'Đã có câu trả lời', dismissed: tab === 'warn' ? 'Đã xem' : 'Bỏ qua' }[x.status] || esc(x.status)}</span>` : ''}</div>`;
+      if (tab === 'warn') return `<div class="card card-b" style="margin-bottom:10px">${head}${done ? '' : `<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sec sm" data-mact="seen" data-id="${x.id}">${icon('check', 14)} Đã xem</button>${st.perms.includes('review') ? `<button class="btn sec sm" data-mact="not_bad" data-id="${x.id}">Không vi phạm, chuyển sang chờ trả lời</button>` : ''}</div>`}</div>`;
+      if (done) return `<div class="card card-b" style="margin-bottom:10px">${head}${x.draft ? `<div style="margin-top:8px">${esc(x.draft)}</div>` : ''}${x.status === 'dismissed' ? `<button class="btn sec sm" style="margin-top:8px" data-mact="reopen" data-id="${x.id}">Mở lại</button>` : ''}</div>`;
+      const busy = MAI.drafting.has(x.id);
+      return `<div class="card card-b" style="margin-bottom:10px" id="mq${x.id}">${head}
+        <div class="field" style="margin:10px 0 6px"><label>Câu trả lời của Mai ${m.confidence ? maiConf[m.confidence] || '' : ''} ${busy ? '<span class="tag">Đang tìm trên internet…</span>' : ''}</label>
+          <textarea class="in" rows="3" id="ma${x.id}" placeholder="${m.error ? esc('Lỗi khi soạn nháp: ' + m.error) : (m.note ? esc(m.note) : 'Nhập câu trả lời ngắn gọn (tối đa 3 câu)…')}">${esc(x.draft || '')}</textarea>
+          ${src ? `<span class="hint">Nguồn: ${src}</span>` : ''}${m.note && x.draft ? `<span class="hint">${esc(m.note)}</span>` : ''}</div>
+        <details><summary class="muted" style="cursor:pointer;font-size:.85rem">Cách hỏi khác & từ khoá (giúp Mai nhận ra câu tương tự)</summary>
+          <div class="row2" style="margin-top:8px"><div class="field"><label>Cách hỏi khác (mỗi dòng một câu)</label><textarea class="in" rows="3" id="mv${x.id}">${esc((m.variants || []).join('\n'))}</textarea></div>
+          <div class="field"><label>Từ khoá (mỗi dòng một từ)</label><textarea class="in" rows="3" id="mk${x.id}">${esc((m.keywords || []).join('\n'))}</textarea></div></div></details>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn pri sm" data-mapp="${x.id}">${icon('check', 14)} Duyệt & nạp cho Mai</button>
+          ${st.ai ? `<button class="btn sec sm" data-mdraft="${x.id}" ${busy ? 'disabled' : ''}>${icon('search', 14)} ${x.draft ? 'Tìm lại trên internet' : 'Tìm trên internet'}</button>` : ''}
+          <button class="btn sec sm" data-mact="dismiss" data-id="${x.id}">Bỏ qua</button></div></div>`;
+    };
+    P.innerHTML = tabs + intro + sub + (d.items.length ? d.items.map(row).join('') : '<div class="empty">Không có câu nào</div>');
+    $$('[data-mact]').forEach(b => b.onclick = async () => { try { await api(`/api/admin/mai/questions/${b.dataset.id}`, { method: 'POST', body: { action: b.dataset.mact } }); toast('Đã cập nhật', 'ok'); PAGES.mai(arg); } catch (e) { fail(e); } });
+    $$('[data-mapp]').forEach(b => b.onclick = async () => {
+      const id = b.dataset.mapp, lines = (sel) => $(sel).value.split('\n').map(x => x.trim()).filter(Boolean);
+      try { await api(`/api/admin/mai/questions/${id}/approve`, { method: 'POST', body: { answer: $('#ma' + id).value, variants: lines('#mv' + id), keywords: lines('#mk' + id) } }); toast('Đã duyệt. Mai sẽ trả lời câu này trên kiosk trong vòng 1 phút.', 'ok'); PAGES.mai(arg); } catch (e) { fail(e); }
+    });
+    const runDraft = async (id) => { MAI.drafting.add(id); try { await api(`/api/admin/mai/questions/${id}/draft`, { method: 'POST' }); } catch (e) { fail(e); } finally { MAI.drafting.delete(id); } };
+    $$('[data-mdraft]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'Đang tìm…'; await runDraft(+b.dataset.mdraft); PAGES.mai(arg); });
+    $('#docAll') && ($('#docAll').onclick = async () => { try { const r = await api(`/api/admin/mai/docs/${qs.get('doc')}/approve_all`, { method: 'POST' }); toast(`Đã nạp ${r.approved} câu cho Mai`, 'ok'); location.hash = '#/mai/docs'; } catch (e) { fail(e); } });
+    // tự tìm trên internet cho các câu chưa có nháp (tối đa 3 câu mỗi lần mở trang)
+    if (tab === 'queue' && kind === 'unanswered' && !done && st.ai) {
+      const todo = d.items.filter(x => !x.draft && !(x.meta || {}).at && !(x.meta || {}).error && !MAI.drafting.has(x.id)).slice(0, 3);
+      if (todo.length) { for (const x of todo) await runDraft(x.id); if (location.hash.startsWith('#/mai/queue')) PAGES.mai(arg); }
+    }
+    return;
+  }
+  // ---------- tài liệu đào tạo
+  if (tab === 'docs') {
+    const d = await api('/api/admin/mai/docs?b=' + encodeURIComponent(MAI.b));
+    P.innerHTML = tabs + `<div class="card"><div class="card-h"><h3>Tải tài liệu đào tạo</h3></div><div class="card-b">
+      <p class="muted" style="margin-top:0">PDF, DOCX, TXT hoặc MD, tối đa 4 MB. Hệ thống đọc tài liệu, rút ra các cặp hỏi–đáp ngắn gọn cho Mai. Mặc định các cặp này chờ duyệt; chọn “Nạp ngay” nếu tài liệu đã được kiểm duyệt.</p>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="docUp">${icon('upload', 16)} Chọn tài liệu</button>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="docAuto"> Nạp ngay cho Mai, không cần duyệt</label><span id="docSt" class="muted"></span></div></div></div>
+      <div class="card" style="margin-top:16px"><div class="card-h"><h3>Tài liệu đã tải</h3></div>${d.items.length ? `<table class="tbl"><thead><tr><th>Tài liệu</th><th>Thời gian</th><th>Số câu</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+      ${d.items.map(x => `<tr><td class="name">${esc(x.name)}<div class="sub">${Math.round(x.size / 1024)} KB · ${esc(x.created_by)}</div></td><td class="sub">${fmtTime(x.created_at)}</td><td>${x.items}</td>
+        <td>${x.status === 'error' ? `<span class="tag red" title="${esc(x.error)}">Lỗi</span><div class="sub">${esc(x.error)}</div>` : x.status === 'approved' ? '<span class="tag green">Đã nạp cho Mai</span>' : '<span class="tag amber">Chờ duyệt</span>'}</td>
+        <td style="text-align:right">${x.items ? `<a class="btn sec sm" href="#/mai/queue?doc=${x.id}${x.status === 'approved' ? '&status=done' : ''}">Xem các câu</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Chưa có tài liệu</div>'}</div>`;
+    $('#docUp').onclick = async () => {
+      const [f] = await pickFiles('.pdf,.docx,.txt,.md', false); if (!f) return;
+      const fd = new FormData(); fd.append('file', f); fd.append('b', MAI.b); fd.append('auto', $('#docAuto').checked ? '1' : '0');
+      $('#docSt').textContent = 'Đang đọc tài liệu, có thể mất 1–2 phút…'; $('#docUp').disabled = true;
+      try { const r = await api('/api/admin/mai/docs', { method: 'POST', body: fd }); toast(r.auto ? `Đã nạp ${r.items} câu cho Mai` : `Đã rút ${r.items} câu, chờ duyệt`, 'ok'); location.hash = r.auto ? '#/mai/docs' : `#/mai/queue?doc=${r.id}`; PAGES.mai(r.auto ? 'docs' : `queue?doc=${r.id}`); }
+      catch (e) { fail(e); $('#docSt').textContent = ''; $('#docUp').disabled = false; }
+    };
+    return;
+  }
+  // ---------- kiến thức của Mai: thử hỏi, câu đã duyệt, kiến thức gốc
+  if (tab === 'kb') {
+    const d = await api('/api/admin/mai/answers?b=' + encodeURIComponent(MAI.b));
+    P.innerHTML = tabs + `<div class="card"><div class="card-h"><h3>Thử hỏi Mai</h3></div><div class="card-b"><form id="tF" style="display:flex;gap:8px"><input class="in" id="tQ" placeholder="VD: Gửi xe ở đâu?"><button class="btn pri">${icon('send', 16)} Hỏi</button></form><div id="tA" style="margin-top:10px"></div></div></div>
+      <div class="card" style="margin-top:16px"><div class="card-h"><h3>Câu trả lời đã duyệt (${d.learned.length})</h3><span class="sp"></span><button class="btn pri sm" id="aNew">${icon('plus', 16)} Thêm câu hỏi–trả lời</button></div>
+      ${d.learned.length ? `<table class="tbl"><thead><tr><th>Câu hỏi</th><th>Câu trả lời</th><th>Trạng thái</th><th></th></tr></thead><tbody>${d.learned.map(x => `<tr><td class="name" style="max-width:280px">${esc(x.questions[0] || '')}<div class="sub">${x.questions.length > 1 ? `+${x.questions.length - 1} cách hỏi · ` : ''}${esc(x.source || '')}</div></td><td style="max-width:420px">${esc(x.answer)}</td>
+        <td>${x.active ? '<span class="tag green">Đang dùng</span>' : '<span class="tag">Tắt</span>'}</td><td style="text-align:right;white-space:nowrap"><button class="btn sec sm" data-aed="${x.id}">${icon('edit', 14)} Sửa</button> <button class="btn no sm" data-adel="${x.id}">${icon('trash', 14)}</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Chưa có câu nào được duyệt</div>'}</div>
+      <div class="card" style="margin-top:16px"><div class="card-h"><h3>Kiến thức gốc của toà nhà (${d.base.length})</h3></div><div class="card-b"><p class="muted" style="margin-top:0;font-size:.85rem">${esc(d.source)}. Muốn sửa một câu, thêm câu hỏi–trả lời mới cùng ý: câu đã duyệt được ưu tiên.</p>
+      <table class="tbl"><thead><tr><th>Nhóm</th><th>Câu hỏi mẫu</th><th>Câu trả lời</th></tr></thead><tbody>${d.base.map(x => `<tr><td class="sub">${esc(x.t || '')}</td><td style="max-width:260px">${esc(x.q[0])}${d.suggested.some(s => s.id === x.id) ? ' <span class="tag green">Gợi ý</span>' : ''}</td><td style="max-width:460px">${esc(x.a)}</td></tr>`).join('')}</tbody></table></div></div>`;
+    $('#tF').onsubmit = async (e) => { e.preventDefault(); try { const r = await api('/api/admin/mai/test', { method: 'POST', body: { b: MAI.b, q: $('#tQ').value } }); $('#tA').innerHTML = `<span class="tag ${r.kind === 'answer' ? 'green' : r.kind === 'refused' ? 'red' : 'amber'}">${{ answer: 'Có câu trả lời', refused: 'Từ chối', unknown: 'Chưa có dữ liệu' }[r.kind]}</span> ${esc(r.text)}<div class="sub" style="margin-top:4px">Danh bạ theo tầng và sự kiện được kiosk tra riêng, không hiện ở đây.</div>`; } catch (er) { fail(er); } };
+    const edit = (x = { questions: [], keywords: [], answer: '', answer_en: '', active: 1 }) => {
+      modal(`<div class="mh"><h3>${x.id ? 'Sửa câu trả lời' : 'Thêm câu hỏi–trả lời'}</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
+        <div class="field"><label>Câu hỏi (mỗi dòng một cách hỏi)</label><textarea class="in" rows="4" id="eQ">${esc(x.questions.join('\n'))}</textarea></div>
+        <div class="field"><label>Câu trả lời của Mai</label><textarea class="in" rows="3" id="eA">${esc(x.answer)}</textarea></div>
+        <div class="field"><label>Bản tiếng Anh (không bắt buộc)</label><textarea class="in" rows="2" id="eE">${esc(x.answer_en || '')}</textarea></div>
+        <div class="field"><label>Từ khoá (mỗi dòng một từ)</label><textarea class="in" rows="2" id="eK">${esc(x.keywords.join('\n'))}</textarea></div>
+        ${x.id ? `<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="eOn" ${x.active ? 'checked' : ''}> Mai đang dùng câu này</label>` : ''}</div>
+        <div class="mf"><button class="btn sec" data-close>Huỷ</button><button class="btn pri" id="eSave">Lưu</button></div>`);
+      $('#eSave').onclick = async () => {
+        const L = (id) => $(id).value.split('\n').map(v => v.trim()).filter(Boolean);
+        const body = { b: MAI.b, questions: L('#eQ'), keywords: L('#eK'), answer: $('#eA').value, answer_en: $('#eE').value };
+        if (x.id) body.active = $('#eOn').checked;
+        try { await api('/api/admin/mai/answers' + (x.id ? '/' + x.id : ''), { method: x.id ? 'PUT' : 'POST', body }); closeModal(); toast('Đã lưu', 'ok'); PAGES.mai('kb'); } catch (e) { fail(e); }
+      };
+    };
+    $('#aNew').onclick = () => edit();
+    $$('[data-aed]').forEach(b => b.onclick = () => edit(d.learned.find(x => x.id === +b.dataset.aed)));
+    $$('[data-adel]').forEach(b => b.onclick = async () => { if (await confirmBox('Xoá câu trả lời', 'Mai sẽ không dùng câu này nữa. Xoá?', { okText: 'Xoá', danger: true }) === null) return; try { await api('/api/admin/mai/answers/' + b.dataset.adel, { method: 'DELETE' }); PAGES.mai('kb'); } catch (e) { fail(e); } });
+    return;
+  }
+  // ---------- phân quyền (S0)
+  const d = await api('/api/admin/mai/perms');
+  P.innerHTML = tabs + `<div class="card"><div class="card-h"><h3>Ai được làm việc với Kho dữ liệu trợ lý</h3><span class="sp"></span><button class="btn pri sm" id="pSave">${icon('check', 16)} Lưu</button></div>
+    <div class="card-b"><p class="muted" style="margin-top:0">Admin S0 luôn có đủ quyền. “Duyệt câu trả lời”: xem câu chưa trả lời, sửa, duyệt, tải tài liệu đào tạo. “Xem Cảnh báo”: xem các câu hỏi không phù hợp.</p>
+    <table class="tbl"><thead><tr><th>Người dùng</th><th>Vai trò</th><th>Duyệt câu trả lời</th><th>Xem Cảnh báo</th></tr></thead><tbody>
+    ${d.users.map(u => `<tr><td class="name">${esc(u.full_name || u.username)}<div class="sub">${esc(u.username)}${u.active ? '' : ' · đã khoá'}</div></td><td><span class="rolepill ${u.role}">${u.role}</span></td>
+      ${['review', 'warn'].map(p => `<td><input type="checkbox" data-pu="${esc(u.username)}" data-pp="${p}" ${u.perms.includes(p) ? 'checked' : ''} ${u.role === 'S0' ? 'disabled' : ''}></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+  $('#pSave').onclick = async () => {
+    const perms = {}; $$('[data-pu]').forEach(c => { if (c.checked && !c.disabled) (perms[c.dataset.pu] ||= []).push(c.dataset.pp); });
+    try { await api('/api/admin/mai/perms', { method: 'PUT', body: { perms } }); toast('Đã lưu phân quyền', 'ok'); } catch (e) { fail(e); }
+  };
 };
 
 // ---- Users
