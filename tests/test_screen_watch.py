@@ -111,4 +111,18 @@ check(c.put("/api/admin/watch/config", headers=H, json={"chats": "123456, -10012
 os.environ.pop("TELEGRAM_BOT_TOKEN", None)
 check(c.post("/api/admin/watch/test", headers=H).status_code == 400, "chưa có token bot: báo rõ")
 check(c.get("/api/admin/watch/config").status_code == 401, "cấu hình cần đăng nhập")
+check(c.get("/api/admin/watch/chats", headers=H).status_code == 400, "Tìm nhóm: chưa có token thì báo rõ")
+os.environ["TELEGRAM_BOT_TOKEN"] = "1:x"
+UPD = [{"update_id": 1, "my_chat_member": {"chat": {"id": -4812345678, "title": "Giám sát màn hình", "type": "group"}, "new_chat_member": {"status": "member"}}},
+       {"update_id": 2, "message": {"chat": {"id": 2134654646, "first_name": "Giang", "type": "private"}, "text": "Start"}}]
+def fake_tg(tok, method, payload):
+    return {"ok": True, "result": {"username": "x24_watch_bot"}} if method == "getMe" else {"ok": True, "result": UPD}
+screen_watch._tg = fake_tg
+r = c.get("/api/admin/watch/chats", headers=H).json
+check(r["bot"] == "x24_watch_bot" and r["items"][0]["id"] == "-4812345678" and r["items"][0]["title"] == "Giám sát màn hình", "Tìm nhóm: liệt kê nhóm bot đã được thêm vào (nhóm lên đầu)")
+check(any(x["id"] == "2134654646" for x in r["items"]), "Tìm nhóm: cả chat cá nhân")
+UPD = []
+check(c.get("/api/admin/watch/chats", headers=H).json["items"][0]["id"] == "-4812345678", "nhớ nhóm đã thấy sau khi Telegram xoá tin cũ (24 giờ)")
+UPD = [{"update_id": 3, "my_chat_member": {"chat": {"id": -4812345678, "title": "Giám sát màn hình", "type": "group"}, "new_chat_member": {"status": "left"}}}]
+check(all(x["id"] != "-4812345678" for x in c.get("/api/admin/watch/chats", headers=H).json["items"]), "bot bị xoá khỏi nhóm: ẩn nhóm đó")
 print("OK", ok, "checks")

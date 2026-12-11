@@ -653,8 +653,17 @@ PLAYS_EXTRA.shots = async (tabs) => {
     const wc = await api('/api/admin/watch/config').catch(() => null);
     if (wc) {
       box.innerHTML = `<div class="card-b"><b>Cảnh báo qua Telegram</b><div class="sub" style="margin:4px 0 10px">${wc.token_set ? 'Bot Telegram đã cấu hình.' : 'Chưa có bot: đặt biến môi trường <code>TELEGRAM_BOT_TOKEN</code> trên Vercel rồi Redeploy.'} Nhập mã chat nhận cảnh báo (người hoặc nhóm), nhiều mã cách nhau dấu phẩy.</div>
-        <div class="toolbar" style="flex-wrap:wrap"><input class="in" id="wcChats" placeholder="VD 123456789, -1001234567890" value="${esc(wc.chats)}" style="max-width:360px"><button class="btn sec sm" id="wcSave">Lưu</button><button class="btn sec sm" id="wcTest">Gửi thử</button></div></div>`;
+        <div class="toolbar" style="flex-wrap:wrap"><input class="in" id="wcChats" placeholder="VD 123456789, -1001234567890" value="${esc(wc.chats)}" style="max-width:360px"><button class="btn sec sm" id="wcSave">Lưu</button><button class="btn sec sm" id="wcTest">Gửi thử</button><button class="btn sec sm" id="wcFind">Tìm nhóm</button></div><div id="wcList" style="margin-top:10px"></div></div>`;
       $('#wcSave').onclick = async () => { try { await api('/api/admin/watch/config', { method: 'PUT', body: { chats: $('#wcChats').value } }); toast('Đã lưu', 'ok'); } catch (e) { fail(e); } };
+      const TGT = { group: 'Nhóm', supergroup: 'Nhóm', channel: 'Kênh', private: 'Cá nhân' };
+      $('#wcFind').onclick = async () => {
+        const box = $('#wcList'); box.innerHTML = '<span class="muted">Đang tìm…</span>';
+        let r; try { r = await api('/api/admin/watch/chats'); } catch (e) { box.innerHTML = `<div class="note warn">${esc(e.message)}</div>`; return; }
+        const have = () => $('#wcChats').value.split(/[,;]/).map(x => x.trim()).filter(Boolean);
+        box.innerHTML = r.items.length ? `<div class="sub" style="margin-bottom:6px">Các chat bot đã thấy. Bấm Thêm, rồi Lưu và Gửi thử.</div>` + r.items.map(x => `<div class="toolbar" style="gap:8px;margin:4px 0"><span class="tag">${esc(TGT[x.type] || x.type)}</span><b>${esc(x.title)}</b><span class="muted">${esc(x.id)}</span><button class="btn sec sm" data-tg="${esc(x.id)}" ${have().includes(x.id) ? 'disabled' : ''}>${have().includes(x.id) ? 'Đã có' : 'Thêm'}</button></div>`).join('')
+          : `<div class="note info">Bot chưa thấy nhóm nào trong 24 giờ qua. Vào nhóm Telegram, gõ <code>/start@${esc(r.bot || 'ten_bot')}</code> rồi bấm Tìm nhóm lại.</div>`;
+        box.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { const v = have(); if (!v.includes(b.dataset.tg)) v.push(b.dataset.tg); $('#wcChats').value = v.join(', '); b.disabled = true; b.textContent = 'Đã thêm'; });
+      };
       $('#wcTest').onclick = async () => { try { await api('/api/admin/watch/config', { method: 'PUT', body: { chats: $('#wcChats').value } }); const r = await api('/api/admin/watch/test', { method: 'POST' }); toast(`Đã gửi tới ${r.sent} chat`, 'ok'); } catch (e) { fail(e); } };
     }
   }

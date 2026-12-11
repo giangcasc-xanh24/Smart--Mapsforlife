@@ -221,6 +221,7 @@ TG_HINT = {
     "chat not found": "Không tìm thấy chat: người nhận chưa bấm Start với bot, hoặc mã chat sai (mã của bot là phần số đầu token, không dùng làm mã chat).",
     "bots can't send messages to bots": "Mã chat đang là mã của một bot. Hãy dùng mã tài khoản người nhận (hỏi @userinfobot) hoặc mã nhóm (-100…).",
     "bot was blocked by the user": "Người nhận đã chặn bot: mở bot trong Telegram và bấm Bỏ chặn / Start.",
+    "upgraded to a supergroup": "Nhóm đã được nâng cấp nên đổi mã (-100…): bấm Tìm nhóm để lấy mã mới.",
     "unauthorized": "Token bot sai hoặc đã bị thu hồi: lấy lại token ở @BotFather, cập nhật TELEGRAM_BOT_TOKEN và Redeploy.",
     "not found": "Token bot sai: kiểm tra TELEGRAM_BOT_TOKEN.",
 }
@@ -305,6 +306,53 @@ def admin_watch_test():
     if not n:
         return jsonify(error=_last_error[0] or "Telegram không nhận. Kiểm tra token, và người nhận đã bấm Start với bot chưa"), 502
     return jsonify(ok=True, sent=n)
+
+
+@screen_watch.route("/api/admin/watch/chats")
+@require("devices.manage")
+def admin_watch_chats():
+    """Nút "Tìm nhóm": liệt kê các nhóm/kênh/người đã nhắn hoặc thêm bot (Telegram getUpdates, giữ 24 giờ),
+    cộng các chat đã thấy trước đây (lưu ở settings watch_tg_seen) để khỏi phải chép mã tay."""
+    tok = _token()
+    if not tok:
+        return jsonify(error="Chưa đặt biến môi trường TELEGRAM_BOT_TOKEN trên Vercel (đặt xong cần Redeploy)"), 400
+    try:
+        me = (_tg(tok, "getMe", {}) or {}).get("result") or {}
+        ups = (_tg(tok, "getUpdates", {"limit": 100, "allowed_updates": json.dumps(
+            ["message", "my_chat_member", "channel_post", "edited_message", "chat_member"])}) or {}).get("result") or []
+    except Exception as e:  # noqa
+        msg = _explain(e)
+        if "webhook" in msg.lower():
+            msg = "Bot đang dùng webhook nên không đọc được danh sách nhóm. Xoá webhook (deleteWebhook) hoặc nhập mã nhóm bằng tay. " + msg
+        return jsonify(error=msg), 502
+    seen = get_setting("watch_tg_seen", None) or {}
+    if not isinstance(seen, dict):
+        seen = {}
+    for u in ups:
+        for k in ("message", "edited_message", "channel_post", "my_chat_member", "chat_member"):
+            ch = (u.get(k) or {}).get("chat") or {}
+            if "id" not in ch:
+                continue
+            cid = str(ch["id"])
+            title = ch.get("title") or " ".join(x for x in (ch.get("first_name"), ch.get("last_name")) if x) or ch.get("username") or cid
+            st = ((u.get("my_chat_member") or {}).get("new_chat_member") or {}).get("status") if k == "my_chat_member" else None
+            item = seen.get(cid) or {}
+            item.update({"title": str(title)[:80], "type": ch.get("type") or "", "at": int(time.time())})
+            if st:
+                item["left"] = st in ("left", "kicked")
+            seen[cid] = item
+            mig = (u.get(k) or {}).get("migrate_to_chat_id")
+            if mig:  # nhóm thường được nâng thành siêu nhóm: mã mới -100…, mã cũ không dùng được nữa
+                item["left"] = True
+                seen[str(mig)] = {"title": item["title"], "type": "supergroup", "at": int(time.time())}
+    if len(seen) > 50:
+        seen = dict(sorted(seen.items(), key=lambda kv: -kv[1].get("at", 0))[:50])
+    set_setting("watch_tg_seen", seen)
+    cur = set(_chats())
+    items = [{"id": cid, "title": v.get("title"), "type": v.get("type"), "added": cid in cur}
+             for cid, v in sorted(seen.items(), key=lambda kv: (kv[1].get("type") == "private", -kv[1].get("at", 0)))
+             if not v.get("left")]
+    return jsonify(items=items, bot=me.get("username") or "")
 
 
 @screen_watch.route("/api/public/screens/cron", methods=["GET", "POST"])
