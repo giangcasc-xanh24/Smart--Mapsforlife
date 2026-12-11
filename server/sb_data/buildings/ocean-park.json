@@ -2,6 +2,7 @@
  "slug": "ocean-park",
  "name": "Toà nhà Ocean Park",
  "short": "Ocean Park",
+  "display_name": "VIMC Tower",
  "address": "Số 1 P. Đào Duy Anh, Kim Liên, Hà Nội",
  "area": "Đầu phố Đào Duy Anh, gần ngã tư Kim Liên – Đại Cồ Việt – Lê Duẩn – Giải Phóng và hầm Kim Liên",
  "city": "Hà Nội",
@@ -479,7 +480,7 @@
   }
  },
  "faq": [],
- "idle_timeout": 60,
+ "idle_timeout": 30,
  "warn_sec": 5,
  "languages": [
   "vi",
@@ -501,7 +502,7 @@
   "banner_height_percent": 12
  },
  "session": {
-  "timeout_seconds": 60,
+  "timeout_seconds": 30,
   "warn_seconds": 5
  },
  "reception": {

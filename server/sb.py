@@ -82,8 +82,8 @@ PLANS = {
 PLAN_ALIASES = {"co-ban": "co-so", "tieu-chuan": "co-so", "base": "co-so"}
 # Quy tắc quảng cáo V2: vòng chờ 60 giây = 4 spot QC (tối đa 15 giây, tắt tiếng) + 1 slot thông tin toà nhà; banner 12% khi thao tác.
 # idle_sound: video quảng cáo ở màn chờ có tiếng (1) hay tắt tiếng (0); sound_volume: âm lượng % của trang (âm lượng máy vẫn theo Android)
-ADS_DEFAULT = {"idle_ads_percent": 80, "idle_info_percent": 20, "max_spot_seconds": 15, "banner_height_percent": 12, "idle_sound": 1, "sound_volume": 80}
-SESSION_DEFAULT = {"timeout_seconds": 60, "warn_seconds": 5}
+ADS_DEFAULT = {"idle_ads_percent": 80, "idle_info_percent": 20, "max_spot_seconds": 15, "banner_height_percent": 12, "idle_sound": 1, "sound_volume": 80, "image_seconds": 10}
+SESSION_DEFAULT = {"timeout_seconds": 30, "warn_seconds": 5, "welcome_voice": 1}
 DELIVERY_ESCALATE_SEC = 180
 VISIT_RETENTION_DAYS = 30
 LOCKED_ALWAYS = ("emergency",)  # S0 khoá bật bắt buộc
@@ -273,6 +273,7 @@ def ads_config(b):
     a["banner_height_percent"] = max(8, min(15, int(a["banner_height_percent"])))
     a["idle_sound"] = 1 if a["idle_sound"] else 0
     a["sound_volume"] = max(0, min(100, int(a["sound_volume"])))
+    a["image_seconds"] = max(5, min(30, int(a["image_seconds"])))  # ảnh / slide trên màn chờ tự đổi sau N giây
     return a
 
 
@@ -284,6 +285,7 @@ def session_config(b):
         s["warn_seconds"] = int(b.get("warn_sec") or s["warn_seconds"])
     s["timeout_seconds"] = max(30, min(300, s["timeout_seconds"]))
     s["warn_seconds"] = max(5, min(30, s["warn_seconds"]))
+    s["welcome_voice"] = 1 if s["welcome_voice"] else 0  # lời chào bằng giọng nói khi khách chạm "Chạm để bắt đầu"
     return s
 
 
@@ -460,7 +462,7 @@ def faq(b):
 
 
 # ------------------------------------------------------------------ gói dữ liệu cho kiosk
-PUBLIC_KEYS = ("slug", "name", "short", "alt_name", "class", "address", "area", "facts", "city", "lat", "lng", "owner", "owner_url", "manager", "intro", "hours", "hotline", "lifts",
+PUBLIC_KEYS = ("slug", "name", "short", "display_name", "alt_name", "class", "address", "area", "facts", "city", "lat", "lng", "owner", "owner_url", "manager", "intro", "hours", "hotline", "lifts",
                "categories", "floors", "idle_timeout", "warn_sec", "languages", "theme", "reception", "delivery_point", "exits")
 
 
@@ -514,6 +516,13 @@ def bundle(slug, code=None):
             pass
     if on["ads_selfbook"]:
         out["partner_url"], out["partner_qr"] = _partner_qr(slug, code)
+    if on["delivery"]:
+        # QR cho shipper khai giao hàng trên điện thoại (trang kiosk chế độ điện thoại, mở thẳng màn Giao hàng)
+        try:
+            import go_qr
+            out["delivery_qr"] = go_qr.encode(out["route_base"] + "&d=1")
+        except Exception:
+            out["delivery_qr"] = None
     if on["wifi_qr"]:
         out["wifi"] = {"ssid": b["wifi"]["ssid"], "qr": _wifi_qr(b["wifi"])}
     if (on["ads_idle"]) and code and screen:
@@ -921,13 +930,14 @@ def public_delivery(slug):
     code = "GH-" + "".join(__import__("secrets").choice("23456789ABCDEFGHJKMNPQRSTUVWXYZ") for _ in range(4))
     token = __import__("secrets").token_urlsafe(16)
     screen = (str(d.get("screen") or "").strip().upper()[:20])
+    mode = "Giao lên tầng (chờ người nhận đồng ý)" if d.get("mode") == "up" else "Gửi tại lễ tân"
     try:
         ex("DELETE FROM sb_visits WHERE created_at < ?", (t - VISIT_RETENTION_DAYS * 86400,))
     except Exception:
         pass
-    vid = ex("INSERT INTO sb_visits(building,kind,code,token,screen,receiver,receiver_floor,shipper_name,phone,order_code,status,created_at,updated_at) "
-             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (slug, "delivery", code, token, screen if CODE_RE.match(screen) else "", receiver, floor,
-                                                    name, phone, order, "waiting", t, t))
+    vid = ex("INSERT INTO sb_visits(building,kind,code,token,screen,receiver,receiver_floor,shipper_name,phone,order_code,status,note,created_at,updated_at) "
+             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (slug, "delivery", code, token, screen if CODE_RE.match(screen) else "", receiver, floor,
+                                                      name, phone, order, "waiting", mode, t, t))
     r = q("SELECT * FROM sb_visits WHERE id=?", (vid,), one=True)
     v = _visit_public(r, t)
     _notify_host(slug, v)
@@ -974,7 +984,7 @@ def admin_delivery_set(slug, vid):
     r = q("SELECT id FROM sb_visits WHERE id=? AND building=?", (vid, slug), one=True)
     if not r:
         return _err("Không tìm thấy", 404)
-    ex("UPDATE sb_visits SET status=?, note=?, updated_at=?, updated_by=? WHERE id=?",
+    ex("UPDATE sb_visits SET status=?, note=COALESCE(NULLIF(?, ''), note), updated_at=?, updated_by=? WHERE id=?",
        (st, str(d.get("note") or "")[:200], now(), g.user["username"], vid))
     audit("sb.delivery", "building", slug, {"id": vid, "status": st})
     return jsonify(ok=True)

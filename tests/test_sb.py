@@ -64,7 +64,7 @@ check(sb.feature_state(b2)["emergency"]["on"], "thông báo khẩn luôn bật (
 r = c.get("/api/public/sb/ocean-park/bundle?device=OP-01")
 j = r.json
 check(r.status_code == 200 and j["ok"] and j["screen"]["code"] == "OP-01", "bundle cho màn OP-01")
-check(j["ads_config"]["idle_ads_percent"] == 80 and j["session"]["timeout_seconds"] == 60 and "u=" not in j["route_base"] and j["building"]["delivery_point"], "kiosk nhận cấu hình QC, phiên, điểm giao hàng")
+check(j["ads_config"]["idle_ads_percent"] == 80 and j["session"]["timeout_seconds"] == 30 and "u=" not in j["route_base"] and j["building"]["delivery_point"], "kiosk nhận cấu hình QC, phiên, điểm giao hàng")
 check(j["features"]["ads_selfbook"] and j["partner_qr"] and "building=ocean-park" in j["partner_url"] and "screen=OP-01" in j["partner_url"], "QR đặt quảng cáo chọn sẵn toà nhà + màn")
 check(isinstance(j["ads"], list) and len(j["faq"]) >= 5, "kèm quảng cáo và câu hỏi thường gặp")
 check(any("thị thực" in x["a"] or "thi thuc" in " ".join(x["k"]) for x in j["faq"]), "lễ tân ảo biết các trung tâm thị thực")
