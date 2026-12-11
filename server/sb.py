@@ -84,6 +84,10 @@ PLAN_ALIASES = {"co-ban": "co-so", "tieu-chuan": "co-so", "base": "co-so"}
 # idle_sound: video quảng cáo ở màn chờ có tiếng (1) hay tắt tiếng (0); sound_volume: âm lượng % của trang (âm lượng máy vẫn theo Android)
 ADS_DEFAULT = {"idle_ads_percent": 80, "idle_info_percent": 20, "max_spot_seconds": 15, "banner_height_percent": 12, "idle_sound": 1, "sound_volume": 80, "image_seconds": 10}
 SESSION_DEFAULT = {"timeout_seconds": 30, "warn_seconds": 5, "welcome_voice": 1}
+# Lễ tân ảo Mai: video chào phát 1 lần mỗi phiên khi khách mở "Lễ tân ảo", rồi video lặp trong lúc khách dùng.
+# Tệp mặc định ở web/sb/media/ (đi cùng mã); toà nhà có thể thay bằng URL riêng trong hồ sơ: "mai": {"video_intro": ..., "video_loop": ...}
+MAI_MEDIA = os.path.join(WEB_SB, "media")
+MAI_DEFAULT = {"video_intro": "/sb/media/mai-intro.mp4", "video_loop": "/sb/media/mai-loop.mp4", "poster": "/sb/media/mai-intro.jpg"}
 DELIVERY_ESCALATE_SEC = 180
 VISIT_RETENTION_DAYS = 30
 LOCKED_ALWAYS = ("emergency",)  # S0 khoá bật bắt buộc
@@ -280,6 +284,15 @@ def ads_config(b):
     a["sound_volume"] = max(0, min(100, int(a["sound_volume"])))
     a["image_seconds"] = max(5, min(30, int(a["image_seconds"])))  # ảnh / slide trên màn chờ tự đổi sau N giây
     return a
+
+
+def mai_media(b):
+    m = dict(MAI_DEFAULT)
+    m.update({k: v.strip() for k, v in (b.get("mai") or {}).items() if k in MAI_DEFAULT and isinstance(v, str)})
+    for k, v in m.items():  # tệp mặc định chưa có (vd. video lặp chưa gửi) → bỏ trống, trang giữ khung hình cuối
+        if v.startswith("/sb/media/") and not os.path.isfile(os.path.join(MAI_MEDIA, v[len("/sb/media/"):])):
+            m[k] = ""
+    return m
 
 
 def session_config(b):
@@ -512,7 +525,7 @@ def bundle(slug, code=None):
         screen = {"code": code}  # màn thuộc toà nhà (tiền tố mã / cấu hình màn) nhưng chưa khai chi tiết: vẫn phát quảng cáo đặt cho màn
     out = {"building": pub, "screen": screen or ({"code": code} if code else None), "features": on, "config_version": ver,
            "notices": notices(slug) if on["notices"] else [], "events": events(slug) if on["events"] else [],
-           "faq": faq(b) if on["assistant"] else [], "emergency": None, "ads": [], "server_time": now(),
+           "faq": faq(b) if on["assistant"] else [], "mai": mai_media(b) if on["assistant"] else {}, "emergency": None, "ads": [], "server_time": now(),
            "ads_config": ads_config(b), "session": session_config(b), "route_base": _public_base() + "/sb/kiosk/?b=" + slug,
            "page_rev": _page_rev()}
     r = _db_row(slug)
@@ -633,6 +646,14 @@ def kiosk_page():
     resp = send_from_directory(WEB_SB, "kiosk.html")
     resp.headers["Cache-Control"] = "no-cache"
     resp.headers["X-Robots-Tag"] = "noindex"
+    return resp
+
+
+@sb.route("/sb/media/<path:name>")
+def media_file(name):
+    # video / ảnh của lễ tân ảo Mai (hỗ trợ Range để WebView tua và phát video)
+    resp = send_from_directory(MAI_MEDIA, name, conditional=True)
+    resp.headers["Cache-Control"] = "public, max-age=86400"
     return resp
 
 
