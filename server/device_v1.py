@@ -282,7 +282,9 @@ def _config(dv):
     cfg = {
         "device_uid": dv["uid"], "device_code": dv["device_code"], "profile": dv["profile"],
         "name": dev["name"] if dev else dv["device_code"],
-        "heartbeat_sec": HEARTBEAT_SEC, "server_time": now(),
+        # KHÔNG đưa giờ máy chủ hay giá trị đổi theo từng lần gọi vào đây: app so sánh cấu hình mỗi heartbeat,
+        # khác là dựng lại WebView → trang kiosk tải lại mỗi phút, chớp đen (giờ máy chủ đã có ở ngoài, trong phản hồi heartbeat).
+        "heartbeat_sec": HEARTBEAT_SEC,
         "pin": {"algo": "pbkdf2-sha256", "iter": PIN_ITER, "salt": dv["pin_salt"], "hash": dv["pin_hash"]} if dv["pin_hash"] else None,
         "allowed_hosts": [h for h in (os.environ.get("XANH24_KIOSK_HOSTS", "www.xanh24.com,xanh24.com").split(",")) if h.strip()],
     }

@@ -185,7 +185,9 @@ class MainActivity : Activity() {
             ev.startsWith("status:") -> statusView?.text = ev.removePrefix("status:")
             ev == "playlist" -> Unit // trình phát tự đọc danh sách mới ở mục kế tiếp
             ev == "shot" -> if (prefs.paired) ScreenShot.capture(this, root, ui, "request")
-            else -> render(force = ev == "config" || ev == "paired" || ev == "revoked")
+            // "config": chỉ dựng lại khi thứ ảnh hưởng tới màn hình đổi (URL trang, hướng, tên miền cho phép).
+            // Ép dựng lại ở mỗi lần cấu hình đổi làm WebView bị huỷ + tải lại (chớp đen) mỗi khi máy chủ đổi một trường bất kỳ.
+            else -> render(force = ev == "paired" || ev == "revoked")
         }
     }
 
@@ -196,8 +198,10 @@ class MainActivity : Activity() {
             // App LED chỉ phát quảng cáo, kể cả khi cấu hình ghi nhầm LCD
             // LCD: trang Maps for Life; SB: trang kiosk toà nhà /sb/kiosk/ (cùng trình WebView, khác URL)
             BuildConfig.PROFILE != "led" && prefs.profile() == BuildConfig.PROFILE ->
-                "lcd:" + (prefs.config()?.optString("kiosk_url") ?: "") + "|" + (prefs.config()?.optString("orientation") ?: "") + (prefs.config()?.optInt("rotation", 90) ?: 90)
-            else -> "led:" + (prefs.config()?.optString("device_code") ?: "")
+                "lcd:" + (prefs.config()?.optString("kiosk_url") ?: "") + "|" + (prefs.config()?.optString("orientation") ?: "") + (prefs.config()?.optInt("rotation", 90) ?: 90) +
+                    "|" + (prefs.config()?.optJSONArray("allowed_hosts")?.toString() ?: "")
+            else -> "led:" + (prefs.config()?.optString("device_code") ?: "") + "|" + (prefs.config()?.optString("name") ?: "") +
+                "|" + (prefs.config()?.optString("partner_url") ?: "")
         }
         if (state == shownState && !force) return
         shownState = state

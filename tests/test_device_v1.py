@@ -71,6 +71,11 @@ check(c.post("/api/admin/fleet/pair", headers=H, json={"code": code, "device_cod
 r = d1.post("/api/device/v1/heartbeat", {"app_version": "0.1.0", "version_code": 1, "model": "LCD43", "android": "11", "screen": "1920x1080",
                                          "ram_free_mb": 900, "location": {"lat": 21.03, "lng": 105.79, "acc": 30, "src": "wifi"}})
 check(r.status_code == 200 and r.json["config"]["device_code"] == "LCD-01", "heartbeat có ký được nhận")
+time.sleep(1.1)
+r2 = d1.post("/api/device/v1/heartbeat", {"app_version": "0.1.0", "version_code": 1, "model": "LCD43", "android": "11", "screen": "1920x1080",
+                                          "ram_free_mb": 900, "location": {"lat": 21.03, "lng": 105.79, "acc": 30, "src": "wifi"}})
+check(r2.json["config"] == r.json["config"] and "server_time" not in r.json["config"] and r2.json.get("server_time"),
+      "cấu hình không đổi giữa hai heartbeat (app dựng lại WebView mỗi khi cấu hình khác)")
 dev = db.q("SELECT * FROM devices WHERE code='LCD-01'", one=True)
 check(dev["last_seen"] and dev["gps_lat"] == 21.03 and "Xanh24GoKiosk" in dev["user_agent"], "bảng devices cũ cũng cập nhật trực tuyến + vị trí")
 fl = {i["code"]: i for i in c.get("/api/admin/fleet", headers=H).json["items"]}
