@@ -204,7 +204,7 @@ class MainActivity : Activity() {
                 "lcd:" + (prefs.config()?.optString("kiosk_url") ?: "") + "|" + (prefs.config()?.optString("orientation") ?: "") + (prefs.config()?.optInt("rotation", 90) ?: 90) +
                     "|" + (prefs.config()?.optJSONArray("allowed_hosts")?.toString() ?: "")
             else -> "led:" + (prefs.config()?.optString("device_code") ?: "") + "|" + (prefs.config()?.optString("name") ?: "") +
-                "|" + (prefs.config()?.optString("partner_url") ?: "")
+                "|" + (prefs.config()?.optString("partner_url") ?: "") + "|" + (prefs.config()?.optJSONObject("display")?.toString() ?: "")
         }
         if (state == shownState && !force) return
         shownState = state
@@ -253,26 +253,43 @@ class MainActivity : Activity() {
 
     private fun showLed() {
         val cfg = prefs.config()
+        // Khung hình LED: chỉ vẽ trong vùng card LED lấy từ tín hiệu HDMI (đặt ở Admin → Đội màn hình)
+        val disp = LedDisplay.parse(cfg?.optJSONObject("display"))
+        val frame = LedFrame(this, disp)
+        root.addView(frame, FrameLayout.LayoutParams(-1, -1))
+        val stage = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        frame.addView(stage)
+        if (disp.test) {
+            // Khung căn chỉnh thay cho quảng cáo, đến khi tắt trong Admin
+            stage.addView(LedTestPattern(this, disp), FrameLayout.LayoutParams(-1, -1))
+            badge = null
+            return
+        }
         val standby = standbyView(cfg)
-        root.addView(standby, FrameLayout.LayoutParams(-1, -1))
+        stage.addView(standby, FrameLayout.LayoutParams(-1, -1))
         val p = PlayerView(this, PlaylistStore(this), MediaCache(this), allowedHosts()) { empty ->
             player?.visibility = if (empty) View.GONE else View.VISIBLE
             badge?.visibility = if (empty) View.GONE else View.VISIBLE
         }
-        root.addView(p, FrameLayout.LayoutParams(-1, -1))
+        p.fit = disp.fit
+        stage.addView(p, FrameLayout.LayoutParams(-1, -1))
         player = p
-        // QR nhỏ ở góc khi đang phát quảng cáo: ai muốn đặt quảng cáo vẫn quét được
-        val qr = QrView.parse(cfg?.optJSONArray("partner_qr"))
+        // QR nhỏ ở góc khi đang phát quảng cáo: ai muốn đặt quảng cáo vẫn quét được (tắt được cho màn LED nhỏ)
+        val qr = if (disp.qr) QrView.parse(cfg?.optJSONArray("partner_qr")) else emptyList()
         badge = null
         if (qr.isNotEmpty()) {
-            val side = (minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels) * 0.16f).toInt()
             val b = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setBackgroundColor(Color.WHITE); setPadding(10, 10, 10, 6)
-                addView(QrView(this@MainActivity, qr), LinearLayout.LayoutParams(side, side))
-                addView(TextView(this@MainActivity).apply { text = "Đặt quảng cáo"; textSize = 12f; setTextColor(Color.BLACK); gravity = Gravity.CENTER })
             }
-            root.addView(b, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 24, 24) })
+            val label = TextView(this).apply { text = "Đặt quảng cáo"; textSize = 12f; setTextColor(Color.BLACK); gravity = Gravity.CENTER }
+            stage.addView(b, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 24, 24) })
+            // Cỡ QR theo vùng LED thật (biết sau khi đo khung)
+            stage.post {
+                val side = (minOf(stage.width, stage.height) * 0.18f).toInt().coerceAtLeast(48)
+                b.addView(QrView(this@MainActivity, qr), LinearLayout.LayoutParams(side, side))
+                if (side >= 96) b.addView(label)
+            }
             badge = b
         }
         ui.post(nowPlayingTick)

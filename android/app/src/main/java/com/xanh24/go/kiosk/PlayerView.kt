@@ -47,6 +47,8 @@ class PlayerView(
     private var lastEmpty: Boolean? = null
     var nowPlaying: String = ""
         private set
+    /** Cách co giãn ảnh/video trong khung: contain (vừa khít), cover (lấp đầy, cắt mép), stretch (kéo giãn). */
+    var fit: String = "contain"
 
     init { setBackgroundColor(Color.BLACK) }
 
@@ -142,14 +144,16 @@ class PlayerView(
             "image" -> {
                 val bmp = decode(cache.fileFor(item.url).path)
                 if (bmp == null) return skip(item, "image.decode")
-                val iv = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageBitmap(bmp); setBackgroundColor(Color.BLACK) }
+                val iv = ImageView(context).apply {
+                    scaleType = when (fit) { "cover" -> ImageView.ScaleType.CENTER_CROP; "stretch" -> ImageView.ScaleType.FIT_XY; else -> ImageView.ScaleType.FIT_CENTER }
+                    setImageBitmap(bmp); setBackgroundColor(Color.BLACK) }
                 val reveal = stageIn(iv, item)
                 iv.post { reveal() }
                 ui.postDelayed({ next() }, item.durationSec * 1000L)
             }
             "video" -> {
                 lateinit var reveal: () -> Unit
-                val v = VideoTexture(context, cache.fileFor(item.url).path,
+                val v = VideoTexture(context, cache.fileFor(item.url).path, fit,
                     onFirstFrame = { ui.post { reveal() } },
                     onDone = { ui.post { if (current === item) next() } },
                     onError = { what -> ui.post { if (current === item) skip(item, "video.error.$what") } })
