@@ -231,7 +231,10 @@ def _check_signed(pub_b64, uid):
     t = now()
     if abs(t - int(ts)) > CLOCK_SKEW:
         return "Đồng hồ thiết bị lệch quá 5 phút", "clock"
-    if request.content_length and request.content_length > MAX_BODY:
+    # Ảnh chụp màn hình (base64) lớn hơn các yêu cầu khác: trước đây giới hạn chung 64 KB làm mọi ảnh có nội dung
+    # (ảnh quảng cáo nhiều chi tiết, > ~48 KB JPEG) bị từ chối 401, app bỏ ảnh → chỉ còn ảnh tối/đơn giản được lưu.
+    limit = SHOT_MAX_BODY if request.path == "/api/device/v1/shot" else MAX_BODY
+    if request.content_length and request.content_length > limit:
         return "Yêu cầu quá lớn", "too_large"
     msg = canonical(request.method, request.path, ts, nonce, request.get_data(cache=True))
     if not _verify(pub_b64, msg, sig):

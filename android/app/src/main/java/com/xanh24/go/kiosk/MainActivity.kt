@@ -127,6 +127,8 @@ class MainActivity : Activity() {
         ui.postDelayed(shotTick, 90_000L) // ảnh đầu tiên sau khi màn ổn định
     }
 
+    private val pageLogBudget = longArrayOf(0, 0)
+
     /** Lần chụp bằng chứng gần nhất của từng quảng cáo (giây). */
     private val proofAt = HashMap<Long, Long>()
 
@@ -401,6 +403,19 @@ class MainActivity : Activity() {
         fun showing(adId: String) {
             val id = adId.toLongOrNull() ?: 0
             ui.post { ScreenShot.adShown(id) }
+        }
+
+        @JavascriptInterface
+        /** Trang kiosk ghi nhật ký chẩn đoán (quảng cáo không phát được, tệp chưa tải về) vào nhật ký màn trên máy chủ. Tối đa 40 dòng/giờ. */
+        fun log(type: String, message: String) {
+            val h = System.currentTimeMillis() / 3_600_000L
+            synchronized(pageLogBudget) {
+                if (pageLogBudget[0] != h) { pageLogBudget[0] = h; pageLogBudget[1] = 0 }
+                if (pageLogBudget[1] >= 40) return
+                pageLogBudget[1]++
+            }
+            val t = type.filter { it.isLetterOrDigit() || it == '.' || it == '_' }.take(40)
+            KioskService.logLater(this@MainActivity, "warn", "page.$t", message.take(300))
         }
 
         @JavascriptInterface

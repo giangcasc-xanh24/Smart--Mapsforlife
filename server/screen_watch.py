@@ -59,14 +59,16 @@ def analyze(jpeg):
     for r in range(8):
         for c in range(8):
             bits = (bits << 1) | (1 if px[r * 9 + c] > px[r * 9 + c + 1] else 0)
+    # Phần lớn ảnh đen kịt (vùng quảng cáo đen, chỉ còn thanh logo/QR ở mép): vẫn là màn đen với người xem.
+    dark = sum(1 for v in small.getdata() if v < 16) / (64 * 36)
     verdict = "ok"
-    if std < 6 and mean < 18:
+    if (std < 6 and mean < 18) or dark >= 0.7:
         verdict = "black"
     elif std < 6 and mean > 238:
         verdict = "blank"
     elif std < 2.5:
         verdict = "flat"
-    return {"mean": round(mean, 1), "std": round(std, 1), "hash": f"{bits:016x}", "verdict": verdict}
+    return {"mean": round(mean, 1), "std": round(std, 1), "dark": round(dark, 2), "hash": f"{bits:016x}", "verdict": verdict}
 
 
 def _hamming(a, b):
@@ -113,13 +115,16 @@ def _on_shot(dv, rel, jpeg, ad_id):
     same = s.get("same", 0) + 1 if s.get("hash") and _hamming(s["hash"], a["hash"]) <= 2 else 1
     s.update(hash=a["hash"], same=same, shot_at=now())
     verdict = a["verdict"]
-    if verdict in ("black", "flat") and _is_video(ad_id):
-        # Video trong WebView có thể vẽ trên lớp phủ phần cứng mà ảnh chụp cửa sổ không thấy (ra đen):
-        # không kết luận màn đen khi đang phát video, chỉ dựa vào đứng hình / mất kết nối.
-        verdict = "ok"
-    issue = verdict if verdict != "ok" else ("frozen" if same >= FROZEN_N else "")
+    # Ảnh chụp cửa sổ CÓ thấy khung hình video trong WebView (đã kiểm trên OP-01), nên ảnh đen lúc đang phát video là
+    # màn đen thật. Video có thể có cảnh đen ngắn (mở/kết), nên đen khi đang phát video chỉ báo động từ ảnh đen thứ 2 liên tiếp.
+    dark_run = s.get("dark_run", 0) + 1 if verdict in ("black", "flat") else 0
+    s["dark_run"] = dark_run
+    shot_issue = verdict if verdict != "ok" else ("frozen" if same >= FROZEN_N else "")
+    issue = shot_issue
+    if verdict in ("black", "flat") and _is_video(ad_id) and dark_run < 2:
+        issue = (s.get("issues") or {}).get("screen", {}).get("kind", "")  # giữ nguyên trạng thái, chưa báo
     recent = s.get("recent") or {}
-    recent[rel.rsplit("/", 1)[-1]] = issue or "ok"
+    recent[rel.rsplit("/", 1)[-1]] = shot_issue or "ok"
     if len(recent) > RECENT_MAX:
         recent = dict(sorted(recent.items())[-RECENT_MAX:])
     s["recent"] = recent
