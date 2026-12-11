@@ -7,6 +7,10 @@ Cách Mai trả lời (trên kiosk, chạy được cả khi mất mạng)
 4. Kho kiến thức: kiến thức gốc (server/sb_data/knowledge/<slug>.json, tách từ tài liệu của toà nhà)
    + câu trả lời đã được duyệt trong /admin (bảng sb_mai_answers). Chỉ trả lời khi khớp chắc (xem match()).
 5. Không khớp chắc → UNKNOWN (không đoán), đẩy câu hỏi vào hàng "Chưa có câu trả lời".
+Khi kiosk có mạng và máy chủ có ANTHROPIC_API_KEY, các bước 2–5 (trừ câu bấm từ gợi ý) đi qua think(): AI phân tích ý
+khách (VD "không biết ăn gì" = cần chỗ ăn uống) và trả lời CHỈ từ dữ liệu toà nhà (hồ sơ, danh bạ theo tầng, kho kiến thức),
+hướng dẫn tới điểm cung cấp dịch vụ kèm nút chỉ đường. Mất mạng / AI lỗi → kiosk dùng lại các bước 2–5 ở trên.
+Câu AI tự trả lời được ghi vào mục "Mai đã tự trả lời" để người duyệt nạp vĩnh viễn (dùng được cả khi mất mạng).
 
 Kho dữ liệu trợ lý (/admin/#/mai)
 - Hàng "Chưa có câu trả lời": câu giống nhau được gộp (đếm số lần hỏi). Hệ thống tự tìm trên internet từ nguồn công khai
@@ -255,7 +259,7 @@ def kiosk_kb(slug):
     ids = {x["id"] for x in its}
     return {"items": [{k: x[k] for k in ("id", "q", "k", "a", "a_en") if x.get(k)} for x in its],
             "suggested": [s for s in kb.get("suggested") or [] if s.get("id") in ids],
-            "bad_raw": BAD_RAW, "bad_norm": BAD_NORM, "stop": sorted(STOP), "log": enabled()}
+            "bad_raw": BAD_RAW, "bad_norm": BAD_NORM, "stop": sorted(STOP), "log": enabled(), "ai": chat_on()}
 
 
 def answer(slug, question, lang="vi"):
@@ -334,6 +338,177 @@ def public_log(slug):
         return jsonify(ok=True, logged=False)
     return jsonify(ok=True, logged=bool(log_question(slug, question, "unanswered", d.get("screen"), d.get("lang"))), kind="unanswered")
 
+
+
+# ------------------------------------------------------------------ AI hiểu ý câu hỏi (trò chuyện trực tiếp trên kiosk)
+def chat_on():
+    return bool(ai_key()) and os.environ.get("MAI_CHAT", "1") != "0"
+
+
+def _chat_model():
+    return os.environ.get("MAI_CHAT_MODEL") or _model()
+
+
+def directory(slug):
+    """Danh bạ theo tầng của toà nhà: [(tầng, đơn vị)]."""
+    import sb as sbm
+    b, _ = sbm.building(slug)
+    return [(str(f.get("id")), u) for f in (b or {}).get("floors") or [] for u in f.get("units") or [] if u.get("name")]
+
+
+def chat_context(slug):
+    """Toàn bộ dữ liệu Mai được phép dùng, dạng văn bản (đặt trong system prompt, có prompt caching)."""
+    import sb as sbm
+    b, _ = sbm.building(slug)
+    b = b or {}
+    cats = b.get("categories") or {}
+    lines = [_building_brief(slug)]
+    for k, lab in (("hours", "Giờ mở cửa"), ("hotline", "Hotline BQL"), ("wifi", "Wi-Fi khách")):
+        if b.get(k):
+            lines.append(f"{lab}: {json.dumps(b[k], ensure_ascii=False) if not isinstance(b[k], str) else b[k]}")
+    rc = b.get("reception") or {}
+    if rc:
+        lines.append(f"Lễ tân: {rc.get('name') or ''}, {rc.get('place') or ''} {rc.get('phone') or ''}".strip())
+    if b.get("delivery_point"):
+        lines.append(f"Điểm giao nhận hàng: {b['delivery_point']}")
+    for f in b.get("facts") or []:
+        lines.append(f"{f.get('label')}: {f.get('value')}")
+    lines.append("\nDANH BẠ THEO TẦNG (bảng chỉ dẫn sảnh; tầng G = tầng trệt, B = hầm):")
+    for fl, u in directory(slug):
+        extra = " · ".join(x for x in (cats.get(u.get("cat"), u.get("cat") or ""), u.get("hours") or "", u.get("phone") or "", u.get("note") or "") if x)
+        lines.append(f"- Tầng {fl}: {u['name']}" + (f" ({extra})" if extra else ""))
+    lines.append("\nKHO KIẾN THỨC (id | chủ đề | câu hỏi mẫu | câu trả lời đã duyệt):")
+    for it in items_for(slug):
+        lines.append(f"[{it['id']}] {it.get('t') or ''} | {' / '.join((it.get('q') or [])[:2])} | {it.get('a')}")
+    return "\n".join(lines)
+
+
+CHAT_SYSTEM = """Bạn là Mai, lễ tân ảo trên màn hình cảm ứng ở sảnh toà nhà văn phòng. Khách gõ hoặc nói câu hỏi; câu trả lời của bạn
+được hiện lên màn hình và đọc to.
+
+Cách làm:
+1. Phân tích ý thật của khách, kể cả khi họ không hỏi thẳng. VD "tôi đang không biết ăn gì" / "đói quá" = cần chỗ ăn uống;
+   "hết tiền mặt" = cần ATM / ngân hàng; "muốn tập thể dục" = phòng gym, sân pickleball; "đến nộp hồ sơ visa Anh" = trung tâm thị thực;
+   "đi vệ sinh" = nhà vệ sinh; "chờ bạn ở đâu" = sảnh, quán cà phê.
+2. Gợi ý và hướng dẫn khách tới đúng điểm cung cấp dịch vụ TRONG toà nhà (tên, tầng, giờ, cách đi) dựa trên DỮ LIỆU bên dưới.
+   Có nhiều lựa chọn thì nêu tối đa 3 lựa chọn phù hợp nhất. Có thể hỏi lại ngắn một câu nếu ý khách thật sự mơ hồ.
+3. Mọi thông tin về toà nhà (tầng, giờ, giá, số điện thoại, đơn vị thuê, dịch vụ) CHỈ được lấy từ DỮ LIỆU. Tuyệt đối không bịa,
+   không đoán tầng hay giá. Dữ liệu không có thì không nói như thể có.
+4. Câu xã giao (chào, cảm ơn, khen) thì đáp tự nhiên, thân thiện. Câu hỏi kiến thức phổ thông vô hại, ổn định, không liên quan toà nhà
+   (VD đổi đơn vị, nghĩa của một từ) có thể trả lời ngắn; không trả lời thời tiết, tỷ giá, tin tức, giá cả bên ngoài (dễ sai thời điểm).
+5. Không đủ dữ liệu để trả lời chắc: kind = "unknown" (máy sẽ tự nói câu xin lỗi chuẩn).
+6. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
+
+Văn phong: lịch sự, ấm áp, xưng "Mai", gọi khách là "anh/chị" (tiếng Anh: "you"). Tối đa 3 câu, dưới 70 từ, không markdown,
+không emoji, không liên kết. Trả lời bằng ngôn ngữ của khách (lang).
+
+Trả lời CHỈ một đối tượng JSON:
+{"kind": "answer|general|unknown|refuse", "intent": "ý của khách, 3–8 từ tiếng Việt", "text": "câu trả lời",
+ "units": ["tên đơn vị CHÉP ĐÚNG từ danh bạ mà khách nên tới (tối đa 3), để hiện nút chỉ đường"],
+ "ids": ["id mục kho kiến thức đã dùng"]}
+kind: answer = dựa trên dữ liệu toà nhà; general = xã giao / kiến thức phổ thông."""
+
+_chat_cache = {}
+_chat_lock = threading.Lock()
+
+
+def think(slug, question, lang="vi", hist=None):
+    """AI hiểu ý câu hỏi và trả lời từ dữ liệu toà nhà. Trả về dict kind/text/units/ids/intent. Lỗi AI → AIError."""
+    question = re.sub(r"\s+", " ", str(question or "")).strip()[:MAX_Q]
+    lang = "en" if lang == "en" else "vi"
+    bad = is_bad(question)
+    if bad:
+        return {"kind": "refused", "text": REFUSE if lang == "vi" else "Sorry, Mai can't answer this question as it isn't appropriate.", "reason": bad}
+    ctx = chat_context(slug)
+    hist = [h for h in (hist or []) if isinstance(h, dict) and h.get("q") and h.get("a")][-3:]
+    key = (slug, lang, mnorm(question), hash(ctx)) if not hist else None
+    if key:
+        with _chat_lock:
+            c = _chat_cache.get(key)
+        if c and time.time() - c[0] < 3600:
+            return dict(c[1], cached=True)
+    msgs = []
+    for h in hist:
+        msgs += [{"role": "user", "content": str(h["q"])[:MAX_Q]}, {"role": "assistant", "content": str(h["a"])[:600]}]
+    msgs.append({"role": "user", "content": f"(lang={lang}) {question}"})
+    body = {"model": _chat_model(), "max_tokens": 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
+            "system": [{"type": "text", "text": CHAT_SYSTEM},
+                       {"type": "text", "text": "DỮ LIỆU TOÀ NHÀ:\n" + ctx, "cache_control": {"type": "ephemeral"}}],
+            "messages": msgs}
+    j = _claude(body, timeout=float(os.environ.get("MAI_CHAT_TIMEOUT", "25")))
+    if j.get("stop_reason") == "refusal":
+        out = {"kind": "refuse"}
+    else:
+        out = _json_from("".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")) or {}
+    kind = out.get("kind") if out.get("kind") in ("answer", "general", "unknown", "refuse") else "unknown"
+    text = re.sub(r"\s+", " ", str(out.get("text") or "")).strip()[:700]
+    if kind in ("answer", "general") and len(text) < 2:
+        kind = "unknown"
+    names = {norm(u["name"]): u["name"] for _, u in directory(slug)}
+    res = {"kind": kind, "intent": str(out.get("intent") or "")[:80], "model": j.get("model"),
+           "units": [names[norm(x)] for x in (out.get("units") or []) if isinstance(x, str) and norm(x) in names][:3],
+           "ids": [str(x)[:12] for x in (out.get("ids") or [])][:5]}
+    if kind == "refuse":
+        res.update(kind="refused", text=REFUSE if lang == "vi" else "Sorry, Mai can't answer this question as it isn't appropriate.", reason="AI đánh giá không phù hợp")
+    elif kind == "unknown":
+        res.update(text=UNKNOWN if lang == "vi" else "Sorry, I don't have the information to answer that yet. Please feel free to ask something else!")
+    else:
+        res["text"] = text
+    if key:
+        with _chat_lock:
+            if len(_chat_cache) > 2000:
+                _chat_cache.clear()
+            _chat_cache[key] = (time.time(), res)
+    return res
+
+
+def log_ai(slug, question, res, screen="", lang="vi"):
+    """Câu AI đã tự trả lời → mục "Mai đã tự trả lời" (nháp = câu AI vừa nói) để người duyệt nạp vĩnh viễn."""
+    qid = log_question(slug, question, "ai", screen, lang, res.get("intent") or "")
+    if qid:
+        r = q("SELECT draft FROM sb_mai_questions WHERE id=?", (qid,))
+        if r and not r[0]["draft"]:
+            # cả câu hỏi làm cụm từ khoá: câu toàn từ thông dụng ("tôi không biết ăn gì") vẫn được nhận ra khi mất mạng
+            kq = mnorm(question)
+            meta = {"answer": res["text"], "variants": [], "keywords": [kq] if 0 < len(kq) <= 40 else [], "sources": [], "confidence": "medium",
+                    "note": ("Ý khách: " + res["intent"] + ". " if res.get("intent") else "") + "Mai đã tự trả lời bằng AI từ dữ liệu toà nhà.",
+                    "units": res.get("units") or [], "ids": res.get("ids") or [], "model": res.get("model"), "at": now(), "live": True}
+            ex("UPDATE sb_mai_questions SET status='drafted', draft=?, draft_meta=?, updated_at=? WHERE id=?",
+               (res["text"][:800], json.dumps(meta, ensure_ascii=False), now(), qid))
+    return qid
+
+
+@mai.route("/api/public/sb/<slug>/mai/ask", methods=["POST"])
+def public_ask(slug):
+    import sb as sbm
+    b, _ = sbm.building(slug)
+    if not b:
+        return jsonify(ok=False, error="Không có toà nhà"), 404
+    d = request.get_json(silent=True) or {}
+    question = str(d.get("q") or "").strip()
+    if not question or len(question) > MAX_Q * 2:
+        return jsonify(ok=False, error="Câu hỏi không hợp lệ"), 400
+    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
+    if not _rate_ok("ask|" + ip + "|" + slug, limit=20):
+        return jsonify(ok=False, error="Quá nhiều yêu cầu"), 429
+    if not chat_on():
+        return jsonify(ok=False, error="AI chưa bật"), 503
+    lang = "en" if d.get("lang") == "en" else "vi"
+    try:
+        res = think(slug, question, lang, d.get("hist") if isinstance(d.get("hist"), list) else None)
+    except AIError as e:
+        print(f"  (mai ask: {e})")
+        return jsonify(ok=False, error="AI tạm thời không trả lời được"), 503
+    try:
+        if res["kind"] == "refused":
+            log_question(slug, question, "warning", d.get("screen"), lang, res.get("reason") or "")
+        elif res["kind"] == "unknown":
+            log_question(slug, question, "unanswered", d.get("screen"), lang)
+        elif not res.get("cached"):
+            log_ai(slug, question, res, d.get("screen"), lang)
+    except Exception as e:
+        print(f"  (mai ask log: {type(e).__name__}: {e})")
+    return jsonify(ok=True, **{k: res.get(k) for k in ("kind", "text", "units", "intent")})
 
 # ------------------------------------------------------------------ phân quyền
 PERM_KEYS = ("review", "warn")
@@ -531,7 +706,7 @@ def mai_cron():
 @require()
 def admin_state():
     mine = perms_of(g.user)
-    out = {"enabled": enabled(), "ai": bool(ai_key()), "perms": mine, "buildings": _buildings()}
+    out = {"enabled": enabled(), "ai": bool(ai_key()), "chat": chat_on(), "perms": mine, "buildings": _buildings()}
     if enabled() and mine:
         try:
             out["counts"] = {f"{r['kind']}": r["n"] for r in q(
@@ -600,7 +775,7 @@ def save_answer(slug, questions, keywords, text, text_en="", topic="", source=""
         aid = r["id"] if r else None
     # các câu đang chờ khác nay đã trả lời được → đánh dấu "đã có câu trả lời"
     item = {"q": questions, "k": keywords}
-    for r in q("SELECT id, question FROM sb_mai_questions WHERE building=? AND kind='unanswered' AND status IN ('new','drafted')", (slug,)):
+    for r in q("SELECT id, question FROM sb_mai_questions WHERE building=? AND kind IN ('unanswered','ai') AND status IN ('new','drafted')", (slug,)):
         if score(r["question"], item)[0]:
             ex("UPDATE sb_mai_questions SET status='covered', answer_id=?, updated_at=?, updated_by=? WHERE id=?", (aid, t, actor, r["id"]))
     return aid
@@ -720,7 +895,13 @@ def admin_test():
     if not perms_of(g.user):
         return jsonify(error="Bạn chưa được phân quyền cho Kho dữ liệu trợ lý"), 403
     d = request.get_json(silent=True) or {}
-    return jsonify(answer(d.get("b") or "ocean-park", str(d.get("q") or "")[:MAX_Q], d.get("lang") or "vi"))
+    slug, question, lang = d.get("b") or "ocean-park", str(d.get("q") or "")[:MAX_Q], d.get("lang") or "vi"
+    if chat_on() and d.get("ai", True):
+        try:
+            return jsonify(dict(think(slug, question, lang), ai=True))
+        except AIError as e:
+            return jsonify(dict(answer(slug, question, lang), ai=False, ai_error=str(e)))
+    return jsonify(dict(answer(slug, question, lang), ai=False))
 
 
 @mai.route("/api/admin/mai/perms", methods=["GET", "PUT"])

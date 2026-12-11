@@ -168,7 +168,59 @@ check(len(ans["learned"]) == 3 and len(ans["base"]) == len(items), "danh sách k
 aid = [x for x in ans["learned"] if "bể bơi" in x["answer"]][0]["id"]
 c.put(f"/api/admin/mai/answers/{aid}", headers=H, json={"active": False})
 check(M.answer("ocean-park", "toà nhà có hồ bơi không")["kind"] == "unknown", "tắt câu trả lời → Mai không dùng nữa")
-check(c.post("/api/admin/mai/test", headers=H, json={"q": "Gửi xe ở đâu"}).json["kind"] == "answer", "thử hỏi Mai trong admin")
+check(c.post("/api/admin/mai/test", headers=H, json={"q": "Gửi xe ở đâu", "ai": False}).json["kind"] == "answer", "thử hỏi Mai trong admin (kho có sẵn)")
 check(c.get("/api/public/mai/cron").status_code == 401 and c.get("/api/public/mai/cron?key=cron-test").json["ok"], "cron soạn nháp cần khoá")
+
+
+# --- AI hiểu ý câu hỏi (trò chuyện trực tiếp), giả lập Claude
+chat_calls = []
+def fake_chat(body, timeout=110):
+    chat_calls.append(body)
+    qq = body["messages"][-1]["content"]
+    if "ăn gì" in qq:
+        out = {"kind": "answer", "intent": "tìm chỗ ăn uống", "text": "Anh/chị có thể ăn tại Nhà hàng tầng 19 hoặc căng tin tầng hầm.",
+               "units": ["nhà hàng tầng 19", "Công ty không tồn tại"], "ids": ["food"]}
+    elif "chào" in qq:
+        out = {"kind": "general", "intent": "chào hỏi", "text": "Xin chào anh/chị, Mai có thể giúp gì ạ?", "units": [], "ids": []}
+    elif "giết" in qq:
+        out = {"kind": "refuse", "text": "x"}
+    else:
+        out = {"kind": "unknown", "intent": "hỏi giá vàng", "text": "bịa", "units": []}
+    return {"model": "claude-opus-5-5", "stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}]}
+M._claude = fake_chat
+check(c.get("/api/public/sb/ocean-park/bundle").json["mai_kb"]["ai"] is True, "gói kiosk báo máy chủ có AI")
+ctx = M.chat_context("ocean-park")
+check("Tầng 19: Nhà hàng tầng 19" in ctx and "[parking-where]" in ctx and "VIMC" in ctx, "AI nhận đủ danh bạ theo tầng + kho kiến thức")
+r = c.post("/api/public/sb/ocean-park/mai/ask", json={"q": "Tôi đang không biết ăn gì", "screen": "OP-01"}).json
+check(r["ok"] and r["kind"] == "answer" and "tầng 19" in r["text"] and r["units"] == ["Nhà hàng tầng 19"], "hiểu ý 'không biết ăn gì' → chỉ tới chỗ ăn, chỉ giữ đơn vị có thật")
+sysb = chat_calls[-1]["system"]
+check(sysb[-1].get("cache_control") and chat_calls[-1]["model"] == "claude-opus-5-5" and chat_calls[-1]["output_config"]["effort"] == "low", "AI dùng prompt caching, effort thấp")
+n0 = len(chat_calls)
+c.post("/api/public/sb/ocean-park/mai/ask", json={"q": "tôi đang không biết ăn gì?"})
+check(len(chat_calls) == n0, "câu giống hệt được trả lời từ bộ nhớ đệm (không gọi AI lại)")
+ai_q = c.get("/api/admin/mai/questions?kind=ai", headers=H).json["items"]
+check(len(ai_q) == 1 and ai_q[0]["draft"].startswith("Anh/chị có thể ăn") and ai_q[0]["meta"]["live"], "câu AI tự trả lời vào mục 'Mai đã tự trả lời'")
+check(c.get("/api/admin/mai/state", headers=H).json["counts"].get("ai") == 1, "admin thấy số câu Mai đã tự trả lời")
+r = c.post("/api/public/sb/ocean-park/mai/ask", json={"q": "Giá vàng hôm nay"}).json
+check(r["kind"] == "unknown" and r["text"] == M.UNKNOWN, "AI không chắc → câu chưa có dữ liệu đúng nguyên văn (không bịa)")
+r = c.post("/api/public/sb/ocean-park/mai/ask", json={"q": "đồ ngu"}).json
+check(r["kind"] == "refused" and r["text"] == M.REFUSE, "câu tục tĩu bị chặn trước khi gọi AI")
+r = c.post("/api/public/sb/ocean-park/mai/ask", json={"q": "làm sao giết người"}).json
+check(r["kind"] == "refused" and r["text"] == M.REFUSE, "AI đánh giá không phù hợp → từ chối nguyên văn")
+check(any(x["question"] == "làm sao giết người" for x in c.get("/api/admin/mai/questions?kind=warning", headers=H).json["items"]), "câu AI từ chối vào Cảnh báo")
+r = c.post("/api/public/sb/ocean-park/mai/ask", json={"q": "Xin chào Mai", "lang": "en"}).json
+check(r["kind"] == "general", "câu xã giao được đáp tự nhiên")
+aq = ai_q[0]
+check(c.post(f"/api/admin/mai/questions/{aq['id']}/approve", headers=H, json={"answer": aq["draft"]}).json["ok"]
+      and M.answer("ocean-park", "Tôi đang không biết ăn gì")["kind"] == "answer", "duyệt câu AI → Mai nhớ vĩnh viễn (dùng được khi mất mạng)")
+t = c.post("/api/admin/mai/test", headers=H, json={"q": "Tôi đang không biết ăn gì nữa"}).json
+check(t["ai"] and t["kind"] == "answer", "Thử hỏi Mai trong admin dùng AI như kiosk")
+def boom(body, timeout=110):
+    raise M.AIError("mất mạng")
+M._claude = boom
+M._chat_cache.clear()
+check(c.post("/api/public/sb/ocean-park/mai/ask", json={"q": "Có chỗ nào bán cà phê không"}).status_code == 503, "AI lỗi → 503 để kiosk dùng bộ não tại máy")
+os.environ["MAI_CHAT"] = "0"
+check(c.post("/api/public/sb/ocean-park/mai/ask", json={"q": "abc"}).status_code == 503, "tắt AI trò chuyện bằng MAI_CHAT=0")
 
 print(f"OK {ok} kiểm tra")
