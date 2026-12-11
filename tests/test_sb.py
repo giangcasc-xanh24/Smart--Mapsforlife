@@ -72,11 +72,15 @@ check(all("verify" not in u for f in j["building"]["floors"] for u in f["units"]
 check("infra" not in j["building"] and "plan" not in j["building"], "không lộ gói, hạ tầng ra kiosk")
 check(c.get("/api/public/sb/khong-co/bundle").status_code == 404, "toà nhà không tồn tại → 404")
 check(c.get("/sb/kiosk/?b=ocean-park").status_code == 200, "trang kiosk SB")
+check(sb.screen_building("OP-02") == "ocean-park" and sb.screen_building("OP-07") == "ocean-park" and sb.screen_building("CG-01") is None,
+      "màn OP-02 (khai sẵn) và màn OP-xx mới ghép nối đều thuộc Ocean Park theo tiền tố mã")
+j7 = c.get("/api/public/sb/ocean-park/bundle?device=OP-07").json
+check(j7["screen"] == {"code": "OP-07"}, "bundle nhận màn OP-07 chưa khai chi tiết (để lấy quảng cáo đặt cho màn)")
 check(c.get("/sb/admin/").status_code == 200, "trang quản trị SB")
 
 # --- nhóm màn cho đối tác quảng cáo
 g = {x["key"]: x for x in c.get("/api/public/sb/networks").json["groups"]}
-check(g["building:ocean-park"]["codes"] == ["OP-01"] and "OP-01" in g["all"]["codes"] and "public:cau-giay" in g, "nhóm màn: từng toà, mọi toà, điểm công cộng, toàn hệ thống")
+check(g["building:ocean-park"]["codes"] == ["OP-01", "OP-02"] and "OP-01" in g["all"]["codes"] and "public:cau-giay" in g, "nhóm màn: từng toà, mọi toà, điểm công cộng, toàn hệ thống")
 check(db.q("SELECT 1 FROM devices WHERE code='OP-01'", one=True) is not None, "tạo màn OP-01 trong danh sách màn hình")
 check("OP-01" in sb.go_codes(), "đối tác Go! chọn được màn toà nhà")
 

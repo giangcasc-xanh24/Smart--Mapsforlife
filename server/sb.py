@@ -241,6 +241,11 @@ def screen_building(code):
     for slug, b in buildings().items():
         if any(s.get("code") == code for s in b.get("screens") or []):
             return slug
+    # Màn mới ghép nối nhưng chưa khai trong hồ sơ: nhận theo tiền tố mã của toà nhà (VD "OP-" → Ocean Park)
+    for slug, b in buildings().items():
+        pre = str(b.get("screen_prefix") or "").upper()
+        if pre and str(code or "").upper().startswith(pre):
+            return slug
     try:
         r = q("SELECT config FROM devices WHERE code=?", (code,), one=True)
         slug = (json.loads(r["config"] or "{}") or {}).get("building") if r else None
@@ -503,6 +508,8 @@ def bundle(slug, code=None):
         for u in f.get("units") or []:
             u.pop("verify", None)
     screen = next((s for s in b.get("screens") or [] if s.get("code") == code), None) if code else None
+    if code and not screen and screen_building(code) == slug:
+        screen = {"code": code}  # màn thuộc toà nhà (tiền tố mã / cấu hình màn) nhưng chưa khai chi tiết: vẫn phát quảng cáo đặt cho màn
     out = {"building": pub, "screen": screen or ({"code": code} if code else None), "features": on, "config_version": ver,
            "notices": notices(slug) if on["notices"] else [], "events": events(slug) if on["events"] else [],
            "faq": faq(b) if on["assistant"] else [], "emergency": None, "ads": [], "server_time": now(),
