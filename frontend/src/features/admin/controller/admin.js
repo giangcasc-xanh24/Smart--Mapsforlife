@@ -12,7 +12,7 @@ const fmtTime = (t) => t ? new Date(t * 1000).toLocaleString('vi-VN', { hour: '2
 const ago = (t) => { if (!t) return 'chưa kết nối'; const s = Date.now() / 1000 - t; if (s < 90) return 'vừa xong'; if (s < 3600) return Math.round(s / 60) + ' phút trước'; if (s < 86400) return Math.round(s / 3600) + ' giờ trước'; return Math.round(s / 86400) + ' ngày trước'; };
 
 const A = { token: store.get('x24_admin_token'), user: null, meta: {}, cats: [], catMap: {}, wards: [], wardMap: {}, pending: 0 };
-const can = (p) => p === 'mai' ? (A.user?.mai_perms || []).length > 0 : A.user?.permissions?.includes(p);
+const can = (p) => p === 'mai' ? (A.user?.mai_perms || []).length > 0 : p === 'events' ? (A.user?.event_scopes || []).length > 0 : A.user?.permissions?.includes(p);
 
 async function api(path, opt = {}) {
   const headers = { ...(opt.headers || {}) };
@@ -84,7 +84,7 @@ function passwordModal(force = false) {
 const NAV = [
   ['Tổng quan', [['dashboard', 'Bảng điều khiển', 'chart', 'stats.read']]],
   ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read']]],
-  ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
+  ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['events', 'Sự kiện', 'calendar', 'events'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
   ['Hệ thống', [['users', 'Người dùng', 'user', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
 ];
 async function start() {
@@ -1167,6 +1167,83 @@ PAGES.mai = async (arg) => {
     const perms = {}; $$('[data-pu]').forEach(c => { if (c.checked && !c.disabled) (perms[c.dataset.pu] ||= []).push(c.dataset.pp); });
     try { await api('/api/admin/mai/perms', { method: 'PUT', body: { perms } }); toast('Đã lưu phân quyền', 'ok'); } catch (e) { fail(e); }
   };
+};
+
+// ---- Sự kiện (xanh24.com/events): sự kiện chung + sự kiện toà nhà do BQL nhập, check-in khách
+const vnInput = (ts) => ts ? new Date((ts + 7 * 3600) * 1000).toISOString().slice(0, 16) : '';
+PAGES.events = async (arg) => {
+  const st = await api('/api/admin/x24-events/state');
+  const tab = arg === 'perms' && can('users.manage') ? 'perms' : 'list';
+  setHead('Sự kiện', 'xanh24.com/events · hiện trên mọi kiosk; sự kiện toà nhà có QR check-in ở màn chờ', `<a class="btn sec sm" href="/events/" target="_blank">${icon('link', 16)} Xem trang sự kiện</a>`);
+  const tabs = can('users.manage') ? `<div style="display:flex;gap:8px;margin-bottom:16px"><a class="btn ${tab === 'list' ? 'pri' : 'sec'} sm" href="#/events">${icon('calendar', 16)} Danh sách</a><a class="btn ${tab === 'perms' ? 'pri' : 'sec'} sm" href="#/events/perms">${icon('shield', 16)} Phân quyền BQL</a></div>` : '';
+  const P = $('#page');
+  if (!st.enabled && tab !== 'perms') {
+    P.innerHTML = tabs + `<div class="note warn">Sự kiện chưa bật trên máy chủ. Để bật: đặt biến <code>XANH24_EVENTS=1</code> trên Vercel rồi triển khai lại (máy chủ tự tạo 2 bảng x24_events, x24_event_checkins).</div>`; return;
+  }
+  const bname = (slug) => slug ? ((st.buildings.find(b => b.slug === slug) || {}).name || slug) : 'Sự kiện chung (mọi kiosk)';
+  if (tab === 'perms') {
+    const d = await api('/api/admin/x24-events/perms');
+    const cols = [['*', 'Sự kiện chung']].concat(d.buildings.map(b => [b.slug, b.name]));
+    P.innerHTML = tabs + `<div class="card"><div class="card-h"><h3>Ai được đăng sự kiện</h3><span class="sp"></span><button class="btn pri sm" id="pSave">${icon('check', 16)} Lưu</button></div><div class="card-b">
+      <p class="muted" style="margin-top:0">Admin S0 luôn có đủ quyền. Tích toà nhà cho tài khoản Ban quản lý để họ tự nhập sự kiện của toà nhà và xem danh sách check-in.</p>
+      <table class="tbl"><thead><tr><th>Người dùng</th><th>Vai trò</th>${cols.map(c => `<th>${esc(c[1])}</th>`).join('')}</tr></thead><tbody>
+      ${d.users.map(u => `<tr><td class="name">${esc(u.full_name || u.username)}<div class="sub">${esc(u.username)}</div></td><td><span class="rolepill ${u.role}">${u.role}</span></td>
+        ${cols.map(c => `<td><input type="checkbox" data-pu="${esc(u.username)}" data-pp="${esc(c[0])}" ${(d.perms[u.username] || []).includes(c[0]) ? 'checked' : ''}></td>`).join('')}</tr>`).join('') || '<tr><td colspan="9" class="empty">Chưa có người dùng nào khác S0</td></tr>'}</tbody></table></div></div>`;
+    $('#pSave').onclick = async () => {
+      const perms = {}; $$('[data-pu]').forEach(c => { if (c.checked) (perms[c.dataset.pu] ||= []).push(c.dataset.pp); });
+      try { await api('/api/admin/x24-events/perms', { method: 'PUT', body: { perms } }); toast('Đã lưu phân quyền', 'ok'); } catch (e) { fail(e); }
+    };
+    return;
+  }
+  const d = await api('/api/admin/x24-events');
+  const nowS = Date.now() / 1000;
+  P.innerHTML = tabs + `<div class="card"><div class="card-h"><h3>Sự kiện (${d.items.length})</h3><span class="sp"></span><button class="btn pri sm" id="evNew">${icon('plus', 16)} Thêm sự kiện</button></div>
+    ${d.items.length ? `<table class="tbl"><thead><tr><th>Sự kiện</th><th>Thời gian</th><th>Hiện ở</th><th>Check-in</th><th></th></tr></thead><tbody>
+    ${d.items.map(e => `<tr><td class="name">${esc(e.title)}${e.status === 'hidden' ? ' <span class="tag">Đang ẩn</span>' : ''}${(e.ends_at || e.starts_at + 7200) < nowS ? ' <span class="tag">Đã qua</span>' : ''}<div class="sub">${esc(e.place || '')}</div></td>
+      <td>${fmtTime(e.starts_at)}</td><td>${esc(bname(e.building))}</td>
+      <td>${e.checkin ? `<a href="#" data-eci="${e.id}">${e.n_checkin} người</a>` : '<span class="muted">Không</span>'}</td>
+      <td style="white-space:nowrap"><button class="btn sec sm" data-eed="${e.id}">Sửa</button> <button class="btn sec sm" data-edel="${e.id}">Xoá</button></td></tr>`).join('')}</tbody></table>`
+    : '<div class="empty">Chưa có sự kiện. Bấm “Thêm sự kiện”.</div>'}</div>`;
+  const edit = (x = { building: st.general ? '' : (st.buildings[0] || {}).slug || '', checkin: false, status: 'published' }) => {
+    const bopts = (st.general ? [['', 'Sự kiện chung (mọi kiosk)']] : []).concat(st.buildings.map(b => [b.slug, 'Toà nhà: ' + b.name]));
+    modal(`<div class="mh"><h3>${x.id ? 'Sửa sự kiện' : 'Thêm sự kiện'}</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
+      <div class="field"><label>Tên sự kiện</label><input class="in" id="eT" value="${esc(x.title || '')}"></div>
+      <div class="row2"><div class="field"><label>Bắt đầu (giờ Việt Nam)</label><input class="in" type="datetime-local" id="eS" value="${vnInput(x.starts_at)}"></div>
+        <div class="field"><label>Kết thúc</label><input class="in" type="datetime-local" id="eE" value="${vnInput(x.ends_at)}"></div></div>
+      <div class="field"><label>Hiện ở</label><select class="in" id="eB">${bopts.map(([v, l]) => opt(v, l, x.building || '')).join('')}</select></div>
+      <div class="row2"><div class="field"><label>Địa điểm (VD: Hội trường tầng 3)</label><input class="in" id="eP" value="${esc(x.place || '')}"></div>
+        <div class="field"><label>Đơn vị tổ chức</label><input class="in" id="eO" value="${esc(x.organizer || '')}"></div></div>
+      <div class="field"><label>Địa chỉ (sự kiện ngoài toà nhà)</label><input class="in" id="eA" value="${esc(x.address || '')}"></div>
+      <div class="field"><label>Tóm tắt (hiện trên kiosk)</label><textarea class="in" rows="2" id="eSu">${esc(x.summary || '')}</textarea></div>
+      <div class="field"><label>Nội dung chi tiết (trang xanh24.com/events)</label><textarea class="in" rows="4" id="eBo">${esc(x.body || '')}</textarea></div>
+      <div class="field"><label>Ảnh</label><div style="display:flex;gap:8px"><input class="in" id="eI" placeholder="https://…" value="${esc(x.image_url || '')}"><button class="btn sec sm" id="eUp" type="button">${icon('upload', 16)} Tải ảnh</button></div></div>
+      <div class="field"><label>Trang sự kiện bên ngoài (không bắt buộc)</label><input class="in" id="eU" placeholder="https://…" value="${esc(x.url || '')}"></div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="eC" ${x.checkin ? 'checked' : ''}> Cho khách check-in (QR ở màn chờ + nút Check-in trên kiosk)</label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:6px"><input type="checkbox" id="eH" ${x.status === 'hidden' ? 'checked' : ''}> Tạm ẩn</label></div>
+      <div class="mf"><button class="btn sec" data-close>Huỷ</button><button class="btn pri" id="eSave">Lưu</button></div>`);
+    $('#eUp').onclick = async () => { const [f] = await pickFiles('image/*', false); if (!f) return; try { const r = await upload(f, 'image'); $('#eI').value = r.url; toast('Đã tải ảnh', 'ok'); } catch (e) { fail(e); } };
+    $('#eSave').onclick = async () => {
+      const body = { title: $('#eT').value, starts_at: $('#eS').value, ends_at: $('#eE').value, building: $('#eB').value, place: $('#eP').value, organizer: $('#eO').value,
+        address: $('#eA').value, summary: $('#eSu').value, body: $('#eBo').value, image_url: $('#eI').value, url: $('#eU').value, checkin: $('#eC').checked, status: $('#eH').checked ? 'hidden' : 'published' };
+      try { await api('/api/admin/x24-events' + (x.id ? '/' + x.id : ''), { method: x.id ? 'PUT' : 'POST', body }); closeModal(); toast('Đã lưu. Kiosk nhận trong vòng 1 phút.', 'ok'); PAGES.events(); } catch (e) { fail(e); }
+    };
+  };
+  $('#evNew').onclick = () => edit();
+  $$('[data-eed]').forEach(b => b.onclick = () => edit(d.items.find(x => x.id === +b.dataset.eed)));
+  $$('[data-edel]').forEach(b => b.onclick = async () => { if (await confirmBox('Xoá sự kiện', 'Sự kiện sẽ biến mất khỏi kiosk và xanh24.com/events. Xoá?', { okText: 'Xoá', danger: true }) === null) return; try { await api('/api/admin/x24-events/' + b.dataset.edel, { method: 'DELETE' }); PAGES.events(); } catch (e) { fail(e); } });
+  $$('[data-eci]').forEach(b => b.onclick = async (ev) => {
+    ev.preventDefault();
+    try {
+      const r = await api(`/api/admin/x24-events/${b.dataset.eci}/checkins`);
+      modal(`<div class="mh"><h3>Check-in: ${esc(r.event.title)}</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
+        ${r.items.length ? `<table class="tbl"><thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Công ty</th><th>Mã</th><th>Lúc</th></tr></thead><tbody>${r.items.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${esc(c.company || '')}</td><td>${esc(c.code)}</td><td>${fmtTime(c.created_at)}<div class="sub">${c.source === 'kiosk' ? 'Kiosk ' + esc(c.screen || '') : 'Điện thoại'}</div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Chưa có ai check-in</div>'}</div>
+        <div class="mf"><button class="btn sec" id="ciCsv">${icon('download', 16)} Tải CSV</button><button class="btn pri" data-close>Đóng</button></div>`);
+      $('#ciCsv').onclick = async () => {
+        const res = await fetch(`/api/admin/x24-events/${b.dataset.eci}/checkins?format=csv`, { headers: { Authorization: 'Bearer ' + A.token } });
+        const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = `checkin-su-kien-${b.dataset.eci}.csv`; a.click();
+      };
+    } catch (e) { fail(e); }
+  });
 };
 
 // ---- Users
