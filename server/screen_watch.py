@@ -215,6 +215,32 @@ def _chats():
     return [c.strip() for c in str(v).replace(";", ",").split(",") if c.strip()]
 
 
+_last_error = [""]
+
+TG_HINT = {
+    "chat not found": "Không tìm thấy chat: người nhận chưa bấm Start với bot, hoặc mã chat sai (mã của bot là phần số đầu token, không dùng làm mã chat).",
+    "bots can't send messages to bots": "Mã chat đang là mã của một bot. Hãy dùng mã tài khoản người nhận (hỏi @userinfobot) hoặc mã nhóm (-100…).",
+    "bot was blocked by the user": "Người nhận đã chặn bot: mở bot trong Telegram và bấm Bỏ chặn / Start.",
+    "unauthorized": "Token bot sai hoặc đã bị thu hồi: lấy lại token ở @BotFather, cập nhật TELEGRAM_BOT_TOKEN và Redeploy.",
+    "not found": "Token bot sai: kiểm tra TELEGRAM_BOT_TOKEN.",
+}
+
+
+def _explain(e):
+    """Lỗi Telegram → câu tiếng Việt dễ hiểu (Telegram trả JSON có 'description')."""
+    desc = str(e)
+    try:
+        body = e.read().decode()  # urllib.error.HTTPError
+        desc = json.loads(body).get("description") or body
+    except Exception:
+        pass
+    low = desc.lower()
+    for k, v in TG_HINT.items():
+        if k in low:
+            return f"{v} (Telegram: {desc[:120]})"
+    return f"Telegram: {desc[:160]}"
+
+
 def alert(code, text, jpeg=None, chats=None):
     """Gửi tới mọi chat đã cấu hình; ảnh kèm theo nếu có. Trả số chat gửi thành công."""
     tok, ok = _token(), 0
@@ -228,7 +254,8 @@ def alert(code, text, jpeg=None, chats=None):
                 _tg(tok, "sendMessage", {"chat_id": chat, "text": text})
             ok += 1
         except Exception as e:  # noqa
-            print(f"  (watch: gửi Telegram tới {chat} lỗi: {type(e).__name__}: {str(e)[:200]})")
+            _last_error[0] = f"Chat {chat}: {_explain(e)}"
+            print(f"  (watch: gửi Telegram tới {chat} lỗi: {_last_error[0][:300]})")
     return ok
 
 
@@ -273,9 +300,10 @@ def admin_watch_test():
         return jsonify(error="Chưa đặt biến môi trường TELEGRAM_BOT_TOKEN trên Vercel (đặt xong cần Redeploy)"), 400
     if not _chats():
         return jsonify(error="Chưa nhập chat nhận cảnh báo"), 400
+    _last_error[0] = ""
     n = alert("", "✅ Xanh24 Go!: cảnh báo màn hình đã kết nối Telegram. Khi màn đen, đứng hình hoặc mất kết nối, tin sẽ gửi về đây.")
     if not n:
-        return jsonify(error="Telegram không nhận. Kiểm tra token, và bot đã được thêm vào nhóm/đã có người nhắn /start cho bot chưa"), 502
+        return jsonify(error=_last_error[0] or "Telegram không nhận. Kiểm tra token, và người nhận đã bấm Start với bot chưa"), 502
     return jsonify(ok=True, sent=n)
 
 
