@@ -336,7 +336,7 @@ const T = {
     about:"Giới thiệu", ads:"Đặt quảng cáo", adsS:"Quét để đặt quảng cáo trên màn hình này", wifi:"Wi-Fi khách", wifiS:"Quét để kết nối",
     searchPh:"Tìm công ty, tầng, dịch vụ…", searchSh:"Tìm công ty…", all:"Tất cả", back:"Quay lại", home:"Trang chính", floor:"Tầng", route:"Chỉ đường", plan:"Xem mặt bằng tầng", you:"Bạn đang ở", hours:"Giờ làm việc", phone:"Điện thoại",
     none:"Không tìm thấy kết quả", noEvents:"Chưa có sự kiện sắp diễn ra", noNotices:"Không có thông báo mới", warnT:"Phiên sắp kết thúc", warnB:"Màn hình sẽ trở về trang chờ và xoá thông tin bạn vừa nhập.", cont:"Tiếp tục", end:"Kết thúc",
-    ask:"Nhập câu hỏi cho Mai…", send:"Gửi", hello:"Xin chào! Tôi là Mai, lễ tân số của toà nhà. Bạn cần tìm công ty nào, hay hỏi về gửi xe, thị thực, ăn uống?", fallback:"Hiện tôi chưa có dữ liệu để trả lời ngay câu hỏi này. Mong bạn thông cảm và tiếp tục hỏi câu hỏi khác!", showRoute:"Xem đường đi",
+    ask:"Nhập câu hỏi cho Mai…", send:"Gửi", hello:"Xin chào! Tôi là Mai, lễ tân số của toà nhà. Bạn cần tìm công ty nào, hay hỏi về gửi xe, thị thực, ăn uống?", fallback:"Hiện tôi chưa có dữ liệu để trả lời ngay câu hỏi này. Mong bạn thông cảm và tiếp tục hỏi câu hỏi khác!", refuse:"Mai xin phép không trả lời câu hỏi này do không phù hợp dữ liệu!", sugT:"Câu hỏi thường gặp", showRoute:"Xem đường đi",
     offline:"Đang ngoại tuyến · hiển thị dữ liệu đã lưu", owner:"Chủ đầu tư", manager:"Quản lý vận hành", address:"Địa chỉ", where:"ở", now:"Đang diễn ra", srcX:"xanh24.com", srcN:"Mạng Xanh24 Go!", srcB:"Toà nhà",
     welcome:"Chào mừng đến", adBook:"Quảng cáo tại toà nhà này", adBookS:"Quét mã để đặt lịch phát trên màn hình sảnh, mọi toà nhà Smart Building hoặc điểm công cộng Xanh24 Go!", nextEv:"Sắp diễn ra", visaS:"Các trung tâm thị thực trong toà nhà",
     lifts:"Thang máy", callB:"Gọi lễ tân", offlineV2:"Đang ngoại tuyến, vẫn tìm đường và xem thông tin", wheel:"Lối không bậc", sendPhone:"Quét để mở đường đi trên điện thoại", calling:"Đang gọi lễ tân / bảo vệ", callingS:"Vui lòng đợi tại kiosk hoặc tới quầy:", close:"Đóng",
@@ -353,7 +353,7 @@ const T = {
     about:"About", ads:"Advertise here", adsS:"Scan to book this screen", wifi:"Guest Wi-Fi", wifiS:"Scan to connect",
     searchPh:"Search company, floor, service…", searchSh:"Search…", all:"All", back:"Back", home:"Home", floor:"Floor", route:"Directions", plan:"View floor plan", you:"You are at", hours:"Opening hours", phone:"Phone",
     none:"No results", noEvents:"No upcoming events", noNotices:"No new notices", warnT:"Session ending", warnB:"The screen will return to standby and clear what you entered.", cont:"Continue", end:"End",
-    ask:"Ask Mai a question…", send:"Send", hello:"Hello! I'm Mai, the building's digital receptionist. Which company are you looking for? You can also ask about parking, visas or food.", fallback:"I don't have the information to answer this question yet. Sorry about that, please feel free to ask me something else!", showRoute:"Show directions",
+    ask:"Ask Mai a question…", send:"Send", hello:"Hello! I'm Mai, the building's digital receptionist. Which company are you looking for? You can also ask about parking, visas or food.", fallback:"I don't have the information to answer this question yet. Sorry about that, please feel free to ask me something else!", refuse:"Sorry, Mai can't answer this question as it isn't appropriate.", sugT:"Popular questions", showRoute:"Show directions",
     offline:"Offline · showing saved data", owner:"Owner", manager:"Property manager", address:"Address", where:"is on", now:"Happening now", srcX:"xanh24.com", srcN:"Xanh24 Go! network", srcB:"Building",
     welcome:"Welcome to", adBook:"Advertise in this building", adBookS:"Scan to book the lobby screen, all Smart Buildings or Xanh24 Go! public screens", nextEv:"Coming up", visaS:"Visa centres in this building",
     lifts:"Lifts", callB:"Call reception", offlineV2:"Offline, wayfinding and info still work", wheel:"Step-free", sendPhone:"Scan to open directions on your phone", calling:"Calling reception / security", callingS:"Please wait at the kiosk or go to:", close:"Close",
@@ -528,7 +528,7 @@ addEventListener("online", () => window.x24Online());
 function refresh() {
   fetch("/api/public/sb/" + SLUG + "/bundle" + (DEV ? "?device=" + encodeURIComponent(DEV) : ""), {cache: "no-store"})
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
-    .then(j => { checkPageRev(j.page_rev); $("#off").style.display = "none"; try { localStorage.setItem(CACHE, JSON.stringify(j)); } catch (e) {} apply(j); flushQueue(); })
+    .then(j => { checkPageRev(j.page_rev); $("#off").style.display = "none"; try { localStorage.setItem(CACHE, JSON.stringify(j)); } catch (e) {} apply(j); flushQueue(); maiFlush(); })
     .catch(() => { if (D) { $("#off").textContent = t("offlineV2"); $("#off").style.display = "block"; } });
 }
 function apply(j, first) {
@@ -777,13 +777,17 @@ const ads = {}; // trình phát quảng cáo, định nghĩa bên dưới
 // ---------------------------------------------------------------- lễ tân ảo (Mai): chỉ trả lời từ dữ liệu toà nhà đã duyệt
 let CHAT = [];
 function assistant() {
-  const sug = LANG === "vi" ? ["Gửi xe ở đâu?", "Trung tâm visa Anh ở tầng mấy?", "Ăn trưa ở đâu?", "VIMC ở tầng nào?", "Hôm nay có sự kiện gì?"] : ["Where is parking?", "UK visa centre?", "Where to eat?", "Where is VIMC?", "Any events today?"];
+  // câu hỏi thường gặp: lấy từ kho kiến thức (đã có sẵn câu trả lời), thêm câu tìm VIMC và sự kiện
+  const kb = (D.mai_kb && D.mai_kb.suggested) || [];
+  const sug = kb.length ? kb.map(s => [LANG === "en" && s.en ? s.en : s.vi, s.id]).concat([[LANG === "vi" ? "VIMC ở tầng nào?" : "Where is VIMC?", ""], [LANG === "vi" ? "Hôm nay có sự kiện gì?" : "Any events today?", ""]])
+    : (LANG === "vi" ? ["Gửi xe ở đâu?", "Trung tâm visa Anh ở tầng mấy?", "Ăn trưa ở đâu?", "VIMC ở tầng nào?", "Hôm nay có sự kiện gì?"] : ["Where is parking?", "UK visa centre?", "Where to eat?", "Where is VIMC?", "Any events today?"]).map(x => [x, ""]);
   const m = D.mai || {}, vid = m.video_intro || m.video_loop;
   const head = vid ? `<div class="maihead"><div class="maiv"><video id="maiV" playsinline preload="auto"${m.poster ? ` poster="${esc(m.poster)}"` : ""}></video><span class="tag"><i></i>Mai</span></div><div style="padding-bottom:calc(var(--u)*1)"><b style="font-size:calc(var(--u)*3.2)">Mai</b><div class="mu" style="font-size:calc(var(--u)*2)">${t("maiRole")} · Xanh24 Go!</div></div></div>`
     : `<div class="card" style="display:flex;gap:calc(var(--u)*2);align-items:center;margin-bottom:calc(var(--u)*2)">${MAI}<div><b style="font-size:calc(var(--u)*2.8)">Mai</b><div class="mu" style="font-size:calc(var(--u)*1.9)">${t("maiRole")} · Xanh24 Go!</div></div></div>`;
   return `${subHead("assistant", t("assistant"))}${head}
     <div class="chat" id="chat"></div>
-    <div class="chips" style="flex-wrap:wrap">${sug.map(s => `<button class="chip" data-ask="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+    <div class="mu" style="font-size:calc(var(--u)*1.8);font-weight:700;margin-top:calc(var(--u)*.6)">${t("sugT")}</div>
+    <div class="chips" style="flex-wrap:wrap">${sug.map(([s, id]) => `<button class="chip" data-ask="${esc(s)}"${id ? ` data-kid="${esc(id)}"` : ""}>${esc(s)}</button>`).join("")}</div>
     <form class="search" id="askF" style="margin-top:calc(var(--u)*1)"><input id="ask" placeholder="${esc(t("ask"))}" autocomplete="off"><button class="btn p" style="min-height:0;padding:calc(var(--u)*1.2) calc(var(--u)*2.6)">${ic("send")}${t("send")}</button></form>`;
 }
 // Video Mai: video chào phát 1 lần mỗi phiên (có tiếng), xong nối video lặp (tắt tiếng) trong khung cho tới khi khách rời Lễ tân ảo.
@@ -816,18 +820,72 @@ function chatInit() {
   $("#askF").onsubmit = e => { e.preventDefault(); const v = $("#ask").value.trim(); if (v) { askBot(v); $("#ask").value = ""; } };
 }
 function drawChat() { const c = $("#chat"); if (!c) return; c.innerHTML = CHAT.map(m => `<div class="msg ${m.bot ? "bot" : "me"}">${m.html}</div>`).join(""); $("#main").scrollTop = 1e6; }
-function askBot(qs) {
+function askBot(qs, kid) {
   CHAT.push({bot: false, html: esc(qs)});
-  CHAT.push({bot: true, html: botAnswer(qs)});
+  CHAT.push({bot: true, html: botAnswer(qs, kid)});
   drawChat();
 }
 // Trả lời chỉ khi khớp chắc với dữ liệu toà nhà; không chắc thì nói thật là chưa có dữ liệu (không đoán).
 const ASK_FILLER = /\b(cho toi hoi|cho minh hoi|cho hoi|xin hoi|toi can tim|toi can|toi muon tim|toi muon|minh can|minh muon|can tim|muon tim|tim kiem|tim|van phong cua|van phong|cong ty|o dau|o tang nao|o tang may|tang nao|tang may|nam o|nam tai|duong den|di den|di toi|lam sao|nhu the nao|the nao|vay a|vay|a|nhe|nha|oi|please|where is|where are|how do i get to|i need|i want|find|the)\b/g;
 const ASK_STOP = new Set(["o", "la", "co", "khong", "gi", "nao", "dau", "may", "toi", "minh", "ban", "em", "anh", "chi", "toa", "nha", "tang", "di", "den", "is", "a", "an", "of", "to", "in", "floor", "which", "company", "va", "voi", "cua", "nam", "viet"]);
 function askWords(n) { return norm(n).replace(ASK_FILLER, " ").split(" ").filter(w => w.length > 1 && !ASK_STOP.has(w)); }
-function botAnswer(qs) {
+// ---- bộ não Mai: kho kiến thức + câu đã duyệt (gói dữ liệu D.mai_kb). GIỐNG HỆT server/sb_mai.py (match/score/is_bad):
+// sửa một bên thì sửa cả bên kia (tests/test_sb_mai.py chạy cùng bộ câu thử cho cả hai).
+const mnorm = s => (" " + norm(s) + " ").replace(/ toa nha /g, " ").replace(/ nha hang /g, " nhahang ").replace(/ cua hang /g, " cuahang ").replace(/\s+/g, " ").trim();
+let MAI_PREP = null;
+function maiPrep() {
+  const kb = D.mai_kb || {};
+  if (MAI_PREP && MAI_PREP.kb === kb) return MAI_PREP;
+  const stop = new Set(kb.stop || []), tok = n => n.split(" ").filter(w => w.length > 1 && !stop.has(w));
+  const items = (kb.items || []).map(it => {
+    const vs = (it.q || []).map(x => new Set(tok(mnorm(x)))), ks = (it.k || []).map(mnorm).filter(Boolean), vocab = new Set();
+    vs.forEach(v => v.forEach(w => vocab.add(w))); ks.forEach(k => tok(k).forEach(w => vocab.add(w)));
+    return {it, vs, ks, vocab};
+  });
+  return (MAI_PREP = {kb, tok, items});
+}
+function maiScore(question, P, x) {
+  const n = mnorm(question), pad = " " + n + " ", qt = new Set(P.tok(n));
+  const kw = x.ks.filter(k => pad.includes(" " + k + " ")), kwW = kw.reduce((a, k) => a + k.split(" ").length, 0);
+  let dice = 0;
+  if (qt.size) x.vs.forEach(v => { if (v.size) { let c = 0; v.forEach(w => { if (qt.has(w)) c++; }); dice = Math.max(dice, 2 * c / (qt.size + v.size)); } });
+  let inV = 0; qt.forEach(w => { if (x.vocab.has(w)) inV++; });
+  const cov = qt.size ? inV / qt.size : (kw.length ? 1 : 0);
+  const ok = (dice >= 0.6 && cov >= 0.75 && (qt.size >= 2 || dice === 1)) || (kw.length > 0 && cov >= 0.75) || (kwW >= 3 && cov >= 0.5);
+  return [ok, Math.round((dice * 2 + kwW + cov) * 1e4) / 1e4];
+}
+function maiMatch(question) {
+  const P = maiPrep(); let best = null, bs = -1;
+  P.items.forEach(x => { const [ok, sc] = maiScore(question, P, x); if (ok && sc > bs) { best = x.it; bs = sc; } });
+  return best;
+}
+function maiBad(question) {
+  const kb = D.mai_kb || {}, raw = " " + String(question || "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}_]+/gu, " ").trim() + " ", n = " " + norm(question) + " ";
+  return (kb.bad_raw || []).find(w => raw.includes(" " + w + " ")) || (kb.bad_norm || []).find(w => n.includes(" " + w + " ")) || "";
+}
+// Gửi câu Mai chưa trả lời được / đã từ chối về Kho dữ liệu trợ lý trong /admin (mất mạng thì xếp hàng, gửi khi có mạng)
+const MQKEY = "x24sb.maiq." + SLUG;
+function maiLog(qs, r) {
+  if (!D.mai_kb || !D.mai_kb.log) return;
+  const body = {q: qs, r, screen: DEV, lang: LANG};
+  fetch("/api/public/sb/" + SLUG + "/mai/log", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})
+    .then(x => { if (x.status >= 500) throw 0; }).catch(() => { try { const q = JSON.parse(localStorage.getItem(MQKEY) || "[]"); q.push(body); localStorage.setItem(MQKEY, JSON.stringify(q.slice(-30))); } catch (e) {} });
+}
+function maiFlush() {
+  let q; try { q = JSON.parse(localStorage.getItem(MQKEY) || "[]"); } catch (e) { q = []; }
+  if (!q.length) return; localStorage.removeItem(MQKEY); q.forEach(b => maiLog(b.q, b.r));
+}
+function maiSay(text) {
+  const v = $("#maiV"); if (v && !v.muted) v.muted = true;  // video chào đang có tiếng: tắt để Mai đọc câu trả lời
+  say(text);
+}
+function botAnswer(qs, kid) {
   const n = " " + norm(qs) + " ";
   let ans = null;
+  // 0) câu hỏi không phù hợp: từ chối ngay, báo về mục "Cảnh báo"
+  if (maiBad(qs)) { maiLog(qs, "refused"); return esc(t("refuse")); }
+  // câu hỏi gợi ý: đã có sẵn câu trả lời trong kho kiến thức
+  if (kid) { const it = ((D.mai_kb || {}).items || []).find(x => x.id === kid); if (it) { const a = LANG === "en" && it.a_en ? it.a_en : it.a; maiSay(a); return esc(a); } }
   // 1) tên đơn vị: phải khớp gần đủ các từ có nghĩa của câu hỏi (>= 3/4), không chỉ 1–2 từ chung như "phòng", "thảo"
   const qw = [...new Set(askWords(qs))];
   const need = Math.ceil(qw.length * 0.75);
@@ -844,12 +902,15 @@ function botAnswer(qs) {
     const ev = (D.events || []).slice(0, 3);
     ans = ev.length ? ev.map(e => `<b>${esc(e.title)}</b> · ${dd(e.starts_at).hm} ${dd(e.starts_at).d}/${dd(e.starts_at).m}${e.place ? " · " + esc(e.place) : ""}`).join("<br>") + `<button data-go="events">${ic("events")}${t("events")}</button>` : t("noEvents");
   }
-  // 3) câu hỏi thường gặp: từ khoá phải khớp nguyên từ / cụm từ ("an" không được khớp vào "cần")
+  // 3) kho kiến thức của toà nhà + câu trả lời đã được duyệt trong /admin
+  if (!ans) { const it = maiMatch(qs); if (it) { const a = LANG === "en" && it.a_en ? it.a_en : it.a; maiSay(a); ans = esc(a); } }
+  // 4) câu hỏi thường gặp sinh từ hồ sơ: từ khoá phải khớp nguyên từ / cụm từ ("an" không được khớp vào "cần")
   if (!ans) {
     let best = null, bs = 0;
     for (const f of D.faq || []) { const s = (f.k || []).filter(k => norm(k) && n.includes(" " + norm(k) + " ")).length; if (s > bs) { bs = s; best = f; } }
     if (best) ans = esc(best.a);
   }
+  if (!ans) maiLog(qs, "unknown");  // không đoán: ghi nhận để hệ thống tìm câu trả lời và chờ duyệt
   return ans || esc(t("fallback")) + `<button data-call="1">${ic("phone")}${t("callB")}</button>`;
 }
 
@@ -1248,7 +1309,7 @@ document.addEventListener("click", e => {
   if (g.dataset.route) { closeModal(); return go("find", {unit: g.dataset.route, route: true}); }
   if (g.dataset.pick) return pickUnit(g.dataset.pick, g.dataset.fl2);
   if (g.dataset.fl) return pickFloor(g.dataset.fl);
-  if (g.dataset.ask) return askBot(g.dataset.ask);
+  if (g.dataset.ask) return askBot(g.dataset.ask, g.dataset.kid);
   if (g.dataset.cat !== undefined) { VIEW[1] = Object.assign({}, VIEW[1] || {}, {cat: g.dataset.cat}); return render(); }
   closeModal(); go(g.dataset.go);
 });
