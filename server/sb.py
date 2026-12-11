@@ -848,6 +848,38 @@ def _notify_host(slug, visit):
     print(f"  (sb: giao hàng {visit['code']} cho {visit['receiver']} tại {slug}, chờ lễ tân xác nhận)")
 
 
+_DIAG = {}
+
+
+@sb.route("/api/public/sb/<slug>/diag", methods=["POST"])
+def public_diag(slug):
+    """Trang kiosk (app cũ chưa có cầu nối ghi nhật ký) gửi dòng chẩn đoán: quảng cáo không phát được, tệp chưa có trên máy.
+    Không chữ ký nên chỉ nhận cho màn đang hoạt động thuộc đúng toà nhà, tối đa 30 dòng/giờ/màn, ghi vào nhật ký màn (dv_logs)."""
+    d = request.get_json(silent=True) or {}
+    code = str(d.get("device") or "").upper()
+    typ = re.sub(r"[^a-z_]", "", str(d.get("type") or ""))[:30]
+    if not SLUG_RE.match(slug) or not re.fullmatch(r"[A-Z0-9-]{2,20}", code) or not typ:
+        return _err("Dữ liệu không hợp lệ", 400)
+    if screen_building(code) != slug:
+        return _err("Màn không thuộc toà nhà này", 404)
+    try:
+        dv = q("SELECT uid FROM dv_devices WHERE device_code=? AND status='active'", (code,), one=True)
+    except Exception:
+        dv = None
+    if not dv:
+        return _err("Màn chưa ghép nối app", 404)
+    h = int(time.time() // 3600)
+    k = (code, h)
+    if _DIAG.get(k, 0) >= 30:
+        return jsonify(ok=False, limited=True), 429
+    _DIAG[k] = _DIAG.get(k, 0) + 1
+    if len(_DIAG) > 500:
+        _DIAG.clear()
+    ex("INSERT INTO dv_logs(device_uid,level,type,message,data,at) VALUES(?,?,?,?,?,?)",
+       (dv["uid"], "warn", f"page.{typ}", str(d.get("message") or "")[:300], "{}", now()))
+    return jsonify(ok=True)
+
+
 @sb.route("/api/public/sb/<slug>/delivery", methods=["POST"])
 def public_delivery(slug):
     if not SLUG_RE.match(slug):

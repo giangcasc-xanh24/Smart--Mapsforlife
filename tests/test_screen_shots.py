@@ -75,6 +75,17 @@ screen_shots._last.clear()
 signed("/api/device/v1/shot", {"jpeg": jpg})
 check(not os.path.exists(old), f"dọn ảnh cũ hơn {screen_shots.SHOT_KEEP_DAYS} ngày")
 
+# Trang kiosk (app cũ) gửi dòng chẩn đoán thẳng lên máy chủ
+r = c.post("/api/public/sb/ocean-park/diag", json={"device": "OP-01", "type": "ad_fail", "message": "QC 5 lỗi"})
+check(r.status_code == 200, "nhận dòng chẩn đoán từ trang kiosk")
+with app.app_context():
+    lg = db.q("SELECT type, message FROM dv_logs WHERE type='page.ad_fail'", one=True)
+check(lg and lg["message"] == "QC 5 lỗi", "chẩn đoán ghi vào nhật ký màn")
+check(c.post("/api/public/sb/ocean-park/diag", json={"device": "HK-99", "type": "x", "message": "y"}).status_code == 404, "màn không thuộc toà nhà bị từ chối")
+for _ in range(31):
+    last = c.post("/api/public/sb/ocean-park/diag", json={"device": "OP-01", "type": "ad_fail", "message": "z"})
+check(last.status_code == 429, "giới hạn 30 dòng/giờ/màn")
+
 # Ảnh nhiều chi tiết (base64 > 64 KB): trước đây bị 401 "quá lớn" ở bước kiểm chữ ký
 import random
 rnd = random.Random(3); big = Image.new("RGB", (405, 720)); px = big.load()

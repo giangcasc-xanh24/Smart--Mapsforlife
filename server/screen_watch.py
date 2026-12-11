@@ -88,6 +88,16 @@ def _is_video(ad_id):
         return False
 
 
+def _playing(code):
+    """App vẫn ghi lượt phát của 2 quảng cáo khác nhau trong 10 phút qua → không treo (ảnh giống nhau chỉ vì
+    quảng cáo ảnh tĩnh lặp lại trùng lúc chụp)."""
+    try:
+        r = q("SELECT COUNT(DISTINCT ad_id) n FROM dv_plays WHERE device_code=? AND started_at>?", (code, now() - 600), one=True)
+        return bool(r) and (r["n"] or 0) >= 2
+    except Exception:
+        return False
+
+
 def _state(code):
     s = get_setting(f"watch:{code}", None)
     return s if isinstance(s, dict) else {}
@@ -119,7 +129,8 @@ def _on_shot(dv, rel, jpeg, ad_id):
     # màn đen thật. Video có thể có cảnh đen ngắn (mở/kết), nên đen khi đang phát video chỉ báo động từ ảnh đen thứ 2 liên tiếp.
     dark_run = s.get("dark_run", 0) + 1 if verdict in ("black", "flat") else 0
     s["dark_run"] = dark_run
-    shot_issue = verdict if verdict != "ok" else ("frozen" if same >= FROZEN_N else "")
+    frozen = same >= FROZEN_N and not _playing(code)
+    shot_issue = verdict if verdict != "ok" else ("frozen" if frozen else "")
     issue = shot_issue
     if verdict in ("black", "flat") and _is_video(ad_id) and dark_run < 2:
         issue = (s.get("issues") or {}).get("screen", {}).get("kind", "")  # giữ nguyên trạng thái, chưa báo

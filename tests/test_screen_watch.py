@@ -90,6 +90,19 @@ a_ = screen_watch.analyze(b.getvalue())
 check(a_["verdict"] == "black" and a_["std"] > 6, "ảnh đen phần lớn (còn thanh sáng ở mép) vẫn là màn đen")
 check(screen_watch.analyze(jpeg((40, 25, 15)))["verdict"] != "black", "nền tối nhưng có màu (cảnh quảng cáo tối) không tính là đen")
 sent_before = len(sent)
+# Ảnh giống hệt nhưng app vẫn ghi lượt phát nhiều quảng cáo (quảng cáo ảnh tĩnh lặp lại): không phải đứng hình
+with app.app_context():
+    tnow = int(time.time())
+    for i, ad_ in enumerate((101, 102)):
+        db.ex("INSERT INTO dv_plays(device_uid,event_id,device_code,ad_id,started_at,duration_ms,offline,received_at) VALUES(?,?,?,?,?,?,?,?)",
+              ("u", f"e{i}", "OP-01", ad_, tnow - 60, 10000, 0, tnow))
+for s_ in range(3):
+    shot(jpeg(noise=1, seed=9))
+check(len(sent) == sent_before, "ảnh giống nhau nhưng app vẫn phát đủ quảng cáo: không báo đứng hình")
+with app.app_context():
+    db.ex("DELETE FROM dv_plays WHERE event_id IN ('e0','e1')")
+shot(jpeg(noise=1, seed=10))
+sent_before = len(sent)
 d = c.get("/api/admin/shots?device=OP-01", headers=H).json
 check(d["items"] and all(i["check"] in ("ok", "black", "frozen") for i in d["items"] if i["check"]) and any(i["check"] for i in d["items"]), "quản trị thấy kết quả kiểm tra từng ảnh")
 
