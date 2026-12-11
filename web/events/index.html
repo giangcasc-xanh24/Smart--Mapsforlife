@@ -19,7 +19,7 @@ header{background:#fff;border-bottom:1px solid var(--li);position:sticky;top:0;z
 .top .sp{flex:1}
 .top a.lnk{text-decoration:none;font-weight:700;color:var(--mu);font-size:.95rem}
 .acct{border:1.5px solid var(--li);background:#fff;border-radius:999px;padding:7px 14px;font-weight:800;display:flex;gap:6px;align-items:center}
-@media(max-width:560px){.top a.lnk{display:none}.top b{font-size:1rem}.acct{padding:6px 11px}}
+@media(max-width:560px){.top a.lnk[href="/"]{display:none}.top b{font-size:1rem}.acct{padding:6px 11px}}
 .acct span{white-space:nowrap}
 .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
 #app{min-width:0}
@@ -92,7 +92,7 @@ footer{color:var(--mu);font-size:.82rem;text-align:center;padding:30px 0}
 </style>
 </head>
 <body>
-<header><div class="wrap top"><b>Xanh24 <span>Go!</span> · Sự kiện</b><span class="sp"></span><a class="lnk" href="/">Bản đồ</a><button class="acct" id="acct"></button></div></header>
+<header><div class="wrap top"><b>Xanh24 <span>Go!</span> · Sự kiện</b><span class="sp"></span><a class="lnk" href="/guest/">Hỏi Mai</a><a class="lnk" href="/">Bản đồ</a><button class="acct" id="acct"></button></div></header>
 <main class="wrap"><div class="layout"><div id="app"><div class="empty">Đang tải…</div></div><aside id="side"></aside></div></main>
 <footer>Sự kiện tổng hợp từ các trang bán vé, trang văn hoá và cổng thông tin chính thống, ghi rõ nguồn ở từng bài.<br>Hiển thị trên mạng màn hình Xanh24 Go! tại các toà nhà và điểm công cộng.</footer>
 <div id="mod"></div><div id="ndg"></div>

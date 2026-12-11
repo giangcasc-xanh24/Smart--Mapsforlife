@@ -1,0 +1,118 @@
+"""Mục Khách (xanh24.com/guest): QR cạnh Mai trên kiosk → trò chuyện tiếp trên điện thoại, giữ lịch sử, gắn vào tài khoản."""
+import json, os, re, subprocess, sys, tempfile, time
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+tmp = tempfile.mkdtemp()
+os.environ.update({"XANH24_DATA_DIR": tmp, "XANH24_DB": os.path.join(tmp, "t.db"), "XANH24_ADMIN_PASSWORD": "Admin@2026x",
+                   "XANH24_SB": "1", "XANH24_MAI": "1", "XANH24_EVENTS": "1", "XANH24_EVENTS_AUTO": "1", "XANH24_GUEST": "1",
+                   "ANTHROPIC_API_KEY": "test", "XANH24_PUBLIC_URL": "https://www.xanh24.com"})
+os.environ.pop("MAI_CHAT", None)
+for k in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY"):
+    os.environ.pop(k, None)
+sys.path.insert(0, os.path.join(ROOT, "server"))
+import db; db.UPLOAD_DIR = os.path.join(tmp, "uploads")
+from app import create_app
+import sb_mai as M
+import x24_guest as G
+
+app = create_app(); c = app.test_client()
+ok = 0
+def check(cond, msg):
+    global ok
+    if not cond:
+        print("FAIL:", msg); sys.exit(1)
+    ok += 1; print("  ✓", msg)
+
+calls = []
+def fake_chat(body, timeout=110):
+    calls.append(body)
+    qq = body["messages"][-1]["content"]
+    out = {"kind": "answer", "intent": "tìm chỗ ăn", "text": "Anh/chị có thể ăn tại Nhà hàng tầng 19.", "units": ["Nhà hàng tầng 19"], "ids": []} if "ăn" in qq \
+        else {"kind": "general", "intent": "chào", "text": "Xin chào, Mai giúp gì được ạ?", "units": [], "ids": []}
+    return {"model": "claude-opus-5-5", "stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}]}
+M._claude = fake_chat
+M._chat_cache.clear()
+
+# --- trang
+r = c.get("/guest/")
+check(r.status_code == 200 and b"Mai" in r.data and r.headers.get("X-Robots-Tag") == "noindex", "trang /guest mở được, không cho máy tìm kiếm lập chỉ mục")
+check(c.get("/guest/abcdefghijklmnopqrstuv").status_code == 200, "trang /guest/<mã> mở được")
+
+# --- kiosk tạo phiên + QR
+check(c.post("/api/public/guest/handoff", json={"b": "khong-co"}).status_code == 404, "toà nhà không tồn tại → từ chối")
+kmsgs = [{"q": "Gửi xe ở đâu?", "a": "Bãi xe ở tầng hầm B1, B2.", "t": int(time.time()) - 60}]
+r = c.post("/api/public/guest/handoff", json={"b": "ocean-park", "screen": "OP-01", "lang": "vi", "msgs": kmsgs}).json
+tok = r["token"]
+check(r["ok"] and G.TOKEN_RE.match(tok) and r["url"] == f"https://www.xanh24.com/guest/{tok}", "kiosk nhận mã phiên khó đoán + link xanh24.com/guest/<mã>")
+check(isinstance(r["qr"], list) and len(r["qr"]) >= 21, "kèm ma trận QR để kiosk vẽ cạnh avatar Mai")
+
+# --- kiosk gửi thêm câu hỏi
+kmsgs.append({"q": "VIMC ở tầng nào?", "a": "VIMC ở tầng 17.", "units": ["VIMC"], "t": int(time.time()) - 30})
+check(c.post(f"/api/public/guest/{tok}/sync", json={"msgs": kmsgs}).json["ok"], "kiosk đồng bộ lịch sử sau mỗi câu trả lời")
+
+# --- điện thoại mở link
+d = c.get(f"/api/public/guest/{tok}").json
+check(d["ok"] and [m["q"] for m in d["msgs"]] == ["Gửi xe ở đâu?", "VIMC ở tầng nào?"] and all(m["src"] == "kiosk" for m in d["msgs"]),
+      "điện thoại thấy lại đúng đoạn chat vừa rồi ở kiosk")
+check(d["building_name"] and d["mai"].get("video_loop", "").endswith("mai-loop.mp4") and len(d["suggested"]) >= 2, "có tên toà nhà, video Mai và gợi ý câu hỏi")
+check(d["ai"] is True and d["claimed"] is False, "AI bật, phiên chưa thuộc tài khoản nào")
+
+# --- hỏi tiếp trên điện thoại (AI, có ngữ cảnh 3 câu gần nhất)
+r = c.post(f"/api/public/guest/{tok}/ask", json={"q": "Trưa nay ăn gì gần đây?"}).json
+check(r["ok"] and "tầng 19" in r["text"] and r["units"] == ["Nhà hàng tầng 19"], "Mai trả lời trên điện thoại bằng cùng dữ liệu toà nhà")
+msgs = calls[-1]["messages"]
+check(any("VIMC ở tầng nào" in (m["content"] if isinstance(m["content"], str) else json.dumps(m["content"], ensure_ascii=False)) for m in msgs),
+      "AI nhận lịch sử chat ở kiosk làm ngữ cảnh")
+check(c.post(f"/api/public/guest/{tok}/ask", json={"q": ""}).status_code == 400, "câu hỏi rỗng bị từ chối")
+
+# --- kiosk đồng bộ tiếp không xoá câu khách hỏi trên điện thoại; kết thúc phiên kiosk
+c.post(f"/api/public/guest/{tok}/sync", json={"msgs": kmsgs, "end": True})
+d = c.get(f"/api/public/guest/{tok}").json
+check(len(d["msgs"]) == 3 and d["msgs"][-1]["src"] == "web", "đồng bộ kiosk giữ nguyên câu hỏi trên điện thoại")
+check(c.post(f"/api/public/guest/{tok}/sync", json={"msgs": kmsgs}).status_code == 404, "kiosk hết phiên → không ghi thêm được")
+
+# --- đăng ký tài khoản → gắn phiên
+check(c.post(f"/api/public/guest/{tok}/claim").status_code == 401, "gắn phiên cần đăng nhập")
+check(c.get("/api/public/guest/mine").status_code == 401, "lịch sử trò chuyện cần đăng nhập")
+r = c.post("/api/cms/register", json={"username": "khach02", "password": "Khach@2026x", "full_name": "Khách Hai", "email": "k2@example.com",
+                                      "phone": "0912345679", "birth_date": "1990-01-01", "gender": "undisclosed"})
+check(r.status_code in (200, 201) and r.json.get("token"), "khách đăng ký tài khoản Xanh24")
+U = {"Authorization": "Bearer " + r.json["token"]}
+check(c.post(f"/api/public/guest/{tok}/claim", headers=U).json["ok"], "phiên gắn vào tài khoản")
+d = c.get(f"/api/public/guest/{tok}", headers=U).json
+check(d["mine"] and d["claimed"], "chủ tài khoản mở lại được cuộc trò chuyện")
+check(c.get(f"/api/public/guest/{tok}").status_code == 403 and c.get(f"/api/public/guest/{tok}").json["code"] == "login",
+      "người khác cầm link không đọc được cuộc trò chuyện đã gắn tài khoản")
+mine = c.get("/api/public/guest/mine", headers=U).json["items"]
+check(len(mine) == 1 and mine[0]["token"] == tok and mine[0]["n"] == 3, "mục Lịch sử liệt kê các cuộc trò chuyện của tài khoản")
+r2 = c.post("/api/cms/register", json={"username": "khach03", "password": "Khach@2026x", "full_name": "Khách Ba", "email": "k3@example.com",
+                                       "phone": "0912345670", "birth_date": "1991-01-01", "gender": "female"}).json
+check(c.post(f"/api/public/guest/{tok}/claim", headers={"Authorization": "Bearer " + r2["token"]}).status_code in (403, 404), "không chiếm được phiên của tài khoản khác")
+
+# --- phiên mới trên web (không qua kiosk), đã đăng nhập → thuộc tài khoản luôn
+s = c.post("/api/public/guest/start", json={}, headers=U).json
+check(s["ok"] and s["source"] == "web" and s["claimed"] and s["msgs"] == [], "mở cuộc trò chuyện mới trên web, gắn tài khoản ngay")
+check(c.post(f"/api/public/guest/{s['token']}/sync", json={"msgs": kmsgs}).status_code == 404, "phiên web không nhận dữ liệu từ kiosk")
+check(c.get("/api/public/guest/xx").status_code == 404, "mã sai định dạng → 404")
+
+# --- phiên ẩn danh hết hạn sau 7 ngày
+t = c.post("/api/public/guest/handoff", json={"b": "ocean-park"}).json["token"]
+db.ex("UPDATE x24_guest_chats SET updated_at=? WHERE token=?", (int(time.time()) - G.ANON_TTL - 10, t))
+check(c.get(f"/api/public/guest/{t}").json.get("code") == "expired", "phiên ẩn danh quá 7 ngày → hết hạn")
+
+# --- tắt XANH24_GUEST → mọi API trả 404 (kiosk ẩn mã QR)
+os.environ["XANH24_GUEST"] = "0"
+check(c.post("/api/public/guest/handoff", json={"b": "ocean-park"}).status_code == 404, "chưa bật XANH24_GUEST → kiosk không hiện QR")
+os.environ["XANH24_GUEST"] = "1"
+
+# --- trang web + kiosk: cú pháp JS
+for p in ("web/guest/index.html", "web/sb/kiosk.html"):
+    html = open(os.path.join(ROOT, p), encoding="utf-8").read()
+    js = "\n".join(re.findall(r"<script>(.*?)</script>", html, re.S))
+    f = os.path.join(tmp, "x.js"); open(f, "w").write(js)
+    check(subprocess.run(["node", "--check", f], capture_output=True).returncode == 0, f"{p}: JavaScript hợp lệ")
+k = open(os.path.join(ROOT, "web/sb/kiosk.html"), encoding="utf-8").read()
+check("/api/public/guest/handoff" in k and "maiQRBox()" in k and "guestSync(true)" in k, "kiosk: QR cạnh Mai, đồng bộ và đóng phiên khi về màn chờ")
+g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()
+check("muted loop playsinline" in g and "x24_go_token" in g and "/claim" in g, "trang Khách: video Mai lặp không tiếng, dùng chung tài khoản, gắn phiên khi đăng nhập")
+
+print(f"OK {ok} kiểm tra")
