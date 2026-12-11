@@ -3,82 +3,274 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sự kiện · Xanh24</title>
-<meta name="description" content="Sự kiện sắp diễn ra trên mạng màn hình Xanh24 Go!: sự kiện chung và sự kiện tại các toà nhà. Check-in nhanh bằng điện thoại.">
+<!--SEO--><title>Sự kiện Hà Nội · Xanh24</title>
+<meta name="description" content="Sự kiện văn hoá, âm nhạc, triển lãm, hội chợ, thể thao sắp diễn ra tại Hà Nội. Lưu tin, nhận gợi ý và chỉ đường trên bản đồ Xanh24."><!--/SEO-->
 <style>
-:root{--bg:#F7F9FB;--tx:#0F1E2E;--mu:#5B6B7C;--li:#E3E8EE;--or:#FF6B2B;--cy:#00BFB0}
+:root{--bg:#F7F9FB;--tx:#0F1E2E;--mu:#5B6B7C;--li:#E3E8EE;--or:#FF6B2B;--cy:#00BFB0;--r:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
 a{color:inherit}
-header{background:#fff;border-bottom:1px solid var(--li);position:sticky;top:0;z-index:2}
-.wrap{max-width:880px;margin:0 auto;padding:0 18px}
-.top{display:flex;align-items:center;gap:12px;height:60px}
-.top b{font-size:1.15rem}.top b span{color:var(--or)}
-.top a.home{margin-left:auto;text-decoration:none;font-weight:700;color:var(--mu);font-size:.95rem}
-h1{font-size:1.7rem;margin:26px 0 4px}
-.sub{color:var(--mu);margin:0 0 18px}
-.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
-.tabs button{border:1px solid var(--li);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer;color:var(--mu)}
-.tabs button.on{background:var(--tx);color:#fff;border-color:var(--tx)}
-.ev{display:flex;gap:16px;background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(15,30,46,.06);text-decoration:none}
-.ev:hover{box-shadow:0 4px 14px rgba(15,30,46,.1)}
-.date{flex:none;width:64px;height:64px;border-radius:14px;background:#FFF1EA;color:var(--or);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800}
-.date b{font-size:1.5rem;line-height:1}.date span{font-size:.75rem}
-.ev h3{margin:0 0 4px;font-size:1.1rem}
-.meta{color:var(--mu);font-size:.9rem;display:flex;gap:12px;flex-wrap:wrap}
-.tag{display:inline-block;font-size:.75rem;font-weight:800;padding:2px 9px;border-radius:999px;background:#E6F8F6;color:#008C82}
-.tag.live{background:#FFE7DC;color:var(--or)}
-.empty{text-align:center;color:var(--mu);padding:48px 0}
-.hero{width:100%;max-height:360px;object-fit:cover;border-radius:16px;margin:18px 0 6px;background:#dde3ea}
-.card{background:#fff;border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 1px 3px rgba(15,30,46,.06)}
-label{display:block;font-weight:700;font-size:.9rem;margin:10px 0 4px}
-input{width:100%;font:inherit;padding:11px 13px;border:1.5px solid var(--li);border-radius:11px;outline:0;background:#fff}
-input:focus{border-color:var(--cy)}
-.btn{display:inline-block;border:0;border-radius:12px;padding:12px 20px;font:inherit;font-weight:800;cursor:pointer;background:var(--or);color:#fff;text-decoration:none}
+button{font:inherit;cursor:pointer}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{background:#fff;border-bottom:1px solid var(--li);position:sticky;top:0;z-index:5}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+.top{display:flex;align-items:center;gap:14px;height:60px}
+.top b{font-size:1.15rem;white-space:nowrap}.top b span{color:var(--or)}
+.top .sp{flex:1}
+.top a.lnk{text-decoration:none;font-weight:700;color:var(--mu);font-size:.95rem}
+.acct{border:1.5px solid var(--li);background:#fff;border-radius:999px;padding:7px 14px;font-weight:800;display:flex;gap:6px;align-items:center}
+@media(max-width:560px){.top a.lnk{display:none}.top b{font-size:1rem}.acct{padding:6px 11px}}
+.acct span{white-space:nowrap}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+#app{min-width:0}
+@media(min-width:980px){.layout{grid-template-columns:minmax(0,1fr) 300px}}
+aside .stick{position:sticky;top:80px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.8rem;margin:24px 0 4px;line-height:1.25}
+h2{font-size:1.25rem;margin:26px 0 12px}
+.sub{color:var(--mu);margin:0 0 16px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chips button{border:1px solid var(--li);background:#fff;border-radius:999px;padding:6px 13px;font-weight:700;color:var(--mu);font-size:.9rem}
+.chips button.on{background:var(--tx);color:#fff;border-color:var(--tx)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.card{background:#fff;border-radius:var(--r);box-shadow:0 1px 3px rgba(15,30,46,.07);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.card:hover{box-shadow:0 6px 18px rgba(15,30,46,.12)}
+.card a.cv{text-decoration:none;display:flex;flex-direction:column;flex:1}
+.thumb{aspect-ratio:16/9;background:linear-gradient(135deg,#FFE3D6,#DDF6F3);position:relative;display:flex;align-items:center;justify-content:center;color:var(--or);font-weight:800}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;position:absolute;inset:0}
+.badge{position:absolute;left:10px;top:10px;background:#fff;border-radius:12px;padding:4px 9px;text-align:center;font-weight:800;line-height:1.1;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.badge b{display:block;font-size:1.3rem;color:var(--or)}.badge span{font-size:.7rem;color:var(--mu)}
+.cb{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.cb h3{margin:0;font-size:1.02rem;line-height:1.35}
+.meta{color:var(--mu);font-size:.86rem;display:flex;gap:4px 12px;flex-wrap:wrap}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{display:inline-block;font-size:.72rem;font-weight:800;padding:2px 9px;border-radius:999px;background:#E6F8F6;color:#008C82}
+.tag.live{background:#FFE7DC;color:var(--or)}.tag.free{background:#E8F5E9;color:#2E7D32}
+.acts{position:absolute;right:8px;top:8px;display:flex;gap:6px;z-index:2}
+.ib{width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.94);display:flex;align-items:center;justify-content:center;color:var(--tx);box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.ib.on.sv{color:var(--cy)}.ib.on.sv svg{fill:var(--cy)}
+.ib.on.lk{color:#E53950}.ib.on.lk svg{fill:#E53950}
+.row{display:flex;gap:14px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.row .card{min-width:240px;max-width:240px;scroll-snap-align:start}
+.go{border-radius:var(--r);padding:18px;background:linear-gradient(135deg,#0F1E2E,#173a52);color:#fff}
+.go b{display:block;font-size:1.05rem;margin-bottom:6px}.go b span{color:var(--or)}
+.go p{margin:0 0 12px;color:#cfe0ea;font-size:.92rem}
+.go.wide{grid-column:1/-1;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.go.wide p{flex:1;min-width:220px;margin:0}
+.btn{display:inline-flex;gap:8px;align-items:center;border:0;border-radius:12px;padding:11px 18px;font-weight:800;background:var(--or);color:#fff;text-decoration:none}
 .btn.sec{background:#fff;color:var(--tx);border:1.5px solid var(--li)}
+.btn.ghost{background:transparent;color:var(--tx);border:1.5px solid var(--li)}
+.box{background:#fff;border-radius:var(--r);padding:18px;box-shadow:0 1px 3px rgba(15,30,46,.07)}
+.hero{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:var(--r);margin:18px 0 4px;background:#dde3ea;display:block}
+.info{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;margin:0}
+.info dt{color:var(--mu);display:flex;gap:6px;align-items:center;font-weight:700;font-size:.9rem}
+.info dd{margin:0;font-weight:600}
+.body p{margin:0 0 12px}
+.src{border-left:4px solid var(--cy);background:#F0FBFA;border-radius:10px;padding:12px 14px;font-size:.92rem;margin:18px 0}
+.src a{font-weight:800;color:#007C73}
+.empty{text-align:center;color:var(--mu);padding:40px 0}
+.lock{position:relative;margin-top:16px}
+.lock .grid{filter:blur(6px);pointer-events:none;opacity:.6;max-height:300px;overflow:hidden}
+.lock .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+label{display:block;font-weight:700;font-size:.88rem;margin:10px 0 4px}
+input,select{width:100%;font:inherit;padding:10px 12px;border:1.5px solid var(--li);border-radius:11px;outline:0;background:#fff}
+input:focus,select:focus{border-color:var(--cy)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.err{color:#C62828;font-weight:700;min-height:1.3em;margin-top:8px;font-size:.9rem}
 .ok{font-size:1.05rem}.ok b{display:block;font-size:2rem;color:var(--or);letter-spacing:.04em}
-.err{color:#C62828;font-weight:700;min-height:1.4em;margin-top:8px}
-.body{white-space:pre-line}
+.modal{position:fixed;inset:0;background:rgba(15,30,46,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+.modal .box{width:100%;max-width:420px;max-height:92vh;overflow:auto;position:relative}
+.modal .x{position:absolute;right:10px;top:10px;border:0;background:none;color:var(--mu)}
+.tabs2{display:flex;gap:6px;margin:4px 0 6px}.tabs2 button{flex:1;border:1.5px solid var(--li);background:#fff;border-radius:10px;padding:8px;font-weight:800;color:var(--mu)}
+.tabs2 button.on{border-color:var(--tx);color:var(--tx)}
+.nudge{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:15;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(15,30,46,.25);
+  padding:14px 16px;display:flex;gap:12px;align-items:center;max-width:min(640px,calc(100% - 24px));width:100%}
+.nudge p{margin:0;flex:1;font-size:.92rem}.nudge .x{border:0;background:none;color:var(--mu)}
+.menu{position:absolute;right:18px;top:56px;background:#fff;border-radius:12px;box-shadow:0 8px 24px rgba(15,30,46,.18);padding:6px;min-width:200px;z-index:6}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:8px;font-weight:700}
+.menu button:hover{background:var(--bg)}
 footer{color:var(--mu);font-size:.82rem;text-align:center;padding:30px 0}
 </style>
 </head>
 <body>
-<header><div class="wrap top"><b>Xanh24 <span>Go!</span> · Sự kiện</b><a class="home" href="/">Bản đồ xanh24.com</a></div></header>
-<main class="wrap" id="app"><div class="empty">Đang tải…</div></main>
-<footer>Sự kiện hiển thị trên mạng màn hình Xanh24 Go! tại các toà nhà và điểm công cộng.</footer>
+<header><div class="wrap top"><b>Xanh24 <span>Go!</span> · Sự kiện</b><span class="sp"></span><a class="lnk" href="/">Bản đồ</a><button class="acct" id="acct"></button></div></header>
+<main class="wrap"><div class="layout"><div id="app"><div class="empty">Đang tải…</div></div><aside id="side"></aside></div></main>
+<footer>Sự kiện tổng hợp từ các trang bán vé, trang văn hoá và cổng thông tin chính thống, ghi rõ nguồn ở từng bài.<br>Hiển thị trên mạng màn hình Xanh24 Go! tại các toà nhà và điểm công cộng.</footer>
+<div id="mod"></div><div id="ndg"></div>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const IC = {
+  save: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>', like: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.5 12 21 12 21z"/></svg>',
+  cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>', pin: '<svg viewBox="0 0 24 24"><path d="M12 22s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  tic: '<svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3z"/></svg>', user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+  org: '<svg viewBox="0 0 24 24"><path d="M4 21V7l8-4 8 4v14M9 21v-6h6v6"/></svg>', x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  ext: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v6H4V5h6"/></svg>', scr: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'
+};
 const P = new URLSearchParams(location.search), SCREEN = (P.get("s") || "").slice(0, 20);
 const DOW = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const fmt = ts => { const d = new Date(ts * 1000); return {d: d.getDate(), m: d.getMonth() + 1, y: d.getFullYear(), w: DOW[d.getDay()], hm: d.toTimeString().slice(0, 5)}; };
 const live = e => { const n = Date.now() / 1000; return e.starts_at <= n && (e.ends_at || e.starts_at + 7200) > n; };
 const when = e => { const a = fmt(e.starts_at); let s = `${a.w}, ${a.d}/${a.m}/${a.y} · ${a.hm}`; if (e.ends_at) { const b = fmt(e.ends_at); s += b.d === a.d && b.m === a.m ? `–${b.hm}` : ` → ${b.d}/${b.m} ${b.hm}`; } return s; };
-let ALL = [], TAB = "all";
+const sq = () => SCREEN ? "?s=" + encodeURIComponent(SCREEN) : "";
+const GO_URL = "/go/app?src=events";
+const FREE_LIMIT = 12;  // khách chưa đăng nhập xem 12 sự kiện đầu; đăng nhập để xem toàn bộ
 
-function list() {
-  const items = ALL.filter(e => TAB === "all" || (TAB === "ci" ? e.checkin : TAB === "b" ? e.building : !e.building));
-  $("#app").innerHTML = `<h1>Sự kiện sắp diễn ra</h1><p class="sub">Sự kiện chung và sự kiện tại các toà nhà trên mạng màn hình Xanh24 Go!</p>
-    <div class="tabs">${[["all", "Tất cả"], ["g", "Sự kiện chung"], ["b", "Tại toà nhà"], ["ci", "Có check-in"]].map(([k, l]) => `<button data-t="${k}" class="${k === TAB ? "on" : ""}">${l}</button>`).join("")}</div>
-    ${items.length ? items.map(e => { const a = fmt(e.starts_at); return `<a class="ev" href="/events/${e.id}${SCREEN ? "?s=" + encodeURIComponent(SCREEN) : ""}"><div class="date"><b>${a.d}</b><span>${a.w} · ${a.m}/${a.y % 100}</span></div>
-      <div style="min-width:0"><h3>${esc(e.title)}</h3><div class="meta">${live(e) ? '<span class="tag live">Đang diễn ra</span>' : ""}<span>${a.hm}</span>${e.place ? `<span>${esc(e.place)}</span>` : ""}${e.checkin ? '<span class="tag">Check-in</span>' : ""}</div>
-      ${e.summary ? `<div style="color:var(--mu);margin-top:4px">${esc(e.summary)}</div>` : ""}</div></a>`; }).join("") : '<div class="empty">Chưa có sự kiện sắp diễn ra.</div>'}`;
-  document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { TAB = b.dataset.t; list(); });
+/* ---------- người xem: tài khoản Xanh24 (dùng chung token với Xanh24 Go!) hoặc mã ẩn danh trên máy ---------- */
+const TK = "x24_go_token", AK = "x24_ev_anon";
+const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { return null; } };
+let TOKEN = ls(TK) || "", USER = null, AUTO = false;
+let ANON = ls(AK); if (!ANON || !/^a_[0-9a-f]{16,32}$/.test(ANON)) { ANON = "a_" + Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(16).padStart(2, "0")).join(""); ls(AK, ANON); }
+const ME = {saved: new Set(), liked: new Set()};
+function api(path, opt) {
+  opt = opt || {}; const h = {"Content-Type": "application/json"}; if (TOKEN) h.Authorization = "Bearer " + TOKEN;
+  const u = path + (opt.method && opt.method !== "GET" ? "" : (path.includes("?") ? "&" : "?") + "anon=" + ANON);
+  return fetch(u, {method: opt.method || "GET", headers: h, body: opt.body ? JSON.stringify(Object.assign({anon: ANON}, opt.body)) : undefined, keepalive: !!opt.keepalive})
+    .then(r => r.json().catch(() => ({})).then(j => { if (r.status === 401 && TOKEN && path.startsWith("/api/cms")) { logout(true); } if (!r.ok) throw Object.assign(new Error(j.error || "Có lỗi, thử lại"), {status: r.status}); return j; }));
+}
+function loadUser() {
+  if (!TOKEN) { USER = null; return Promise.resolve(); }
+  return api("/api/cms/me").then(j => { USER = j.user; }).catch(() => { USER = null; });
+}
+function loadMe() { if (!AUTO) return Promise.resolve(); return api("/api/public/x24-events/me").then(j => { ME.saved = new Set(j.saved); ME.liked = new Set(j.liked); }).catch(() => {}); }
+function logout(silent) { TOKEN = ""; USER = null; ls(TK, null); ME.saved.clear(); ME.liked.clear(); acct(); if (!silent) route(); }
+function acct() {
+  const b = $("#acct");
+  b.innerHTML = USER ? `${IC.user}<span>${esc((USER.full_name || USER.username).split(" ").slice(-1)[0])}</span>` : `${IC.user}<span>Đăng nhập</span>`;
+  b.onclick = ev => { ev.stopPropagation(); if (!USER) return login("Đăng nhập tài khoản Xanh24 để lưu sự kiện, nhận gợi ý và đăng sự kiện lên màn hình Xanh24 Go!");
+    const m = document.createElement("div"); m.className = "menu"; m.innerHTML = `<button data-go="saved">Sự kiện đã lưu (${ME.saved.size})</button><button data-go="liked">Sự kiện đã thích (${ME.liked.size})</button><button data-go="go">Đăng quảng cáo Xanh24 Go!</button><button data-go="out">Đăng xuất</button>`;
+    document.body.appendChild(m); const close = () => m.remove(); setTimeout(() => document.addEventListener("click", close, {once: true}));
+    m.onclick = e2 => { const k = e2.target.dataset.go; if (k === "out") logout(); else if (k === "go") location.href = GO_URL; else { history.pushState(null, "", "/events/" + sq()); TAB = k; route(); } }; };
 }
 
+function act(id, kind, btn) {
+  if (!AUTO) return;
+  const set = kind === "save" ? ME.saved : ME.liked, on = !set.has(id);
+  on ? set.add(id) : set.delete(id);
+  document.querySelectorAll(`[data-act="${kind}"][data-id="${id}"]`).forEach(b => b.classList.toggle("on", on));
+  api(`/api/public/x24-events/${id}/act`, {method: "POST", body: {kind, on}}).catch(() => { on ? set.delete(id) : set.add(id); document.querySelectorAll(`[data-act="${kind}"][data-id="${id}"]`).forEach(b => b.classList.toggle("on", !on)); });
+  if (on && !USER) nudge(kind === "save" ? "Đã lưu trên máy này. Đăng nhập để giữ danh sách vĩnh viễn và được nhắc lịch trước giờ diễn ra." : "Đã thích. Đăng nhập để Xanh24 gợi ý đúng sự kiện bạn quan tâm, trên mọi thiết bị.", true);
+}
+
+/* ---------- mời đăng nhập ---------- */
+function nudge(text, force) {
+  if (USER) return;
+  const snooze = +ls("x24_ev_nudge") || 0;
+  if (!force && Date.now() < snooze) return;
+  $("#ndg").innerHTML = `<div class="nudge"><p>${esc(text)}</p><button class="btn" id="ndL">Đăng nhập</button><button class="x" id="ndX" aria-label="Đóng">${IC.x}</button></div>`;
+  $("#ndL").onclick = () => { $("#ndg").innerHTML = ""; login(text); };
+  $("#ndX").onclick = () => { $("#ndg").innerHTML = ""; ls("x24_ev_nudge", String(Date.now() + 3 * 86400e3)); };
+}
+function login(why, tab) {
+  tab = tab || "in";
+  $("#mod").innerHTML = `<div class="modal"><div class="box"><button class="x" id="mX" aria-label="Đóng">${IC.x}</button>
+    <h3 style="margin:0 0 4px">Tài khoản Xanh24</h3><p class="sub" style="margin:0 0 10px;font-size:.9rem">${esc(why || "")}</p>
+    <div class="tabs2"><button data-tb="in" class="${tab === "in" ? "on" : ""}">Đăng nhập</button><button data-tb="up" class="${tab === "up" ? "on" : ""}">Đăng ký</button></div>
+    <form id="fL">${tab === "in" ? `<label>Tên đăng nhập</label><input name="username" required autocomplete="username"><label>Mật khẩu</label><input name="password" type="password" required autocomplete="current-password">`
+      : `<label>Họ và tên</label><input name="full_name" required maxlength="150" autocomplete="name"><div class="two"><div><label>Email</label><input name="email" type="email" required autocomplete="email"></div><div><label>Điện thoại</label><input name="phone" required inputmode="tel" autocomplete="tel"></div></div>
+         <div class="two"><div><label>Ngày sinh</label><input name="birth_date" type="date" required></div><div><label>Giới tính</label><select name="gender"><option value="undisclosed">Không nêu</option><option value="female">Nữ</option><option value="male">Nam</option></select></div></div>
+         <label>Tên đăng nhập</label><input name="username" required pattern="[a-z0-9._-]{3,40}" title="3–40 ký tự a-z, 0-9, . _ -" autocomplete="username"><label>Mật khẩu</label><input name="password" type="password" required minlength="8" autocomplete="new-password">`}
+      <div class="err" id="fE"></div><button class="btn" style="width:100%;justify-content:center">${tab === "in" ? "Đăng nhập" : "Tạo tài khoản"}</button></form>
+    <p class="sub" style="font-size:.82rem;margin:12px 0 0">Một tài khoản dùng chung cho xanh24.com, Sự kiện và Xanh24 Go! (đăng quảng cáo trên màn hình).</p></div></div>`;
+  $("#mX").onclick = () => { $("#mod").innerHTML = ""; };
+  document.querySelectorAll("[data-tb]").forEach(b => b.onclick = () => login(why, b.dataset.tb));
+  $("#fL").onsubmit = ev => {
+    ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target)); d.username = (d.username || "").trim().toLowerCase(); $("#fE").textContent = "";
+    const req = tab === "in" ? api("/api/cms/login", {method: "POST", body: Object.assign(d, {section: "user"})}) : api("/api/cms/register", {method: "POST", body: d});
+    req.then(j => { TOKEN = j.token; ls(TK, TOKEN); USER = j.user; $("#mod").innerHTML = ""; $("#ndg").innerHTML = "";
+      return (AUTO ? api("/api/public/x24-events/sync", {method: "POST", body: {}}) : Promise.resolve()).then(loadMe).then(() => { acct(); route(); }); })
+      .catch(e => { $("#fE").textContent = e.message; });
+  };
+}
+
+/* ---------- Xanh24 Go! ---------- */
+const GO_TXT = "Bạn là đơn vị tổ chức sự kiện? Đưa sự kiện của bạn tới đúng người xem trên mạng màn hình Xanh24 Go! tại các toà nhà văn phòng và điểm công cộng.";
+const goCard = wide => `<div class="go${wide ? " wide" : ""}">${wide ? IC.scr : ""}<div style="${wide ? "flex:1;min-width:220px" : ""}"><b>Quảng bá trên <span>Xanh24 Go!</span></b><p>${GO_TXT}</p></div><a class="btn" href="${GO_URL}">Đăng sự kiện lên màn hình</a></div>`;
+function side() {
+  $("#side").innerHTML = `<div class="stick">${goCard()}${USER ? `<div class="box"><b>Xin chào ${esc(USER.full_name || USER.username)}</b><p class="sub" style="margin:6px 0 10px">Bạn đã lưu ${ME.saved.size} và thích ${ME.liked.size} sự kiện.</p><button class="btn sec" data-tab2="saved">Xem sự kiện đã lưu</button></div>`
+    : `<div class="box"><b>Lưu sự kiện, nhận nhắc lịch</b><p class="sub" style="margin:6px 0 10px">Đăng nhập để giữ danh sách đã lưu trên mọi thiết bị và nhận gợi ý đúng sở thích.</p><button class="btn sec" id="sdL">Đăng nhập / Đăng ký</button></div>`}</div>`;
+  const b = $("#sdL"); if (b) b.onclick = () => login("Đăng nhập để lưu sự kiện vĩnh viễn và nhận gợi ý.");
+  const s = document.querySelector("[data-tab2]"); if (s) s.onclick = () => { history.pushState(null, "", "/events/" + sq()); TAB = "saved"; route(); };
+}
+
+/* ---------- thẻ sự kiện ---------- */
+function card(e) {
+  const a = fmt(e.starts_at), tags = (e.tags || []).filter(t => t !== e.category).slice(0, 2);
+  return `<div class="card">${AUTO ? `<div class="acts"><button class="ib sv${ME.saved.has(e.id) ? " on" : ""}" data-act="save" data-id="${e.id}" aria-label="Lưu tin" title="Lưu tin">${IC.save}</button><button class="ib lk${ME.liked.has(e.id) ? " on" : ""}" data-act="like" data-id="${e.id}" aria-label="Yêu thích" title="Yêu thích">${IC.like}</button></div>` : ""}
+    <a class="cv" href="/events/${e.id}${sq()}"><div class="thumb">${e.image_url ? `<img src="${esc(e.image_url)}" alt="" loading="lazy">` : esc(e.category || "Sự kiện")}<div class="badge"><b>${a.d}</b><span>${a.w} · ${a.m}/${a.y % 100}</span></div></div>
+    <div class="cb"><h3>${esc(e.title)}</h3><div class="meta"><span>${a.hm}</span>${e.place ? `<span>${esc(e.place)}</span>` : ""}${e.area ? `<span>${esc(e.area)}</span>` : ""}</div>
+    <div class="tags">${live(e) ? '<span class="tag live">Đang diễn ra</span>' : ""}${e.category ? `<span class="tag">${esc(e.category)}</span>` : ""}${e.is_free ? '<span class="tag free">Miễn phí vé</span>' : e.price_text ? `<span class="tag">${esc(e.price_text)}</span>` : ""}${tags.filter(t => t !== "Miễn phí vé").map(t => `<span class="tag">${esc(t)}</span>`).join("")}${e.checkin ? '<span class="tag">Check-in</span>' : ""}</div></div></a></div>`;
+}
+function bindActs(root) {
+  (root || document).querySelectorAll("[data-act]").forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); act(+b.dataset.id, b.dataset.act, b); });
+}
+function recRow(where, title, items) {
+  const el = $(where); if (!el) return;
+  el.innerHTML = items.length ? `<h2>${esc(title)}</h2><div class="row">${items.map(card).join("")}</div>` : "";
+  bindActs(el);
+}
+
+/* ---------- danh sách ---------- */
+let ALL = [], TAB = "all", CAT = "", AREA = "";
+function list() {
+  document.title = "Sự kiện Hà Nội · Xanh24";
+  const cats = [...new Set(ALL.map(e => e.category).filter(Boolean))], areas = [...new Set(ALL.map(e => e.area).filter(Boolean))].sort();
+  let items = ALL.filter(e => TAB === "all" || (TAB === "saved" ? ME.saved.has(e.id) : TAB === "liked" ? ME.liked.has(e.id) : TAB === "free" ? e.is_free : TAB === "ci" ? e.checkin : TAB === "b" ? e.building : true));
+  if (CAT) items = items.filter(e => e.category === CAT);
+  if (AREA) items = items.filter(e => e.area === AREA);
+  const locked = !USER && AUTO && TAB === "all" && !CAT && !AREA && items.length > FREE_LIMIT;
+  const shown = locked ? items.slice(0, FREE_LIMIT) : items, rest = locked ? items.slice(FREE_LIMIT, FREE_LIMIT + 6) : [];
+  const cells = []; shown.forEach((e, i) => { cells.push(card(e)); if (i === 5) cells.push(goCard(true)); });
+  const tabs = [["all", "Tất cả"], ["free", "Miễn phí vé"], ...(AUTO ? [["saved", `Đã lưu${ME.saved.size ? " · " + ME.saved.size : ""}`], ["liked", "Đã thích"]] : []), ["ci", "Có check-in"], ["b", "Tại toà nhà"]];
+  $("#app").innerHTML = `<h1>Sự kiện Hà Nội sắp diễn ra</h1><p class="sub">Âm nhạc, triển lãm, hội chợ, thể thao, lễ hội… tổng hợp mỗi ngày, có chỉ đường trên bản đồ Xanh24.</p>
+    <div class="chips">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === TAB ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
+    ${cats.length > 1 ? `<div class="chips"><button data-c="" class="${!CAT ? "on" : ""}">Mọi thể loại</button>${cats.map(c => `<button data-c="${esc(c)}" class="${c === CAT ? "on" : ""}">${esc(c)}</button>`).join("")}${areas.length ? `<select id="ar" style="width:auto;padding:5px 10px;border-radius:999px"><option value="">Mọi khu vực</option>${areas.map(a => `<option ${a === AREA ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>` : ""}</div>` : ""}
+    <div id="rec"></div>
+    ${TAB === "all" && !CAT && !AREA ? "<h2>Tất cả sự kiện</h2>" : ""}
+    ${shown.length ? `<div class="grid" id="grid">${cells.join("")}</div>` : `<div class="empty">${TAB === "saved" ? "Bạn chưa lưu sự kiện nào. Bấm biểu tượng lưu trên thẻ sự kiện để xem lại sau." : TAB === "liked" ? "Bạn chưa thích sự kiện nào." : "Chưa có sự kiện phù hợp."}</div>`}
+    ${locked ? `<div class="lock"><div class="grid">${rest.map(card).join("")}</div><div class="ov"><b style="font-size:1.1rem">Còn ${items.length - FREE_LIMIT} sự kiện nữa</b><span class="sub" style="margin:0">Đăng nhập miễn phí để xem toàn bộ danh sách, lưu tin và nhận gợi ý.</span><button class="btn" id="unl">Đăng nhập để xem tất cả</button></div></div>` : ""}`;
+  document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { TAB = b.dataset.t; list(); });
+  document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { CAT = b.dataset.c; list(); });
+  const ar = $("#ar"); if (ar) ar.onchange = () => { AREA = ar.value; list(); };
+  const u = $("#unl"); if (u) u.onclick = () => login("Đăng nhập để xem toàn bộ sự kiện và lưu những sự kiện bạn thích.");
+  bindActs();
+  if (AUTO && TAB === "all" && !CAT && !AREA) api("/api/public/x24-events/recommend?limit=8").then(j => recRow("#rec", j.personal ? "Sự kiện có thể bạn quan tâm" : "Đang được quan tâm", j.items)).catch(() => {});
+  // xem quá 5 thẻ → mời đăng nhập (mỗi 3 ngày một lần)
+  const g = $("#grid");
+  if (g && !USER && "IntersectionObserver" in window) { const c5 = g.querySelectorAll(".card")[5]; if (c5) new IntersectionObserver((en, ob) => { if (en[0].isIntersecting) { ob.disconnect(); nudge("Đăng nhập tài khoản Xanh24 để lưu sự kiện, nhận nhắc lịch trước giờ diễn ra và mở toàn bộ danh sách tin."); } }).observe(c5); }
+  side();
+}
+
+/* ---------- chi tiết ---------- */
+let VIEW = null;
+function sendView() { if (!VIEW || !AUTO) return; const s = Math.round((Date.now() - VIEW.t) / 1000); if (s < 3) return; api(`/api/public/x24-events/${VIEW.id}/act`, {method: "POST", body: {kind: "view", dwell: s}, keepalive: true}).catch(() => {}); }
+addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") sendView(); });
+addEventListener("pagehide", sendView);
 function detail(e) {
-  document.title = e.title + " · Sự kiện Xanh24";
-  const map = e.lat && e.lng ? `/?pt=${e.lat},${e.lng}&name=${encodeURIComponent(e.place || e.title)}&dir=foot&locate=1&mode=web` : "";
-  $("#app").innerHTML = `<p style="margin-top:18px"><a href="/events/${SCREEN ? "?s=" + encodeURIComponent(SCREEN) : ""}">← Tất cả sự kiện</a></p>
-    ${e.image_url ? `<img class="hero" src="${esc(e.image_url)}" alt="">` : ""}
-    <h1>${esc(e.title)}</h1><div class="meta" style="font-size:1rem">${live(e) ? '<span class="tag live">Đang diễn ra</span>' : ""}<span>${esc(when(e))}</span></div>
-    ${e.place || e.address ? `<p style="margin:8px 0 0"><b>${esc(e.place)}</b>${e.address ? " · " + esc(e.address) : ""}</p>` : ""}
-    ${e.organizer ? `<p class="sub" style="margin:4px 0 0">Đơn vị tổ chức: ${esc(e.organizer)}</p>` : ""}
-    ${e.summary ? `<p>${esc(e.summary)}</p>` : ""}${e.body ? `<div class="body">${esc(e.body)}</div>` : ""}
-    <p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">${map ? `<a class="btn sec" href="${map}">Chỉ đường</a>` : ""}${e.url ? `<a class="btn sec" href="${esc(e.url)}" target="_blank" rel="noopener">Trang sự kiện</a>` : ""}</p>
-    ${e.checkin ? `<div class="card" id="ci"><h3 style="margin:0">Check-in sự kiện</h3><p class="sub" style="margin:4px 0 0">Nhập thông tin để ban tổ chức ghi nhận bạn đã đến.</p>
+  document.title = e.title + " · Sự kiện Hà Nội · Xanh24";
+  const map = e.lat && e.lng ? `/?pt=${e.lat},${e.lng}&name=${encodeURIComponent(e.place || e.title)}&dir=foot&locate=1&mode=web` : e.address ? `/?q=${encodeURIComponent(e.address)}` : "";
+  const paras = String(e.body || "").split(/\n\s*\n|\n/).map(s => s.trim()).filter(Boolean);
+  const host = (() => { try { return new URL(e.source_url || e.url).hostname.replace(/^www\./, ""); } catch (x) { return ""; } })();
+  $("#app").innerHTML = `<p style="margin-top:18px"><a href="/events/${sq()}">← Tất cả sự kiện</a></p>
+    ${e.image_url ? `<img class="hero" src="${esc(e.image_url)}" alt="${esc(e.title)}">` : ""}
+    <div class="tags" style="margin-top:12px">${live(e) ? '<span class="tag live">Đang diễn ra</span>' : ""}${(e.tags || (e.category ? [e.category] : [])).map(t => `<span class="tag${t === "Miễn phí vé" ? " free" : ""}">${esc(t)}</span>`).join("")}</div>
+    <h1>${esc(e.title)}</h1>
+    ${e.summary ? `<p class="sub" style="font-size:1.05rem">${esc(e.summary)}</p>` : ""}
+    <div class="box"><dl class="info"><dt>${IC.cal}Thời gian</dt><dd>${esc(when(e))}</dd>
+      ${e.place || e.address ? `<dt>${IC.pin}Địa điểm</dt><dd>${esc(e.place)}${e.address ? `<div class="sub" style="margin:0;font-weight:400">${esc(e.address)}${e.area ? " · " + esc(e.area) : ""}</div>` : ""}</dd>` : ""}
+      ${e.price_text || e.is_free ? `<dt>${IC.tic}Giá vé</dt><dd>${esc(e.price_text || "Miễn phí")}</dd>` : ""}
+      ${e.organizer ? `<dt>${IC.org}Tổ chức</dt><dd>${esc(e.organizer)}</dd>` : ""}</dl>
+      <p style="display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 0">${map ? `<a class="btn" href="${map}">${IC.pin}Chỉ đường</a>` : ""}
+      ${AUTO ? `<button class="btn ghost ib2 sv${ME.saved.has(e.id) ? " on" : ""}" data-act="save" data-id="${e.id}">${IC.save}<span>Lưu tin</span></button><button class="btn ghost lk${ME.liked.has(e.id) ? " on" : ""}" data-act="like" data-id="${e.id}">${IC.like}<span>Yêu thích</span></button>` : ""}</p></div>
+    <div class="body" style="margin-top:18px">${paras.map(p => `<p>${esc(p)}</p>`).join("")}</div>
+    ${e.checkin ? `<div class="box" id="ci" style="margin-top:16px"><h3 style="margin:0">Check-in sự kiện</h3><p class="sub" style="margin:4px 0 0">Nhập thông tin để ban tổ chức ghi nhận bạn đã đến.</p>
       <form id="ciF"><label>Họ và tên</label><input id="n" required maxlength="80" autocomplete="name"><label>Số điện thoại</label><input id="p" required inputmode="tel" autocomplete="tel">
-      <label>Công ty (không bắt buộc)</label><input id="c" maxlength="120" autocomplete="organization"><div class="err" id="m"></div><button class="btn">Check-in</button></form></div>` : ""}`;
+      <label>Công ty (không bắt buộc)</label><input id="c" maxlength="120" autocomplete="organization"><div class="err" id="m"></div><button class="btn">Check-in</button></form></div>` : ""}
+    ${e.source_url || (e.url && !e.building) ? `<div class="src">Nguồn tổng hợp: <b>${esc(e.source_name || host)}</b>. Thông tin có thể thay đổi, vui lòng kiểm tra lại với đơn vị tổ chức.<br>
+      <a href="${esc(e.source_url || e.url)}" rel="nofollow noopener" target="_blank">Xem bài gốc / mua vé tại ${esc(host)} ↗</a></div>` : ""}
+    <div style="margin-top:20px">${goCard(true)}</div>
+    <div id="sim"></div><div id="rec"></div>`;
+  bindActs($("#app"));
+  document.querySelectorAll(".btn[data-act]").forEach(b => { const st = () => { b.style.color = b.classList.contains("on") ? (b.dataset.act === "save" ? "var(--cy)" : "#E53950") : ""; }; st(); new MutationObserver(st).observe(b, {attributes: true, attributeFilter: ["class"]}); });
   const f = $("#ciF");
   if (f) f.onsubmit = ev => {
     ev.preventDefault(); $("#m").textContent = "";
@@ -88,12 +280,26 @@ function detail(e) {
         $("#ci").innerHTML = `<div class="ok">${j.again ? "Bạn đã check-in trước đó." : "Check-in thành công!"} Mã của bạn:<b>${esc(j.code)}</b>Đưa mã này cho ban tổ chức nếu được hỏi.</div>`;
       }).catch(() => { $("#m").textContent = "Mất kết nối, thử lại"; });
   };
+  VIEW = {id: e.id, t: Date.now()};
+  if (AUTO) {
+    api(`/api/public/x24-events/${e.id}/similar`).then(j => recRow("#sim", "Sự kiện tương tự", j.items)).catch(() => {});
+    api(`/api/public/x24-events/recommend?limit=6&exclude=${e.id}`).then(j => j.personal && recRow("#rec", "Sự kiện có thể bạn quan tâm", j.items)).catch(() => {});
+    const n = (+ls("x24_ev_views") || 0) + 1; ls("x24_ev_views", String(n));
+    if (n >= 4 && n % 4 === 0) setTimeout(() => nudge("Bạn đã xem nhiều sự kiện. Đăng nhập để lưu lại và nhận gợi ý sự kiện hợp gu mỗi tuần."), 6000);
+  }
+  side();
 }
 
-const m = location.pathname.match(/^\/events\/(\d+)/);
-if (m) fetch("/api/public/x24-events/" + m[1]).then(r => r.ok ? r.json() : Promise.reject()).then(detail)
-  .catch(() => { $("#app").innerHTML = '<div class="empty">Không tìm thấy sự kiện. <a href="/events/">Xem tất cả sự kiện</a></div>'; });
-else fetch("/api/public/x24-events").then(r => r.json()).then(d => { ALL = d.items || []; list(); }).catch(() => { $("#app").innerHTML = '<div class="empty">Không tải được sự kiện.</div>'; });
+function route() {
+  sendView(); VIEW = null;
+  const m = location.pathname.match(/^\/events\/(\d+)/);
+  if (m) return fetch("/api/public/x24-events/" + m[1]).then(r => r.ok ? r.json() : Promise.reject()).then(detail)
+    .catch(() => { $("#app").innerHTML = '<div class="empty">Không tìm thấy sự kiện. <a href="/events/">Xem tất cả sự kiện</a></div>'; side(); });
+  return fetch("/api/public/x24-events").then(r => r.json()).then(d => { ALL = d.items || []; list(); }).catch(() => { $("#app").innerHTML = '<div class="empty">Không tải được sự kiện.</div>'; });
+}
+addEventListener("popstate", route);
+fetch("/api/public/x24-events?limit=1").then(r => r.json()).then(d => { AUTO = !!d.auto; }).catch(() => {})
+  .then(loadUser).then(loadMe).then(() => { acct(); route(); });
 </script>
 </body>
 </html>

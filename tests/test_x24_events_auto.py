@@ -1,0 +1,193 @@
+"""Thu thập + AI biên tập sự kiện Hà Nội, lưu / thích / gợi ý trên xanh24.com/events (không gọi mạng thật: trang nguồn và AI giả lập)."""
+import io, json, os, sys, tempfile, time, urllib.robotparser
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+tmp = tempfile.mkdtemp()
+os.environ.update({"XANH24_DATA_DIR": tmp, "XANH24_DB": os.path.join(tmp, "t.db"), "XANH24_ADMIN_PASSWORD": "Admin@2026x",
+                   "XANH24_EVENTS": "1", "XANH24_EVENTS_AUTO": "1", "ANTHROPIC_API_KEY": "test", "CRON_SECRET": "cron-test"})
+for k in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY"):
+    os.environ.pop(k, None)
+sys.path.insert(0, os.path.join(ROOT, "server"))
+import db; db.UPLOAD_DIR = os.path.join(tmp, "uploads")
+from app import create_app
+import sb_mai as M
+import x24_events_auto as A
+from PIL import Image
+
+app = create_app(); c = app.test_client()
+ok = 0
+def check(cond, msg):
+    global ok
+    if not cond:
+        print("FAIL:", msg); sys.exit(1)
+    ok += 1; print("  ✓", msg)
+
+H = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"username": "admin", "password": "Admin@2026x"}).json["token"]}
+t0 = int(time.time())
+iso = lambda ts: time.strftime("%Y-%m-%dT%H:%M:00+07:00", time.gmtime(ts + 7 * 3600))
+
+# --- nguồn mặc định
+srcs = c.get("/api/admin/x24-events/auto", headers=H).json["sources"]
+check(len(srcs) == len(A.DEFAULT_SOURCES) and any(s["name"] == "Ticketbox" for s in srcs), "tạo sẵn các nguồn mặc định (Ticketbox, Hanoi Grapevine, cổng Sở...)")
+
+# --- trang giả lập
+def jpg(w, h, color=(200, 80, 40)):
+    b = io.BytesIO(); Image.new("RGB", (w, h), color).save(b, "JPEG"); return b.getvalue()
+
+LIST = """<html><body><a href="/live-concert-ha-noi-12345">Concert</a><a href="/expo-2027-99999">Expo</a>
+<a href="/search?q=x">search</a><a href="https://other.vn/live-concert-1">ngoài</a><a href="/old-show-55555">Cũ</a>
+<a href="/live-concert-ha-noi-12345?utm_source=fb">trùng</a></body></html>"""
+def detail(title, start, img):
+    ld = {"@context": "https://schema.org", "@type": "MusicEvent", "name": title, "startDate": start,
+          "location": {"@type": "Place", "name": "Cung Điền kinh Mỹ Đình", "address": "Lê Đức Thọ, Nam Từ Liêm, Hà Nội"},
+          "offers": {"price": "500000", "priceCurrency": "VND"}, "image": img}
+    return f"""<html><head><title>{title}</title><meta property="og:image" content="{img}">
+<script type="application/ld+json">{json.dumps(ld)}</script></head><body><nav>menu</nav><h1>{title}</h1>
+<p>Đêm nhạc lớn nhất năm tại Hà Nội với nhiều ca sĩ.</p><img src="/logo.png"><footer>chân trang</footer></body></html>"""
+PAGES = {
+    "https://tix.test/hn": (LIST, "text/html"),
+    "https://tix.test/live-concert-ha-noi-12345": (detail("Live Concert Hà Nội", iso(t0 + 5 * 86400), "https://cdn.tix.test/poster.jpg"), "text/html"),
+    "https://tix.test/expo-2027-99999": (detail("Expo đồ cũ", iso(t0 + 9 * 86400), "https://cdn.tix.test/small.jpg"), "text/html"),
+    "https://tix.test/old-show-55555": (detail("Show đã qua", iso(t0 - 9 * 86400), ""), "text/html"),
+    "https://cdn.tix.test/poster.jpg": (jpg(1600, 2000), "image/jpeg"),
+    "https://cdn.tix.test/small.jpg": (jpg(400, 300), "image/jpeg"),
+}
+fetched = []
+def fake_fetch(url, binary=False, limit=A.MAX_PAGE, timeout=15):
+    fetched.append(url)
+    key = url.split("?")[0]
+    if key not in PAGES:
+        raise OSError("404")
+    data, ct = PAGES[key]
+    return (data if binary else data), ct, key
+A.fetch = fake_fetch
+A.geocode_addr = lambda addr, place: (21.0205, 105.7637)
+
+BODY = " ".join(["Đêm nhạc hội tụ nhiều nghệ sĩ nổi tiếng, phù hợp cho bạn trẻ yêu nhạc sống và gia đình."] * 14)
+def fake_claude(body, timeout=110):
+    data = json.loads(body["messages"][0]["content"].split("\n", 2)[2])
+    sys_txt = body["system"][0]["text"]
+    assert "cache_control" in body["system"][0] and body["output_config"]["effort"] == "low"
+    assert "Âm nhạc" in sys_txt
+    ev = (data.get("schema_org_event") or [{}])[0]
+    name = ev.get("name", "")
+    if "đã qua" in name:
+        out = {"relevant": True, "title": name, "starts_at": ev.get("startDate"), "body": BODY, "category": "Âm nhạc"}
+    elif "Expo" in name:
+        out = {"relevant": True, "title": "Hội chợ đồ cũ Expo 2027 tại Mỹ Đình", "summary": "Hội chợ đồ cũ.", "body": BODY,
+               "category": "Hội chợ", "tags": ["Đồ cũ", "Miễn phí vé"], "starts_at": ev.get("startDate"), "ends_at": None,
+               "venue": "Cung Điền kinh Mỹ Đình", "address": "Lê Đức Thọ, Hà Nội", "area": "Quận Nam Từ Liêm", "price_text": "Miễn phí",
+               "price_min": 0, "is_free": True, "confidence": 0.4, "image": "https://cdn.tix.test/small.jpg"}
+    else:
+        out = {"relevant": True, "title": "Live Concert Hà Nội 2027 tại sân Mỹ Đình", "summary": "Đêm nhạc lớn nhất năm.", "body": BODY,
+               "category": "Âm nhạc", "tags": ["Âm nhạc", "Concert", "Nhạc Việt"], "starts_at": ev.get("startDate"), "ends_at": None,
+               "venue": "Cung Điền kinh Mỹ Đình", "address": "Lê Đức Thọ, Nam Từ Liêm, Hà Nội", "area": "Nam Từ Liêm",
+               "price_text": "Từ 500.000đ", "price_min": 500000, "is_free": False, "confidence": 0.9, "image": "https://cdn.tix.test/poster.jpg"}
+    return {"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}]}
+M._claude = fake_claude
+
+# --- robots.txt
+rp = urllib.robotparser.RobotFileParser(); rp.parse(["User-agent: *", "Disallow: /"])
+A._robots["https://blocked.test"] = (rp, time.time() + 999)
+check(not A._robots_ok("https://blocked.test/su-kien/1"), "robots.txt cấm → không thu thập")
+
+# --- phân tích trang
+check(A.url_fp("https://www.tix.test/a/?utm_source=x") == A.url_fp("https://tix.test/a"), "lọc trùng link (bỏ www, utm, dấu /)")
+p = A.page_raw("https://tix.test/live-concert-ha-noi-12345", PAGES["https://tix.test/live-concert-ha-noi-12345"][0])
+check(p["jsonld"] and p["jsonld"][0]["name"] == "Live Concert Hà Nội" and p["images"][0] == "https://cdn.tix.test/poster.jpg"
+      and not any("logo" in i for i in p["images"]) and "menu" not in p["text"], "đọc JSON-LD Event, ảnh og:image, bỏ logo/menu")
+check(A.discover({"kind": "rss", "link_re": ""}, "<?xml version='1.0'?><rss><channel><item><link>https://tix.test/bai-viet-su-kien-1</link></item></channel></rss>",
+                 "https://tix.test/rss") == ["https://tix.test/bai-viet-su-kien-1"], "đọc nguồn RSS")
+
+# --- nguồn thử + chạy cron
+r = c.post("/api/admin/x24-events/auto/sources", headers=H, json={"name": "Tix thử", "list_url": "https://tix.test/hn", "link_re": r"tix\.test/[a-z0-9-]+-\d+$"})
+sid = r.json["id"]
+db.ex("UPDATE x24_event_sources SET enabled=0 WHERE id != ?", (sid,))
+check(c.post("/api/admin/x24-events/auto/sources", headers=H, json={"name": "x", "list_url": "ftp://a"}).status_code == 400, "nguồn sai link → báo lỗi")
+check(c.get("/api/public/x24-events/cron").status_code == 401, "cron cần CRON_SECRET")
+res = c.post("/api/public/x24-events/cron", headers={"Authorization": "Bearer cron-test"}).json
+check(res["crawled"][0]["links"] == 3 and res["crawled"][0]["new"] == 3, "quét danh sách: 3 link bài, bỏ link ngoài / tìm kiếm / trùng utm")
+notes = {x["url"].rsplit("/", 1)[1]: x for x in res["processed"]}
+check(notes["old-show-55555"]["event_id"] is None and "đã qua" in notes["old-show-55555"]["note"], "sự kiện đã qua → bỏ")
+eid = notes["live-concert-ha-noi-12345"]["event_id"]
+xid = notes["expo-2027-99999"]["event_id"]
+check(eid and notes["live-concert-ha-noi-12345"]["note"] == "published", "sự kiện chắc chắn → đăng ngay")
+check(xid and notes["expo-2027-99999"]["note"] == "review", "AI không chắc → chờ duyệt, chưa hiện công khai")
+e = c.get(f"/api/public/x24-events/{eid}").json
+check(e["source_name"] == "Tix thử" and e["source_url"].endswith("live-concert-ha-noi-12345") and e["category"] == "Âm nhạc"
+      and e["area"] == "Nam Từ Liêm" and e["price_text"] == "Từ 500.000đ" and e["lat"] == 21.0205, "bài có nguồn, nhóm, khu vực, giá, toạ độ")
+check(e["image_url"].startswith("/uploads/events/") and e["image_url"].endswith(".webp"), "ảnh lưu về kho hệ thống dạng WebP")
+im = Image.open(os.path.join(db.UPLOAD_DIR, e["image_url"][len("/uploads/"):]))
+check(im.format == "WEBP" and im.width == 1280 and abs(im.width / im.height - 4 / 3) < 0.01, "ảnh dọc cắt về 4:3, rộng 1280px")
+check(c.get("/api/public/x24-events/%d" % xid).status_code == 404, "bài chờ duyệt không mở công khai")
+xr = db.q("SELECT image_url FROM x24_events WHERE id=?", (xid,), one=True)
+check(xr["image_url"] == "", "ảnh < 800px → không dùng")
+meta = db.q("SELECT * FROM x24_event_meta WHERE event_id=?", (xid,), one=True)
+check(meta["area"] == "Nam Từ Liêm" and "Miễn phí vé" in json.loads(meta["tags"]) and meta["is_free"] == 1, "chuẩn hoá khu vực 'Quận ...', thêm thẻ Miễn phí vé")
+st = c.get("/api/admin/x24-events/auto", headers=H).json
+check([x["id"] for x in st["review"]] == [xid], "admin thấy hàng chờ duyệt")
+check(c.post(f"/api/admin/x24-events/{xid}/approve", headers=H, json={}).json["ok"] and c.get(f"/api/public/x24-events/{xid}").status_code == 200, "duyệt → hiện công khai")
+
+# chạy lại: không thu thập trùng; cùng sự kiện ở trang khác → gộp
+res2 = c.post("/api/admin/x24-events/auto/run", headers=H, json={"source_id": sid}).json
+check(res2["crawled"][0]["new"] == 0, "chạy lại: link đã thu thập không tải lại")
+PAGES["https://tix.test/hn"] = ('<a href="/live-concert-ha-noi-ban-2-777">x</a>', "text/html")
+PAGES["https://tix.test/live-concert-ha-noi-ban-2-777"] = PAGES["https://tix.test/live-concert-ha-noi-12345"]
+res3 = c.post("/api/admin/x24-events/auto/run", headers=H, json={"source_id": sid}).json
+check(res3["processed"][0]["event_id"] == eid and res3["processed"][0]["note"] == "trùng", "cùng sự kiện, link khác → nhận ra trùng, không đăng lại")
+
+# --- công khai: danh sách kèm meta
+lst = c.get("/api/public/x24-events").json
+check(lst["auto"] and {x["id"] for x in lst["items"]} >= {eid, xid} and all("tags" in x for x in lst["items"]), "danh sách công khai kèm thẻ / nhóm")
+
+# --- lưu / thích / gợi ý
+anon = "a_" + "1" * 20
+check(c.post(f"/api/public/x24-events/{eid}/act", json={"kind": "save"}).status_code == 400, "thiếu mã người xem → từ chối")
+r = c.post(f"/api/public/x24-events/{eid}/act", json={"kind": "save", "anon": anon}).json
+check(r["ok"] and not r["logged_in"], "khách chưa đăng nhập lưu tin (mã ẩn danh)")
+c.post(f"/api/public/x24-events/{eid}/act", json={"kind": "like", "anon": anon})
+c.post(f"/api/public/x24-events/{eid}/act", json={"kind": "view", "dwell": 45, "anon": anon})
+me = c.get(f"/api/public/x24-events/me?anon={anon}").json
+check(me["saved"] == [eid] and me["liked"] == [eid], "danh sách đã lưu / đã thích")
+c.post(f"/api/public/x24-events/{eid}/act", json={"kind": "like", "on": False, "anon": anon})
+check(c.get(f"/api/public/x24-events/me?anon={anon}").json["liked"] == [], "bỏ thích")
+# thêm sự kiện cùng nhóm Âm nhạc và một sự kiện khác nhóm để kiểm tra gợi ý
+def add(title, cat, tags, area, days, free=False):
+    i = db.ex("INSERT INTO x24_events(title,starts_at,status,building,created_at) VALUES(?,?,'published','',?)", (title, t0 + days * 86400, t0))
+    db.ex("INSERT INTO x24_event_meta(event_id,category,tags,area,is_free,price_min,created_at) VALUES(?,?,?,?,?,?,?)",
+          (i, cat, json.dumps(tags, ensure_ascii=False), area, 1 if free else 0, 0 if free else 400000, t0))
+    return i
+m1 = add("Đêm nhạc jazz phố cổ", "Âm nhạc", ["Âm nhạc", "Jazz"], "Nam Từ Liêm", 12)
+s1 = add("Giải chạy Hồ Tây", "Thể thao", ["Thể thao", "Chạy bộ"], "Tây Hồ", 1)
+rec = c.get(f"/api/public/x24-events/recommend?anon={anon}").json
+ids = [x["id"] for x in rec["items"]]
+check(rec["personal"] and eid not in ids and ids.index(m1) < ids.index(s1), "gợi ý theo sở thích: nhạc trước thể thao, bỏ tin đã lưu")
+new = c.get("/api/public/x24-events/recommend?anon=a_" + "2" * 20).json
+check(not new["personal"] and new["items"][0]["id"] == s1, "người mới: gợi ý sự kiện sắp diễn ra / được quan tâm")
+sim = [x["id"] for x in c.get(f"/api/public/x24-events/{eid}/similar").json["items"]]
+check(sim[0] == m1, "cuối bài: sự kiện tương tự (cùng nhóm, khu vực)")
+
+# đăng nhập → gộp lịch sử ẩn danh
+r = c.post("/api/cms/register", json={"username": "khach01", "password": "Khach@2026x", "full_name": "Khách Một", "email": "k1@example.com", "phone": "0912345678", "birth_date": "1995-05-05", "gender": "undisclosed"})
+check(r.status_code == 201, "đăng ký tài khoản Xanh24")
+U = {"Authorization": "Bearer " + r.json["token"]}
+check(c.post("/api/public/x24-events/sync", headers=U, json={"anon": anon}).json["merged"] >= 2, "đăng nhập: gộp tin đã lưu trên máy vào tài khoản")
+me = c.get("/api/public/x24-events/me", headers=U).json
+check(me["logged_in"] and me["saved"] == [eid], "tài khoản giữ danh sách đã lưu")
+check(c.get(f"/api/public/x24-events/me?anon={anon}").json["saved"] == [], "mã ẩn danh không còn giữ bản sao")
+check(c.post(f"/api/public/x24-events/{m1}/act", headers=U, json={"kind": "like"}).json["logged_in"], "đã đăng nhập: thích tin lưu vào tài khoản")
+
+# --- trang web
+html_ = c.get("/events/").data.decode()
+for k in ("/api/public/x24-events/recommend", "/act", "Xanh24 Go!", "nofollow noopener", "/api/cms/login", "/go/app"):
+    check(k in html_, f"trang /events có {k}")
+
+pg = c.get(f"/events/{eid}").data.decode()
+check('property="og:title" content="Live Concert Hà Nội 2027' in pg and '"@type": "Event"' in pg and "<title>Live Concert" in pg
+      and pg.count("<title>") == 1, "trang chi tiết có tiêu đề, Open Graph, schema.org Event (chuẩn SEO)")
+
+# --- tắt bằng biến môi trường
+os.environ["XANH24_EVENTS_AUTO"] = "0"
+check(c.post(f"/api/public/x24-events/{eid}/act", json={"kind": "save", "anon": anon}).status_code == 404 and
+      c.get("/api/public/x24-events/recommend").json["items"] == [], "XANH24_EVENTS_AUTO tắt → API lưu/gợi ý tắt, danh sách vẫn chạy")
+check(c.get("/api/public/x24-events").status_code == 200, "danh sách sự kiện vẫn chạy khi tắt tự động")
+print(f"OK {ok} kiểm tra")

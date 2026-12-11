@@ -40,6 +40,7 @@ from device_v1 import device_v1, download_page_items, init_device_v1, ad_sound  
 from sb import init_sb, sb  # noqa: E402
 from sb_mai import init_mai, mai  # noqa: E402
 from x24_events import init_events, xev  # noqa: E402
+from x24_events_auto import init_auto, xea  # noqa: E402
 from play_report import play_report  # noqa: E402
 from screen_shots import screen_shots  # noqa: E402
 from screen_watch import screen_watch  # noqa: E402
@@ -69,6 +70,7 @@ app.register_blueprint(device_v1)
 app.register_blueprint(sb)
 app.register_blueprint(mai)
 app.register_blueprint(xev)
+app.register_blueprint(xea)
 app.register_blueprint(play_report)
 app.register_blueprint(screen_shots)
 app.register_blueprint(screen_watch)
@@ -1720,6 +1722,7 @@ def create_app():
         init_sb(log=lambda m: print(m))  # chỉ tạo bảng sb_* khi XANH24_SB=1
         init_mai(log=lambda m: print(m))  # chỉ tạo bảng sb_mai_* khi XANH24_MAI=1
         init_events(log=lambda m: print(m))  # chỉ tạo bảng x24_events* khi XANH24_EVENTS=1
+        init_auto(log=lambda m: print(m))  # bảng thu thập tự động chỉ khi thêm XANH24_EVENTS_AUTO=1
         with app.app_context():
             seed_all(log=lambda m: print(m))
             seed_plans()

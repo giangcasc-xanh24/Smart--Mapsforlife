@@ -142,10 +142,58 @@ def _page():
     return r
 
 
+def _seo(e):
+    """Thẻ tiêu đề, mô tả, Open Graph và schema.org Event cho trang chi tiết (máy tìm kiếm, chia sẻ Facebook/Zalo)."""
+    import html as H
+    from datetime import datetime, timedelta, timezone
+    vn = timezone(timedelta(hours=7))
+    iso = lambda t: datetime.fromtimestamp(t, vn).isoformat() if t else None  # noqa: E731
+    desc = (e.get("summary") or (e.get("body") or "")[:200]).strip()
+    img = e.get("image_url") or ""
+    if img.startswith("/"):
+        img = public_base() + img
+    url = event_url(e["id"])
+    ld = {"@context": "https://schema.org", "@type": "Event", "name": e["title"], "startDate": iso(e["starts_at"]), "url": url,
+          "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode", "eventStatus": "https://schema.org/EventScheduled",
+          "description": desc}
+    if e.get("ends_at"):
+        ld["endDate"] = iso(e["ends_at"])
+    if e.get("place") or e.get("address"):
+        ld["location"] = {"@type": "Place", "name": e.get("place") or e.get("address"), "address": e.get("address") or "Hà Nội"}
+        if e.get("lat") and e.get("lng"):
+            ld["location"]["geo"] = {"@type": "GeoCoordinates", "latitude": e["lat"], "longitude": e["lng"]}
+    if img:
+        ld["image"] = [img]
+    if e.get("organizer"):
+        ld["organizer"] = {"@type": "Organization", "name": e["organizer"]}
+    if e.get("is_free") or e.get("price_min") is not None:
+        ld["offers"] = {"@type": "Offer", "price": 0 if e.get("is_free") else e["price_min"], "priceCurrency": "VND",
+                        "url": e.get("source_url") or url}
+    t = H.escape(f"{e['title']} · Sự kiện Hà Nội · Xanh24")
+    d = H.escape(desc[:300])
+    out = (f'<title>{t}</title>\n<meta name="description" content="{d}">\n<link rel="canonical" href="{H.escape(url)}">\n'
+           f'<meta property="og:type" content="article"><meta property="og:title" content="{H.escape(e["title"])}">'
+           f'<meta property="og:description" content="{d}"><meta property="og:url" content="{H.escape(url)}">'
+           + (f'<meta property="og:image" content="{H.escape(img)}">' if img else "")
+           + '\n<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + "</script>")
+    return out
+
+
 @xev.route("/events")
 @xev.route("/events/")
 @xev.route("/events/<int:eid>")
 def events_page(eid=None):
+    if eid and enabled():
+        try:
+            r = q("SELECT * FROM x24_events WHERE id=? AND status='published'", (eid,), one=True)
+            if r:
+                e = _attach([_pub(r, full=True)])[0]
+                with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
+                    page = f.read()
+                page = re.sub(r"<!--SEO-->.*?<!--/SEO-->", lambda m: _seo(e), page, count=1, flags=re.S)
+                return Response(page, mimetype="text/html", headers={"Cache-Control": "no-cache"})
+        except Exception as ex_:
+            print(f"  (events: không dựng được thẻ SEO: {type(ex_).__name__})")
     return _page()
 
 
@@ -153,7 +201,8 @@ def events_page(eid=None):
 def api_list():
     b = request.args.get("b")
     items = upcoming(b if b else None, limit=min(int(request.args.get("limit") or 60), 200))
-    return jsonify(items=items, enabled=enabled())
+    items = _attach(items)
+    return jsonify(items=items, enabled=enabled(), auto=_auto_on())
 
 
 @xev.route("/api/public/x24-events/<int:eid>")
@@ -163,7 +212,25 @@ def api_one(eid):
     r = q("SELECT * FROM x24_events WHERE id=? AND status='published'", (eid,), one=True)
     if not r:
         return jsonify(error="Không tìm thấy sự kiện"), 404
-    return jsonify(_pub(r, full=True))
+    return jsonify(_attach([_pub(r, full=True)])[0])
+
+
+def _attach(items):
+    """Nhóm, thẻ, khu vực, giá, nguồn (sự kiện thu thập tự động) — xem x24_events_auto.py."""
+    try:
+        import x24_events_auto
+        return x24_events_auto.attach(items)
+    except Exception as e:
+        print(f"  (events: không gắn được meta: {type(e).__name__})")
+        return items
+
+
+def _auto_on():
+    try:
+        import x24_events_auto
+        return x24_events_auto.enabled()
+    except Exception:
+        return False
 
 
 _rate = {}
