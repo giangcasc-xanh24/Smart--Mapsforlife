@@ -313,6 +313,7 @@ def _config(dv):
     try:
         import screen_shots
         cfg["shot_interval_sec"] = screen_shots.interval_sec()
+        cfg["proof_every_sec"] = screen_shots.proof_every_sec()
     except Exception:
         cfg["shot_interval_sec"] = 0
     if dev and dev["lat"] is not None:

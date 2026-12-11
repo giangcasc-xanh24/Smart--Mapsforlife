@@ -1,8 +1,14 @@
-"""Ảnh chụp màn hình từ app kiosk (bằng chứng phát).
+"""Ảnh chụp màn hình từ app kiosk.
 
-- App chụp chính cửa sổ của mình định kỳ (cấu hình shot_interval_sec) và khi quản trị bấm "Chụp ngay",
-  gửi JPEG nhỏ (≤ 400 KB) qua POST /api/device/v1/shot có chữ ký thiết bị.
-- Lưu ở Supabase Storage (bucket riêng tư như video quảng cáo), đường dẫn shots/<mã màn>/<YYYY-MM-DD>/<HHMMSS>-<mã QC>.jpg (giờ VN).
+Hai mục đích tách riêng:
+- Giám sát (quản trị xem màn đang chạy thế nào): app chụp định kỳ (shot_interval_sec) và khi quản trị bấm "Chụp ngay".
+- Bằng chứng phát (báo cáo cho đối tác): app chụp vài giây sau khi một quảng cáo ĐÃ LÊN LỊCH cho màn đó bắt đầu hiện,
+  lúc chụp vẫn đúng quảng cáo đó, mỗi quảng cáo tối đa một ảnh mỗi proof_every_sec. Tên tệp có đuôi "-p".
+  Báo cáo đối tác chỉ dùng ảnh bằng chứng (ảnh giám sát rơi đúng lúc quảng cáo đang phát chỉ là tình cờ).
+- App gửi JPEG nhỏ (≤ 400 KB) qua POST /api/device/v1/shot có chữ ký thiết bị, kèm "rot" = góc trang kiosk đang xoay
+  nội dung. Màn LCD ngang dựng đứng: cửa sổ Android vẫn ngang, trang tự xoay 90°, nên ảnh cửa sổ nằm ngang →
+  máy chủ xoay lại cho đúng chiều người xem. App cũ không gửi "rot": suy ra từ cấu hình màn (dọc + ảnh ngang).
+- Lưu ở Supabase Storage (bucket riêng tư như video quảng cáo), đường dẫn shots/<mã màn>/<YYYY-MM-DD>/<HHMMSS>-<mã QC>[-p].jpg (giờ VN).
   Không có Supabase (máy chủ thuê): lưu ở XANH24_DATA_DIR/shots/… . Không tạo bảng mới.
 - Lệnh "Chụp ngay" để trong bảng settings (khoá dv_cmd:<uid>), app nhận ở heartbeat kế tiếp.
 - Giữ ảnh SHOT_KEEP_DAYS ngày (mặc định 30), dọn ảnh cũ tối đa một lần/ngày/màn khi có ảnh mới.
@@ -28,11 +34,14 @@ VN = timezone(timedelta(hours=7))
 SHOT_MAX_BYTES = 400 * 1024
 SHOT_KEEP_DAYS = int(os.environ.get("XANH24_SHOT_KEEP_DAYS", "30") or 30)
 DEFAULT_INTERVAL_SEC = 1800
+DEFAULT_PROOF_MIN = 60
 MIN_GAP_SEC = 50
+PROOF_GAP_SEC = 8
 CODE_RE = re.compile(r"^[A-Za-z0-9_-]{2,20}$")
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-FILE_RE = re.compile(r"^\d{6}-\d{1,9}\.jpg$")
+FILE_RE = re.compile(r"^\d{6}-\d{1,9}(-p)?\.jpg$")
 _last = {}
+_last_proof = {}
 _purged = {}
 _sign_cache = {}
 
@@ -66,6 +75,60 @@ def interval_sec():
     return 0 if v <= 0 else max(5, min(v, 720)) * 60
 
 
+def proof_every_sec():
+    """Mỗi quảng cáo trên mỗi màn: tối đa một ảnh bằng chứng trong khoảng này (0 = tắt)."""
+    v = get_setting("shot_proof_min", None)
+    try:
+        v = int(v) if v is not None else DEFAULT_PROOF_MIN
+    except (TypeError, ValueError):
+        v = DEFAULT_PROOF_MIN
+    return 0 if v <= 0 else max(5, min(v, 720)) * 60
+
+
+def parse_name(n):
+    """'091413-5-p.jpg' → ('091413', 5, True)."""
+    parts = n[:-4].split("-")
+    return parts[0], int(parts[1]), len(parts) > 2 and parts[2] == "p"
+
+
+def upright(data, rot):
+    """Xoay ảnh JPEG ngược lại góc trang đã xoay nội dung (CSS rotate theo chiều kim đồng hồ) để ảnh đúng chiều."""
+    if rot not in (90, 180, 270):
+        return data
+    try:
+        import io
+        from PIL import Image
+        im = Image.open(io.BytesIO(data))
+        im = im.convert("RGB").rotate(rot, expand=True)  # PIL xoay ngược chiều kim đồng hồ
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=80, optimize=True)
+        b = out.getvalue()
+        return b if len(b) <= SHOT_MAX_BYTES else data
+    except Exception as e:  # noqa
+        print(f"  (shots: xoay ảnh lỗi: {type(e).__name__})")
+        return data
+
+
+def guess_rot(dv, data):
+    """App cũ không báo góc xoay: màn toà nhà cấu hình dọc mà ảnh cửa sổ nằm ngang → trang đã xoay theo cấu hình màn."""
+    try:
+        if (dv.get("profile") or "") != "sb":
+            return 0
+        import io
+        from PIL import Image
+        w, h = Image.open(io.BytesIO(data)).size
+        if w <= h:
+            return 0
+        import sb
+        _, scr = sb.screen_info(dv["device_code"])
+        scr = scr or {}
+        if (scr.get("orientation") or "portrait") != "portrait":
+            return 0
+        return 270 if scr.get("rotation") == 270 else 90
+    except Exception:
+        return 0
+
+
 def take_command(uid):
     """Lệnh chờ cho một màn (đọc rồi xoá). Gọi trong heartbeat."""
     try:
@@ -78,10 +141,10 @@ def take_command(uid):
     return []
 
 
-def save_shot(code, data, at, ad_id):
+def save_shot(code, data, at, ad_id, proof=False):
     """Lưu một ảnh JPEG; trả đường dẫn tương đối <code>/<day>/<file>."""
     dt = datetime.fromtimestamp(at, VN)
-    day, fn = dt.strftime("%Y-%m-%d"), f"{dt.strftime('%H%M%S')}-{int(ad_id or 0)}.jpg"
+    day, fn = dt.strftime("%Y-%m-%d"), f"{dt.strftime('%H%M%S')}-{int(ad_id or 0)}{'-p' if proof else ''}.jpg"
     rel = f"{code}/{day}/{fn}"
     url, key, bucket = _storage()
     if url:
@@ -176,7 +239,7 @@ def signed_urls(code, day, names):
 
 
 def campaign_shots(devices, ad_ids, d0, d1, limit=48, max_lists=60):
-    """Ảnh chụp lúc quảng cáo thuộc ad_ids đang hiển thị, trên các màn devices, ngày d0..d1 (date, giờ VN).
+    """Ảnh bằng chứng (đuôi -p) của quảng cáo thuộc ad_ids, trên các màn devices, ngày d0..d1 (date, giờ VN).
     Chỉ xét những ngày còn giữ ảnh; tối đa max_lists lần đọc kho. Trả về list mới nhất trước."""
     ads = {int(a) for a in ad_ids or []}
     if not ads or not devices:
@@ -193,11 +256,11 @@ def campaign_shots(devices, ad_ids, d0, d1, limit=48, max_lists=60):
             if lists >= max_lists or len(out) >= limit or not CODE_RE.match(code):
                 break
             lists += 1
-            names = [n for n in list_files(code, day) if int(n[:-4].split("-")[1]) in ads][:limit - len(out)]
+            names = [n for n in list_files(code, day) if parse_name(n)[2] and parse_name(n)[1] in ads][:limit - len(out)]
             urls = signed_urls(code, day, names)
             for n in names:
                 ts = int(datetime.strptime(f"{day} {n[:6]}", "%Y-%m-%d %H%M%S").replace(tzinfo=VN).timestamp())
-                out.append({"device": code, "at": ts, "url": urls.get(n)})
+                out.append({"device": code, "at": ts, "url": urls.get(n), "ad_id": parse_name(n)[1]})
     out.sort(key=lambda x: -x["at"])
     return out
 
@@ -216,13 +279,24 @@ def device_shot():
         return device_v1._err("Ảnh không hợp lệ")
     if len(data) < 500 or len(data) > SHOT_MAX_BYTES or not data.startswith(b"\xff\xd8"):
         return device_v1._err("Ảnh phải là JPEG dưới 400 KB")
-    if t - _last.get(code, 0) < MIN_GAP_SEC and not d.get("requested"):
-        return device_v1._err("Gửi ảnh quá dày", 429, code="rate")
-    _last[code] = t
-    at = device_v1._num(d.get("at"), t - 86400, t + 300) or t
     ad_id = device_v1._num(d.get("ad_id"), 0, 1e9) or 0
+    proof = bool(d.get("proof")) and ad_id > 0
+    if proof:
+        if t - _last_proof.get(code, 0) < PROOF_GAP_SEC:
+            return device_v1._err("Gửi ảnh quá dày", 429, code="rate")
+        _last_proof[code] = t
+    else:
+        if t - _last.get(code, 0) < MIN_GAP_SEC and not d.get("requested"):
+            return device_v1._err("Gửi ảnh quá dày", 429, code="rate")
+        _last[code] = t
+    at = device_v1._num(d.get("at"), t - 86400, t + 300) or t
     try:
-        rel = save_shot(code, data, int(at), int(ad_id))
+        rot = int(d["rot"]) if "rot" in d else guess_rot(dict(dv), data)
+    except (TypeError, ValueError):
+        rot = 0
+    data = upright(data, rot)
+    try:
+        rel = save_shot(code, data, int(at), int(ad_id), proof)
     except Exception as e:  # noqa
         print(f"  (shots: lưu ảnh {code} lỗi: {type(e).__name__}: {str(e)[:200]})")
         return device_v1._err("Chưa lưu được ảnh, thử lại sau", 503, code="storage")
@@ -252,11 +326,12 @@ def admin_shots():
     w = screen_watch.status(code)
     items = []
     for n in names:
-        hhmmss, ad = n[:-4].split("-")
+        hhmmss, ad, proof = parse_name(n)
         ts = int(datetime.strptime(f"{day} {hhmmss}", "%Y-%m-%d %H%M%S").replace(tzinfo=VN).timestamp())
-        items.append({"name": n, "at": ts, "ad_id": int(ad) or None, "ad_title": ads.get(int(ad)) if int(ad) else None, "url": urls.get(n),
-                      "check": w["recent"].get(n)})
-    return jsonify(device=code, days=days, day=day, items=items, interval_min=interval_sec() // 60, keep_days=SHOT_KEEP_DAYS,
+        items.append({"name": n, "at": ts, "ad_id": ad or None, "ad_title": ads.get(ad) if ad else None, "url": urls.get(n),
+                      "proof": proof, "check": w["recent"].get(n)})
+    return jsonify(device=code, days=days, day=day, items=items, interval_min=interval_sec() // 60, proof_min=proof_every_sec() // 60,
+                   keep_days=SHOT_KEEP_DAYS,
                    issues=w["issues"], issue_names=screen_watch.ISSUE_VI)
 
 
@@ -326,11 +401,18 @@ def shot_support(dv):
 @require("devices.manage")
 def admin_shot_interval():
     d = request.get_json(silent=True) or {}
-    try:
-        m = int(d.get("minutes"))
-    except (TypeError, ValueError):
+    out = {}
+    for field, key in (("minutes", "shot_interval_min"), ("proof_minutes", "shot_proof_min")):
+        if field not in d:
+            continue
+        try:
+            m = int(d.get(field))
+        except (TypeError, ValueError):
+            return jsonify(error="Số phút không hợp lệ"), 400
+        m = 0 if m <= 0 else max(5, min(m, 720))
+        set_setting(key, m)
+        out[field] = m
+    if not out:
         return jsonify(error="Số phút không hợp lệ"), 400
-    m = 0 if m <= 0 else max(5, min(m, 720))
-    set_setting("shot_interval_min", m)
-    audit("devices.shot_interval", "setting", "shot_interval_min", {"minutes": m})
-    return jsonify(ok=True, minutes=m)
+    audit("devices.shot_interval", "setting", "shot_interval_min", out)
+    return jsonify(ok=True, **out)

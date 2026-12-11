@@ -14,7 +14,8 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
 /**
- * Ảnh chụp màn hình làm bằng chứng phát. Chỉ chụp cửa sổ của chính app (không cần quyền chụp màn hình hệ thống),
+ * Ảnh chụp màn hình. Ba loại: "watch" (định kỳ, để quản trị xem màn đang chạy thế nào), "request" (quản trị bấm "Chụp ngay")
+ * và "proof" (bằng chứng phát: chụp vài giây sau khi một quảng cáo đã lên lịch bắt đầu hiện, gắn đúng mã quảng cáo đó). Chỉ chụp cửa sổ của chính app (không cần quyền chụp màn hình hệ thống),
  * thu nhỏ còn cạnh dài 720 px, JPEG ≤ ~380 KB. Video trong PlayerView phát bằng TextureView nên nằm sẵn trong ảnh cửa sổ; SurfaceView (nếu có, vd video trong WebView) được chụp riêng rồi ghép vào.
  */
 object ScreenShot {
@@ -24,19 +25,34 @@ object ScreenShot {
     /** Mã quảng cáo đang hiển thị (trình phát gốc hoặc trang kiosk báo qua cầu nối JS); 0 = không có. */
     @Volatile var currentAdId: Long = 0
 
-    /** Ảnh đã chụp, chờ KioskService gửi lên: (jpeg, thời điểm giây, mã QC, do quản trị yêu cầu). */
-    @Volatile var pending: Pending? = null
+    /**
+     * Góc trang kiosk đang xoay nội dung (0/90/180/270; -1 = trang chưa báo). Màn LCD ngang dựng đứng: cửa sổ vẫn ngang,
+     * trang tự xoay 90°, nên ảnh cửa sổ bị nằm ngang. Máy chủ xoay lại ảnh theo góc này.
+     */
+    @Volatile var contentRot: Int = -1
 
-    class Pending(val jpeg: ByteArray, val at: Long, val adId: Long, val requested: Boolean)
+    /** Gọi khi một quảng cáo bắt đầu hiện (0 = không có), để MainActivity hẹn chụp bằng chứng phát. */
+    @Volatile var onAdShown: ((Long) -> Unit)? = null
 
-    fun capture(activity: Activity, root: View, ui: Handler, requested: Boolean) {
+    fun adShown(adId: Long) {
+        currentAdId = adId
+        runCatching { onAdShown?.invoke(adId) }
+    }
+
+    /** Ảnh đã chụp, chờ KioskService gửi lên (tối đa vài ảnh, mất mạng thì gửi sau). */
+    private val queue = ArrayDeque<Pending>()
+
+    class Pending(val jpeg: ByteArray, val at: Long, val adId: Long, val kind: String, val rot: Int)
+
+    fun capture(activity: Activity, root: View, ui: Handler, kind: String) {
         val w = root.width
         val h = root.height
         if (w <= 0 || h <= 0) return
         val full = runCatching { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return
         val adId = currentAdId
         val at = System.currentTimeMillis() / 1000
-        val finish = { finish(activity, root, ui, full, adId, at, requested) }
+        val rot = contentRot
+        val finish = { finish(activity, root, ui, full, adId, at, kind, rot) }
         if (Build.VERSION.SDK_INT >= 26) {
             runCatching {
                 PixelCopy.request(activity.window, full, { r ->
@@ -51,16 +67,22 @@ object ScreenShot {
     }
 
     /** Ghép khung hình của các SurfaceView (VideoView) vào ảnh rồi nén và xếp hàng gửi. */
-    private fun finish(activity: Activity, root: View, ui: Handler, full: Bitmap, adId: Long, at: Long, requested: Boolean) {
+    private fun finish(activity: Activity, root: View, ui: Handler, full: Bitmap, adId: Long, at: Long, kind: String, rot: Int) {
         val surfaces = mutableListOf<SurfaceView>()
         collect(root, surfaces)
         val canvas = Canvas(full)
         val rootLoc = IntArray(2).also { root.getLocationInWindow(it) }
         var left = surfaces.size
         val done = {
-            pending = runCatching { Pending(encode(full), at, adId, requested) }.getOrNull()
+            val p = runCatching { Pending(encode(full), at, adId, kind, rot) }.getOrNull()
             full.recycle()
-            if (pending != null) KioskService.send(activity, KioskService.ACTION_SHOT)
+            if (p != null) {
+                synchronized(queue) {
+                    queue.addLast(p)
+                    while (queue.size > 6) queue.removeFirst()
+                }
+                KioskService.send(activity, KioskService.ACTION_SHOT)
+            }
         }
         if (left == 0) { done(); return }
         for (sv in surfaces) {
@@ -106,16 +128,22 @@ object ScreenShot {
         return out
     }
 
-    /** Gửi ảnh đang chờ (gọi trên luồng nền của KioskService). */
+    /** Gửi các ảnh đang chờ (gọi trên luồng nền của KioskService). */
     fun upload(api: Api, uid: String): Boolean {
-        val p = pending ?: return true
-        val body = JSONObject()
-            .put("at", p.at)
-            .put("ad_id", p.adId)
-            .put("requested", p.requested)
-            .put("jpeg", Base64.encodeToString(p.jpeg, Base64.NO_WRAP))
-        val r = api.postSigned("/api/device/v1/shot", body, uid)
-        if (r.ok || r.status in 400..499) pending = null // lỗi dữ liệu/quá dày: bỏ ảnh này, không gửi lại mãi
-        return r.ok
+        while (true) {
+            val p = synchronized(queue) { queue.firstOrNull() } ?: return true
+            val body = JSONObject()
+                .put("at", p.at)
+                .put("ad_id", p.adId)
+                .put("requested", p.kind == "request")
+                .put("proof", p.kind == "proof")
+                .put("kind", p.kind)
+                .put("jpeg", Base64.encodeToString(p.jpeg, Base64.NO_WRAP))
+            if (p.rot >= 0) body.put("rot", p.rot)
+            val r = api.postSigned("/api/device/v1/shot", body, uid)
+            // lỗi dữ liệu/quá dày: bỏ ảnh này, không gửi lại mãi; lỗi mạng/máy chủ: giữ lại gửi sau
+            if (r.ok || r.status in 400..499) synchronized(queue) { queue.remove(p) }
+            if (!r.ok) return false
+        }
     }
 }

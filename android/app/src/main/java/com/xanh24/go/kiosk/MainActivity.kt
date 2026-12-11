@@ -122,21 +122,45 @@ class MainActivity : Activity() {
         KioskService.listener = { ev -> onServiceEvent(ev) }
         render()
         player?.start()
+        ScreenShot.onAdShown = { id -> onAdShown(id) }
         ui.removeCallbacks(shotTick)
         ui.postDelayed(shotTick, 90_000L) // ảnh đầu tiên sau khi màn ổn định
     }
 
-    /** Chụp màn hình định kỳ làm bằng chứng phát (khoảng cách do máy chủ cấu hình, 0 = tắt). */
+    /** Lần chụp bằng chứng gần nhất của từng quảng cáo (giây). */
+    private val proofAt = HashMap<Long, Long>()
+
+    /**
+     * Bằng chứng phát: quảng cáo đã lên lịch cho màn này vừa hiện → 6 giây sau (đã qua hiệu ứng chuyển cảnh, video đang chạy)
+     * chụp một ảnh gắn đúng mã quảng cáo, nếu lúc đó nó vẫn đang hiện. Mỗi quảng cáo tối đa một ảnh mỗi proof_every_sec.
+     */
+    private fun onAdShown(id: Long) {
+        if (id <= 0 || !prefs.paired) return
+        val every = prefs.config()?.optInt("proof_every_sec", 0) ?: 0
+        if (every <= 0) return
+        val t = System.currentTimeMillis() / 1000
+        if (t - (proofAt[id] ?: 0L) < every) return
+        if (PlaylistStore(this).items().none { it.id == id && it.activeAt(t) }) return // không có trong lịch phát của màn
+        ui.postDelayed({
+            if (ScreenShot.currentAdId == id && prefs.paired) {
+                proofAt[id] = System.currentTimeMillis() / 1000
+                ScreenShot.capture(this, root, ui, "proof")
+            }
+        }, 6000L)
+    }
+
+    /** Chụp màn hình định kỳ để giám sát (khoảng cách do máy chủ cấu hình, 0 = tắt). */
     private val shotTick = object : Runnable {
         override fun run() {
             val sec = prefs.config()?.optInt("shot_interval_sec", 0) ?: 0
-            if (sec > 0 && prefs.paired) ScreenShot.capture(this@MainActivity, root, ui, requested = false)
+            if (sec > 0 && prefs.paired) ScreenShot.capture(this@MainActivity, root, ui, "watch")
             ui.postDelayed(this, (if (sec > 0) sec else 600).coerceAtLeast(300) * 1000L)
         }
     }
 
     override fun onPause() {
         KioskService.listener = null
+        ScreenShot.onAdShown = null
         ui.removeCallbacks(shotTick)
         player?.stop()
         super.onPause()
@@ -158,7 +182,7 @@ class MainActivity : Activity() {
         when {
             ev.startsWith("status:") -> statusView?.text = ev.removePrefix("status:")
             ev == "playlist" -> Unit // trình phát tự đọc danh sách mới ở mục kế tiếp
-            ev == "shot" -> if (prefs.paired) ScreenShot.capture(this, root, ui, requested = true)
+            ev == "shot" -> if (prefs.paired) ScreenShot.capture(this, root, ui, "request")
             else -> render(force = ev == "config" || ev == "paired" || ev == "revoked")
         }
     }
@@ -375,7 +399,14 @@ class MainActivity : Activity() {
         @JavascriptInterface
         /** Trang báo quảng cáo đang hiển thị ("0" khi không có), để ảnh chụp màn hình ghi đúng quảng cáo. */
         fun showing(adId: String) {
-            ScreenShot.currentAdId = adId.toLongOrNull() ?: 0
+            val id = adId.toLongOrNull() ?: 0
+            ui.post { ScreenShot.adShown(id) }
+        }
+
+        @JavascriptInterface
+        /** Trang báo góc đang xoay nội dung (0/90/180/270) để ảnh chụp được xoay lại cho đúng chiều. */
+        fun orient(deg: String) {
+            ScreenShot.contentRot = (deg.toIntOrNull() ?: 0).let { if (it in setOf(0, 90, 180, 270)) it else 0 }
         }
 
         @JavascriptInterface

@@ -134,7 +134,7 @@ class PlayerView(
 
     private fun play(item: PlayItem) {
         current = item
-        ScreenShot.currentAdId = item.id
+        ScreenShot.adShown(item.id)
         startedAt = System.currentTimeMillis() / 1000
         startedUp = SystemClock.elapsedRealtime()
         nowPlaying = "${item.id}:${item.title}".take(120)
@@ -181,7 +181,7 @@ class PlayerView(
     private fun finishCurrent(complete: Boolean) {
         val it = current ?: return
         current = null
-        ScreenShot.currentAdId = 0
+        ScreenShot.adShown(0)
         val ms = SystemClock.elapsedRealtime() - startedUp
         // Chỉ tính lượt khi đã hiển thị ít nhất một nửa thời lượng và tối thiểu 3 giây
         if (complete && ms >= maxOf(3000L, it.durationSec * 500L)) {
