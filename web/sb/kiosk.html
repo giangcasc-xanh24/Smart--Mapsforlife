@@ -930,7 +930,7 @@ const NOPOSTER = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAA
 function adHtml(a, muted) {
   if (a.kind === "image") return `<img src="${esc(MEM[a.url] || a.url)}" alt="">`;
   // poster trong suốt: không để WebView vẽ nút ▶ mặc định khi video chưa có khung hình đầu
-  if (a.kind === "video") return `<video src="${esc(MEM[a.url] || a.url)}" poster="${NOPOSTER}" preload="auto" autoplay ${muted ? "muted" : ""} playsinline disablepictureinpicture></video>`;
+  if (a.kind === "video") return `<video src="${esc(MEM[a.url] || (DISKBAD[a.url] ? netUrl(a.url) : a.url))}" poster="${NOPOSTER}" preload="auto" autoplay ${muted ? "muted" : ""} playsinline disablepictureinpicture></video>`;
   if (a.kind === "html") return `<iframe sandbox="allow-scripts" srcdoc="${esc(AD_CSS + a.html)}"></iframe>`;
   return `<iframe src="${esc(a.url)}" sandbox="allow-scripts allow-same-origin"></iframe>`;
 }
@@ -1010,6 +1010,8 @@ function nextSlide() {
     const src = s.ad ? (onDiskOnly(s.ad) ? "ổ máy" : MEM[s.ad.url] ? "RAM" : "mạng") : "";
     const vs = v ? ` [nguồn ${src}, rs=${v.readyState} ns=${v.networkState}${v.error ? " err=" + v.error.code : ""}]` : (src ? ` [nguồn ${src}]` : "");
     plog("ad_fail", `QC ${s.ad && s.ad.id} (${s.ad && s.ad.kind}) không phát được: ${typeof why === "string" ? why : (v && v.error ? "lỗi video " + v.error.code : "lỗi tải")}${shown ? " (giữa chừng)" : ""}${vs}`, s.ad && s.ad.id);
+    // Video đọc từ ổ máy qua app không lên hình (app 0.2.x trên một số máy MTK): từ giờ tải bản qua mạng vào RAM rồi phát
+    if (v && src === "ổ máy" && s.ad && !DISKBAD[s.ad.url]) { DISKBAD[s.ad.url] = 1; delete MEMFAIL[s.ad.url]; memFetch(s.ad); plog("disk_bad", `QC ${s.ad.id}: bản trên ổ máy không phát được, chuyển sang tải qua mạng`, s.ad.id); }
     if (shown) return nextSlide();
     markBad(s.ad); curAd = null; el.remove(); nextSlide();
   };
@@ -1054,7 +1056,7 @@ function markBad(a) { if (a && a.url) BAD[a.url] = Date.now(); }
 function isBad(a) { return a && a.url && ((BAD[a.url] && Date.now() - BAD[a.url] < 120e3) || !onDisk(a)); }
 // Trong app: chỉ phát ảnh/video đã tải sẵn về máy (mạng yếu không làm giật); tệp chưa tải xong thì đợi lượt sau
 function onDiskOnly(a) {
-  if (!DISK()) return false;
+  if (!DISK() || DISKBAD[a.url]) return false;
   try { return !!X24Go.cached(String(a.url)); } catch (e) { return true; }
 }
 // Tệp app chưa tải về ổ (tải hỏng, hết chỗ…) thì trang tự tải trọn vào RAM rồi phát, không bỏ qua quảng cáo đó mãi
@@ -1067,12 +1069,18 @@ function onDisk(a) {
 }
 // App cũ (chưa có bộ nhớ đệm trên ổ, VD 0.1.x) hoặc trình duyệt: video được tải TRỌN về RAM rồi mới phát.
 // Phát trực tiếp qua mạng làm video khựng, hiện đen hoặc bị cắt giữa chừng khi Wi-Fi chập chờn.
-const MEM = {}, MEMING = {}, MEMFAIL = {};
+const MEM = {}, MEMING = {}, MEMFAIL = {}, DISKBAD = {};
+// Địa chỉ đi thẳng qua mạng, không bị app thay bằng bản trên ổ (app khớp tệp theo đúng URL; /media/ khớp theo đường dẫn → dùng /media-net/)
+function netUrl(u) {
+  const m = String(u).match(/^(https?:\/\/[^/]+)?\/media\/(.*)$/);
+  if (m) return (m[1] || "") + "/media-net/" + m[2];
+  return u + (u.includes("?") ? "&" : "?") + "net=1";
+}
 function DISK() { return !!(NATIVE && window.X24Go && X24Go.cached); }
 function memFetch(a) {
   if (!a || !a.url || !(a.kind === "video" || a.kind === "image" && DISK()) || MEM[a.url] || MEMING[a.url] || MEMFAIL[a.url] > Date.now() || onDiskOnly(a)) return;
   MEMING[a.url] = 1;
-  fetch(a.url).then(r => r.ok ? r.blob() : Promise.reject(r.status))
+  fetch(DISKBAD[a.url] ? netUrl(a.url) : a.url).then(r => r.ok ? r.blob() : Promise.reject(r.status))
     .then(b => { if (b.size > 1000) { MEM[a.url] = URL.createObjectURL(b); delete MEMFAIL[a.url]; } else return Promise.reject("small"); })
     .catch(() => { MEMFAIL[a.url] = Date.now() + 300e3; }) // không tải trọn được (CORS, mạng): tạm phát trực tiếp, thử lại sau 5 phút
     .finally(() => { delete MEMING[a.url]; });
@@ -1089,7 +1097,8 @@ function preloadNext() {
   const a = PAID[(pi + 1) % PAID.length];
   let pv = $("#preV");
   if (!pv) { pv = document.createElement("video"); pv.id = "preV"; pv.muted = true; pv.preload = "auto"; pv.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:-9px;top:-9px"; pv.poster = NOPOSTER; document.body.appendChild(pv); }
-  if (a && a.kind === "video") { if (pv.getAttribute("src") !== a.url) { pv.src = a.url; pv.load(); } }
+  const vu = a && (MEM[a.url] || (DISKBAD[a.url] ? netUrl(a.url) : a.url));
+  if (a && a.kind === "video") { if (pv.getAttribute("src") !== vu) { pv.src = vu; pv.load(); } }
   else if (a && a.kind === "image") { new Image().src = a.url; }
 }
 // Lúc khách đang dùng: KHÔNG phát quảng cáo, chỉ 1 dòng tài trợ nhỏ ở góc dưới (luân phiên theo quảng cáo đang chạy)

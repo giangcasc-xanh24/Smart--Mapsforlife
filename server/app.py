@@ -1145,6 +1145,7 @@ def admin_upload_sign():
 
 
 @app.route("/media/<path:p>")
+@app.route("/media-net/<path:p>")  # cùng tệp; tên khác để app kiosk không thay bằng bản trên ổ máy khi bản đó hỏng
 def media_file(p):
     u = media_signed_url(p)
     if not u:
