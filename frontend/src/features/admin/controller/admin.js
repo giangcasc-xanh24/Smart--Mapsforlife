@@ -626,18 +626,24 @@ PLAYS_EXTRA.shots = async (tabs) => {
   try { d = await api('/api/admin/shots?' + new URLSearchParams({ device, day: qs.get('day') || '' })); }
   catch (e) { $('#page').innerHTML = tabs + `<div class="note warn">${esc(e.message)}</div>`; return; }
   const manage = can('devices.manage');
-  $('#page').innerHTML = tabs + `<div class="note info" style="margin-bottom:16px">App trên màn tự chụp màn hình ${d.interval_min ? `mỗi <b>${d.interval_min} phút</b>` : '<b>(đang tắt)</b>'} và gửi về làm bằng chứng phát, ghi kèm quảng cáo đang hiển thị. Ảnh giữ ${d.keep_days} ngày. Mỗi ảnh được tự kiểm tra (màn đen, trắng xoá, đứng hình), màn mất kết nối quá 10 phút cũng được báo, cảnh báo gửi qua Telegram. Cần app bản SB 0.2.0 / Kiosk 0.4.0 trở lên.</div>
+  const kind = ['proof', 'watch'].includes(qs.get('kind')) ? qs.get('kind') : 'all';
+  const shown = d.items.filter(it => kind === 'all' || (kind === 'proof') === !!it.proof);
+  const nP = d.items.filter(it => it.proof).length;
+  $('#page').innerHTML = tabs + `<div class="note info" style="margin-bottom:16px"><b>Bằng chứng phát:</b> khi một quảng cáo đã lên lịch cho màn bắt đầu hiện, app chụp ngay lúc đó và gắn đúng quảng cáo ấy ${d.proof_min ? `(mỗi quảng cáo tối đa 1 ảnh mỗi <b>${d.proof_min} phút</b>)` : '<b>(đang tắt)</b>'}. Đối tác chỉ thấy loại ảnh này trong báo cáo.<br><b>Giám sát:</b> ${d.interval_min ? `cứ <b>${d.interval_min} phút</b> chụp một ảnh` : 'chụp định kỳ <b>đang tắt</b>'} để quản trị xem màn đang chạy thế nào; mỗi ảnh được tự kiểm tra (màn đen, trắng xoá, đứng hình), màn mất kết nối quá 10 phút cũng được báo qua Telegram. Ảnh giữ ${d.keep_days} ngày. Bằng chứng phát cần app SB 0.2.5 / Kiosk 0.4.6 trở lên.</div>
     ${Object.values(d.issues || {}).map(x => `<div class="note warn" style="margin-bottom:12px">⚠️ <b>${esc(d.issue_names[x.kind] || x.kind)}</b> từ ${fmtTime(x.since)}</div>`).join('')}
     <div class="toolbar" style="flex-wrap:wrap"><select class="in" id="shDev" style="max-width:300px">${devs.map(x => opt(x.code, x.code + ' — ' + x.name, device)).join('')}</select>
       <select class="in" id="shDay" style="max-width:180px">${d.days.length ? d.days.map(x => opt(x, VNDAY(x), d.day)).join('') : opt('', 'Chưa có ảnh', '')}</select>
-      ${manage ? `<button class="btn pri sm" id="shNow">${icon('eye', 16)} Chụp ngay</button>` : ''}<span style="flex:1"></span>
-      ${manage ? `<label class="muted" style="font-size:.85rem">Tự chụp mỗi</label><input class="in" type="number" id="shInt" min="0" max="720" value="${d.interval_min}" style="max-width:90px"><span class="muted" style="font-size:.85rem">phút (0 = tắt)</span><button class="btn sec sm" id="shIntSave">Lưu</button>` : ''}</div>
-    <div class="grid g4" id="shGrid">${d.items.map(it => `<a class="card" href="${esc(it.url || '#')}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;overflow:hidden">
+      <select class="in" id="shKind" style="max-width:240px">${opt('all', `Tất cả ảnh (${d.items.length})`, kind)}${opt('proof', `Bằng chứng phát (${nP})`, kind)}${opt('watch', `Giám sát (${d.items.length - nP})`, kind)}</select>
+      ${manage ? `<button class="btn pri sm" id="shNow">${icon('eye', 16)} Chụp ngay</button>` : ''}</div>
+    ${manage ? `<div class="toolbar" style="flex-wrap:wrap"><label class="muted" style="font-size:.85rem">Bằng chứng: mỗi quảng cáo 1 ảnh mỗi</label><input class="in" type="number" id="shProof" min="0" max="720" value="${d.proof_min}" style="max-width:90px"><span class="muted" style="font-size:.85rem">phút</span>
+      <span style="width:14px"></span><label class="muted" style="font-size:.85rem">Giám sát: chụp mỗi</label><input class="in" type="number" id="shInt" min="0" max="720" value="${d.interval_min}" style="max-width:90px"><span class="muted" style="font-size:.85rem">phút (0 = tắt)</span><button class="btn sec sm" id="shIntSave">Lưu</button></div>` : ''}
+    <div class="grid g4" id="shGrid">${shown.map(it => `<a class="card" href="${esc(it.url || '#')}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;overflow:hidden">
       <div style="aspect-ratio:9/16;max-height:340px;background:#0D2554;display:flex;align-items:center;justify-content:center">${it.url ? `<img src="${esc(it.url)}" loading="lazy" alt="" style="max-width:100%;max-height:100%;object-fit:contain">` : '<span class="muted">không tải được</span>'}</div>
-      <div class="card-b" style="padding:10px 12px"><b>${fmtTime(it.at)}</b> ${it.check && it.check !== 'ok' ? `<span class="tag red">${esc(d.issue_names[it.check] || it.check)}</span>` : it.check ? '<span class="tag green">Bình thường</span>' : ''}<div class="sub">${it.ad_title ? 'Đang phát: ' + esc(it.ad_title) : it.ad_id ? 'Quảng cáo #' + it.ad_id : 'Không có quảng cáo (khách đang dùng / màn thông tin)'}</div></div></a>`).join('') || '<div class="empty" style="grid-column:1/-1">Chưa có ảnh nào cho ngày này</div>'}</div>`;
-  const reload = (dev, day) => { const p = new URLSearchParams({ device: dev }); if (day) p.set('day', day); location.hash = '#/plays/shots?' + p; };
-  $('#shDev').onchange = () => reload($('#shDev').value, '');
-  $('#shDay').onchange = () => reload(device, $('#shDay').value);
+      <div class="card-b" style="padding:10px 12px"><b>${fmtTime(it.at)}</b> ${it.proof ? '<span class="tag blue">Bằng chứng</span>' : '<span class="tag">Giám sát</span>'} ${it.check && it.check !== 'ok' ? `<span class="tag red">${esc(d.issue_names[it.check] || it.check)}</span>` : it.check ? '<span class="tag green">Bình thường</span>' : ''}<div class="sub">${it.ad_title ? 'Đang phát: ' + esc(it.ad_title) : it.ad_id ? 'Quảng cáo #' + it.ad_id : 'Không có quảng cáo (khách đang dùng / màn thông tin)'}</div></div></a>`).join('') || '<div class="empty" style="grid-column:1/-1">Chưa có ảnh nào cho ngày này</div>'}</div>`;
+  const reload = (dev, day, k) => { const p = new URLSearchParams({ device: dev }); if (day) p.set('day', day); if (k && k !== 'all') p.set('kind', k); location.hash = '#/plays/shots?' + p; };
+  $('#shDev').onchange = () => reload($('#shDev').value, '', kind);
+  $('#shDay').onchange = () => reload(device, $('#shDay').value, kind);
+  $('#shKind').onchange = () => reload(device, d.day, $('#shKind').value);
   $('#shNow') && ($('#shNow').onclick = async () => {
     try { const r = await api('/api/admin/shots/request', { method: 'POST', body: { device } }); if (r && r.warning) { toast(r.warning, 'err'); return; } toast('Đã gửi lệnh. Màn sẽ chụp trong khoảng 1 phút, trang tự tải lại.', 'ok'); setTimeout(() => { if (location.hash.startsWith('#/plays/shots')) PAGES.plays('shots'); }, 75000); } catch (e) { fail(e); }
   });
@@ -652,7 +658,7 @@ PLAYS_EXTRA.shots = async (tabs) => {
       $('#wcTest').onclick = async () => { try { await api('/api/admin/watch/config', { method: 'PUT', body: { chats: $('#wcChats').value } }); const r = await api('/api/admin/watch/test', { method: 'POST' }); toast(`Đã gửi tới ${r.sent} chat`, 'ok'); } catch (e) { fail(e); } };
     }
   }
-  $('#shIntSave') && ($('#shIntSave').onclick = async () => { try { const r = await api('/api/admin/shots/interval', { method: 'PUT', body: { minutes: +$('#shInt').value } }); toast(r.minutes ? `Tự chụp mỗi ${r.minutes} phút` : 'Đã tắt tự chụp', 'ok'); PAGES.plays('shots'); } catch (e) { fail(e); } });
+  $('#shIntSave') && ($('#shIntSave').onclick = async () => { try { const r = await api('/api/admin/shots/interval', { method: 'PUT', body: { minutes: +$('#shInt').value, proof_minutes: +$('#shProof').value } }); toast(`Bằng chứng: ${r.proof_minutes ? r.proof_minutes + ' phút/quảng cáo' : 'tắt'} · Giám sát: ${r.minutes ? 'mỗi ' + r.minutes + ' phút' : 'tắt'}`, 'ok'); PAGES.plays('shots'); } catch (e) { fail(e); } });
 };
 // Duyệt quảng cáo đối tác (trước đây ở trang riêng /go/review): xem trước, duyệt/từ chối, xác nhận tiền
 PLAYS_EXTRA_TABS.push(['review', 'Duyệt quảng cáo đối tác', 'check']);

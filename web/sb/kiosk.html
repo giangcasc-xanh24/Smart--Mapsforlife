@@ -945,6 +945,7 @@ function orient() {
   const b = document.body;
   ["rot90", "rot180", "rot270"].forEach(c => b.classList.remove(c));
   if (rot) b.classList.add("rot" + rot);
+  if (NATIVE && X24Go.orient) { try { X24Go.orient(String(rot)); } catch (e) {} } // ảnh chụp màn hình được xoay lại đúng chiều
   const H = rot === 90 || rot === 270 ? innerWidth : innerHeight;
   b.classList.toggle("land", !rot || rot === 180 ? (o === "landscape" || (o === "auto" && landWin)) : false);
   document.documentElement.style.setProperty("--bh", Math.round(H * (((D && D.ads_config) || {}).banner_height_percent || 12) / 100) + "px");

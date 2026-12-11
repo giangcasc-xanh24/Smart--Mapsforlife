@@ -75,6 +75,40 @@ screen_shots._last.clear()
 signed("/api/device/v1/shot", {"jpeg": jpg})
 check(not os.path.exists(old), f"dọn ảnh cũ hơn {screen_shots.SHOT_KEEP_DAYS} ngày")
 
+# Ảnh nằm ngang do trang tự xoay 90° trên màn dọc → máy chủ xoay lại đúng chiều
+def land(w=720, h=405):
+    im = Image.new("RGB", (w, h), (0, 0, 0)); im.paste((255, 255, 255), (w - 60, 0, w, h))  # CSS rotate(90deg) đưa đỉnh nội dung sang mép phải cửa sổ
+    b = io.BytesIO(); im.save(b, "JPEG", quality=80); return b.getvalue()
+def stored(rel):
+    return Image.open(os.path.join(tmp, "shots", *rel.split("/")))
+screen_shots._last.clear()
+r = signed("/api/device/v1/shot", {"jpeg": base64.b64encode(land()).decode(), "requested": True, "rot": 90})
+im = stored(r.json["path"])
+check(im.size[0] < im.size[1], "ảnh có rot=90 được xoay thành ảnh dọc")
+check(sum(im.crop((0, 0, im.size[0], 40)).convert("L").get_flattened_data()) / (im.size[0] * 40) > 200, "đỉnh nội dung nằm trên cùng sau khi xoay")
+r = signed("/api/device/v1/shot", {"jpeg": base64.b64encode(land()).decode(), "requested": True})
+check(stored(r.json["path"]).size[0] < stored(r.json["path"]).size[1], "app cũ không gửi rot: màn dọc + ảnh ngang → tự xoay theo cấu hình màn")
+r = signed("/api/device/v1/shot", {"jpeg": base64.b64encode(land()).decode(), "requested": True, "rot": 0})
+check(stored(r.json["path"]).size[0] > stored(r.json["path"]).size[1], "rot=0: giữ nguyên ảnh")
+
+# Bằng chứng phát: gắn đúng quảng cáo, tách khỏi ảnh giám sát
+check(cfg.get("proof_every_sec") == 3600 or signed("/api/device/v1/config", {}).json["config"]["proof_every_sec"] == 3600, "mặc định bằng chứng: mỗi quảng cáo 1 ảnh/giờ")
+r = signed("/api/device/v1/shot", {"jpeg": jpg, "ad_id": ad, "proof": True})
+check(r.status_code == 200 and r.json["path"].endswith(f"-{ad}-p.jpg"), "ảnh bằng chứng có đuôi -p")
+check(signed("/api/device/v1/shot", {"jpeg": jpg, "ad_id": ad, "proof": True}).status_code == 429, "bằng chứng gửi quá dày bị chặn")
+screen_shots._last_proof.clear()
+r = signed("/api/device/v1/shot", {"jpeg": jpg, "ad_id": 0, "proof": True})
+check(r.status_code in (200, 429) and not (r.json.get("path") or "").endswith("-p.jpg"), "không có quảng cáo thì không tính là bằng chứng")
+d = c.get("/api/admin/shots?device=OP-01", headers=H).json
+pr = [x for x in d["items"] if x["proof"]]
+check(len(pr) == 1 and pr[0]["ad_id"] == ad and d["proof_min"] == 60, "quản trị thấy ảnh bằng chứng tách riêng")
+from datetime import date, timedelta as _td
+cs = screen_shots.campaign_shots(["OP-01"], [ad], date.today() - _td(days=1), date.today() + _td(days=1))
+check(len(cs) == 1 and cs[0]["ad_id"] == ad, "báo cáo đối tác chỉ lấy ảnh bằng chứng, không lấy ảnh giám sát")
+r = c.put("/api/admin/shots/interval", headers=H, json={"proof_minutes": 30}).json
+check(r["proof_minutes"] == 30 and signed("/api/device/v1/config", {}).json["config"]["proof_every_sec"] == 1800, "đổi khoảng bằng chứng")
+check(c.put("/api/admin/shots/interval", headers=H, json={}).status_code == 400, "thiếu số phút bị từ chối")
+
 # Supabase: tải lên đúng bucket/đường dẫn, xem ảnh bằng link ký
 calls = []
 def fake(method, path, payload=None, raw=None, ctype="application/json"):
