@@ -1173,9 +1173,9 @@ PAGES.mai = async (arg) => {
 const vnInput = (ts) => ts ? new Date((ts + 7 * 3600) * 1000).toISOString().slice(0, 16) : '';
 PAGES.events = async (arg) => {
   const st = await api('/api/admin/x24-events/state');
-  const tab = arg === 'perms' && can('users.manage') ? 'perms' : 'list';
+  const tab = arg === 'perms' && can('users.manage') ? 'perms' : arg === 'auto' && st.general ? 'auto' : 'list';
   setHead('Sự kiện', 'xanh24.com/events · hiện trên mọi kiosk; sự kiện toà nhà có QR check-in ở màn chờ', `<a class="btn sec sm" href="/events/" target="_blank">${icon('link', 16)} Xem trang sự kiện</a>`);
-  const tabs = can('users.manage') ? `<div style="display:flex;gap:8px;margin-bottom:16px"><a class="btn ${tab === 'list' ? 'pri' : 'sec'} sm" href="#/events">${icon('calendar', 16)} Danh sách</a><a class="btn ${tab === 'perms' ? 'pri' : 'sec'} sm" href="#/events/perms">${icon('shield', 16)} Phân quyền BQL</a></div>` : '';
+  const tabs = can('users.manage') || st.general ? `<div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap"><a class="btn ${tab === 'list' ? 'pri' : 'sec'} sm" href="#/events">${icon('calendar', 16)} Danh sách</a>${st.general ? `<a class="btn ${tab === 'auto' ? 'pri' : 'sec'} sm" href="#/events/auto">${icon('refresh', 16)} Thu thập tự động</a>` : ''}${can('users.manage') ? `<a class="btn ${tab === 'perms' ? 'pri' : 'sec'} sm" href="#/events/perms">${icon('shield', 16)} Phân quyền BQL</a>` : ''}</div>` : '';
   const P = $('#page');
   if (!st.enabled && tab !== 'perms') {
     P.innerHTML = tabs + `<div class="note warn">Sự kiện chưa bật trên máy chủ. Để bật: đặt biến <code>XANH24_EVENTS=1</code> trên Vercel rồi triển khai lại (máy chủ tự tạo 2 bảng x24_events, x24_event_checkins).</div>`; return;
@@ -1195,11 +1195,12 @@ PAGES.events = async (arg) => {
     };
     return;
   }
+  if (tab === 'auto') return eventsAuto(P, tabs);
   const d = await api('/api/admin/x24-events');
   const nowS = Date.now() / 1000;
   P.innerHTML = tabs + `<div class="card"><div class="card-h"><h3>Sự kiện (${d.items.length})</h3><span class="sp"></span><button class="btn pri sm" id="evNew">${icon('plus', 16)} Thêm sự kiện</button></div>
     ${d.items.length ? `<table class="tbl"><thead><tr><th>Sự kiện</th><th>Thời gian</th><th>Hiện ở</th><th>Check-in</th><th></th></tr></thead><tbody>
-    ${d.items.map(e => `<tr><td class="name">${esc(e.title)}${e.status === 'hidden' ? ' <span class="tag">Đang ẩn</span>' : ''}${(e.ends_at || e.starts_at + 7200) < nowS ? ' <span class="tag">Đã qua</span>' : ''}<div class="sub">${esc(e.place || '')}</div></td>
+    ${d.items.map(e => `<tr><td class="name">${esc(e.title)}${e.status === 'hidden' ? ' <span class="tag">Đang ẩn</span>' : ''}${e.status === 'review' ? ' <span class="tag">Chờ duyệt</span>' : ''}${e.created_by === 'auto' ? ' <span class="tag">Tự động</span>' : ''}${(e.ends_at || e.starts_at + 7200) < nowS ? ' <span class="tag">Đã qua</span>' : ''}<div class="sub">${esc(e.place || '')}</div></td>
       <td>${fmtTime(e.starts_at)}</td><td>${esc(bname(e.building))}</td>
       <td>${e.checkin ? `<a href="#" data-eci="${e.id}">${e.n_checkin} người</a>` : '<span class="muted">Không</span>'}</td>
       <td style="white-space:nowrap"><button class="btn sec sm" data-eed="${e.id}">Sửa</button> <button class="btn sec sm" data-edel="${e.id}">Xoá</button></td></tr>`).join('')}</tbody></table>`
@@ -1245,6 +1246,51 @@ PAGES.events = async (arg) => {
     } catch (e) { fail(e); }
   });
 };
+
+// ---- Sự kiện: thu thập tự động (x24_events_auto.py)
+async function eventsAuto(P, tabs) {
+  let a;
+  try { a = await api('/api/admin/x24-events/auto'); } catch (e) {
+    P.innerHTML = tabs + `<div class="note warn">${esc(e.message)}. Để bật: đặt thêm biến <code>XANH24_EVENTS_AUTO=1</code> trên Vercel rồi triển khai lại (máy chủ tự tạo 4 bảng x24_event_sources, x24_event_raw, x24_event_meta, x24_event_acts). Cần <code>ANTHROPIC_API_KEY</code> và lịch gọi <code>/api/public/x24-events/cron</code> (Bearer CRON_SECRET) mỗi 30 phút.</div>`;
+    return;
+  }
+  const stName = { new: 'Chờ biên tập', done: 'Đã đăng', skip: 'Bỏ qua', dup: 'Trùng', error: 'Lỗi' };
+  P.innerHTML = tabs + `${a.ai ? '' : '<div class="note warn">Thiếu ANTHROPIC_API_KEY: chưa biên tập được bài.</div>'}
+  <div class="grid g3" style="margin-bottom:16px">${['done', 'new', 'skip', 'dup', 'error'].map(k => `<div class="card card-b"><div class="muted">${stName[k]}</div><h3 style="margin:4px 0 0">${a.stats[k] || 0}</h3></div>`).join('')}</div>
+  <div class="card"><div class="card-h"><h3>Chờ duyệt (${a.review.length})</h3><span class="sp"></span><label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="auPub" ${a.auto_publish ? 'checked' : ''}> Tự đăng bài AI chắc chắn</label></div>
+    ${a.review.length ? `<table class="tbl"><tbody>${a.review.map(r => `<tr><td class="name">${esc(r.title)}<div class="sub">${esc(r.category || '')} · ${esc(r.place || '')} · <a href="${esc(r.source_url || '#')}" target="_blank" rel="noopener">${esc(r.source_name || 'nguồn')}</a></div></td><td>${fmtTime(r.starts_at)}</td>
+      <td style="white-space:nowrap"><button class="btn pri sm" data-apv="${r.id}">Đăng</button> <button class="btn sec sm" data-rej="${r.id}">Bỏ</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Không có bài chờ duyệt</div>'}</div>
+  <div class="card" style="margin-top:16px"><div class="card-h"><h3>Nguồn (${a.sources.length})</h3><span class="sp"></span><button class="btn sec sm" id="auRun">${icon('refresh', 16)} Chạy ngay</button> <button class="btn pri sm" id="auNew">${icon('plus', 16)} Thêm nguồn</button></div>
+    <table class="tbl"><thead><tr><th>Nguồn</th><th>Lần quét</th><th>Đã đăng</th><th></th></tr></thead><tbody>${a.sources.map(s => `<tr><td class="name">${esc(s.name)}${s.enabled ? '' : ' <span class="tag">Tắt</span>'}<div class="sub">${esc(s.list_url)}</div>${s.last_error ? `<div class="sub" style="color:#C62828">${esc(s.last_error)}</div>` : ''}</td>
+      <td>${s.last_run ? fmtTime(s.last_run) : '<span class="muted">Chưa</span>'}<div class="sub">mỗi ${Math.round(s.interval_min / 6) / 10} giờ</div></td><td>${s.n_posted}<div class="sub">${s.n_found} link</div></td>
+      <td style="white-space:nowrap"><button class="btn sec sm" data-srun="${s.id}">Chạy</button> <button class="btn sec sm" data-sed="${s.id}">Sửa</button></td></tr>`).join('')}</tbody></table></div>
+  <div class="card" style="margin-top:16px"><div class="card-h"><h3>Nhật ký gần đây</h3></div><table class="tbl"><tbody>${a.recent.map(r => `<tr><td><span class="tag">${stName[r.status] || esc(r.status)}</span></td><td class="name" style="max-width:420px;overflow:hidden;text-overflow:ellipsis"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a><div class="sub">${esc(r.source || '')} ${esc(r.note || '')}</div></td><td>${r.event_id ? `<a href="/events/${r.event_id}" target="_blank">#${r.event_id}</a>` : ''}</td><td class="sub">${fmtTime(r.created_at)}</td></tr>`).join('') || '<tr><td class="empty">Chưa chạy lần nào</td></tr>'}</tbody></table></div>`;
+  const run = async (sid) => {
+    toast('Đang chạy, có thể mất 1–2 phút…');
+    try { const r = await api('/api/admin/x24-events/auto/run', { method: 'POST', body: sid ? { source_id: sid } : {} }); toast(`Xong: ${r.processed.filter(x => x.event_id && x.note !== 'trùng').length} bài mới`, 'ok'); PAGES.events('auto'); } catch (e) { fail(e); }
+  };
+  $('#auRun').onclick = () => run();
+  $$('[data-srun]').forEach(b => b.onclick = () => run(+b.dataset.srun));
+  $('#auPub').onchange = async (ev) => { try { await api('/api/admin/x24-events/auto/settings', { method: 'PUT', body: { auto_publish: ev.target.checked } }); toast('Đã lưu', 'ok'); } catch (e) { fail(e); } };
+  $$('[data-apv]').forEach(b => b.onclick = async () => { try { await api(`/api/admin/x24-events/${b.dataset.apv}/approve`, { method: 'POST', body: {} }); PAGES.events('auto'); } catch (e) { fail(e); } });
+  $$('[data-rej]').forEach(b => b.onclick = async () => { try { await api(`/api/admin/x24-events/${b.dataset.rej}/approve`, { method: 'POST', body: { publish: false } }); PAGES.events('auto'); } catch (e) { fail(e); } });
+  const sedit = (x = { kind: 'html', interval_min: 300, enabled: 1 }) => {
+    modal(`<div class="mh"><h3>${x.id ? 'Sửa nguồn' : 'Thêm nguồn'}</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
+      <div class="field"><label>Tên nguồn (hiện ở “Nguồn tổng hợp”)</label><input class="in" id="sN" value="${esc(x.name || '')}"></div>
+      <div class="field"><label>Link trang danh sách sự kiện / RSS</label><input class="in" id="sU" value="${esc(x.list_url || '')}"></div>
+      <div class="row2"><div class="field"><label>Loại</label><select class="in" id="sK">${opt('html', 'Trang web', x.kind)}${opt('rss', 'RSS', x.kind)}</select></div>
+        <div class="field"><label>Quét mỗi (phút)</label><input class="in" type="number" id="sI" value="${x.interval_min}"></div></div>
+      <div class="field"><label>Mẫu link bài (biểu thức regex, không bắt buộc)</label><input class="in" id="sR" value="${esc(x.link_re || '')}"></div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="sE" ${x.enabled ? 'checked' : ''}> Đang bật</label></div>
+      <div class="mf">${x.id ? '<button class="btn sec" id="sDel">Xoá</button>' : ''}<button class="btn sec" data-close>Huỷ</button><button class="btn pri" id="sSave">Lưu</button></div>`);
+    $('#sSave').onclick = async () => {
+      try { await api('/api/admin/x24-events/auto/sources' + (x.id ? '/' + x.id : ''), { method: x.id ? 'PUT' : 'POST', body: { name: $('#sN').value, list_url: $('#sU').value, kind: $('#sK').value, interval_min: +$('#sI').value, link_re: $('#sR').value, enabled: $('#sE').checked } }); closeModal(); PAGES.events('auto'); } catch (e) { fail(e); }
+    };
+    if (x.id) $('#sDel').onclick = async () => { try { await api('/api/admin/x24-events/auto/sources/' + x.id, { method: 'DELETE' }); closeModal(); PAGES.events('auto'); } catch (e) { fail(e); } };
+  };
+  $('#auNew').onclick = () => sedit();
+  $$('[data-sed]').forEach(b => b.onclick = () => sedit(a.sources.find(s => s.id === +b.dataset.sed)));
+}
 
 // ---- Users
 PAGES.users = async () => {

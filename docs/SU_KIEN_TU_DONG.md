@@ -1,0 +1,55 @@
+# Sự kiện Hà Nội tự động — xanh24.com/events
+
+Mã: `server/x24_events_auto.py` (thu thập, AI biên tập, lưu/thích, gợi ý), `server/x24_events.py` (trang + API sự kiện, SEO),
+`web/events/index.html` (giao diện), admin React → Sự kiện → **Thu thập tự động**. Kiểm thử: `tests/test_x24_events_auto.py`.
+
+## 1. Kiến trúc
+
+| Phần | Chọn | Lý do |
+|---|---|---|
+| Crawler | Python `urllib` + `HTMLParser` trong chính máy chủ Flask (Vercel) | Không cần máy riêng. Đa số trang bán vé có dữ liệu chuẩn schema.org `Event` (JSON-LD) + Open Graph; phần còn lại AI đọc chữ hiển thị. Playwright/Scrapy chỉ cần khi một nguồn chỉ hiện nội dung bằng JavaScript — khi đó chạy riêng trên một máy và đẩy kết quả vào `x24_event_raw`. |
+| Lịch chạy | cron-job.org (hoặc Vercel Schedules) gọi `GET /api/public/x24-events/cron` mỗi 30 phút, header `Authorization: Bearer <CRON_SECRET>` | Mỗi lượt ≤ 200 giây (giới hạn hàm 300 giây). Mỗi nguồn quét lại sau `interval_min` (mặc định 300 phút = 5 giờ). |
+| Hàng đợi | Bảng `x24_event_raw` (new → done / skip / dup / error, thử lại tối đa 3 lần) | Đủ cho vài trăm bài/ngày, không thêm dịch vụ. |
+| AI biên tập | Claude (`EVENTS_AI_MODEL`, mặc định `claude-opus-5-5`), effort low, prompt caching phần hướng dẫn | Viết lại tiêu đề, tóm tắt, bài 200–350 từ, nhóm, thẻ, khu vực, giá; loại bài không phải sự kiện Hà Nội sắp tới. |
+| Ảnh | Pillow: ≥ 800px, cắt về 4:3–16:9, rộng 1280, WebP q80 → Supabase Storage `media/…` (đã có), dự phòng `/uploads/events/` | Không phụ thuộc ảnh nguồn. |
+| CSDL | Postgres hiện có (Supabase), 4 bảng mới | Xem `server/migrations_main/0006_x24_events_auto.sql`. |
+| Frontend | Trang tĩnh `/events` (HTML + JS thuần, cùng nhận diện Xanh24), trang chi tiết có thẻ SEO dựng sẵn ở máy chủ | Nhẹ, chạy tốt trên điện thoại khi khách quét QR ở màn hình. |
+| Tài khoản | Tài khoản Xanh24 hiện có (`cms_accounts`, `/api/cms/login`, `/api/cms/register`), token dùng chung với Xanh24 Go! | Đăng nhập một lần là tạo được chiến dịch quảng cáo ở `/go/app`. |
+
+## 2. Bảng dữ liệu
+
+- `x24_events` (đã có): bài sự kiện. Bài tự động có `created_by='auto'`, `url` = bài gốc, `status` `published` hoặc `review`.
+- `x24_event_sources`: nguồn (tên, loại html/rss, link danh sách, mẫu link bài, chu kỳ, lỗi gần nhất, đếm).
+- `x24_event_raw`: bài thô đã tải; `fp` = sha1 link chuẩn hoá → lọc trùng lần 1.
+- `x24_event_meta`: nguồn, link gốc, nhóm, thẻ, khu vực, giá, `dedup` = tiêu đề chuẩn hoá | ngày → lọc trùng lần 2 (cùng sự kiện đăng ở nhiều trang).
+- `x24_event_acts`: lưu / thích / xem (giây đọc) theo `u:<id tài khoản>` hoặc mã ẩn danh `a_…` trên máy.
+
+## 3. API
+
+| Đường dẫn | Việc |
+|---|---|
+| `GET /api/public/x24-events` | Danh sách sắp diễn ra (kèm nhóm, thẻ, khu vực, giá, nguồn, số lượt lưu/thích) |
+| `GET /api/public/x24-events/<id>` | Chi tiết |
+| `POST /api/public/x24-events/<id>/act` `{kind: save\|like\|view, on, dwell, anon}` | Lưu / thích / ghi thời gian đọc |
+| `GET /api/public/x24-events/me?anon=` | Danh sách đã lưu, đã thích |
+| `POST /api/public/x24-events/sync` `{anon}` (đã đăng nhập) | Gộp lịch sử trên máy vào tài khoản |
+| `GET /api/public/x24-events/recommend?anon=&exclude=` | "Có thể bạn quan tâm" |
+| `GET /api/public/x24-events/<id>/similar` | "Sự kiện tương tự" |
+| `GET /api/public/x24-events/cron` | Chạy thu thập + biên tập (Bearer CRON_SECRET) |
+| `/api/admin/x24-events/auto…` | Nguồn, chạy ngay, bật/tắt tự đăng, duyệt bài |
+
+Gợi ý: điểm = Σ(trọng số sở thích × đặc trưng của sự kiện) + độ quan tâm 14 ngày + ưu tiên sự kiện gần.
+Trọng số: lưu 3, thích 2, đọc ≥ 20 giây 1, xem lướt 0,3. Đặc trưng: nhóm 1,5; thẻ 1; khu vực 0,8; mức giá 0,6.
+
+## 4. Bật trên máy chủ
+
+1. Vercel → biến `XANH24_EVENTS_AUTO=1` (đã có `XANH24_EVENTS=1`, `ANTHROPIC_API_KEY`) → triển khai lại. Máy chủ tự tạo 4 bảng và 12 nguồn mặc định.
+2. Đặt `CRON_SECRET` (nếu chưa có) và một lịch cron-job.org gọi `https://www.xanh24.com/api/public/x24-events/cron` mỗi 30 phút với header `Authorization: Bearer <CRON_SECRET>`.
+3. /admin → Sự kiện → Thu thập tự động → "Chạy" từng nguồn để kiểm tra. Nguồn báo lỗi / 0 link: sửa link danh sách hoặc mẫu link.
+
+## 5. Lưu ý
+
+- Tôn trọng `robots.txt`, tự nhận là `Xanh24EventsBot`, tối đa 8 bài mới/nguồn/lượt.
+- Bài luôn ghi "Nguồn tổng hợp" + link gốc (`rel="nofollow noopener" target="_blank"`), nội dung được viết lại; ảnh vẫn là ảnh của nguồn/ban tổ chức — nếu chủ sở hữu yêu cầu gỡ, ẩn bài trong admin.
+- Bài AI không chắc (confidence < 0,6) chờ duyệt; có thể tắt "Tự đăng" để duyệt tất cả.
+- Chưa làm: nhắc lịch trước giờ diễn ra (cần kênh gửi: email đã có `go_mail`, Zalo ZNS chưa có).
