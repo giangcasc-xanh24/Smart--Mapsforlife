@@ -62,6 +62,25 @@ DEFAULT_MAX_UPLOAD_MB = "4" if os.environ.get("VERCEL") else "200"
 MAX_UPLOAD_MB = int(os.environ.get("XANH24_MAX_UPLOAD_MB", DEFAULT_MAX_UPLOAD_MB))
 
 app = Flask(__name__, static_folder=None)
+
+
+@app.teardown_appcontext
+def _close_db(exc=None):
+    import db as _db
+    _db.close_db(exc)
+
+
+@app.errorhandler(Exception)
+def _db_down(e):
+    """Cơ sở dữ liệu tạm không kết nối được → 503 (trang admin giữ phiên, báo thử lại) thay vì 500 / 401."""
+    import db as _db
+    from werkzeug.exceptions import HTTPException
+    if isinstance(e, HTTPException):
+        return e
+    if _db.is_db_down(e):
+        print(f"[db] unavailable: {type(e).__name__}: {str(e)[:200]}")
+        return jsonify(error="Máy chủ dữ liệu đang bận, vui lòng thử lại sau ít giây", code="db_busy"), 503
+    raise e
 app.register_blueprint(cms)
 app.register_blueprint(applications)
 app.register_blueprint(discovery)
