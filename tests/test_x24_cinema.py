@@ -329,6 +329,29 @@ check("opt('cinema', 'Lịch chiếu phim'" in fe and "a.cinema" in fe, "admin R
 ev = open(os.path.join(ROOT, "web", "events", "index.html"), encoding="utf-8").read()
 check("function filmDetail" in ev and "/api/public/x24-cinema" in ev and "Phim chiếu rạp hôm nay" in ev, "trang /events: hàng phim hôm nay + trang lịch chiếu")
 
+# --- sau lần chạy thật thứ ba (12/12): gộp tên phim khác nhau giữa rạp, độ tuổi chặt nhất, toạ độ rạp, không lấy nhầm rạp TP.HCM
+with app.app_context():
+    f1 = C.upsert_film("MẸ MÌN", age="")
+    f2 = C.upsert_film("Mẹ Mìn: Giao Kèo Với Quỷ", age="T18")
+    f3 = C.upsert_film("PAKET SANTET: ĐƠN HÀNG MA ÁM", age="T13")
+    f4 = C.upsert_film("ĐƠN HÀNG MA ÁM", age="C18")
+    f5 = C.upsert_film("Avatar: Thủy Thần", age="")
+    f6 = C.upsert_film("CON MẮT THỨ BA", age="P")
+    f7 = C.upsert_film("Con Mắt Thứ Ba", age="T18")
+    r2 = db.q("SELECT * FROM x24_films WHERE id=?", (f2,), one=True); r6 = db.q("SELECT * FROM x24_films WHERE id=?", (f6,), one=True)
+check(f1 == f2 and f3 == f4 and f5 != av["id"] and r2["title"] == "Mẹ Mìn: Giao Kèo Với Quỷ" and r2["age"] == "T18",
+      "gộp tên phim giữa rạp (Mẹ Mìn ~ Mẹ Mìn: Giao Kèo Với Quỷ, Paket Santet: Đơn Hàng Ma Ám ~ Đơn Hàng Ma Ám), không gộp nhầm 'Avatar: ...'")
+check(f6 == f7 and r6["title"] == "Con Mắt Thứ Ba" and r6["age"] == "T18", "độ tuổi khác nhau giữa rạp → lấy mức chặt nhất; tên chữ thường thay chữ IN HOA")
+check(C.is_hn("Tầng 8, TTTM Discovery, 302 Cầu Giấy, Hà Nội") and not C.is_hn("Tầng 5, Vincom Megamall Thảo Điền, 159 Xa Lộ Hà Nội, phường An Khánh, TP.HCM")
+      and C.is_hn("Tầng 4, TTTM Vincom Plaza Đan Phượng, Đan Phượng - Hà Nội.") and C.is_hn("Tầng 4, TTTM The Garden, Mễ Trì, Ha\u0300 N\u00f4\u0323i"),
+      "rạp Hà Nội: không nhầm 'Xa Lộ Hà Nội' ở TP.HCM, đọc được chữ tổ hợp (Unicode tách dấu)")
+with app.app_context():
+    cg = C.upsert_cinema("BHD Star", "BHD Star The Garden", "Mễ Trì, Hà Nội")
+    db.ex("UPDATE x24_cinemas SET lat=21.0064535, lng=105.8320759 WHERE id=?", (cg,))
+    C.upsert_cinema("BHD Star", "BHD Star The Garden", "Mễ Trì, Hà Nội", lat=C.BHD_LL["bhd-star-the-garden"][0], lng=C.BHD_LL["bhd-star-the-garden"][1])
+    rg2 = db.q("SELECT lat FROM x24_cinemas WHERE id=?", (cg,), one=True)
+check(abs(rg2["lat"] - 21.0151) < 1e-6 and all(n in C.BETA_INFO for _i, n in C.BETA_HN), "toạ độ của chính rạp sửa toạ độ tra sai trước đó; 6 rạp Beta có địa chỉ + toạ độ")
+
 # --- tắt XANH24_CINEMA: không tạo gì, kiosk / API vẫn chạy
 os.environ["XANH24_CINEMA"] = "0"
 check(c.get("/api/public/x24-cinema").json == {"enabled": False, "items": [], "chains": C.CHAINS, "days": c.get("/api/public/x24-cinema").json["days"]}
