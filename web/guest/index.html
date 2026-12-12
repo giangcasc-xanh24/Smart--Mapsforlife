@@ -35,7 +35,8 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .q{align-self:flex-end;background:var(--tx);color:#fff;border-bottom-right-radius:6px}
 .a{align-self:flex-start;background:#fff;border:1px solid var(--li);border-bottom-left-radius:6px}
 .a .u{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.a .u span{font-size:.8rem;background:#E8F8F6;color:#007A70;border-radius:999px;padding:2px 10px}
+.a .u span,.a .u a{font-size:.8rem;background:#E8F8F6;color:#007A70;border-radius:999px;padding:2px 10px;text-decoration:none}
+.a .u a{background:#FFF1EA;color:#C2410C;border:1px solid #FFD9C6;padding:4px 10px}
 .src{align-self:center;font-size:.78rem;color:var(--mu);display:flex;align-items:center;gap:8px}
 .src:before,.src:after{content:"";width:40px;height:1px;background:var(--li)}
 .typing{align-self:flex-start;color:var(--mu);font-size:.9rem;padding:4px 6px}
@@ -83,11 +84,11 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 </style>
 </head>
 <body>
-<header class="top"><div class="in"><b>Xanh24 <span>Guest</span></b><span class="sp"></span><a class="lnk" href="/events/">Sự kiện</a><button class="lnk" id="acct"></button></div></header>
+<header class="top"><div class="in"><b id="brand">Xanh24 <span>Go!</span></b><span class="sp"></span><a class="lnk" href="/events/">Sự kiện</a><button class="lnk" id="acct"></button></div></header>
 <main>
   <section class="mai">
     <div class="av" id="av"><img src="/sb/media/mai-intro.jpg" alt=""><i></i></div>
-    <div><h1 id="hT">Mai · Lễ tân ảo Xanh24</h1><p id="hS">Hỏi Mai về toà nhà, dịch vụ, chỗ ăn uống và sự kiện quanh đây.</p></div>
+    <div><h1 id="hT">Mai · Trợ lý Xanh24</h1><p id="hS">Hỏi Mai về sự kiện, phim, địa điểm ở Hà Nội và Xanh24 Go!.</p></div>
   </section>
   <div id="ndg"></div>
   <nav class="tabs" id="tabs"></nav>
@@ -105,7 +106,8 @@ const IC = {
   lock: '<svg class="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',
   ok: '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',
 };
-const DEFAULT_SUG = ["Toà nhà mở cửa mấy giờ?", "Lễ tân ở đâu?", "Quanh toà nhà có chỗ ăn trưa nào ngon?", "Hôm nay quanh đây có sự kiện gì?"];
+const DEFAULT_SUG = ["Cuối tuần này Hà Nội có sự kiện gì?", "Tối nay xem phim gì, rạp nào chiếu?", "Có sự kiện miễn phí nào sắp tới?", "Gợi ý chỗ cà phê yên tĩnh"];
+const isBld = () => !!(CHAT && CHAT.mode === "building");
 const GO_URL = "/go/app?src=guest";
 
 /* ---------- tài khoản Xanh24 (dùng chung token với Sự kiện và Xanh24 Go!) ---------- */
@@ -121,7 +123,12 @@ function api(path, opt) {
 }
 function loadUser() { if (!TOKEN) { USER = null; return Promise.resolve(); } return api("/api/cms/me").then(j => { USER = j.user; }).catch(() => { USER = null; }); }
 function logout(silent) { TOKEN = ""; USER = null; ls(TK, null); acct(); if (!silent) { TAB = "chat"; render(); } }
+function brand() {
+  /* Khách chưa đăng nhập mở từ QR kiosk toà nhà = "Guest"; đã đăng nhập hoặc vào từ web/app = tài khoản Xanh24 Go! */
+  $("#brand").innerHTML = !USER && isBld() ? "Xanh24 <span>Guest</span>" : "Xanh24 <span>Go!</span>";
+}
 function acct() {
+  brand();
   const b = $("#acct");
   b.innerHTML = USER ? `${IC.user}<span>${esc((USER.full_name || USER.username).split(" ").slice(-1)[0])}</span>` : `${IC.user}<span>Đăng nhập</span>`;
   b.onclick = ev => { ev.stopPropagation(); if (!USER) return login("Đăng nhập để giữ lịch sử trò chuyện với Mai và dùng đầy đủ tiện ích Xanh24.");
@@ -171,7 +178,9 @@ function maiHead() {
   $("#av").innerHTML = `<video src="${esc(src)}" poster="${esc(poster)}" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><i></i>`;
   const v = $("#av video"); v.muted = true; v.play().catch(() => {});
   v.onerror = () => { $("#av").innerHTML = `<img src="${esc(poster)}" alt=""><i></i>`; };
-  if (CHAT) { $("#hT").textContent = `Mai · Lễ tân ảo ${CHAT.building_name || "Xanh24"}`; }
+  $("#hT").textContent = isBld() ? `Mai · Lễ tân ảo ${CHAT.building_name || "Xanh24"}` : "Mai · Trợ lý Xanh24";
+  $("#hS").textContent = isBld() ? "Hỏi Mai về toà nhà, dịch vụ, chỗ ăn uống và sự kiện quanh đây." : "Hỏi Mai về sự kiện, phim, địa điểm ở Hà Nội và Xanh24 Go!.";
+  brand();
 }
 
 /* ---------- trò chuyện ---------- */
@@ -193,16 +202,18 @@ function render() {
 }
 function bubble(m, prevSrc) {
   const h = [];
-  if (m.src !== prevSrc) h.push(`<div class="src">${m.src === "kiosk" ? "Tại màn hình trong toà nhà" : "Tiếp tục trên điện thoại"}</div>`);
+  if (m.src !== prevSrc && (CHAT && CHAT.source === "kiosk")) h.push(`<div class="src">${m.src === "kiosk" ? "Tại màn hình trong toà nhà" : "Tiếp tục trên điện thoại"}</div>`);
   h.push(`<div class="msg q">${esc(m.q)}</div>`);
-  h.push(`<div class="msg a">${esc(m.a)}${(m.units || []).length ? `<div class="u">${m.units.map(u => `<span>${esc(u)}</span>`).join("")}</div>` : ""}</div>`);
+  const chips = (m.units || []).map(u => `<span>${esc(u)}</span>`).concat((m.links || []).filter(l => /^\/(?!\/)/.test(l.url || ""))
+    .map(l => `<a href="${esc(l.url)}">${esc(l.label)}</a>`)).join("");
+  h.push(`<div class="msg a">${esc(m.a)}${chips ? `<div class="u">${chips}</div>` : ""}</div>`);
   return h.join("");
 }
 function chatView() {
   const msgs = (CHAT && CHAT.msgs) || [], sug = (CHAT && CHAT.suggested && CHAT.suggested.length ? CHAT.suggested : DEFAULT_SUG);
   let prev = null;
   const body = msgs.map(m => { const s = bubble(m, prev); prev = m.src; return s; }).join("");
-  $("#view").innerHTML = `<div id="log">${body || `<div class="msg a">Xin chào, mình là Mai. Bạn cần hỏi gì về toà nhà, dịch vụ hay các điểm ăn uống, sự kiện quanh đây? Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé.</div>`}</div>
+  $("#view").innerHTML = `<div id="log">${body || `<div class="msg a">${isBld() ? "Xin chào, mình là Mai. Bạn cần hỏi gì về toà nhà, dịch vụ hay các điểm ăn uống, sự kiện quanh đây? Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé." : `Xin chào${USER ? " " + esc((USER.full_name || USER.username).split(" ").slice(-1)[0]) : ""}, mình là Mai của Xanh24. Mình giúp bạn tìm sự kiện, phim, địa điểm ở Hà Nội và đưa quảng cáo lên Xanh24 Go!. Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé.`}</div>`}</div>
     <div class="bar"><div class="chips">${sug.map(s => `<button data-s="${esc(s)}">${esc(s)}</button>`).join("")}</div>
     <form class="inp" id="fQ"><input id="qI" maxlength="300" placeholder="Nhập câu hỏi cho Mai…" autocomplete="off" enterkeyhint="send"><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form></div>`;
   document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => ask(b.dataset.s));
@@ -223,7 +234,7 @@ function ask(text) {
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang trả lời</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qB").disabled = true;
   ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], t: Date.now() / 1000 | 0, src: "web"}]); ASKED++; })
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], t: Date.now() / 1000 | 0, src: "web"}]); ASKED++; })
     .catch(e => { CHAT && (CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: e.message || "Mai chưa trả lời được, bạn thử lại nhé.", units: [], src: "web"}])); })
     .finally(() => { BUSY = false; chatView();
       if (!USER && (ASKED === 2 || ASKED === 6)) nudge("Đăng ký tài khoản Xanh24 để Mai nhớ cuộc trò chuyện này, hỏi tiếp bất cứ lúc nào và nhận gợi ý sự kiện hợp với bạn.", true); });
