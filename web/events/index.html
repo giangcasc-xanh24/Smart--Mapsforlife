@@ -97,14 +97,25 @@ a.tm:hover{border-color:var(--or);color:var(--or)}
 .frow .card{min-width:150px;max-width:150px}
 .fhead{display:flex;gap:18px;align-items:flex-start;margin-top:18px}.fhead img{width:160px;border-radius:14px;flex:none;background:#dde3ea}
 @media(max-width:560px){.fhead img{width:110px}}
+/* Nút nổi "Hỏi Mai": video Mai lặp liên tục + viền neon chạy quanh */
+.maifab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:74px;height:74px;border-radius:50%;z-index:14;display:block;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.maifab::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#00BFB0,rgba(0,191,176,0) 28%,#FF6B2B 50%,rgba(255,107,43,0) 78%,#00BFB0);animation:maispin 2.4s linear infinite;filter:drop-shadow(0 0 6px rgba(0,229,212,.85)) drop-shadow(0 0 12px rgba(255,107,43,.45))}
+.maifab::after{content:"";position:absolute;inset:-1px;border-radius:50%;background:#0F1E2E}
+.maifab video,.maifab img{position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);border-radius:50%;object-fit:cover;z-index:1;background:#0F1E2E}
+.maifab b{position:absolute;left:50%;bottom:-12px;transform:translateX(-50%);z-index:2;background:#0F1E2E;color:#fff;font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 0 0 1.5px #00BFB0,0 0 10px rgba(0,229,212,.6)}
+.maifab:hover::before,.maifab:focus-visible::before{animation-duration:1.2s}
+@keyframes maispin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.maifab::before{animation:none}}
+@media(max-width:560px){.maifab{width:64px;height:64px;right:12px}}
 footer{color:var(--mu);font-size:.82rem;text-align:center;padding:30px 0}
 </style>
 </head>
 <body>
-<header><div class="wrap top"><b>Xanh24 <span>Go!</span> · Sự kiện</b><span class="sp"></span><a class="lnk" href="/guest/">Hỏi Mai</a><a class="lnk" href="/">Bản đồ</a><button class="acct" id="acct"></button></div></header>
+<header><div class="wrap top"><b>Xanh24 <span>Go!</span> · Sự kiện</b><span class="sp"></span><a class="lnk" href="/">Bản đồ</a><button class="acct" id="acct"></button></div></header>
 <main class="wrap"><div class="layout"><div id="app"><div class="empty">Đang tải…</div></div><aside id="side"></aside></div></main>
 <footer>Sự kiện tổng hợp từ các trang bán vé, trang văn hoá và cổng thông tin chính thống, ghi rõ nguồn ở từng bài.<br>Hiển thị trên mạng màn hình Xanh24 Go! tại các toà nhà và điểm công cộng.</footer>
 <div id="mod"></div><div id="ndg"></div>
+<a class="maifab" href="/guest/" aria-label="Hỏi Mai, lễ tân ảo Xanh24 Go!" title="Hỏi Mai"><video autoplay muted loop playsinline preload="metadata" poster="/sb/media/mai-fab.jpg" aria-hidden="true"><source src="/sb/media/mai-fab.mp4" type="video/mp4"></video><b>Hỏi Mai</b></a>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
