@@ -23,6 +23,7 @@ import math
 import os
 import re
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -515,6 +516,8 @@ def _row(film, cinema, ts, fmt="", poster="", age="", minutes=None, genre="", ad
             return v if v else None
         except Exception:
             return None
+    nfc = lambda v: unicodedata.normalize("NFC", str(v or ""))
+    film, cinema, address, fmt = nfc(film), nfc(cinema), nfc(address), nfc(fmt)
     return {"film": re.sub(r"\s+", " ", str(film or "")).strip(), "cinema": str(cinema or "").strip(), "ts": ts,
             "fmt": re.sub(r"\s+", " ", str(fmt or "")).strip()[:40], "poster": str(poster or ""), "age": str(age or ""),
             "minutes": minutes, "genre": str(genre or "")[:60], "address": re.sub(r"\s+", " ", str(address or "")).strip(' "'),
@@ -524,7 +527,8 @@ def _row(film, cinema, ts, fmt="", poster="", age="", minutes=None, genre="", ad
 def is_hn(addr):
     """Địa chỉ ở Hà Nội (không nhầm "Xa Lộ Hà Nội, TP.HCM")."""
     n = _norm(addr)
-    return "ha noi" in n and not re.search(r"\b(tp ?hcm|hcm|ho chi minh|sai gon)\b", n)
+    last = _norm(re.split(r"[,;]", unicodedata.normalize("NFC", str(addr or "")).strip(" .,"))[-1])
+    return "ha noi" in last and not re.search(r"\b(tp ?hcm|hcm|ho chi minh|sai gon)\b", n)
 
 
 def _in_days(ts, days):
@@ -625,7 +629,7 @@ def _lotte(cfg, days, deadline=None):
                     continue
                 g = str(h.get("ViewGradeCode") or s.get("ViewGradeCode") or "")
                 rows.append(_row(film, c.get("CinemaName"), t, f"{h.get('FilmName') or ''} {h.get('TranslationDivisionName') or ''}",
-                                 h.get("ImageUrl") or "", "P" if g == "0" else g, None, "", c.get("Address"), c.get("Latitude"), c.get("Longitude")))
+                                 h.get("ImageUrl") or "", "" if g == "0" else g, None, "", c.get("Address"), c.get("Latitude"), c.get("Longitude")))
     return rows
 
 
@@ -633,6 +637,9 @@ BHD = "https://www.bhdstar.vn"
 BHD_HN = [("bhd-star-the-garden", "BHD Star The Garden", "Tầng 4, TTTM The Garden, khu đô thị The Manor, Mễ Trì, Từ Liêm, Hà Nội"),
           ("bhd-star-pham-ngoc-thach", "BHD Star Phạm Ngọc Thạch", "Tầng 8, TTTM Vincom, số 2 Phạm Ngọc Thạch, Kim Liên, Hà Nội"),
           ("bhd-star-discovery", "BHD Star Discovery", "Tầng 8, TTTM Discovery, 302 Cầu Giấy, Cầu Giấy, Hà Nội")]
+# Toạ độ rạp (BHD không công bố toạ độ; tra địa chỉ từng ra sai: The Garden trùng điểm Phạm Ngọc Thạch)
+BHD_LL = {"bhd-star-the-garden": (21.0151, 105.7767), "bhd-star-pham-ngoc-thach": (21.0064535, 105.8320759),
+          "bhd-star-discovery": (21.0353801, 105.7946528)}
 
 
 def _strip(h):
@@ -697,7 +704,8 @@ def _bhd(cfg, days, deadline=None):
             if _late(deadline):
                 break
             page, _ = http(f"{base}/lich-chieu-rap?c={slug}&date={day_str(ts)}")
-            rows += bhd_rows(page, day_str(ts), name, addr)
+            ll = BHD_LL.get(slug) or (None, None)
+            rows += [dict(r, lat=ll[0], lng=ll[1]) for r in bhd_rows(page, day_str(ts), name, addr)]
     return rows
 
 
@@ -705,6 +713,15 @@ BETA = "https://betacinemas.vn"
 BETA_HN = [("1f0b7d55-9dd6-4c46-bd4d-3b50024d14ec", "Beta Thanh Xuân"), ("86fa4c35-8d26-4f60-9cf2-fbaaba0ee25d", "Beta Mỹ Đình"),
            ("8bdac2c9-2cc7-464b-8cff-4bc41403b74f", "Beta Đan Phượng"), ("94d6c0ca-125b-43d0-8f65-9f0880b90beb", "Beta Giải Phóng"),
            ("ea1c1507-9560-49ff-b5e7-3fc94d5dd409", "Beta Xuân Thủy"), ("381f745f-c110-4d0c-9117-3a79f36ba9c4", "Beta Tây Sơn")]
+# Địa chỉ + toạ độ từ trang "Thông tin rạp" của Beta (bản đồ nhúng). Xuân Thủy, Tây Sơn chưa có trang → toạ độ gần đúng theo tên phố.
+BETA_INFO = {
+    "Beta Thanh Xuân": ("Tầng hầm B1, tòa nhà Golden West, số 2 Lê Văn Thiêm, Thanh Xuân, Hà Nội", 21.0025787, 105.7999846),
+    "Beta Mỹ Đình": ("Tầng hầm B1, tòa nhà Golden Palace, Từ Liêm, Hà Nội", 21.0177398, 105.7626611),
+    "Beta Đan Phượng": ("Tầng 2, tòa nhà HHA, khu đô thị Tân Tây Đô, Đan Phượng, Hà Nội", 21.0750066, 105.7013693),
+    "Beta Giải Phóng": ("Tầng 3, tòa IP2, Imperial Plaza, 360 Giải Phóng, Phương Liệt, Hà Nội", 20.9857127, 105.840322),
+    "Beta Xuân Thủy": ("Đường Xuân Thủy, Cầu Giấy, Hà Nội", 21.0367, 105.7856),
+    "Beta Tây Sơn": ("Phố Tây Sơn, Đống Đa, Hà Nội", 21.0085, 105.8238),
+}
 
 
 def beta_rows(frag, cinema):
@@ -756,7 +773,9 @@ def _beta(cfg, days, deadline=None):
                 continue
             txt, _ = http(base + "/Ajax.aspx/LoadData", headers=hx, json_body={"aData": [tid]})
             j = _maybe_json(txt)
-            rows += [r for r in beta_rows(j.get("d") if isinstance(j, dict) else "", name) if _in_days(r["ts"], days)]
+            inf = BETA_INFO.get(name)
+            rows += [dict(r, address=inf[0], lat=inf[1], lng=inf[2]) if inf else r
+                     for r in beta_rows(j.get("d") if isinstance(j, dict) else "", name) if _in_days(r["ts"], days)]
     if not rows and notes:
         raise ValueError("; ".join(notes)[:300])
     return rows
@@ -944,22 +963,57 @@ def _age(v):
     return {"C18": "T18", "C16": "T16", "C13": "T13", "18": "T18", "16": "T16", "13": "T13"}.get(a, a)
 
 
+_AGE_RANK = {"": 0, "P": 1, "K": 2, "T13": 3, "T16": 4, "T18": 5}
+
+
+def alt_keys(title):
+    """Khoá phụ để gộp tên phim khác nhau giữa các chuỗi rạp: "Mẹ Mìn" ~ "Mẹ Mìn: Giao Kèo Với Quỷ",
+    "Paket Santet: Đơn Hàng Ma Ám" ~ "Đơn Hàng Ma Ám". Phần trước dấu ':' cần từ 2 từ, phần sau từ 3 từ (tránh gộp nhầm)."""
+    k = film_key(title)
+    out = {k}
+    parts = [film_key(x) for x in str(title or "").split(":", 1)]
+    if len(parts) == 2:
+        if len(parts[0].split()) >= 2:
+            out.add(parts[0])
+        if len(parts[1].split()) >= 3:
+            out.add(parts[1])
+    return {x for x in out if len(x) >= 2}
+
+
+def _caps(t):
+    letters = [c for c in t if c.isalpha()]
+    return bool(letters) and all(c.isupper() for c in letters)
+
+
+def find_film(title):
+    """Phim đã có trùng khoá chính hoặc khoá phụ. Nhiều phim khớp → lấy phim tên dài nhất (cụ thể nhất)."""
+    mine = alt_keys(title)
+    hit = [r for r in q("SELECT * FROM x24_films") if mine & alt_keys(r["title"]) or r["nkey"] in mine]
+    return max(hit, key=lambda r: (len(r["title"]), -r["id"])) if hit else None
+
+
 def upsert_film(title, poster="", minutes=None, age="", genre="", t=None):
     t = now() if t is None else t
-    title = re.sub(r"\s+", " ", str(title or "")).strip()[:160]
+    title = re.sub(r"\s+", " ", unicodedata.normalize("NFC", str(title or ""))).strip()[:160]
     k = film_key(title)
     if len(k) < 2:
         return None
-    poster = str(poster or "")[:500] if str(poster or "").startswith("http") else ""
-    r = q("SELECT * FROM x24_films WHERE nkey=?", (k,), one=True)
-    if r:
-        ex("UPDATE x24_films SET poster=CASE WHEN poster='' THEN ? ELSE poster END, minutes=COALESCE(minutes, ?), "
-           "age=CASE WHEN age='' THEN ? ELSE age END, genre=CASE WHEN genre='' THEN ? ELSE genre END, updated_at=? WHERE id=?",
-           (poster, _int(minutes), _age(age), str(genre or "")[:60], t, r["id"]))
-        return r["id"]
     clean = re.sub(r"\s*[-–]\s*(T|K|P|C)\d*\s*$", "", title).strip() or title
+    poster = str(poster or "")[:500] if str(poster or "").startswith("http") else ""
+    a = _age(age)
+    r = find_film(clean)
+    if r:
+        # độ tuổi: các rạp ghi khác nhau → lấy mức chặt nhất; tên: ưu tiên tên đầy đủ hơn, chữ thường hơn chữ IN HOA
+        age2 = a if _AGE_RANK.get(a, 0) > _AGE_RANK.get(r["age"] or "", 0) else (r["age"] or "")
+        cur = r["title"]
+        better = (len(film_key(clean)) > len(film_key(cur)) and film_key(cur) in film_key(clean)) or \
+                 (film_key(clean) == film_key(cur) and _caps(cur) and not _caps(clean))
+        ex("UPDATE x24_films SET title=?, poster=CASE WHEN poster='' THEN ? ELSE poster END, minutes=COALESCE(minutes, ?), "
+           "age=?, genre=CASE WHEN genre='' THEN ? ELSE genre END, updated_at=? WHERE id=?",
+           (clean if better else cur, poster, _int(minutes), age2, str(genre or "")[:60], t, r["id"]))
+        return r["id"]
     return ex("INSERT INTO x24_films(nkey,title,poster,minutes,age,genre,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
-              (k, clean, poster, _int(minutes), _age(age), str(genre or "")[:60], t, t))
+              (k, clean, poster, _int(minutes), a, str(genre or "")[:60], t, t))
 
 
 def upsert_cinema(chain, name, address="", area="", t=None, lat=None, lng=None):
@@ -969,10 +1023,11 @@ def upsert_cinema(chain, name, address="", area="", t=None, lat=None, lng=None):
     k = cinema_key(chain, name)
     r = q("SELECT * FROM x24_cinemas WHERE nkey=?", (k,), one=True)
     if r:
-        if address and (not r["address"] or (r["address"] == "Hà Nội" and address != "Hà Nội")):
+        if address and address != r["address"] and address != "Hà Nội":
             ex("UPDATE x24_cinemas SET address=?, updated_at=? WHERE id=?", (str(address)[:250], t, r["id"]))
-        if lat is not None and lng is not None and r["lat"] is None:
-            ex("UPDATE x24_cinemas SET lat=?, lng=? WHERE id=?", (lat, lng, r["id"]))
+        if lat is not None and lng is not None and 20.5 < lat < 21.5 and 105.2 < lng < 106.1:
+            if r["lat"] is None or abs(r["lat"] - lat) > 1e-4 or abs(r["lng"] - lng) > 1e-4:  # toạ độ của chính rạp thắng toạ độ tra địa chỉ
+                ex("UPDATE x24_cinemas SET lat=?, lng=? WHERE id=?", (lat, lng, r["id"]))
         elif r["lat"] is None and (address or r["address"]):
             addr = address or r["address"]
             _geo(r["id"], "" if addr == "Hà Nội" else addr, name)
