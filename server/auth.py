@@ -128,10 +128,10 @@ def _load_user_from_request():
     if tok:
         try:
             data = jwt.decode(tok, secret(), algorithms=["HS256"])
-            u = q("SELECT * FROM users WHERE id=? AND active=1", (int(data["sub"]),), one=True)
-            return u
         except Exception:
             return None
+        # lỗi kết nối cơ sở dữ liệu KHÔNG được coi là "hết phiên" (trước đây trả 401 → admin tự đăng xuất)
+        return q("SELECT * FROM users WHERE id=? AND active=1", (int(data["sub"]),), one=True)
     key = request.headers.get("X-API-Key")
     if key:
         h = hashlib.sha256(key.encode()).hexdigest()

@@ -463,6 +463,28 @@ def get_db():
     return conn
 
 
+def close_db(exc=None):
+    """Đóng kết nối Postgres của luồng sau mỗi request. Không đóng thì mỗi luồng / phiên bản Vercel giữ một phiên
+    trên pooler Supabase (chế độ session) mãi → hết chỗ (EMAXCONNSESSION), mọi API lỗi, admin bị đăng xuất."""
+    conn = getattr(_local, "conn", None)
+    _local.conn = None
+    if conn is not None and IS_PG:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+class DbUnavailable(Exception):
+    pass
+
+
+def is_db_down(e):
+    """Lỗi kết nối cơ sở dữ liệu (không phải lỗi dữ liệu)."""
+    n = type(e).__name__
+    return n in ("OperationalError", "InterfaceError", "PoolTimeout", "DbUnavailable") or "EMAXCONN" in str(e)
+
+
 # Cột bổ sung ở các phiên bản sau — tự thêm vào cơ sở dữ liệu cũ khi khởi động
 MIGRATIONS = {
     "devices": {"location_mode": "TEXT DEFAULT 'auto'", "gps_lat": "REAL", "gps_lng": "REAL", "gps_acc": "REAL",
