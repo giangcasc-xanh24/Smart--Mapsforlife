@@ -114,20 +114,44 @@ def upcoming(building=None, t=None, limit=30, only_building=False):
     sql += " ORDER BY starts_at LIMIT ?"
     args.append(int(limit))
     try:
-        return [_pub(r) for r in q(sql, tuple(args))]
+        return _uniq([_pub(r) for r in q(sql, tuple(args))])
     except Exception as e:
         print(f"  (events: không đọc được x24_events: {type(e).__name__})")
         return []
 
 
+def _uniq(items):
+    """Ẩn bản trùng (cùng link nguồn, hoặc cùng ngày + tên/địa điểm gần giống) khi hiển thị, kể cả khi lượt gộp chưa chạy."""
+    try:
+        from x24_events_auto import same_event
+    except Exception:
+        same_event = None
+    out = []
+    for e in items:
+        u = (e.get("url") or "").split("?")[0].rstrip("/")
+        if any((u and u == (o.get("url") or "").split("?")[0].rstrip("/") and abs((o["starts_at"] or 0) - (e["starts_at"] or 0)) < 86400)
+               or (same_event and same_event(o, e)) for o in out):
+            continue
+        out.append(e)
+    return out
+
+
 def for_kiosk(slug, screen=None):
     """Sự kiện cho gói dữ liệu kiosk toà nhà (server/sb.py): kèm QR check-in cho sự kiện có check-in."""
     out = []
-    for e in upcoming(slug, limit=20):
-        e = dict(e, source="building" if e["building"] == slug else "xanh24", event_id=e["id"])
-        try:  # QR trên slide màn chờ: mở thẳng trang chi tiết xanh24.com/events/<id>
+    evs = upcoming(slug, limit=20)
+    bodies = {}
+    if evs:  # nội dung đầy đủ (rút gọn) cho cửa sổ chi tiết khi khách chạm vào tin trên kiosk
+        try:
+            bodies = {r["id"]: (r["body"] or "")[:1500] for r in q(f"SELECT id, body FROM x24_events WHERE id IN ({','.join('?' * len(evs))})",
+                                                                    tuple(e["id"] for e in evs))}
+        except Exception:
+            bodies = {}
+    for e in evs:
+        e = dict(e, source="building" if e["building"] == slug else "xanh24", event_id=e["id"], body=bodies.get(e["id"], ""))
+        try:  # QR: mở thẳng trang chi tiết xanh24.com/events/<id>; save=1 → tự lưu tin trên điện thoại khi quét
             import go_qr
-            e["qr"] = go_qr.encode(event_url(e["id"], screen))
+            e["qr"] = go_qr.encode(event_url(e["id"], screen) + ("&" if screen else "?") + "save=1")
         except Exception:
             e["qr"] = None
         if e["checkin"]:
@@ -218,6 +242,28 @@ def api_one(eid):
     if not r:
         return jsonify(error="Không tìm thấy sự kiện"), 404
     return jsonify(_attach([_pub(r, full=True)])[0])
+
+
+@xev.route("/api/public/x24-events/<int:eid>.ics")
+def api_ics(eid):
+    """Tệp lịch (.ics): thêm sự kiện vào lịch điện thoại (Google Calendar, Lịch iPhone)."""
+    from flask import Response
+    if not enabled():
+        return jsonify(error="Chưa có sự kiện"), 404
+    r = q("SELECT * FROM x24_events WHERE id=? AND status='published'", (eid,), one=True)
+    if not r:
+        return jsonify(error="Không tìm thấy sự kiện"), 404
+    ts = lambda t: time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(int(t)))  # noqa: E731
+    esc_ = lambda v: str(v or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r", "").replace("\n", "\\n")  # noqa: E731
+    loc = ", ".join(x for x in (r["place"], r["address"]) if x)
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Xanh24//Events//VI", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+             f"UID:x24-event-{eid}@xanh24.com", f"DTSTAMP:{ts(time.time())}", f"DTSTART:{ts(r['starts_at'])}",
+             f"DTEND:{ts(r['ends_at'] or r['starts_at'] + 7200)}", f"SUMMARY:{esc_(r['title'])}", f"LOCATION:{esc_(loc)}",
+             f"DESCRIPTION:{esc_((r['summary'] or '') + chr(10) + event_url(eid))}", f"URL:{event_url(eid)}",
+             "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", f"DESCRIPTION:{esc_(r['title'])}", "END:VALARM",
+             "END:VEVENT", "END:VCALENDAR"]
+    return Response("\r\n".join(lines) + "\r\n", mimetype="text/calendar",
+                    headers={"Content-Disposition": f'attachment; filename="xanh24-su-kien-{eid}.ics"'})
 
 
 def _attach(items):

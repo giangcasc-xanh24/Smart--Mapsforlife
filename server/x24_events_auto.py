@@ -1172,6 +1172,10 @@ def admin_auto():
     err = _admin_gate()
     if err:
         return err
+    try:  # mở trang quản trị cũng gộp luôn tin trùng (không phải chờ lượt quét)
+        merge_dups()
+    except Exception as e:
+        print(f"  (events auto: gộp trùng lỗi {type(e).__name__})")
     srcs = [dict(r, hint=explain(r["last_error"])) for r in q("SELECT * FROM x24_event_sources ORDER BY id")]
     stats = {r["status"]: r["n"] for r in q("SELECT status, COUNT(*) AS n FROM x24_event_raw GROUP BY status")}
     review = [dict(r) for r in q("SELECT e.id, e.title, e.starts_at, e.place, e.image_url, m.source_name, m.source_url, m.category, m.ai_note "

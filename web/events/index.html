@@ -259,7 +259,7 @@ function detail(e) {
       ${e.place || e.address ? `<dt>${IC.pin}Địa điểm</dt><dd>${esc(e.place)}${e.address ? `<div class="sub" style="margin:0;font-weight:400">${esc(e.address)}${e.area ? " · " + esc(e.area) : ""}</div>` : ""}</dd>` : ""}
       ${e.price_text || e.is_free ? `<dt>${IC.tic}Giá vé</dt><dd>${esc(e.price_text || "Miễn phí")}</dd>` : ""}
       ${e.organizer ? `<dt>${IC.org}Tổ chức</dt><dd>${esc(e.organizer)}</dd>` : ""}</dl>
-      <p style="display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 0">${map ? `<a class="btn" href="${map}">${IC.pin}Chỉ đường</a>` : ""}
+      <p style="display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 0">${map ? `<a class="btn" href="${map}">${IC.pin}Chỉ đường</a>` : ""}<a class="btn ghost" href="/api/public/x24-events/${e.id}.ics">${IC.cal}Thêm vào lịch</a>
       ${AUTO ? `<button class="btn ghost ib2 sv${ME.saved.has(e.id) ? " on" : ""}" data-act="save" data-id="${e.id}">${IC.save}<span>Lưu tin</span></button><button class="btn ghost lk${ME.liked.has(e.id) ? " on" : ""}" data-act="like" data-id="${e.id}">${IC.like}<span>Yêu thích</span></button>` : ""}</p></div>
     <div class="body" style="margin-top:18px">${paras.map(p => `<p>${esc(p)}</p>`).join("")}</div>
     ${e.checkin ? `<div class="box" id="ci" style="margin-top:16px"><h3 style="margin:0">Check-in sự kiện</h3><p class="sub" style="margin:4px 0 0">Nhập thông tin để ban tổ chức ghi nhận bạn đã đến.</p>
@@ -281,6 +281,8 @@ function detail(e) {
       }).catch(() => { $("#m").textContent = "Mất kết nối, thử lại"; });
   };
   VIEW = {id: e.id, t: Date.now()};
+  // quét QR trên kiosk (save=1): tự lưu tin trên điện thoại, mời đăng nhập để giữ lâu dài
+  if (AUTO && P.get("save") === "1" && !detail.saved) { detail.saved = 1; if (!ME.saved.has(e.id)) act(e.id, "save"); else nudge("Sự kiện đã có trong danh sách đã lưu của bạn.", true); }
   if (AUTO) {
     api(`/api/public/x24-events/${e.id}/similar`).then(j => recRow("#sim", "Sự kiện tương tự", j.items)).catch(() => {});
     api(`/api/public/x24-events/recommend?limit=6&exclude=${e.id}`).then(j => j.personal && recRow("#rec", "Sự kiện có thể bạn quan tâm", j.items)).catch(() => {});

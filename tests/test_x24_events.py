@@ -101,4 +101,19 @@ import x24_events as _X
 with app.app_context():
     _fk = _X.for_kiosk("ocean-park", "OP-01")
 check(_fk and all(e.get("qr") for e in _fk), "gói dữ liệu kiosk: mỗi sự kiện có QR tới trang chi tiết")
+# --- ẩn tin trùng khi hiển thị (web + kiosk), tin trên kiosk có QR lưu + chi tiết, tệp lịch .ics
+_n0 = int(time.time())
+_dup = [db.ex("INSERT INTO x24_events(title,summary,body,place,url,starts_at,ends_at,status,building,checkin,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'published','',0,?,?)",
+              (tt, "tóm tắt", "Đoạn một.\n\nĐoạn hai.", "RIFF", "https://www.eventbrite.com/e/a-night-of-disco-2005080056424", _n0 + 30 * 86400, _n0 + 30 * 86400 + 3600, _n0, _n0))
+        for tt in ("Đêm disco và giao lưu sáng tạo Hà Nội – Bristol tại RIFF", "Đêm disco giao lưu sáng tạo Hà Nội Bristol, phố Trương Hán Siêu")]
+_ids = [x["id"] for x in c.get("/api/public/x24-events?limit=200").json["items"]]
+check(_dup[0] in _ids and _dup[1] not in _ids, "trang /events ẩn tin trùng (cùng link nguồn) dù chưa gộp")
+with app.app_context():
+    _fk2 = [e for e in _X.for_kiosk("ocean-park", "OP-01") if e["event_id"] in _dup]
+check(len(_fk2) == 1 and "Đoạn hai" in _fk2[0]["body"], "kiosk: không trùng, có nội dung cho cửa sổ chi tiết")
+check("function evOpen" in _k and "data-ev=" in _k and "evqr" in _k, "kiosk: mỗi tin có QR, chạm vào tin mở chi tiết")
+_ics = c.get(f"/api/public/x24-events/{_dup[0]}.ics")
+check(_ics.status_code == 200 and b"BEGIN:VEVENT" in _ics.data and b"DTSTART:" in _ics.data and "text/calendar" in _ics.content_type, "tệp lịch .ics để thêm vào lịch điện thoại")
+_pg = open(os.path.join(ROOT, "web", "events", "index.html"), encoding="utf-8").read()
+check('P.get("save") === "1"' in _pg and ".ics" in _pg, "trang chi tiết: quét QR (save=1) tự lưu tin, nút Thêm vào lịch")
 print(f"OK {ok} kiểm tra")
