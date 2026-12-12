@@ -243,7 +243,18 @@ def norm(s):
     return re.sub(r"[^a-z0-9]+", " ", s).strip()
 
 
+_ID_URL = [  # cùng một sự kiện có thể có nhiều link (eventbrite.com / .sg / .co.uk, tham số khác nhau) → khoá theo mã sự kiện
+    (re.compile(r"eventbrite\.[a-z.]+/e/[^?#]*?-(\d{6,})"), "eventbrite"),
+    (re.compile(r"eventbrite\.[a-z.]+/e/(\d{6,})"), "eventbrite"),
+    (re.compile(r"ticketbox\.vn/[a-z0-9-]+-(\d+)"), "ticketbox"),
+]
+
+
 def url_fp(u):
+    for rx, site in _ID_URL:
+        m = rx.search(u or "")
+        if m:
+            return hashlib.sha1(f"{site}:{m.group(1)}".encode()).hexdigest()
     p = urllib.parse.urlsplit(u.strip())
     qs = [(k, v) for k, v in urllib.parse.parse_qsl(p.query) if not k.lower().startswith(("utm_", "fbclid", "gclid", "ref"))]
     clean = urllib.parse.urlunsplit((p.scheme.lower(), p.netloc.lower().removeprefix("www."), p.path.rstrip("/"), urllib.parse.urlencode(qs), ""))
@@ -254,6 +265,64 @@ def dedup_key(title, starts_at):
     words = [w for w in norm(title).split() if len(w) > 1][:8]
     day = time.strftime("%Y-%m-%d", time.gmtime(int(starts_at) + 7 * 3600))
     return " ".join(words) + "|" + day
+
+
+_STOP = set("tai o va cua cho voi the and of at in hanoi ha noi le hoi su kien dem toi ngay nam 2025 2026 2027 2028 tp quan pho".split())
+
+
+def _words(t):
+    return {w for w in norm(t).split() if len(w) > 1 and w not in _STOP}
+
+
+def same_event(a, b):
+    """Hai bản ghi (title, starts_at, place) có phải cùng một sự kiện không: cùng ngày (giờ HN) + tên gần giống,
+    hoặc cùng ngày + cùng địa điểm + tên khá giống. AI có thể viết tiêu đề khác nhau cho cùng một sự kiện."""
+    day = lambda x: time.strftime("%Y-%m-%d", time.gmtime(int(x or 0) + 7 * 3600))
+    if not a.get("starts_at") or not b.get("starts_at") or day(a["starts_at"]) != day(b["starts_at"]):
+        return False
+    wa, wb = _words(a.get("title")), _words(b.get("title"))
+    if not wa or not wb:
+        return False
+    j = len(wa & wb) / len(wa | wb)
+    pa, pb = norm(a.get("place")), norm(b.get("place"))
+    same_place = bool(pa and pb and (pa in pb or pb in pa))
+    return j >= 0.5 or (same_place and j >= 0.3)
+
+
+def find_dup(e, exclude=0):
+    """Tìm sự kiện đã có (chưa xoá) trùng với e. Trả id hoặc None."""
+    st = int(e["starts_at"])
+    for r in q("SELECT id, title, starts_at, place FROM x24_events WHERE status!='deleted' AND id!=? AND starts_at BETWEEN ? AND ?",
+               (exclude, st - 86400, st + 86400)):
+        if same_event(dict(r), e):
+            return r["id"]
+    return None
+
+
+def merge_dups(limit=500):
+    """Gộp sự kiện trùng đang có: giữ bản cũ nhất, chuyển lượt lưu/thích sang bản giữ lại, đánh dấu bản kia là đã xoá."""
+    rows = [dict(r) for r in q("SELECT id, title, starts_at, place FROM x24_events WHERE status!='deleted' AND starts_at > ? "
+                                "ORDER BY starts_at, id LIMIT ?", (now() - 86400, limit))]
+    gone, merged = set(), []
+    for i, a in enumerate(rows):
+        if a["id"] in gone:
+            continue
+        for b in rows[i + 1:]:
+            if int(b["starts_at"]) - int(a["starts_at"]) > 86400:
+                break
+            if b["id"] in gone or not same_event(a, b):
+                continue
+            keep, drop = min(a["id"], b["id"]), max(a["id"], b["id"])
+            for act in q("SELECT id, who, kind FROM x24_event_acts WHERE event_id=?", (drop,)):
+                if q("SELECT 1 FROM x24_event_acts WHERE event_id=? AND who=? AND kind=?", (keep, act["who"], act["kind"]), one=True):
+                    ex("DELETE FROM x24_event_acts WHERE id=?", (act["id"],))
+                else:
+                    ex("UPDATE x24_event_acts SET event_id=? WHERE id=?", (keep, act["id"]))
+            ex("UPDATE x24_events SET status='deleted', updated_at=?, updated_by='auto-dedup' WHERE id=?", (now(), drop))
+            ex("UPDATE x24_event_raw SET event_id=?, status='dup', note='gộp: trùng sự kiện đã có' WHERE event_id=?", (keep, drop))
+            gone.add(drop)
+            merged.append([keep, drop])
+    return merged
 
 
 def _robots_ok(url):
@@ -446,11 +515,16 @@ def discover(src, page_text, base):
     return out[:40]
 
 
+# ảnh logo / biểu tượng / ảnh chia sẻ mặc định của trang nguồn (vd. logo Eventbrite trên cdn.evbstatic.com)
+_LOGO = re.compile(r"logo|icon|favicon|avatar|sprite|brand|placeholder|default[-_]?(?:image|og|share)|og[-_]default|"
+                   r"banner-ads|pixel|evbstatic\.com|\.svg(?:\?|$)", re.I)
+
+
 def page_raw(url, text):
     p = parse_page(text)
     evs = ld_events(p.jsonld)
     imgs = []
-    for k in ("og:image", "og:image:url", "twitter:image", "image"):
+    for k in ("og:image", "og:image:url", "twitter:image", "image"):  # ảnh chia sẻ chung của trang (logo) bị lọc ở dưới
         if p.meta.get(k):
             imgs.append(_abs(url, p.meta[k]))
     for e in evs:
@@ -461,11 +535,10 @@ def page_raw(url, text):
             elif isinstance(x, dict) and x.get("url"):
                 imgs.append(_abs(url, x["url"]))
     for src, w, _alt in p.imgs[:30]:
-        if not re.search(r"logo|icon|avatar|sprite|banner-ads|pixel|\.svg", src, re.I):
-            imgs.append(_abs(url, src))
+        imgs.append(_abs(url, src))
     seen, uimgs = set(), []
     for i in imgs:
-        if i and i not in seen and i.startswith("http"):
+        if i and i not in seen and i.startswith("http") and not _LOGO.search(i):
             seen.add(i)
             uimgs.append(i)
     meta = {k: p.meta[k] for k in ("og:title", "og:description", "description", "og:site_name", "article:published_time") if k in p.meta}
@@ -578,6 +651,13 @@ def check_ai(a, t=None):
 
 
 # ------------------------------------------------------------------ ảnh đại diện
+def is_flat(im):
+    """Ảnh gần như một màu (logo trên nền trắng...): > 72% điểm ảnh cùng một màu sau khi gom màu."""
+    sm = im.convert("RGB").resize((64, 64)).quantize(colors=16)
+    counts = sorted((c for c, _ in sm.getcolors(64 * 64) or []), reverse=True)
+    return bool(counts) and counts[0] / (64 * 64) > 0.72
+
+
 def make_thumb(data, min_w=800):
     """Ảnh → WebP ≤ 1280px rộng. Ảnh quá dọc cắt giữa về 4:3, quá ngang cắt về 16:9. Ảnh nhỏ hơn min_w → None."""
     from PIL import Image, ImageOps
@@ -588,6 +668,8 @@ def make_thumb(data, min_w=800):
     w, h = im.size
     if w < min_w:
         return None
+    if is_flat(im):
+        return None  # logo / chữ trên nền trơn, không phải ảnh sự kiện
     r = w / h
     if r < 4 / 3:
         nh = int(w * 3 / 4)
@@ -696,9 +778,20 @@ def crawl_source(src, deadline, per_source=8):
         return {"source": src["name"], "error": msg}
 
 
+def _claim(rid):
+    """Giữ một bài thô cho lượt chạy này (hai lượt chạy cùng lúc không đăng trùng)."""
+    from db import get_db
+    db_ = get_db()
+    cur = db_.execute("UPDATE x24_event_raw SET status='working', done_at=? WHERE id=? AND status='new'", (now(), rid))
+    db_.commit()
+    return cur.rowcount != 0
+
+
 def process_raw(r, auto_publish=None):
     """Biên tập một bài thô → đăng sự kiện. Trả (event_id|None, ghi chú)."""
     t = now()
+    if not _claim(r["id"]):
+        return None, "đang được lượt chạy khác xử lý"
     try:
         raw = json.loads(r["raw"] or "{}")
         a = ai_edit(raw, t)
@@ -709,10 +802,11 @@ def process_raw(r, auto_publish=None):
         dk = dedup_key(e["title"], e["starts_at"])
         dup = q("SELECT m.event_id FROM x24_event_meta m JOIN x24_events e ON e.id=m.event_id WHERE m.dedup=? AND e.status!='deleted'",
                 (dk,), one=True)
-        if dup:
+        dup_id = dup["event_id"] if dup else find_dup({"title": e["title"], "starts_at": e["starts_at"], "place": e["place"]})
+        if dup_id:
             ex("UPDATE x24_event_raw SET status='dup', note=?, event_id=?, done_at=?, tries=tries+1 WHERE id=?",
-               ("trùng sự kiện đã có", dup["event_id"], t, r["id"]))
-            return dup["event_id"], "trùng"
+               ("trùng sự kiện đã có", dup_id, t, r["id"]))
+            return dup_id, "trùng"
         imgs = ([e["image"]] if e["image"] else []) + [x for x in raw.get("images") or [] if x != e["image"]]
         img = pick_image(imgs)
         lat, lng = geocode_addr(e["address"], e["place"])
@@ -749,6 +843,8 @@ def run_once(budget=RUN_BUDGET, max_posts=6, source_id=None):
     else:
         srcs = [s for s in q("SELECT * FROM x24_event_sources WHERE enabled=1 ORDER BY COALESCE(last_run,0)")
                 if (s["last_run"] or 0) + (s["interval_min"] or SCAN_MIN) * 60 <= t]
+    ex("UPDATE x24_event_raw SET status='new' WHERE status='working' AND done_at < ?", (t - 600,))  # lượt trước bị ngắt
+    merged = merge_dups()
     crawled = []
     for s in srcs:
         if time.time() > t0 + budget * 0.45:
@@ -761,7 +857,29 @@ def run_once(budget=RUN_BUDGET, max_posts=6, source_id=None):
             break
         eid, note = process_raw(r)
         posted.append({"raw": r["id"], "url": r["url"], "event_id": eid, "note": note})
-    return {"crawled": crawled, "processed": posted, "sec": round(time.time() - t0, 1)}
+    fixed = fix_images(deadline=deadline - 20) if not source_id else []
+    return {"crawled": crawled, "processed": posted, "merged": merged, "images_fixed": fixed, "sec": round(time.time() - t0, 1)}
+
+
+def fix_images(limit=4, deadline=None):
+    """Sự kiện đăng trước khi có bộ lọc logo: chọn lại ảnh từ trang nguồn (bỏ logo / ảnh nền trơn). Mỗi sự kiện xét một lần."""
+    out = []
+    rows = q("SELECT e.id, e.image_url, m.ai_note FROM x24_events e JOIN x24_event_meta m ON m.event_id=e.id "
+             "WHERE e.status!='deleted' AND m.ai_note NOT LIKE '%img2%' ORDER BY e.id LIMIT ?", (limit,))
+    for r in rows:
+        if deadline and time.time() > deadline:
+            break
+        raw = q("SELECT raw FROM x24_event_raw WHERE event_id=? AND status='done' ORDER BY id LIMIT 1", (r["id"],), one=True)
+        try:
+            imgs = [i for i in (json.loads(raw["raw"] or "{}").get("images") or []) if not _LOGO.search(i)] if raw else []
+        except Exception:
+            imgs = []
+        img = pick_image(imgs) if imgs else ""
+        if img or (raw and not imgs):
+            ex("UPDATE x24_events SET image_url=?, updated_at=? WHERE id=?", (img, now(), r["id"]))
+            out.append(r["id"])
+        ex("UPDATE x24_event_meta SET ai_note=? WHERE event_id=?", ((r["ai_note"] or "") + " img2", r["id"]))
+    return out
 
 
 @xea.route("/api/public/x24-events/cron", methods=["GET", "POST"])
