@@ -116,6 +116,8 @@ const IC = {
   ext: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v6H4V5h6"/></svg>', scr: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'
 };
 const P = new URLSearchParams(location.search), SCREEN = (P.get("s") || "").slice(0, 20);
+// ?login=1&next=/... : mở từ bản đồ (Xanh24 Go!) để đăng nhập rồi quay lại đúng trang đó (chỉ đường dẫn nội bộ).
+const NEXT = /^\/(?![\/\\])[^\s]*$/.test(P.get("next") || "") ? P.get("next") : "";
 const DOW = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const fmt = ts => { const d = new Date(ts * 1000); return {d: d.getDate(), m: d.getMonth() + 1, y: d.getFullYear(), w: DOW[d.getDay()], hm: d.toTimeString().slice(0, 5)}; };
 const live = e => { const n = Date.now() / 1000; return e.starts_at <= n && (e.ends_at || e.starts_at + 7200) > n; };
@@ -127,7 +129,7 @@ const FREE_LIMIT = 12;  // khách chưa đăng nhập xem 12 sự kiện đầu;
 /* ---------- người xem: tài khoản Xanh24 (dùng chung token với Xanh24 Go!) hoặc mã ẩn danh trên máy ---------- */
 const TK = "x24_go_token", AK = "x24_ev_anon";
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { return null; } };
-let TOKEN = ls(TK) || "", USER = null, AUTO = false;
+let TOKEN = ls(TK) || ls("x24_cms_token") || "", USER = null, AUTO = false;  // dùng chung đăng nhập với bản đồ / cổng xanh24.com
 let ANON = ls(AK); if (!ANON || !/^a_[0-9a-f]{16,32}$/.test(ANON)) { ANON = "a_" + Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(16).padStart(2, "0")).join(""); ls(AK, ANON); }
 const ME = {saved: new Set(), liked: new Set()};
 function api(path, opt) {
@@ -141,7 +143,7 @@ function loadUser() {
   return api("/api/cms/me").then(j => { USER = j.user; }).catch(() => { USER = null; });
 }
 function loadMe() { if (!AUTO) return Promise.resolve(); return api("/api/public/x24-events/me").then(j => { ME.saved = new Set(j.saved); ME.liked = new Set(j.liked); }).catch(() => {}); }
-function logout(silent) { TOKEN = ""; USER = null; ls(TK, null); ME.saved.clear(); ME.liked.clear(); acct(); if (!silent) route(); }
+function logout(silent) { TOKEN = ""; USER = null; ls(TK, null); ls("x24_cms_token", null); ME.saved.clear(); ME.liked.clear(); acct(); if (!silent) route(); }
 function acct() {
   const b = $("#acct");
   b.innerHTML = USER ? `${IC.user}<span>${esc((USER.full_name || USER.username).split(" ").slice(-1)[0])}</span>` : `${IC.user}<span>Đăng nhập</span>`;
@@ -185,7 +187,7 @@ function login(why, tab) {
   $("#fL").onsubmit = ev => {
     ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target)); d.username = (d.username || "").trim().toLowerCase(); $("#fE").textContent = "";
     const req = tab === "in" ? api("/api/cms/login", {method: "POST", body: Object.assign(d, {section: "user"})}) : api("/api/cms/register", {method: "POST", body: d});
-    req.then(j => { TOKEN = j.token; ls(TK, TOKEN); USER = j.user; $("#mod").innerHTML = ""; $("#ndg").innerHTML = "";
+    req.then(j => { TOKEN = j.token; ls(TK, TOKEN); ls("x24_cms_token", TOKEN); USER = j.user; if (NEXT) { location.href = NEXT; return; } $("#mod").innerHTML = ""; $("#ndg").innerHTML = "";
       return (AUTO ? api("/api/public/x24-events/sync", {method: "POST", body: {}}) : Promise.resolve()).then(loadMe).then(() => { acct(); route(); }); })
       .catch(e => { $("#fE").textContent = e.message; });
   };
@@ -295,7 +297,7 @@ function filmDetail(id) {
         <div class="fhead">${f.poster ? `<img src="${esc(f.poster)}" alt="${esc(f.title)}">` : ""}<div><h1 style="margin-top:0">${esc(f.title)}</h1><div class="meta" style="font-size:.95rem">${finfo(f)}</div></div></div>
         <div class="chips" style="margin-top:18px">${d.days.map((x, i) => `<button data-di="${i}" class="${i === di ? "on" : ""}">${x.label} ${x.date.slice(8)}/${x.date.slice(5, 7)}</button>`).join("")}<button data-near="1">${IC.pin} ${GEO ? "Rạp gần bạn xếp trước" : "Rạp gần tôi"}</button></div>
         <div class="box">${day.cinemas.length ? day.cinemas.map(c => `<div class="cin"><b>${esc(c.name)}</b>${c.dist_km != null ? ` <span class="sub" style="margin:0">· ${c.dist_km} km</span>` : ""}
-          <div class="sub" style="margin:2px 0 0;font-size:.88rem">${esc(c.address || "")}${c.lat && c.lng ? ` · <a href="/?pt=${c.lat},${c.lng}&name=${encodeURIComponent(c.name)}&dir=foot&locate=1&mode=web">Chỉ đường</a>` : ""}</div>
+          <div class="sub" style="margin:2px 0 0;font-size:.88rem">${esc(c.address || "")}${c.lat && c.lng ? ` · <a href="/?pt=${c.lat},${c.lng}&name=${encodeURIComponent(c.name)}&dir=foot&locate=1&mode=web&src=go">Chỉ đường</a>` : ""}</div>
           <div class="times">${c.times.map(x => `<a class="tm" href="${esc(x.url || "#")}" rel="nofollow noopener" target="_blank" title="${esc(x.fmt || "")}">${x.hm}${x.fmt ? ` <span class="sub" style="margin:0;font-weight:600;font-size:.75rem">${esc(x.fmt)}</span>` : ""}</a>`).join("")}</div></div>`).join("") : '<div class="empty" style="padding:20px 0">Không còn suất chiếu trong ngày này.</div>'}</div>
         <div class="src">Bấm vào giờ chiếu để đặt vé trên website của rạp. Lịch chiếu tổng hợp tự động, có thể thay đổi; vui lòng kiểm tra lại khi đặt vé.</div>
         <div style="margin-top:20px">${goCard(true)}</div>`;
@@ -314,7 +316,7 @@ addEventListener("visibilitychange", () => { if (document.visibilityState === "h
 addEventListener("pagehide", sendView);
 function detail(e) {
   document.title = e.title + " · Sự kiện Hà Nội · Xanh24";
-  const map = e.lat && e.lng ? `/?pt=${e.lat},${e.lng}&name=${encodeURIComponent(e.place || e.title)}&dir=foot&locate=1&mode=web` : e.address ? `/?q=${encodeURIComponent(e.address)}` : "";
+  const map = e.lat && e.lng ? `/?pt=${e.lat},${e.lng}&name=${encodeURIComponent(e.place || e.title)}&dir=foot&locate=1&mode=web&src=go` : e.address ? `/?q=${encodeURIComponent(e.address)}&src=go` : "";
   const paras = String(e.body || "").split(/\n\s*\n|\n/).map(s => s.trim()).filter(Boolean);
   const host = (() => { try { return new URL(e.source_url || e.url).hostname.replace(/^www\./, ""); } catch (x) { return ""; } })();
   $("#app").innerHTML = `<p style="margin-top:18px"><a href="/events/${sq()}">← Tất cả sự kiện</a></p>
@@ -370,7 +372,8 @@ function route() {
 }
 addEventListener("popstate", route);
 fetch("/api/public/x24-events?limit=1").then(r => r.json()).then(d => { AUTO = !!d.auto; }).catch(() => {})
-  .then(loadUser).then(loadMe).then(() => { acct(); route(); });
+  .then(loadUser).then(loadMe).then(() => { acct(); route();
+    if (P.get("login") === "1") { if (USER && NEXT) location.href = NEXT; else if (!USER) login("Đăng nhập tài khoản Xanh24 để dùng chung trên bản đồ, Sự kiện và Xanh24 Go!"); } });
 </script>
 </body>
 </html>

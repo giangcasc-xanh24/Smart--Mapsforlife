@@ -1441,7 +1441,7 @@ document.addEventListener("click",e=>{const x=e.target.closest("#stp4 li[data-go
 /* ================= XANH24 GO! — BẢN CHẠY THẬT =================
    Lớp này thay các hàm demo bằng lời gọi tới máy chủ (/api/...).
    Giá, nội dung hợp lệ, lịch phát đều do máy chủ quyết định. Trình duyệt chỉ hiển thị. */
-const TK="x24_go_token";let TOKEN="";try{TOKEN=localStorage.getItem(TK)||""}catch(e){}
+const TK="x24_go_token";let TOKEN="";try{TOKEN=localStorage.getItem(TK)||localStorage.getItem("x24_cms_token")||""}catch(e){}
 let PROFILE=null,SKEW=0,LS={};
 const API=(path,opt)=>{opt=opt||{};const h={"Content-Type":"application/json"};if(TOKEN)h.Authorization="Bearer "+TOKEN;
  return fetch(path,{method:opt.method||"GET",headers:h,body:opt.body?JSON.stringify(opt.body):undefined,cache:"no-store"}).then(r=>r.json().catch(()=>({})).then(j=>{if(!r.ok){const e=new Error(j.error||"Có lỗi xảy ra, thử lại sau");e.status=r.status;e.data=j;if(r.status===401&&TOKEN&&!opt.quiet){setTok("");authGate().then(()=>route())}throw e}if(j.now)SKEW=Date.parse(j.now)-Date.now();return j}))};

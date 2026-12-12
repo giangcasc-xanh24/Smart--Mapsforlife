@@ -111,7 +111,7 @@ const GO_URL = "/go/app?src=guest";
 /* ---------- tài khoản Xanh24 (dùng chung token với Sự kiện và Xanh24 Go!) ---------- */
 const TK = "x24_go_token", AK = "x24_ev_anon", LAST = "x24_guest_last";
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { return null; } };
-let TOKEN = ls(TK) || "", USER = null;
+let TOKEN = ls(TK) || ls("x24_cms_token") || "", USER = null;
 const ANON = ls(AK) || "";
 function api(path, opt) {
   opt = opt || {}; const h = {"Content-Type": "application/json"}; if (TOKEN) h.Authorization = "Bearer " + TOKEN;
