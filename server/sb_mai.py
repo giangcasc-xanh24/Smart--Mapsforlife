@@ -596,12 +596,19 @@ def public_ask(slug):
         return jsonify(ok=False, error="Quá nhiều yêu cầu"), 429
     if not chat_on():
         return jsonify(ok=False, error="AI chưa bật"), 503
-    lang = "en" if d.get("lang") == "en" else "vi"
+    out, code = ask_core(slug, question, "en" if d.get("lang") == "en" else "vi",
+                         d.get("hist") if isinstance(d.get("hist"), list) else None, str(d.get("screen") or "")[:20] or None)
+    return jsonify(**out), code
+
+
+def ask_core(slug, question, lang="vi", hist=None, screen=None):
+    """Hỏi Mai (AI) + ghi nhật ký. Dùng chung cho kiosk và trang Khách (server/x24_guest.py). Trả (dict, mã HTTP)."""
+    d = {"screen": screen}
     try:
-        res = think(slug, question, lang, d.get("hist") if isinstance(d.get("hist"), list) else None, str(d.get("screen") or "")[:20] or None)
+        res = think(slug, question, lang, hist, screen)
     except AIError as e:
         print(f"  (mai ask: {e})")
-        return jsonify(ok=False, error="AI tạm thời không trả lời được"), 503
+        return {"ok": False, "error": "AI tạm thời không trả lời được"}, 503
     try:
         if res["kind"] == "refused":
             log_question(slug, question, "warning", d.get("screen"), lang, res.get("reason") or "")
@@ -614,7 +621,8 @@ def public_ask(slug):
     out = {k: res.get(k) for k in ("kind", "text", "units", "intent")}
     out["ads"] = [{k: a[k] for k in ("id", "title", "kind", "url")} | {"place": _with_qr(a.get("place"))} for a in res.get("ads") or []]
     out["places"] = [_with_qr(p) for p in res.get("places") or []]
-    return jsonify(ok=True, **out)
+    out["ok"] = True
+    return out, 200
 
 
 def _with_qr(p):

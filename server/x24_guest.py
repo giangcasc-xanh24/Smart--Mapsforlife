@@ -1,0 +1,318 @@
+"""Mục Khách trên xanh24.com (/guest): khách quét mã QR cạnh Mai trên kiosk để trò chuyện tiếp với Mai trên điện thoại.
+
+- Kiosk mở Lễ tân ảo → POST /api/public/guest/handoff tạo một phiên (mã ngẫu nhiên khó đoán), kiosk hiện QR
+  xanh24.com/guest/<mã> cạnh avatar Mai. Sau mỗi câu trả lời, kiosk gửi lại lịch sử (/api/public/guest/<mã>/sync).
+- Điện thoại mở xanh24.com/guest/<mã>: thấy lại đoạn chat vừa rồi, hỏi tiếp (Mai AI, cùng dữ liệu toà nhà); lịch sử lưu ở
+  x24_guest_chats. Phiên khách chưa đăng nhập: kiosk ngừng ghi khi hết phiên; mở lại được trong 7 ngày.
+- Khách đăng nhập / đăng ký tài khoản Xanh24 → phiên gắn vào tài khoản (giữ mãi), cùng Sự kiện đã lưu và Xanh24 Go! ở /guest.
+
+Bảng x24_guest_chats chỉ tạo khi XANH24_GUEST=1 (SQL: server/migrations_main/0007_x24_guest.sql).
+"""
+import json
+import os
+import re
+import secrets
+import threading
+import time
+
+from flask import Blueprint, jsonify, request, send_from_directory
+
+from db import connect, ex, now, q
+
+xg = Blueprint("xg", __name__)
+WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "guest")
+TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,40}$")
+ANON_TTL = 7 * 86400
+MAX_MSGS = 80
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS x24_guest_chats(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  token TEXT NOT NULL UNIQUE,
+  building TEXT NOT NULL,
+  screen TEXT DEFAULT '',
+  lang TEXT DEFAULT 'vi',
+  msgs TEXT DEFAULT '[]',
+  account_id INTEGER,
+  source TEXT DEFAULT 'kiosk',
+  kiosk_open INTEGER DEFAULT 1,
+  created_at INTEGER, updated_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS x24_guest_chats_a ON x24_guest_chats(account_id, updated_at)
+"""
+
+
+def enabled():
+    return os.environ.get("XANH24_GUEST", "").strip() == "1"
+
+
+def init_guest(log=print):
+    if not enabled():
+        return False
+    conn = connect()
+    try:
+        for stmt in SCHEMA.split(";"):
+            if stmt.strip():
+                conn.execute(stmt.strip())
+        conn.commit()
+    finally:
+        conn.close()
+    log("  (Khách xanh24.com/guest: đã bật, bảng x24_guest_chats sẵn sàng)")
+    return True
+
+
+def public_base():
+    return (os.environ.get("XANH24_PUBLIC_URL", "").strip().rstrip("/")) or "https://www.xanh24.com"
+
+
+_rate = {}
+_lock = threading.Lock()
+
+
+def _rate_ok(key, limit=20, per=60):
+    t = time.time()
+    with _lock:
+        arr = [x for x in _rate.get(key, []) if t - x < per]
+        if len(arr) >= limit:
+            _rate[key] = arr
+            return False
+        _rate[key] = arr + [t]
+        if len(_rate) > 5000:
+            _rate.clear()
+    return True
+
+
+def _ip():
+    return (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
+
+
+def _clean_msgs(lst):
+    out = []
+    for m in (lst or [])[-MAX_MSGS:]:
+        if not isinstance(m, dict):
+            continue
+        qq = re.sub(r"\s+", " ", str(m.get("q") or "")).strip()[:300]
+        a = str(m.get("a") or "").strip()[:2000]
+        if qq and a:
+            out.append({"q": qq, "a": a, "units": [str(u)[:120] for u in (m.get("units") or [])][:6] if isinstance(m.get("units"), list) else [],
+                        "t": int(m.get("t") or now()), "src": "kiosk" if m.get("src") == "kiosk" else "web"})
+    return out
+
+
+def _building(slug):
+    import sb
+    try:
+        b, _ = sb.building(slug)
+    except Exception:
+        b = None
+    return b
+
+
+def _account():
+    try:
+        import x24_events_auto
+        return x24_events_auto.account_id()
+    except Exception:
+        return None
+
+
+def _row(token):
+    if not TOKEN_RE.match(token or ""):
+        return None
+    return q("SELECT * FROM x24_guest_chats WHERE token=?", (token,), one=True)
+
+
+def _can_read(r, uid):
+    if r["account_id"]:
+        return uid == r["account_id"]
+    return (r["updated_at"] or 0) > now() - ANON_TTL
+
+
+def _pub(r, uid=None):
+    import sb
+    import sb_mai
+    b = _building(r["building"]) or {}
+    kb = sb_mai.kiosk_kb(r["building"]) if b else {}
+    lang = r["lang"] or "vi"
+    sug = [s.get("en") if lang == "en" and s.get("en") else s.get("vi") for s in (kb.get("suggested") or [])]
+    sug = [x for x in sug if x][:6] + (["Quanh toà nhà có chỗ ăn trưa nào ngon?", "Hôm nay quanh đây có sự kiện gì?"] if lang == "vi"
+                                       else ["Where can I have lunch nearby?", "Any events around here today?"])
+    try:
+        msgs = json.loads(r["msgs"] or "[]")
+    except ValueError:
+        msgs = []
+    return {"token": r["token"], "building": r["building"], "building_name": b.get("display_name") or b.get("name") or r["building"],
+            "lang": lang, "msgs": msgs, "mine": bool(uid and r["account_id"] == uid), "claimed": bool(r["account_id"]),
+            "mai": sb.mai_media(b) if b else {}, "suggested": sug, "ai": sb_mai.chat_on(), "source": r["source"],
+            "url": f"{public_base()}/guest/{r['token']}"}
+
+
+# ------------------------------------------------------------------ trang
+@xg.route("/guest")
+@xg.route("/guest/")
+@xg.route("/guest/<token>")
+def guest_page(token=None):
+    r = send_from_directory(WEB, "index.html")
+    r.headers["Cache-Control"] = "no-cache"
+    r.headers["X-Robots-Tag"] = "noindex"
+    return r
+
+
+# ------------------------------------------------------------------ kiosk → phiên khách
+@xg.route("/api/public/guest/handoff", methods=["POST"])
+def handoff():
+    """Kiosk tạo phiên khi khách mở Lễ tân ảo. Trả mã, link và ma trận QR để kiosk vẽ."""
+    if not enabled():
+        return jsonify(ok=False, error="Chưa bật mục Khách"), 404
+    if not _rate_ok("handoff|" + _ip(), limit=30):
+        return jsonify(ok=False, error="Quá nhiều yêu cầu"), 429
+    d = request.get_json(silent=True) or {}
+    slug = str(d.get("b") or "")[:60]
+    if not _building(slug):
+        return jsonify(ok=False, error="Không có toà nhà"), 404
+    token = secrets.token_urlsafe(16)
+    t = now()
+    ex("INSERT INTO x24_guest_chats(token,building,screen,lang,msgs,source,kiosk_open,created_at,updated_at) VALUES(?,?,?,?,?,'kiosk',1,?,?)",
+       (token, slug, str(d.get("screen") or "")[:20], "en" if d.get("lang") == "en" else "vi",
+        json.dumps([dict(m, src="kiosk") for m in _clean_msgs(d.get("msgs"))], ensure_ascii=False), t, t))
+    url = f"{public_base()}/guest/{token}"
+    try:
+        import go_qr
+        qr = go_qr.encode(url)
+    except Exception:
+        qr = None
+    return jsonify(ok=True, token=token, url=url, qr=qr)
+
+
+@xg.route("/api/public/guest/<token>/sync", methods=["POST"])
+def kiosk_sync(token):
+    """Kiosk gửi lịch sử chat của phiên (cả câu trả lời tại máy, không qua AI). end=true: khách rời kiosk."""
+    if not enabled():
+        return jsonify(ok=False), 404
+    r = _row(token)
+    if not r or r["source"] != "kiosk" or not r["kiosk_open"]:
+        return jsonify(ok=False, error="Phiên đã đóng"), 404
+    if not _rate_ok("sync|" + _ip(), limit=60):
+        return jsonify(ok=False), 429
+    d = request.get_json(silent=True) or {}
+    kmsgs = [dict(m, src="kiosk") for m in _clean_msgs(d.get("msgs"))]
+    try:
+        old = json.loads(r["msgs"] or "[]")
+    except ValueError:
+        old = []
+    # giữ câu khách đã hỏi trên điện thoại, thay phần kiosk bằng bản mới nhất
+    web = [m for m in old if m.get("src") == "web"]
+    merged = sorted(kmsgs + web, key=lambda m: m.get("t") or 0)[-MAX_MSGS:]
+    ex("UPDATE x24_guest_chats SET msgs=?, kiosk_open=?, updated_at=? WHERE id=?",
+       (json.dumps(merged, ensure_ascii=False), 0 if d.get("end") else 1, now(), r["id"]))
+    return jsonify(ok=True)
+
+
+# ------------------------------------------------------------------ điện thoại / web
+@xg.route("/api/public/guest/start", methods=["POST"])
+def start():
+    """Mở phiên trò chuyện mới với Mai trên web (không qua kiosk)."""
+    if not enabled():
+        return jsonify(ok=False, error="Chưa bật mục Khách"), 404
+    if not _rate_ok("start|" + _ip(), limit=10):
+        return jsonify(ok=False, error="Quá nhiều yêu cầu"), 429
+    d = request.get_json(silent=True) or {}
+    slug = str(d.get("b") or "")[:60]
+    if not _building(slug):
+        try:
+            import sb
+            slug = next(iter(sb.buildings().keys()), "")
+        except Exception:
+            slug = ""
+    if not slug:
+        return jsonify(ok=False, error="Chưa có toà nhà"), 404
+    uid = _account()
+    token = secrets.token_urlsafe(16)
+    t = now()
+    ex("INSERT INTO x24_guest_chats(token,building,lang,msgs,account_id,source,kiosk_open,created_at,updated_at) VALUES(?,?,?,'[]',?,'web',0,?,?)",
+       (token, slug, "en" if d.get("lang") == "en" else "vi", uid, t, t))
+    return jsonify(ok=True, **_pub(_row(token), uid))
+
+
+@xg.route("/api/public/guest/<token>")
+def get_chat(token):
+    if not enabled():
+        return jsonify(ok=False, error="Chưa bật mục Khách"), 404
+    r = _row(token)
+    uid = _account()
+    if not r:
+        return jsonify(ok=False, error="Không tìm thấy cuộc trò chuyện"), 404
+    if not _can_read(r, uid):
+        return jsonify(ok=False, error="Cuộc trò chuyện này đã hết hạn hoặc thuộc tài khoản khác",
+                       code="login" if r["account_id"] else "expired"), 403
+    return jsonify(ok=True, **_pub(r, uid))
+
+
+@xg.route("/api/public/guest/<token>/ask", methods=["POST"])
+def ask(token):
+    if not enabled():
+        return jsonify(ok=False, error="Chưa bật mục Khách"), 404
+    r = _row(token)
+    uid = _account()
+    if not r or not _can_read(r, uid):
+        return jsonify(ok=False, error="Cuộc trò chuyện đã hết hạn"), 403
+    if not _rate_ok("gask|" + _ip(), limit=15):
+        return jsonify(ok=False, error="Bạn hỏi nhanh quá, thử lại sau ít phút"), 429
+    d = request.get_json(silent=True) or {}
+    import sb_mai
+    question = re.sub(r"\s+", " ", str(d.get("q") or "")).strip()
+    if not question or len(question) > sb_mai.MAX_Q:
+        return jsonify(ok=False, error="Câu hỏi không hợp lệ"), 400
+    try:
+        msgs = json.loads(r["msgs"] or "[]")
+    except ValueError:
+        msgs = []
+    hist = [{"q": m["q"], "a": m["a"]} for m in msgs[-3:]]
+    lang = r["lang"] or "vi"
+    if sb_mai.chat_on():
+        out, code = sb_mai.ask_core(r["building"], question, lang, hist, (r["screen"] or None))
+        if code != 200:
+            out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
+    else:
+        out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
+    msgs.append({"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "t": now(), "src": "web"})
+    ex("UPDATE x24_guest_chats SET msgs=?, account_id=COALESCE(account_id, ?), updated_at=? WHERE id=?",
+       (json.dumps(msgs[-MAX_MSGS:], ensure_ascii=False), uid, now(), r["id"]))
+    return jsonify(**out)
+
+
+@xg.route("/api/public/guest/<token>/claim", methods=["POST"])
+def claim(token):
+    """Khách vừa đăng nhập: gắn phiên này vào tài khoản để giữ lịch sử."""
+    if not enabled():
+        return jsonify(ok=False), 404
+    uid = _account()
+    if not uid:
+        return jsonify(ok=False, error="Chưa đăng nhập"), 401
+    r = _row(token)
+    if not r or (not r["account_id"] and not _can_read(r, uid)):
+        return jsonify(ok=False, error="Không tìm thấy cuộc trò chuyện"), 404
+    if r["account_id"] and r["account_id"] != uid:
+        return jsonify(ok=False, error="Cuộc trò chuyện thuộc tài khoản khác"), 403
+    ex("UPDATE x24_guest_chats SET account_id=? WHERE id=?", (uid, r["id"]))
+    return jsonify(ok=True)
+
+
+@xg.route("/api/public/guest/mine")
+def mine():
+    """Các cuộc trò chuyện với Mai của tài khoản đang đăng nhập."""
+    if not enabled():
+        return jsonify(items=[])
+    uid = _account()
+    if not uid:
+        return jsonify(ok=False, error="Chưa đăng nhập"), 401
+    out = []
+    for r in q("SELECT * FROM x24_guest_chats WHERE account_id=? ORDER BY updated_at DESC LIMIT 50", (uid,)):
+        try:
+            msgs = json.loads(r["msgs"] or "[]")
+        except ValueError:
+            msgs = []
+        b = _building(r["building"]) or {}
+        out.append({"token": r["token"], "building_name": b.get("display_name") or b.get("name") or r["building"], "n": len(msgs),
+                    "last": msgs[-1]["q"] if msgs else "", "updated_at": r["updated_at"]})
+    return jsonify(ok=True, items=out)
