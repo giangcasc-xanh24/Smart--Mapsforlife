@@ -56,8 +56,34 @@ _n2 = _cn.execute("SELECT COUNT(*) FROM x24_event_sources WHERE list_url IN (%s)
 _cn.close()
 check(_n1 == len(_new) and _n2 == len(_new) - 1, "thêm nguồn mới (Ticketgo, Noise Hanoi, Grapevine, VEC, Thăng Long, Hà Nội Online) đúng một lần")
 import re as _re
-check(_re.search(A.EXTRA_SOURCES_V3[1][3], "https://www.noisehanoi.com/gigs/jazz-night-at-binh-minh") and _re.search(A.EXTRA_SOURCES_V3[2][3], "https://hanoigrapevine.com/vi/2026/12/trien-lam-abc/")
-      and not _re.search(A.EXTRA_SOURCES_V3[0][3], "https://ticketgo.vn/tin-tuc/abc"), "mẫu link bài của nguồn mới")
+check(_re.search(A.TICKETGO_RE, "https://ticketgo.vn/event/circus-bamboo-my-village") and _re.search(A.EXTRA_SOURCES_V3[2][3], "https://hanoigrapevine.com/vi/2026/12/trien-lam-abc/")
+      and not _re.search(A.TICKETGO_RE, "https://ticketgo.vn/su-kien-da-dien-ra") and not _re.search(A.TICKETGO_RE, "https://ticketgo.vn/event/category/am-nhac")
+      and _re.search(A.SAIGONEER_RE, "https://saigoneer.com/saigon-events/296-hanoi-events/24945-musical-les-miserables")
+      and not _re.search(A.SAIGONEER_RE, "https://saigoneer.com/saigon-events/296-hanoi-events?start=20"), "mẫu link bài của nguồn mới")
+# v4: máy đã có nguồn cũ (sau "Chạy ngay" 12/12) → tắt nguồn chết, sửa link Saigoneer / Sở VH&TT / Ticketgo, đúng một lần
+_cn = db.connect()
+_cn.execute("DELETE FROM settings WHERE key='events_src_v4'")
+for _nm, _u in [("iVé", "https://ive.vn/"), ("Metaticket", "https://metaticket.vn/"), ("Noise", "https://www.noisehanoi.com/gigs"),
+                ("TL", "https://thanglong.chinhphu.vn/"), ("HNO", "https://hanoionline.vn/"), ("Sai", "https://saigoneer.com/hanoi-events"),
+                ("So", "https://sovhtt.hanoi.gov.vn/"), ("Ticketgo", "https://ticketgo.vn/")]:
+    _cn.execute("DELETE FROM x24_event_sources WHERE list_url=?", (_u,))
+    _cn.execute("INSERT INTO x24_event_sources(name,kind,list_url,link_re,enabled,interval_min,created_at) VALUES(?,'html',?,'',1,120,1)", (_nm, _u))
+_cn.execute("DELETE FROM x24_event_sources WHERE list_url LIKE 'https://ticketgo.vn/event/category/%' OR list_url=? OR list_url=?",
+            (A.SAIGONEER_URL, "https://sovhtt.hanoi.gov.vn/feed/"))
+_cn.commit(); A._migrate_sources(_cn)
+_v = {r["name"]: dict(r) for r in _cn.execute("SELECT name,kind,list_url,link_re,enabled,last_error FROM x24_event_sources WHERE created_at IN (1) OR list_url LIKE 'https://ticketgo.vn/%'").fetchall()}
+_cn.execute("UPDATE x24_event_sources SET enabled=1 WHERE name='iVé'"); _cn.commit(); A._migrate_sources(_cn)
+_again = _cn.execute("SELECT enabled FROM x24_event_sources WHERE name='iVé'").fetchone()[0]
+_cn.execute("DELETE FROM x24_event_sources WHERE created_at=1"); _cn.commit(); _cn.close()
+check(all(not _v[n]["enabled"] and "tắt" in _v[n]["last_error"] for n in ("iVé", "Metaticket", "Noise", "TL", "HNO"))
+      and _v["Sai"]["enabled"] and _v["Sai"]["list_url"] == A.SAIGONEER_URL
+      and _v["So"]["kind"] == "rss" and _v["So"]["list_url"].endswith("/feed/")
+      and _v["Ticketgo – Âm nhạc"]["link_re"] == A.TICKETGO_RE and "Ticketgo – Văn hoá nghệ thuật" in _v and _again == 1,
+      "v4: tắt iVé/Metaticket/Noise/Thăng Long/HN Online, sửa Saigoneer, Sở VH&TT → RSS, Ticketgo theo chuyên mục; admin bật lại vẫn giữ")
+# trang dựng bằng JS: link nằm trong JSON của trang
+_js = '<html><body><div id="__next"></div><script id="__NEXT_DATA__">{"events":[{"url":"https:\\/\\/ticketbox.vn\\/live-concert-abc-24567"},{"slug":"/hoa-nhac-mua-dong-24568"},{"img":"/_next/static/x-1.js"}]}</script></body></html>'
+_l = A.discover({"kind": "html", "link_re": r"ticketbox\.vn/[a-z0-9-]+-\d+"}, _js, "https://ticketbox.vn/search?q=x")
+check(_l == ["https://ticketbox.vn/live-concert-abc-24567", "https://ticketbox.vn/hoa-nhac-mua-dong-24568"], "lấy link sự kiện nằm trong dữ liệu JSON (Ticketbox)")
 # lỗi nguồn có lời giải thích + thử lại qua IPv4 khi Errno 16
 check("chặn" in A.explain("HTTPError: HTTP Error 403: Forbidden") and "sửa link" in A.explain("HTTPError: HTTP Error 404: Not Found")
       and "www." in A.explain("certificate verify failed: Hostname mismatch") and "thử lại" in A.explain("URLError: <urlopen error [Errno 16] Device or resource busy>")
