@@ -94,6 +94,42 @@ check(s["ok"] and s["source"] == "web" and s["claimed"] and s["msgs"] == [], "m�
 check(c.post(f"/api/public/guest/{s['token']}/sync", json={"msgs": kmsgs}).status_code == 404, "phiên web không nhận dữ liệu từ kiosk")
 check(c.get("/api/public/guest/xx").status_code == 404, "mã sai định dạng → 404")
 
+# --- phiên web/app: Mai dùng dữ liệu chung (sự kiện, phim, địa điểm, Go!), không gắn toà nhà (Giang 12/12/2026)
+check(s["mode"] == "general" and s["building"] == "" and s["building_name"] == "Xanh24" and "toà nhà" not in " ".join(s["suggested"]).lower(),
+      "phiên web: chế độ chung, không gắn Ocean Park, gợi ý câu hỏi chung")
+_t0 = int(time.time()) + 86400
+db.ex("INSERT INTO x24_events(title,summary,place,address,starts_at,ends_at,status,building,created_at) VALUES(?,?,?,?,?,?,'published','',?)",
+      ("Hoà nhạc mùa đông", "Đêm nhạc cổ điển", "Nhà hát Lớn", "1 Tràng Tiền", _t0, _t0 + 7200, _t0))
+_eid = db.q("SELECT id FROM x24_events WHERE title='Hoà nhạc mùa đông'", one=True)["id"]
+db.ex("INSERT INTO x24_events(title,place,starts_at,ends_at,status,building,created_at) VALUES(?,?,?,?,'published','ocean-park',?)",
+      ("Họp cư dân VIMC nội bộ", "Sảnh", _t0, _t0 + 3600, _t0))
+gcalls = []
+def fake_general(body, timeout=110):
+    gcalls.append(body)
+    ctx = body["system"][1]["text"]
+    out = {"kind": "answer", "intent": "sự kiện cuối tuần", "text": "Mai gợi ý Hoà nhạc mùa đông ở Nhà hát Lớn.", "events": [f"E{_eid}", "E99999"], "films": ["F1"], "places": []}
+    return {"model": "claude-opus-5-5", "stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}]}
+M._claude = fake_general
+r = c.post(f"/api/public/guest/{s['token']}/ask", json={"q": "Cuối tuần có sự kiện gì?"}, headers=U).json
+import mai_general as MG
+ctx = gcalls[-1]["system"][1]["text"]; sysp = gcalls[-1]["system"][0]["text"]
+check(r["ok"] and "Hoà nhạc" in r["text"] and r["links"] == [{"kind": "event", "label": "Hoà nhạc mùa đông", "url": f"/events/{_eid}"}],
+      "Mai web trả lời từ sự kiện chung, chỉ giữ id có thật trong dữ liệu (bỏ id bịa)")
+check("Hoà nhạc mùa đông" in ctx and "Họp cư dân VIMC" not in ctx and "DANH BẠ THEO TẦNG" not in ctx and "Ocean Park" not in ctx
+      and "XANH24 GO!" in ctx and "không bịa" in sysp.lower(), "dữ liệu cho Mai web: sự kiện chung + Go!, không có dữ liệu toà nhà / sự kiện nội bộ")
+check(MG._short("Đêm disco và giao lưu sáng tạo Hà Nội – Bristol tại RIFF, phố Trương Hán Siêu").endswith("…"), "tên dài trên nút được cắt gọn theo từ")
+check(c.get(f"/api/public/guest/{s['token']}", headers=U).json["msgs"][-1]["links"][0]["url"] == f"/events/{_eid}", "nút mở sự kiện được lưu trong lịch sử")
+db.ex("INSERT INTO pois(category,name,address,description,status) VALUES('cafe','Cà phê Lặng','12 Hàng Bông','Quán cà phê yên tĩnh, đọc sách','published')")
+import mai_general as MG
+ptxt, pl = MG.places_ctx("Gợi ý quán cà phê yên tĩnh", [])
+check(any(p["name"] == "Cà phê Lặng" for p in pl.values()) and "Cà phê Lặng" in ptxt, "tìm địa điểm trên bản đồ Xanh24 theo từ khoá câu hỏi")
+M._claude = lambda body, timeout=110: (_ for _ in ()).throw(M.AIError("400 balance too low"))
+r = c.post(f"/api/public/guest/{s['token']}/ask", json={"q": "Tối nay đi đâu?"}, headers=U).json
+check(r["ok"] and "thử lại" in r["text"], "AI lỗi (hết credit) → Mai báo thử lại, không sập trang")
+M._claude = fake_chat
+kt = c.post("/api/public/guest/handoff", json={"b": "ocean-park"}).json["token"]
+check(c.get(f"/api/public/guest/{kt}").json["mode"] == "building", "phiên mở từ QR kiosk vẫn dùng dữ liệu toà nhà")
+
 # --- phiên ẩn danh hết hạn sau 7 ngày
 t = c.post("/api/public/guest/handoff", json={"b": "ocean-park"}).json["token"]
 db.ex("UPDATE x24_guest_chats SET updated_at=? WHERE token=?", (int(time.time()) - G.ANON_TTL - 10, t))
@@ -113,6 +149,7 @@ for p in ("web/guest/index.html", "web/sb/kiosk.html"):
 k = open(os.path.join(ROOT, "web/sb/kiosk.html"), encoding="utf-8").read()
 check("/api/public/guest/handoff" in k and "maiBadge()" in k and "guestSync(true)" in k, "kiosk: QR cạnh Mai, đồng bộ và đóng phiên khi về màn chờ")
 g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()
+check('id="brand"' in g and "!USER && isBld()" in g, "đã đăng nhập hoặc vào từ web: tiêu đề Xanh24 Go!, không hiện Guest")
 check("muted loop playsinline" in g and "x24_go_token" in g and "/claim" in g, "trang Khách: video Mai lặp không tiếng, dùng chung tài khoản, gắn phiên khi đăng nhập")
 
 print(f"OK {ok} kiểm tra")

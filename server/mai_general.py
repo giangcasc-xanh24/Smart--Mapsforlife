@@ -1,0 +1,184 @@
+"""Mai trên web/app (xanh24.com/guest khi không mở từ QR kiosk toà nhà): trợ lý chung của Xanh24.
+
+Giang 12/12/2026: khách đăng nhập từ web/app thì Mai tư vấn bằng dữ liệu chung (sự kiện Hà Nội, lịch chiếu phim, địa điểm trên
+bản đồ xanh24.com, Xanh24 Go!), không gắn với một toà nhà (Ocean Park/VIMC). Phiên mở từ QR kiosk vẫn dùng dữ liệu toà nhà
+(server/sb_mai.py). Mọi thông tin chỉ lấy từ DỮ LIỆU đưa vào prompt; không có thì nói chưa có, không bịa.
+"""
+import json
+import os
+import re
+import time
+
+from db import q, now
+
+HANOI = (21.0278, 105.8342)
+_STOP = set(("toi minh ban cho hoi muon can biet nao gi la co khong o dau the nay nhe a oi va voi cua tai tren duoi "
+             "di den mot nhung cac rat qua thi ma nay kia do nao hay xem tim goi y giup em anh chi ha noi hanoi").split())
+
+SUGGESTED = ["Cuối tuần này Hà Nội có sự kiện gì?", "Tối nay xem phim gì, rạp nào chiếu?", "Có sự kiện miễn phí nào sắp tới?",
+             "Gợi ý chỗ cà phê yên tĩnh", "Làm sao đưa quảng cáo lên màn hình Xanh24 Go!?"]
+SUGGESTED_EN = ["What's on in Hanoi this weekend?", "Which films are showing tonight?", "Any free events coming up?",
+                "Suggest a quiet café", "How do I advertise on Xanh24 Go! screens?"]
+
+GO_TEXT = """XANH24 GO! (dịch vụ của Xanh24):
+- Mạng màn hình quảng cáo tại sảnh toà nhà văn phòng và điểm công cộng ở Hà Nội. Cá nhân / doanh nghiệp tạo chiến dịch (ảnh, video,
+  lời chúc, sự kiện), chọn màn hình và thời gian, chờ duyệt rồi phát; xem lịch phát và báo cáo trong tài khoản.
+- Tạo chiến dịch: xanh24.com/go/app (nút "Xanh24 Go!" trong trang này). Doanh nghiệp: trang đối tác xanh24.com/partner.
+- Màn hình trong toà nhà chỉ nhận quảng cáo của doanh nghiệp (không nhận mẫu cá nhân như tỏ tình, sinh nhật).
+- Sự kiện Hà Nội: xanh24.com/events (lưu, thích, thêm vào lịch). Bản đồ chỉ đường: xanh24.com."""
+
+SYSTEM = """Bạn là Mai, trợ lý ảo của Xanh24 trên trang web/app xanh24.com, giúp người dùng ở Hà Nội tìm sự kiện, phim, địa điểm
+và dùng dịch vụ Xanh24 Go!. Đây KHÔNG phải màn hình trong một toà nhà cụ thể: không nói về toà nhà, tầng, lễ tân, gửi xe.
+
+Cách làm:
+1. Hiểu ý thật của người dùng kể cả khi họ không hỏi thẳng ("chán quá" = muốn đi chơi / giải trí; "cuối tuần đưa con đi đâu" = sự kiện
+   gia đình & trẻ em; "đói" = chỗ ăn).
+2. Trả lời CHỈ từ DỮ LIỆU bên dưới: SỰ KIỆN (id dạng E12), PHIM CHIẾU RẠP (id dạng F12, giờ chiếu đúng như dữ liệu),
+   ĐỊA ĐIỂM trên bản đồ Xanh24 (id dạng P33), XANH24 GO!. Nêu tối đa 3 lựa chọn hợp nhất, kèm ngày giờ / địa điểm có trong dữ liệu,
+   và đưa id vào "events" / "films" / "places" (trang sẽ hiện nút mở chi tiết).
+3. Tuyệt đối không bịa tên rạp, giờ chiếu, giá vé, địa chỉ, sự kiện. Dữ liệu không có thì nói thẳng là Xanh24 chưa có thông tin đó
+   (kind = "unknown"), có thể gợi ý một câu hỏi khác mà dữ liệu trả lời được.
+4. Câu xã giao, tâm sự, chia sẻ cảm xúc: đáp ngắn, ấm áp, lắng nghe; có thể gợi ý nhẹ một hoạt động thư giãn có trong dữ liệu.
+   Kiến thức phổ thông vô hại, ổn định có thể trả lời ngắn (kind = "general"); không trả lời thời tiết, tỷ giá, tin tức, giá cả bên ngoài.
+5. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
+
+Văn phong: thân thiện, xưng "Mai", gọi "anh/chị" (tiếng Anh: "you"). Tối đa 4 câu, dưới 90 từ, không markdown, không emoji,
+không đường link. Trả lời bằng ngôn ngữ của người dùng (lang).
+
+Trả lời CHỈ một đối tượng JSON:
+{"kind": "answer|general|unknown|refuse", "intent": "ý người dùng, 3–8 từ tiếng Việt", "text": "câu trả lời",
+ "events": ["E12"], "films": ["F12"], "places": ["P33"]}
+kind: answer = dựa trên dữ liệu; general = xã giao / tâm sự / kiến thức phổ thông."""
+
+
+def _norm(s):
+    import sb_mai
+    return sb_mai.norm(s)
+
+
+def _dt(ts):
+    return time.strftime("%H:%M %d/%m/%Y", time.gmtime(int(ts) + 7 * 3600)) if ts else ""
+
+
+def events_ctx(limit=40):
+    try:
+        import x24_events
+        items = x24_events.upcoming(None, limit=limit * 2)
+    except Exception as e:
+        print(f"  (mai web: không đọc được sự kiện: {type(e).__name__})")
+        items = []
+    items = [e for e in items if not e.get("building")][:limit]  # bỏ sự kiện nội bộ của từng toà nhà
+    lines = []
+    if items:
+        lines.append("\nSỰ KIỆN SẮP DIỄN RA Ở HÀ NỘI (id | tên | bắt đầu | kết thúc | địa điểm | tóm tắt):")
+        for e in items:
+            lines.append(f"- [E{e['id']}] {e['title']} | {_dt(e['starts_at'])} | {_dt(e.get('ends_at'))} | "
+                         f"{e.get('place') or ''} {e.get('address') or ''} | {(e.get('summary') or '')[:160]}")
+    return "\n".join(lines), {f"E{e['id']}": e for e in items}
+
+
+def films_ctx(question, hist):
+    try:
+        import x24_cinema
+        if not x24_cinema.enabled():
+            return "", {}
+        asks = x24_cinema.asks_film(question) or any(x24_cinema.asks_film(h.get("q") or "") for h in (hist or [])[-2:])
+        if not asks:
+            return "", {}
+        txt = x24_cinema.mai_text(None, None)
+        films = {f"F{f['id']}": f for f in x24_cinema.listing(lat=None, lng=None, per_film=3, days=2)[:40]}
+        return txt.replace("(cách toà nhà)", ""), films
+    except Exception as e:
+        print(f"  (mai web: không đọc được lịch chiếu: {type(e).__name__}: {e})")
+        return "", {}
+
+
+def places_ctx(question, hist, limit=15):
+    """Địa điểm trên bản đồ Xanh24 khớp từ khoá câu hỏi (tên, loại, thẻ, mô tả, địa chỉ)."""
+    text = " ".join([question] + [h.get("q") or "" for h in (hist or [])[-1:]])
+    words = {w for w in _norm(text).split() if len(w) >= 2 and w not in _STOP}
+    if not words:
+        return "", {}
+    try:
+        rows = q("SELECT p.*, COALESCE(c.name,'') AS cat_name FROM pois p LEFT JOIN categories c ON c.id=p.category "
+                 "WHERE p.status='published'")
+    except Exception as e:
+        print(f"  (mai web: không đọc được địa điểm: {type(e).__name__})")
+        return "", {}
+    scored = []
+    for r in rows:
+        hay = " " + _norm(" ".join(str(r[k] or "") for k in ("name", "cat_name", "tags", "description", "address"))) + " "
+        s = sum(1 for w in words if f" {w} " in hay) + sum(2 for w in words if f" {w} " in " " + _norm(r["name"]) + " ")
+        if s:
+            scored.append((s, r))
+    scored.sort(key=lambda x: -x[0])
+    out = {}
+    for _, r in scored[:limit]:
+        out[f"P{r['id']}"] = {"id": f"P{r['id']}", "poi": r["id"], "name": r["name"], "category": r["cat_name"] or r["category"] or "",
+                              "address": r["address"] or "", "hours": r["hours"] or "", "phone": r["phone"] or "",
+                              "desc": (r["description"] or "")[:160]}
+    if not out:
+        return "", {}
+    lines = ["\nĐỊA ĐIỂM TRÊN BẢN ĐỒ XANH24 (id | tên | loại | địa chỉ | giờ | điện thoại | mô tả):"]
+    lines += [f"- [{p['id']}] {p['name']} | {p['category']} | {p['address']} | {p['hours']} | {p['phone']} | {p['desc']}" for p in out.values()]
+    return "\n".join(lines), out
+
+
+def _short(s, n=46):
+    s = str(s or "").strip()
+    return s if len(s) <= n else s[:n].rsplit(" ", 1)[0].rstrip(" ,–-") + "…"
+
+
+def _base():
+    return (os.environ.get("XANH24_PUBLIC_URL", "").strip().rstrip("/")) or "https://www.xanh24.com"
+
+
+def think(question, lang="vi", hist=None):
+    """Trả lời câu hỏi trên web. Trả dict kind/text/links/intent. Lỗi AI → sb_mai.AIError."""
+    import sb_mai
+    question = re.sub(r"\s+", " ", str(question or "")).strip()[:sb_mai.MAX_Q]
+    lang = "en" if lang == "en" else "vi"
+    refuse = sb_mai.REFUSE if lang == "vi" else "Sorry, Mai can't answer this question as it isn't appropriate."
+    unknown = sb_mai.UNKNOWN if lang == "vi" else "Sorry, I don't have the information to answer that yet. Please feel free to ask something else!"
+    if sb_mai.is_bad(question):
+        return {"kind": "refused", "text": refuse, "links": []}
+    hist = [h for h in (hist or []) if isinstance(h, dict) and h.get("q") and h.get("a")][-3:]
+    etxt, evs = events_ctx()
+    ftxt, films = films_ctx(question, hist)
+    ptxt, places = places_ctx(question, hist)
+    t = now()
+    ctx = f"Bây giờ: {_dt(t)} (giờ Hà Nội).\n{GO_TEXT}{etxt}{ftxt}{ptxt}"
+    msgs = []
+    for h in hist:
+        msgs += [{"role": "user", "content": str(h["q"])[:sb_mai.MAX_Q]}, {"role": "assistant", "content": str(h["a"])[:600]}]
+    msgs.append({"role": "user", "content": f"(lang={lang}) {question}"})
+    body = {"model": sb_mai._chat_model(), "max_tokens": 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
+            "system": [{"type": "text", "text": SYSTEM},
+                       {"type": "text", "text": "DỮ LIỆU:\n" + ctx, "cache_control": {"type": "ephemeral"}}],
+            "messages": msgs}
+    j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_CHAT_TIMEOUT", "25")))
+    out = {"kind": "refuse"} if j.get("stop_reason") == "refusal" else \
+        (sb_mai._json_from("".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")) or {})
+    kind = out.get("kind") if out.get("kind") in ("answer", "general", "unknown", "refuse") else "unknown"
+    text = re.sub(r"\s+", " ", str(out.get("text") or "")).strip()[:800]
+    if kind in ("answer", "general") and len(text) < 2:
+        kind = "unknown"
+    if kind == "refuse":
+        return {"kind": "refused", "text": refuse, "links": []}
+    if kind == "unknown":
+        return {"kind": "unknown", "text": unknown, "links": [], "intent": str(out.get("intent") or "")[:80]}
+    links = []
+    base = _base()
+    pick = lambda key, src: [src[x] for x in (out.get(key) or []) if isinstance(x, str) and x in src][:3]
+    for e in pick("events", evs):
+        links.append({"kind": "event", "label": _short(e["title"]), "url": f"/events/{e['id']}"})
+    for f in pick("films", films):
+        try:
+            import x24_cinema
+            url = x24_cinema.film_url(f["id"]).replace(base, "")
+        except Exception:
+            url = "/events/phim"
+        links.append({"kind": "film", "label": _short(f["title"]), "url": url})
+    for p in pick("places", places):
+        links.append({"kind": "place", "label": _short(p["name"]), "url": f"/?poi={p['poi']}&src=go"})
+    return {"kind": kind, "text": text, "links": links, "intent": str(out.get("intent") or "")[:80], "model": j.get("model")}
