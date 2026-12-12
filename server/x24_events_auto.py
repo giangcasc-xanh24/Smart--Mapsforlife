@@ -21,10 +21,13 @@ Bảng mới chỉ được tạo khi XANH24_EVENTS=1 VÀ XANH24_EVENTS_AUTO=1 (
 import hashlib
 import hmac
 import html
+import http.client
 import io
 import json
 import os
 import re
+import socket
+import ssl
 import threading
 import time
 import unicodedata
@@ -50,7 +53,7 @@ CREATE TABLE IF NOT EXISTS x24_event_sources(
   list_url TEXT NOT NULL,
   link_re TEXT DEFAULT '',
   enabled INTEGER DEFAULT 1,
-  interval_min INTEGER DEFAULT 300,
+  interval_min INTEGER DEFAULT 120,
   last_run INTEGER, last_ok INTEGER,
   last_error TEXT DEFAULT '',
   n_found INTEGER DEFAULT 0, n_posted INTEGER DEFAULT 0,
@@ -112,15 +115,15 @@ DEFAULT_SOURCES = [
     ("Metaticket", "html", "https://metaticket.vn/", r"metaticket\.vn/(event|events|su-kien)/"),
     ("iVé", "html", "https://ive.vn/", r"ive\.vn/(event|su-kien|events)/"),
     ("Eventbrite Hà Nội", "html", "https://www.eventbrite.com/d/vietnam--hanoi/events/", r"eventbrite\.[a-z.]+/e/"),
-    ("Hanoi Grapevine", "html", "https://hanoigrapevine.com/events/", r"hanoigrapevine\.com/\d{4}/\d{2}/"),
+    ("Saigoneer – Hanoi Events", "html", "https://saigoneer.com/hanoi-events", r"saigoneer\.com/.*hanoi-events/\d+-"),
     ("Đẹp", "html", "https://dep.com.vn/su-kien/", r"dep\.com\.vn/[a-z0-9-]{20,}"),
-    ("Elle Man", "html", "https://www.elleman.vn/su-kien/", r"elleman\.vn/[a-z0-9-]+/[a-z0-9-]{15,}"),
     ("Sở VH&TT Hà Nội", "html", "https://sovhtt.hanoi.gov.vn/", r"sovhtt\.hanoi\.gov\.vn/.{20,}"),
     ("Sở Du lịch Hà Nội", "html", "https://sodulich.hanoi.gov.vn/", r"sodulich\.hanoi\.gov\.vn/.{20,}"),
     ("Hanoi Promotion Agency", "html", "https://hpa.hanoi.gov.vn/", r"hpa\.hanoi\.gov\.vn/.{20,}"),
     ("Hà Nội Mới – Văn hóa", "rss", "https://hanoimoi.vn/rss/van-hoa", ""),
 ]
 
+SCAN_MIN = 120  # Giang 12/12/2026: quét lại mỗi 2 giờ
 UA = "Xanh24EventsBot/1.0 (+https://www.xanh24.com/events)"
 MAX_PAGE = 3 * 1024 * 1024
 MAX_IMG = 12 * 1024 * 1024
@@ -146,16 +149,94 @@ def init_auto(log=print):
         if not n:
             t = now()
             for name, kind, url, rx in DEFAULT_SOURCES:
-                conn.execute("INSERT INTO x24_event_sources(name,kind,list_url,link_re,enabled,interval_min,created_at) VALUES(?,?,?,?,1,300,?)",
-                             (name, kind, url, rx, t))
+                conn.execute("INSERT INTO x24_event_sources(name,kind,list_url,link_re,enabled,interval_min,created_at) VALUES(?,?,?,?,1,?,?)",
+                             (name, kind, url, rx, SCAN_MIN, t))
             conn.commit()
+        _migrate_sources(conn)
     finally:
         conn.close()
     log("  (Sự kiện tự động: đã bật, bảng x24_event_sources/raw/meta/acts sẵn sàng)")
     return True
 
 
+def _migrate_sources(conn):
+    """Sửa một lần các nguồn mặc định cũ (12/12/2026): link chết, chu kỳ 5 giờ → 2 giờ."""
+    try:
+        if conn.execute("SELECT 1 FROM settings WHERE key='events_src_v2'").fetchone():
+            return
+    except Exception:
+        return  # chưa có bảng settings → để lần khởi động sau
+    conn.execute("UPDATE x24_event_sources SET interval_min=? WHERE interval_min=300", (SCAN_MIN,))
+    conn.execute("UPDATE x24_event_sources SET name=?, list_url=?, link_re=?, last_error='' WHERE list_url=?",
+                 ("Saigoneer – Hanoi Events", "https://saigoneer.com/hanoi-events", r"saigoneer\.com/.*hanoi-events/\d+-",
+                  "https://hanoigrapevine.com/events/"))
+    conn.execute("UPDATE x24_event_sources SET enabled=0, last_error=? WHERE list_url=? AND enabled=1",
+                 ("Elle Man không có mục sự kiện (404) – đã tạm tắt", "https://www.elleman.vn/su-kien/"))
+    conn.execute("INSERT INTO settings(key,value) VALUES('events_src_v2','true')")
+    conn.commit()
+
+
 # ------------------------------------------------------------------ tiện ích
+
+
+class _V4HTTPS(http.client.HTTPSConnection):
+    """Kết nối chỉ qua IPv4 (vẫn kiểm tra chứng chỉ theo tên miền). Dùng khi máy chủ Vercel báo
+    [Errno 16] Device or resource busy lúc nối tới trang có địa chỉ IPv6."""
+
+    def connect(self):
+        ip = socket.getaddrinfo(self.host, self.port, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+        sock = socket.create_connection((ip, self.port), self.timeout)
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
+class _V4HTTP(http.client.HTTPConnection):
+    def connect(self):
+        ip = socket.getaddrinfo(self.host, self.port, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+        self.sock = socket.create_connection((ip, self.port), self.timeout)
+
+
+class _V4HTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_V4HTTPS, req, context=ssl.create_default_context())
+
+
+class _V4HTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_V4HTTP, req)
+
+
+_v4 = urllib.request.build_opener(_V4HTTPHandler, _V4HTTPSHandler)
+
+
+def _net_busy(e):
+    r = getattr(e, "reason", e)
+    return isinstance(r, OSError) and getattr(r, "errno", None) in (16, 97, 99, 101, 113)
+
+
+def _open(req, timeout):
+    """urlopen + thử lại qua IPv4 khi lỗi mạng kiểu Errno 16 (Vercel)."""
+    try:
+        return urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.URLError as e:
+        if isinstance(e, urllib.error.HTTPError) or not _net_busy(e):
+            raise
+    return _v4.open(req, timeout=timeout)
+
+
+def explain(err):
+    """Giải thích ngắn lỗi nguồn cho admin."""
+    e = err or ""
+    if "403" in e:
+        return "Trang nguồn chặn máy đọc tự động. Nên tắt nguồn này hoặc đổi sang trang khác của họ."
+    if "404" in e:
+        return "Link danh sách không còn. Mở trang nguồn, tìm mục sự kiện rồi sửa link."
+    if "Hostname mismatch" in e or "CERTIFICATE_VERIFY_FAILED" in e:
+        return "Chứng chỉ bảo mật của trang nguồn sai tên miền. Thử đổi link sang www. hoặc tắt nguồn."
+    if "Errno 16" in e or "timed out" in e or "Errno" in e:
+        return "Không kết nối được tới trang nguồn lúc quét. Hệ thống sẽ tự thử lại lượt sau."
+    if "robots" in e:
+        return "Trang nguồn không cho máy đọc mục này (robots.txt)."
+    return ""
 def norm(s):
     s = unicodedata.normalize("NFD", str(s or "").lower()).replace("đ", "d")
     s = "".join(c for c in s if unicodedata.category(c) != "Mn")
@@ -184,7 +265,7 @@ def _robots_ok(url):
         rp = urllib.robotparser.RobotFileParser()
         try:
             req = urllib.request.Request(base + "/robots.txt", headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=8) as r:
+            with _open(req, 8) as r:
                 rp.parse(r.read(200_000).decode("utf-8", "replace").splitlines())
         except urllib.error.HTTPError as e:
             rp.parse(["User-agent: *", "Disallow: /"] if e.code in (401, 403) else [])
@@ -207,7 +288,17 @@ def fetch(url, binary=False, limit=MAX_PAGE, timeout=15):
         raise PermissionError("robots.txt không cho phép")
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "vi,en;q=0.8",
                                                "Accept": "*/*" if binary else "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.5"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    try:
+        r = _open(req, timeout)
+    except urllib.error.URLError as e:
+        # chứng chỉ sai tên miền (vd. metaticket.vn) → thử bản có/không có www., vẫn kiểm tra chứng chỉ
+        if "Hostname mismatch" not in str(getattr(e, "reason", e)):
+            raise
+        p = urllib.parse.urlsplit(url)
+        host = p.netloc[4:] if p.netloc.startswith("www.") else "www." + p.netloc
+        req.full_url = urllib.parse.urlunsplit(p._replace(netloc=host))
+        r = _open(req, timeout)
+    with r:
         data = r.read(limit + 1)
         ctype = r.headers.get("Content-Type", "")
         final = r.geturl()
@@ -657,7 +748,7 @@ def run_once(budget=RUN_BUDGET, max_posts=6, source_id=None):
         srcs = q("SELECT * FROM x24_event_sources WHERE id=?", (source_id,))
     else:
         srcs = [s for s in q("SELECT * FROM x24_event_sources WHERE enabled=1 ORDER BY COALESCE(last_run,0)")
-                if (s["last_run"] or 0) + (s["interval_min"] or 300) * 60 <= t]
+                if (s["last_run"] or 0) + (s["interval_min"] or SCAN_MIN) * 60 <= t]
     crawled = []
     for s in srcs:
         if time.time() > t0 + budget * 0.45:
@@ -963,7 +1054,7 @@ def admin_auto():
     err = _admin_gate()
     if err:
         return err
-    srcs = [dict(r) for r in q("SELECT * FROM x24_event_sources ORDER BY id")]
+    srcs = [dict(r, hint=explain(r["last_error"])) for r in q("SELECT * FROM x24_event_sources ORDER BY id")]
     stats = {r["status"]: r["n"] for r in q("SELECT status, COUNT(*) AS n FROM x24_event_raw GROUP BY status")}
     review = [dict(r) for r in q("SELECT e.id, e.title, e.starts_at, e.place, e.image_url, m.source_name, m.source_url, m.category, m.ai_note "
                                  "FROM x24_events e LEFT JOIN x24_event_meta m ON m.event_id=e.id WHERE e.status='review' ORDER BY e.starts_at LIMIT 100")]
@@ -997,7 +1088,7 @@ def admin_source(sid=None):
             re.compile(rx)
         except re.error:
             return jsonify(error="Mẫu link (regex) không hợp lệ"), 400
-    iv = max(60, min(int(d.get("interval_min") or 300), 24 * 60))
+    iv = max(60, min(int(d.get("interval_min") or SCAN_MIN), 24 * 60))
     en = 1 if d.get("enabled", True) else 0
     if sid:
         ex("UPDATE x24_event_sources SET name=?, kind=?, list_url=?, link_re=?, interval_min=?, enabled=? WHERE id=?", (name, kind, url, rx, iv, en, sid))

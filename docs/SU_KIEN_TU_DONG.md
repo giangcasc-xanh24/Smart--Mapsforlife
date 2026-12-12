@@ -8,7 +8,7 @@ Mã: `server/x24_events_auto.py` (thu thập, AI biên tập, lưu/thích, gợi
 | Phần | Chọn | Lý do |
 |---|---|---|
 | Crawler | Python `urllib` + `HTMLParser` trong chính máy chủ Flask (Vercel) | Không cần máy riêng. Đa số trang bán vé có dữ liệu chuẩn schema.org `Event` (JSON-LD) + Open Graph; phần còn lại AI đọc chữ hiển thị. Playwright/Scrapy chỉ cần khi một nguồn chỉ hiện nội dung bằng JavaScript — khi đó chạy riêng trên một máy và đẩy kết quả vào `x24_event_raw`. |
-| Lịch chạy | cron-job.org (hoặc Vercel Schedules) gọi `GET /api/public/x24-events/cron` mỗi 30 phút, header `Authorization: Bearer <CRON_SECRET>` | Mỗi lượt ≤ 200 giây (giới hạn hàm 300 giây). Mỗi nguồn quét lại sau `interval_min` (mặc định 300 phút = 5 giờ). |
+| Lịch chạy | cron-job.org (hoặc Vercel Schedules) gọi `GET /api/public/x24-events/cron` mỗi 30 phút, header `Authorization: Bearer <CRON_SECRET>` | Mỗi lượt ≤ 200 giây (giới hạn hàm 300 giây). Mỗi nguồn quét lại sau `interval_min` (mặc định 120 phút = 2 giờ). |
 | Hàng đợi | Bảng `x24_event_raw` (new → done / skip / dup / error, thử lại tối đa 3 lần) | Đủ cho vài trăm bài/ngày, không thêm dịch vụ. |
 | AI biên tập | Claude (`EVENTS_AI_MODEL`, mặc định `claude-opus-5-5`), effort low, prompt caching phần hướng dẫn | Viết lại tiêu đề, tóm tắt, bài 200–350 từ, nhóm, thẻ, khu vực, giá; loại bài không phải sự kiện Hà Nội sắp tới. |
 | Ảnh | Pillow: ≥ 800px, cắt về 4:3–16:9, rộng 1280, WebP q80 → Supabase Storage `media/…` (đã có), dự phòng `/uploads/events/` | Không phụ thuộc ảnh nguồn. |
