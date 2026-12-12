@@ -111,7 +111,7 @@ for p in ("web/guest/index.html", "web/sb/kiosk.html"):
     f = os.path.join(tmp, "x.js"); open(f, "w").write(js)
     check(subprocess.run(["node", "--check", f], capture_output=True).returncode == 0, f"{p}: JavaScript hợp lệ")
 k = open(os.path.join(ROOT, "web/sb/kiosk.html"), encoding="utf-8").read()
-check("/api/public/guest/handoff" in k and "maiQRBox()" in k and "guestSync(true)" in k, "kiosk: QR cạnh Mai, đồng bộ và đóng phiên khi về màn chờ")
+check("/api/public/guest/handoff" in k and "maiBadge()" in k and "guestSync(true)" in k, "kiosk: QR cạnh Mai, đồng bộ và đóng phiên khi về màn chờ")
 g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()
 check("muted loop playsinline" in g and "x24_go_token" in g and "/claim" in g, "trang Khách: video Mai lặp không tiếng, dùng chung tài khoản, gắn phiên khi đăng nhập")
 
