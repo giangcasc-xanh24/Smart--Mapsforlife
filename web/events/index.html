@@ -195,7 +195,7 @@ function login(why, tab) {
 const GO_TXT = "Bạn là đơn vị tổ chức sự kiện? Đưa sự kiện của bạn tới đúng người xem trên mạng màn hình Xanh24 Go! tại các toà nhà văn phòng và điểm công cộng.";
 const goCard = wide => `<div class="go${wide ? " wide" : ""}">${wide ? IC.scr : ""}<div style="${wide ? "flex:1;min-width:220px" : ""}"><b>Quảng bá trên <span>Xanh24 Go!</span></b><p>${GO_TXT}</p></div><a class="btn" href="${GO_URL}">Đăng sự kiện lên màn hình</a></div>`;
 function side() {
-  $("#side").innerHTML = `<div class="stick">${goCard()}${USER ? `<div class="box"><b>Xin chào ${esc(USER.full_name || USER.username)}</b><p class="sub" style="margin:6px 0 10px">Bạn đã lưu ${ME.saved.size} và thích ${ME.liked.size} sự kiện.</p><button class="btn sec" data-tab2="saved">Xem sự kiện đã lưu</button></div>`
+  $("#side").innerHTML = `<div class="stick">${$("#app .go") ? "" : goCard()}${USER ? `<div class="box"><b>Xin chào ${esc(USER.full_name || USER.username)}</b><p class="sub" style="margin:6px 0 10px">Bạn đã lưu ${ME.saved.size} và thích ${ME.liked.size} sự kiện.</p><button class="btn sec" data-tab2="saved">Xem sự kiện đã lưu</button></div>`
     : `<div class="box"><b>Lưu sự kiện, nhận nhắc lịch</b><p class="sub" style="margin:6px 0 10px">Đăng nhập để giữ danh sách đã lưu trên mọi thiết bị và nhận gợi ý đúng sở thích.</p><button class="btn sec" id="sdL">Đăng nhập / Đăng ký</button></div>`}</div>`;
   const b = $("#sdL"); if (b) b.onclick = () => login("Đăng nhập để lưu sự kiện vĩnh viễn và nhận gợi ý.");
   const s = document.querySelector("[data-tab2]"); if (s) s.onclick = () => { history.pushState(null, "", "/events/" + sq()); TAB = "saved"; route(); };
@@ -228,7 +228,7 @@ function list() {
   if (AREA) items = items.filter(e => e.area === AREA);
   const locked = !USER && AUTO && TAB === "all" && !CAT && !AREA && items.length > FREE_LIMIT;
   const shown = locked ? items.slice(0, FREE_LIMIT) : items, rest = locked ? items.slice(FREE_LIMIT, FREE_LIMIT + 6) : [];
-  const cells = []; shown.forEach((e, i) => { cells.push(card(e)); if (i === 5) cells.push(goCard(true)); });
+  const cells = []; shown.forEach((e, i) => { cells.push(card(e)); if (i === 5 && shown.length > 6) cells.push(goCard(true)); }); // chỉ chèn giữa danh sách; nếu là cuối danh sách thì trùng với khối bên cạnh (trên điện thoại nằm ngay dưới)
   const tabs = [["all", "Tất cả"], ...(FILMS && FILMS.enabled ? [["phim", "Phim chiếu rạp"]] : []), ["free", "Miễn phí vé"], ...(AUTO ? [["saved", `Đã lưu${ME.saved.size ? " · " + ME.saved.size : ""}`], ["liked", "Đã thích"]] : []), ["ci", "Có check-in"], ["b", "Tại toà nhà"]];
   $("#app").innerHTML = `<h1>Sự kiện Hà Nội sắp diễn ra</h1><p class="sub">Âm nhạc, triển lãm, hội chợ, thể thao, lễ hội… tổng hợp mỗi ngày, có chỉ đường trên bản đồ Xanh24.</p>
     <div class="chips">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === TAB ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
