@@ -27,7 +27,44 @@ iso = lambda ts: time.strftime("%Y-%m-%dT%H:%M:00+07:00", time.gmtime(ts + 7 * 3
 
 # --- nguồn mặc định
 srcs = c.get("/api/admin/x24-events/auto", headers=H).json["sources"]
-check(len(srcs) == len(A.DEFAULT_SOURCES) and any(s["name"] == "Ticketbox" for s in srcs), "tạo sẵn các nguồn mặc định (Ticketbox, Hanoi Grapevine, cổng Sở...)")
+check(len(srcs) == len(A.DEFAULT_SOURCES) and any(s["name"] == "Ticketbox" for s in srcs), "tạo sẵn các nguồn mặc định (Ticketbox, Saigoneer, cổng Sở...)")
+check(all(x["interval_min"] == 120 for x in srcs) and not any("hanoigrapevine" in x["list_url"] or "elleman" in x["list_url"] for x in srcs),
+      "nguồn mặc định quét mỗi 2 giờ, bỏ link chết (Grapevine, Elle Man)")
+# nguồn cũ (5 giờ, link chết) được sửa một lần khi khởi động
+_cn = db.connect()
+_cn.execute("DELETE FROM settings WHERE key='events_src_v2'")
+_cn.execute("UPDATE x24_event_sources SET interval_min=300")
+_cn.execute("INSERT INTO x24_event_sources(name,kind,list_url,link_re,enabled,interval_min,created_at) VALUES('Hanoi Grapevine','html','https://hanoigrapevine.com/events/','',1,300,0)")
+_cn.execute("INSERT INTO x24_event_sources(name,kind,list_url,link_re,enabled,interval_min,created_at) VALUES('Elle Man','html','https://www.elleman.vn/su-kien/','',1,300,0)")
+_cn.commit(); A._migrate_sources(_cn)
+_rows = [dict(r) for r in _cn.execute("SELECT name,list_url,enabled,interval_min FROM x24_event_sources").fetchall()]
+_cn.execute("UPDATE x24_event_sources SET interval_min=300 WHERE name='Ticketbox'"); _cn.commit(); A._migrate_sources(_cn)
+_tb = _cn.execute("SELECT interval_min FROM x24_event_sources WHERE name='Ticketbox'").fetchone()[0]
+_cn.execute("DELETE FROM x24_event_sources WHERE created_at=0"); _cn.commit(); _cn.close()
+check(all(r["interval_min"] == 120 for r in _rows) and any(r["list_url"] == "https://saigoneer.com/hanoi-events" and r["enabled"] for r in _rows)
+      and any(r["name"] == "Elle Man" and not r["enabled"] for r in _rows) and _tb == 300,
+      "nguồn cũ: 5 giờ → 2 giờ, Grapevine → Saigoneer, Elle Man tắt; chỉ sửa một lần (admin đặt lại 300 vẫn giữ)")
+# lỗi nguồn có lời giải thích + thử lại qua IPv4 khi Errno 16
+check("chặn" in A.explain("HTTPError: HTTP Error 403: Forbidden") and "sửa link" in A.explain("HTTPError: HTTP Error 404: Not Found")
+      and "www." in A.explain("certificate verify failed: Hostname mismatch") and "thử lại" in A.explain("URLError: <urlopen error [Errno 16] Device or resource busy>")
+      and A.explain("") == "", "giải thích lỗi nguồn cho admin (403/404/SSL/Errno 16)")
+import urllib.request as _ur, urllib.error as _ue
+_orig_open, _orig_v4 = _ur.urlopen, A._v4
+class _V4:
+    def __init__(s): s.n = 0
+    def open(s, req, timeout=None): s.n += 1; return "v4-ok"
+_busy = lambda req, timeout=None: (_ for _ in ()).throw(_ue.URLError(OSError(16, "Device or resource busy")))
+A._v4 = _V4(); _ur.urlopen = _busy
+_r = A._open(_ur.Request("https://ive.vn/"), 5)
+_ur.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(_ue.HTTPError(req.full_url, 403, "Forbidden", {}, None))
+try:
+    A._open(_ur.Request("https://cticket.vn/"), 5); _h = False
+except _ue.HTTPError:
+    _h = True
+_ur.urlopen, A._v4 = _orig_open, _orig_v4
+check(_r == "v4-ok" and _h, "Errno 16 → tự thử lại qua IPv4; lỗi 403 không thử lại")
+srcs = c.get("/api/admin/x24-events/auto", headers=H).json["sources"]
+check(all("hint" in x for x in srcs), "API nguồn trả kèm gợi ý xử lý lỗi")
 
 # --- trang giả lập
 def jpg(w, h, color=(200, 80, 40)):
