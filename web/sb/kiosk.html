@@ -279,6 +279,27 @@ header .clk span{font-size:calc(var(--u)*1.7);color:var(--mu)}
 @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 @keyframes sweep{0%{left:-40%}60%,100%{left:120%}}
 @keyframes breath{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+/* slide sự kiện xanh24.com/events trên màn chờ: ảnh lớn, nội dung ngắn, QR mở trang chi tiết */
+.evs{position:absolute;inset:0;overflow:hidden;background:#0F1E2E;color:#fff;display:flex;flex-direction:column}
+.evs .bg{position:absolute;inset:-6%;background-size:cover;background-position:center;filter:blur(calc(var(--u)*3)) brightness(.45) saturate(1.2)}
+.evs .pic{position:relative;flex:none;height:38%;margin:calc(var(--u)*15) calc(var(--u)*5) 0;border-radius:calc(var(--u)*3);background:#1d3247 center/cover no-repeat;box-shadow:0 calc(var(--u)*2) calc(var(--u)*6) rgba(0,0,0,.45)}
+.evs .pic.none{background:linear-gradient(135deg,#7C4DEB,#FF6B2B)}
+.evs .date{position:absolute;left:calc(var(--u)*2.4);top:calc(var(--u)*2.4);background:#fff;color:#0F1E2E;border-radius:calc(var(--u)*2);padding:calc(var(--u)*1.2) calc(var(--u)*2);text-align:center;line-height:1}
+.evs .date b{display:block;font-size:calc(var(--u)*6.4);color:#FF6B2B;font-weight:800}
+.evs .date span{white-space:nowrap;font-size:calc(var(--u)*2.1);font-weight:700;letter-spacing:.04em}
+.evs .soon{position:absolute;right:calc(var(--u)*2.4);top:calc(var(--u)*2.4);background:#FF2E4D;color:#fff;font-weight:800;font-size:calc(var(--u)*3);letter-spacing:.06em;text-transform:uppercase;padding:calc(var(--u)*1.1) calc(var(--u)*2.4);border-radius:99px;box-shadow:0 0 0 0 rgba(255,46,77,.7);animation:soon 1s steps(1) infinite,soonr 1.4s ease-out infinite}
+@keyframes soon{50%{opacity:.25}}@keyframes soonr{to{box-shadow:0 0 0 calc(var(--u)*2.4) rgba(255,46,77,0)}}
+.evs .txt{position:relative;flex:none;padding:calc(var(--u)*3.4) calc(var(--u)*5.4) 0;display:flex;flex-direction:column;gap:calc(var(--u)*1.6)}
+.evs .kick{font-size:calc(var(--u)*2.3);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#7FE3DA}
+.evs h2{margin:0;font-size:calc(var(--u)*4.6);line-height:1.18;font-weight:800;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.evs .meta{font-size:calc(var(--u)*2.9);color:#D7E3EE;display:flex;flex-wrap:wrap;gap:calc(var(--u)*.6) calc(var(--u)*2.4)}
+.evs .meta b{color:#FFB48F}
+.evs .sum{font-size:calc(var(--u)*2.6);color:#B9C8D6;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.evs .scan{position:relative;margin:auto calc(var(--u)*5) calc(var(--u)*38);display:flex;align-items:center;gap:calc(var(--u)*2.6);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:calc(var(--u)*2.6);padding:calc(var(--u)*1.8)}
+.evs .scan .qr{background:#fff;padding:calc(var(--u)*.8);border-radius:calc(var(--u)*1.4);flex:none;line-height:0}
+.evs .scan p{margin:0;font-size:calc(var(--u)*2.7);font-weight:700;line-height:1.35}.evs .scan p span{display:block;font-weight:500;font-size:calc(var(--u)*2.2);color:#B9C8D6;margin-top:calc(var(--u)*.6)}
+.land .evs{flex-direction:row}.land .evs .pic{height:auto;width:46%;margin:calc(var(--u)*4)}.land .evs .txt{flex:1;padding:calc(var(--u)*5) calc(var(--u)*4) 0 0}
+.land .evs .scan{position:absolute;right:calc(var(--u)*4);bottom:calc(var(--u)*22);margin:0}
 .house{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:calc(var(--u)*6) calc(var(--u)*5) calc(var(--u)*40);background:radial-gradient(120% 70% at 50% 0%,#FFFFFF,#EAF1F7)}
 .house .bph{position:relative;inset:auto;width:70%;height:46%;background-size:cover;background-position:50% 25%;border-radius:calc(var(--u)*3);box-shadow:var(--shl);margin-bottom:calc(var(--u)*3);flex:none}
 .hs-title{font-size:calc(var(--u)*6.4);font-weight:900;letter-spacing:-.03em;line-height:1.05;margin:calc(var(--u)*1.6) 0;color:var(--tx)}
@@ -363,7 +384,7 @@ const T = {
     none:"Không tìm thấy kết quả", noEvents:"Chưa có sự kiện sắp diễn ra", noNotices:"Không có thông báo mới", warnT:"Phiên sắp kết thúc", warnB:"Màn hình sẽ trở về trang chờ và xoá thông tin bạn vừa nhập.", cont:"Tiếp tục", end:"Kết thúc",
     ask:"Nhập câu hỏi cho Mai…", send:"Gửi", hello:"Xin chào! Tôi là Mai, lễ tân số của toà nhà. Bạn cần tìm công ty nào, hay hỏi về gửi xe, thị thực, ăn uống?", fallback:"Hiện tôi chưa có dữ liệu để trả lời ngay câu hỏi này. Mong bạn thông cảm và tiếp tục hỏi câu hỏi khác!", refuse:"Mai xin phép không trả lời câu hỏi này do không phù hợp dữ liệu!", sugT:"Câu hỏi thường gặp", thinking:"Mai đang suy nghĩ…", scanMai:"Quét để trò chuyện tiếp với Mai trên điện thoại", scanMaiS:"Giữ nguyên cuộc trò chuyện này", maiOn:"Đang trực 24/7", adTag:"Quảng cáo", outRoute:"Chỉ đường", walk:"phút đi bộ", scanRoute:"Quét mã để xem đường đi trên điện thoại (bản đồ xanh24.com)", showRoute:"Xem đường đi",
     offline:"Đang ngoại tuyến · hiển thị dữ liệu đã lưu", owner:"Chủ đầu tư", manager:"Quản lý vận hành", address:"Địa chỉ", where:"ở", now:"Đang diễn ra", srcX:"xanh24.com", srcN:"Mạng Xanh24 Go!", srcB:"Toà nhà", ciB:"Check-in", ciT:"Check-in sự kiện", ciS:"Quét mã bằng điện thoại, hoặc nhập ngay tại đây", ciName:"Họ và tên", ciPhone:"Số điện thoại", ciCo:"Công ty (không bắt buộc)", ciOk:"Check-in thành công. Mã của bạn:", ciErr:"Chưa check-in được, vui lòng thử lại", evCheck:"Sự kiện tại toà nhà · Check-in",
-    welcome:"Chào mừng đến", adBook:"Quảng cáo tại toà nhà này", adBookS:"Quét mã để đặt lịch phát trên màn hình sảnh, mọi toà nhà Smart Building hoặc điểm công cộng Xanh24 Go!", nextEv:"Sắp diễn ra", visaS:"Các trung tâm thị thực trong toà nhà",
+    welcome:"Chào mừng đến", adBook:"Quảng cáo tại toà nhà này", adBookS:"Quét mã để đặt lịch phát trên màn hình sảnh, mọi toà nhà Smart Building hoặc điểm công cộng Xanh24 Go!", nextEv:"Sắp diễn ra", evSoon:"Sắp diễn ra", evLive:"Đang diễn ra", evKick:"Sự kiện Hà Nội", evScan:"Quét mã để xem chi tiết", evScanS:"Lưu, chia sẻ và chỉ đường trên điện thoại", visaS:"Các trung tâm thị thực trong toà nhà",
     lifts:"Thang máy", callB:"Gọi lễ tân", offlineV2:"Đang ngoại tuyến, vẫn tìm đường và xem thông tin", wheel:"Lối không bậc", sendPhone:"Quét để mở đường đi trên điện thoại", calling:"Đang gọi lễ tân / bảo vệ", callingS:"Vui lòng đợi tại kiosk hoặc tới quầy:", close:"Đóng",
     pickFloor:"Chạm vào một tầng trên sơ đồ, hoặc tìm công ty", legend:"Màu theo ngành", tapB:"Chạm vào toà nhà để xem sơ đồ", tapHint:"Chạm tầng để xem chi tiết", unitsOn:"đơn vị", liftAll:"Cả 6 thang ở sảnh G đều dừng tầng này", sponsor:"Tài trợ",
     maiHi:"Xin chào, tôi là Mai", maiS:"Lễ tân số Xanh24 Go! của toà nhà. Chạm màn hình để tìm đường, tra danh bạ hoặc giao hàng.", maiRole:"Lễ tân số",
@@ -380,7 +401,7 @@ const T = {
     none:"No results", noEvents:"No upcoming events", noNotices:"No new notices", warnT:"Session ending", warnB:"The screen will return to standby and clear what you entered.", cont:"Continue", end:"End",
     ask:"Ask Mai a question…", send:"Send", hello:"Hello! I'm Mai, the building's digital receptionist. Which company are you looking for? You can also ask about parking, visas or food.", fallback:"I don't have the information to answer this question yet. Sorry about that, please feel free to ask me something else!", refuse:"Sorry, Mai can't answer this question as it isn't appropriate.", sugT:"Popular questions", thinking:"Mai is thinking…", scanMai:"Scan to keep chatting with Mai on your phone", scanMaiS:"Your conversation continues on xanh24.com", maiOn:"On duty 24/7", adTag:"Sponsored", outRoute:"Directions", walk:"min walk", scanRoute:"Scan to see the walking route on your phone (xanh24.com map)", showRoute:"Show directions",
     offline:"Offline · showing saved data", owner:"Owner", manager:"Property manager", address:"Address", where:"is on", now:"Happening now", srcX:"xanh24.com", srcN:"Xanh24 Go! network", srcB:"Building", ciB:"Check in", ciT:"Event check-in", ciS:"Scan with your phone, or check in right here", ciName:"Full name", ciPhone:"Phone number", ciCo:"Company (optional)", ciOk:"You are checked in. Your code:", ciErr:"Check-in failed, please try again", evCheck:"Event in this building · Check in",
-    welcome:"Welcome to", adBook:"Advertise in this building", adBookS:"Scan to book the lobby screen, all Smart Buildings or Xanh24 Go! public screens", nextEv:"Coming up", visaS:"Visa centres in this building",
+    welcome:"Welcome to", adBook:"Advertise in this building", adBookS:"Scan to book the lobby screen, all Smart Buildings or Xanh24 Go! public screens", nextEv:"Coming up", evSoon:"Coming up today", evLive:"Happening now", evKick:"Events in Hanoi", evScan:"Scan for details", evScanS:"Save, share and get directions on your phone", visaS:"Visa centres in this building",
     lifts:"Lifts", callB:"Call reception", offlineV2:"Offline, wayfinding and info still work", wheel:"Step-free", sendPhone:"Scan to open directions on your phone", calling:"Calling reception / security", callingS:"Please wait at the kiosk or go to:", close:"Close",
     pickFloor:"Tap a floor on the map, or search a company", legend:"Colour by sector", tapB:"Tap the building to open the map", tapHint:"Tap a floor for details", unitsOn:"tenants", liftAll:"All 6 lobby lifts stop at this floor", sponsor:"Sponsored by",
     maiHi:"Hello, I'm Mai", maiS:"The building's Xanh24 Go! digital receptionist. Touch the screen for directions, the directory or deliveries.", maiRole:"Digital receptionist",
@@ -1041,6 +1062,27 @@ function houseSlides() {
   (D.notices || []).slice(0, 2).reverse().forEach(nt => out.unshift({house: true, dur: 10, html: `<div class="house"><div class="hs-kick">${ic("notices")}${t("notices")}</div><div class="hs-title" style="font-size:calc(var(--u)*5.4)">${esc(nt.title)}</div>${nt.body ? `<div class="hs-sub">${esc(nt.body)}</div>` : ""}</div>`}));
   return out;
 }
+// Slide sự kiện (xanh24.com/events) cho màn chờ: dựng lúc phát nên nhãn "Sắp diễn ra" và việc gỡ sự kiện đã qua luôn đúng giờ
+const vnDay = ts => Math.floor((ts + 7 * 3600) / 86400);
+function evSlides() {
+  const n = Date.now() / 1000;
+  return (D.events || []).filter(e => e.qr && e.event_id && (e.ends_at || e.starts_at + 7200) > n);
+}
+function evHtml(e) {
+  const n = Date.now() / 1000, a = dd(e.starts_at), live = e.starts_at <= n, today = vnDay(e.starts_at) === vnDay(n) || live;
+  const img = e.image_url ? esc(e.image_url) : "";
+  const sum = (e.summary || "").trim();
+  return `<div class="evs">${img ? `<div class="bg" style="background-image:url('${img}')"></div>` : ""}
+    <div class="pic${img ? "" : " none"}"${img ? ` style="background-image:url('${img}')"` : ""}>
+      <div class="date"><b>${a.d}</b><span>${a.w} · ${a.m}/${new Date(e.starts_at * 1000).getFullYear() % 100}</span></div>
+      ${today ? `<div class="soon">${t(live ? "evLive" : "evSoon")}</div>` : ""}</div>
+    <div class="txt"><div class="kick">${ic("events")} ${t("evKick")}</div><h2>${esc(e.title)}</h2>
+      <div class="meta"><span><b>${a.hm}</b></span>${e.place ? `<span>${ic("pin")} ${esc(e.place)}</span>` : ""}</div>
+      ${sum ? `<div class="sum">${esc(sum)}</div>` : ""}</div>
+    <div class="scan">${qrSvg(e.qr, vmin(17))}<p>${t("evScan")}<span>${t("evScanS")}</span><span>xanh24.com/events</span></p></div></div>`;
+}
+let ei = -1, evTurn = 0;
+function nextEv() { const l = evSlides(); if (!l.length) return null; ei = (ei + 1) % l.length; const e = l[ei]; return {html: evHtml(e), ev: e.event_id}; }
 function activeAds() { const n = Date.now() / 1000; return (D.ads || []).filter(a => (!a.start_at || a.start_at <= n) && (!a.end_at || a.end_at > n)); }
 // kiểu chữ cho quảng cáo HTML mẫu của hệ thống (giống web/css/app.css, mục .ad-*)
 const AD_CSS = `<meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#0D2554;font-family:Inter,"Be Vietnam Pro",system-ui,sans-serif;overflow:hidden}.ad-hero{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 8vw;color:#fff}.ad-hero h1{font-size:clamp(2rem,4.6vw,4.4rem);line-height:1.08;margin:.3em 0;font-weight:800;letter-spacing:-.01em}.ad-hero p{font-size:clamp(1rem,1.6vw,1.5rem);max-width:760px;opacity:.9;line-height:1.5;margin:0}.ad-kicker{display:inline-block;align-self:flex-start;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.16);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:.9rem}.ad-g1{background:radial-gradient(1200px 600px at 85% 20%,rgba(34,201,138,.55),transparent 60%),radial-gradient(900px 700px at 10% 90%,rgba(31,163,184,.5),transparent 60%),linear-gradient(135deg,#14346F,#0D2554)}.ad-g2{background:radial-gradient(900px 600px at 80% 80%,rgba(42,98,184,.7),transparent 60%),linear-gradient(135deg,#0E6B58,#14346F)}.ad-g3{background:radial-gradient(1000px 700px at 20% 20%,rgba(255,255,255,.12),transparent 60%),linear-gradient(135deg,#1E4FA0,#17A673)}.ad-hero::after{content:"";position:absolute;right:6vw;top:50%;width:34vmin;height:34vmin;transform:translateY(-50%);border-radius:50%;border:2px solid rgba(255,255,255,.18);box-shadow:0 0 0 5vmin rgba(255,255,255,.05),0 0 0 11vmin rgba(255,255,255,.035)}</style>`;
@@ -1065,7 +1107,7 @@ function buildIdle() {
   const adSlots = Math.round(5 * (ac.idle_ads_percent || 80) / 100);
   SL = [];
   for (let k = 0; k < 5; k++) SL.push(k < adSlots ? {slot: "ad", max: step} : {slot: "info", dur: step});
-  if (!PAID.length && !promo.length) SL = SL.filter(x => x.slot === "info");
+  if (!PAID.length && !promo.length && !evSlides().length) SL = SL.filter(x => x.slot === "info");
   SL.promo = promo;
   memSync();
   $("#iName").textContent = bName();
@@ -1093,7 +1135,10 @@ function nextSlide() {
   si = (si + 1) % SL.length;
   const slot = SL[si];
   let s;
-  if (slot.slot === "ad") {
+  // Slot quảng cáo: xen kẽ quảng cáo và slide sự kiện (không có quảng cáo → toàn slide sự kiện)
+  const evNow = slot.slot === "ad" && evSlides().length && (!PAID.length || (evTurn++ % 2 === 1)) ? nextEv() : null;
+  if (evNow) s = Object.assign(evNow, {dur: Math.max(slot.max, 12)});
+  else if (slot.slot === "ad") {
     // bỏ qua quảng cáo vừa không tải được (mất mạng, chưa có trên máy) trong 2 phút, thay bằng slot khác
     let a = null;
     for (let k = 0; k < PAID.length; k++) { pi = (pi + 1) % PAID.length; if (!isBad(PAID[pi])) { a = PAID[pi]; break; } }

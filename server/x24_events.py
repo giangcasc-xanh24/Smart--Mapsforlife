@@ -125,6 +125,11 @@ def for_kiosk(slug, screen=None):
     out = []
     for e in upcoming(slug, limit=20):
         e = dict(e, source="building" if e["building"] == slug else "xanh24", event_id=e["id"])
+        try:  # QR trên slide màn chờ: mở thẳng trang chi tiết xanh24.com/events/<id>
+            import go_qr
+            e["qr"] = go_qr.encode(event_url(e["id"], screen))
+        except Exception:
+            e["qr"] = None
         if e["checkin"]:
             try:
                 import go_qr
