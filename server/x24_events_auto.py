@@ -402,7 +402,9 @@ def merge_dups(limit=500):
     return merged
 
 
-def _robots_ok(url):
+def _robots_ok(url, image=False):
+    """image=True: ảnh đại diện mà trang sự kiện (đã được phép đọc) trỏ tới. Kho ảnh / CDN (vd. static.vec.global trên S3)
+    thường trả 403 cho /robots.txt – đó không phải lệnh cấm, nên với ảnh chỉ theo robots.txt đọc được thật."""
     p = urllib.parse.urlsplit(url)
     base = f"{p.scheme}://{p.netloc}"
     with _lock:
@@ -422,6 +424,8 @@ def _robots_ok(url):
         hit = (rp, time.time() + 6 * 3600)
         with _lock:
             _robots[base] = hit
+    if image and _robots_code.get(base) in (401, 403):
+        return True
     try:
         return hit[0].can_fetch(UA, url)
     except Exception:
@@ -440,7 +444,7 @@ def fetch(url, binary=False, limit=MAX_PAGE, timeout=15):
     """Tải một trang (tôn trọng robots.txt). Trả (bytes|str, content_type, final_url)."""
     if not url.startswith(("https://", "http://")):
         raise ValueError("link không hợp lệ")
-    if not _robots_ok(url):
+    if not _robots_ok(url, image=binary):
         raise PermissionError(robots_msg(url))
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "vi,en;q=0.8",
                                                "Accept": "*/*" if binary else "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.5"})
@@ -623,7 +627,7 @@ def discover(src, page_text, base):
 
 # ảnh logo / biểu tượng / ảnh chia sẻ mặc định của trang nguồn (vd. logo Eventbrite trên cdn.evbstatic.com)
 _LOGO = re.compile(r"logo|icon|favicon|avatar|sprite|brand|placeholder|default[-_]?(?:image|og|share)|og[-_]default|"
-                   r"banner-ads|pixel|evbstatic\.com|\.svg(?:\?|$)", re.I)
+                   r"banner-ads|pixel|evbstatic\.com|facebook\.com/tr|google-analytics|doubleclick|gravatar\.com|\.svg(?:\?|$)|\.gif(?:\?|$)", re.I)
 
 
 def page_raw(url, text):
@@ -827,7 +831,7 @@ def store_image(webp):
 def pick_image(cands):
     """Ảnh đầu tiên đủ lớn (≥ 800px) trong danh sách; không có thì ảnh vừa (≥ 480px) – vẫn hơn để trống."""
     got = []
-    for u in cands[:6]:
+    for u in cands[:8]:
         try:
             data, ctype, _ = fetch(u, binary=True, limit=MAX_IMG, timeout=20)
             if "image" not in ctype and not re.search(r"\.(jpe?g|png|webp)(\?|$)", u, re.I):
@@ -836,6 +840,7 @@ def pick_image(cands):
             if webp:
                 return store_image(webp)
             got.append(data)
+            print(f"  (events auto: ảnh nhỏ hoặc trơn {u[:80]}: {len(data)} B)")
         except Exception as e:  # noqa
             print(f"  (events auto: bỏ ảnh {u[:80]}: {type(e).__name__})")
     for data in got:
@@ -845,6 +850,8 @@ def pick_image(cands):
                 return store_image(webp)
         except Exception:
             pass
+    if cands:
+        print(f"  (events auto: không chọn được ảnh trong {len(cands)} ảnh, vd. {cands[0][:80]})")
     return ""
 
 
@@ -1015,30 +1022,43 @@ def run_once(budget=RUN_BUDGET, max_posts=6, source_id=None):
             break
         eid, note = process_raw(r)
         posted.append({"raw": r["id"], "url": r["url"], "event_id": eid, "note": note})
-    fixed = fix_images(deadline=deadline - 20) if not source_id else []
+    fixed = fix_images(deadline=deadline - 15) if not source_id else []
     return {"crawled": crawled, "processed": posted, "merged": merged, "images_fixed": fixed, "sec": round(time.time() - t0, 1)}
 
 
-def fix_images(limit=6, deadline=None):
-    """Chọn lại ảnh đại diện từ trang nguồn cho sự kiện đã đăng (12/12/2026: bỏ ảnh dùng chung của trang nguồn, nhận ảnh srcset /
-    lazy-load, poster nền tối). Sự kiện chưa có ảnh xét trước; mỗi sự kiện xét một lần (đánh dấu img3)."""
+def fix_images(limit=40, deadline=None):
+    """Chạy bù ảnh đại diện (13/12/2026, đánh dấu img4): tin chưa có ảnh, hoặc đang dùng ảnh minh hoạ chung của trang nguồn.
+    Đọc lại trang gốc (bộ đọc ảnh mới: srcset, lazy-load) thay vì danh sách ảnh cũ đã lưu (cũ chỉ giữ 8 ảnh, bỏ sót poster).
+    Chạy tới khi hết thời gian của lượt, mỗi lượt tối đa `limit` tin."""
     out = []
     rows = q("SELECT e.id, e.image_url, m.ai_note FROM x24_events e JOIN x24_event_meta m ON m.event_id=e.id "
-             "WHERE e.status!='deleted' AND m.ai_note NOT LIKE '%img3%' "
-             "ORDER BY CASE WHEN COALESCE(e.image_url,'')='' THEN 0 ELSE 1 END, e.starts_at DESC LIMIT ?", (limit,))
+             "WHERE e.status IN ('published','review') AND COALESCE(e.ends_at, e.starts_at + 7200) > ? AND COALESCE(m.ai_note,'') NOT LIKE '%img4%' "
+             "ORDER BY CASE WHEN COALESCE(e.image_url,'')='' THEN 0 ELSE 1 END, e.starts_at LIMIT ?", (now(), limit))
     for r in rows:
         if deadline and time.time() > deadline:
             break
-        raw = q("SELECT id, source_id, raw FROM x24_event_raw WHERE event_id=? AND status='done' ORDER BY id LIMIT 1", (r["id"],), one=True)
-        try:
-            imgs = image_cands(json.loads(raw["raw"] or "{}"), raw["source_id"], raw["id"]) if raw else []
-        except Exception:
-            imgs = []
-        img = pick_image(imgs) if imgs else ""
+        raw = q("SELECT id, source_id, url, raw FROM x24_event_raw WHERE event_id=? ORDER BY id LIMIT 1", (r["id"],), one=True)
+        img = ""
+        if raw:
+            try:
+                old = json.loads(raw["raw"] or "{}")
+            except Exception:
+                old = {}
+            tpl = template_imgs(raw["source_id"], raw["id"])
+            need = not r["image_url"] or bool((old.get("images") or [None])[0] in tpl)
+            if need:
+                try:
+                    page, _c, fu = fetch(raw["url"])
+                    new = page_raw(fu, page)
+                    ex("UPDATE x24_event_raw SET raw=? WHERE id=?", (json.dumps(new, ensure_ascii=False), raw["id"]))
+                except Exception as e:
+                    print(f"  (events auto: không đọc lại được {raw['url'][:80]}: {type(e).__name__})")
+                    new = old
+                img = pick_image(image_cands(new, raw["source_id"], raw["id"]))
         if img:
             ex("UPDATE x24_events SET image_url=?, updated_at=? WHERE id=?", (img, now(), r["id"]))
             out.append(r["id"])
-        ex("UPDATE x24_event_meta SET ai_note=? WHERE event_id=?", ((r["ai_note"] or "") + " img3", r["id"]))
+        ex("UPDATE x24_event_meta SET ai_note=? WHERE event_id=?", ((r["ai_note"] or "") + " img4", r["id"]))
     return out
 
 

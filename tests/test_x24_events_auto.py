@@ -340,6 +340,28 @@ db.ex("DELETE FROM settings WHERE key='events_area_v2'")
 A.fix_areas()
 check(db.q("SELECT area FROM x24_event_meta WHERE event_id=?", (eid,), one=True)["area"] == "Phường Ô Chợ Dừa", "sự kiện cũ: khu vực quận → phường mới theo địa chỉ")
 check(len(c.get("/api/public/x24-events").json.get("areas") or []) == 126, "API trả đủ danh sách phường/xã cho bộ lọc")
+# --- ảnh: CDN trả 403 cho robots.txt không phải lệnh cấm ảnh; bộ lọc logo/tracker; chạy bù ảnh đọc lại trang gốc
+import urllib.error as _ue
+_oo = A._open
+def _deny(req, t=8):
+    raise _ue.HTTPError(req.full_url, 403, "Forbidden", {}, None)
+A._open = _deny
+A._robots.pop("https://img403.test", None); A._robots_code.pop("https://img403.test", None)
+check(A._robots_ok("https://img403.test/a.jpg", image=True) and not A._robots_ok("https://img403.test/page", image=False),
+      "kho ảnh trả 403 cho robots.txt: vẫn tải ảnh, nhưng trang HTML thì vẫn tôn trọng chặn")
+A._open = _oo
+check(all(A._LOGO.search(u) for u in ["https://www.facebook.com/tr?id=1&ev=PageView", "https://x.test/spinner.gif", "https://www.gravatar.com/avatar/1"]),
+      "bỏ pixel Facebook, ảnh gif, gravatar")
+_rw = db.q("SELECT id, url FROM x24_event_raw WHERE event_id=? ORDER BY id LIMIT 1", (eid,), one=True)
+db.ex("UPDATE x24_event_raw SET raw=? WHERE id=?", (json.dumps({"images": []}), _rw["id"]))
+db.ex("UPDATE x24_events SET image_url='', status='published' WHERE id=?", (eid,))
+db.ex("UPDATE x24_event_meta SET ai_note=NULL WHERE event_id=?", (eid,))
+fetched.clear()
+_fx = A.fix_images()
+check(eid in _fx and (db.q("SELECT image_url FROM x24_events WHERE id=?", (eid,), one=True)["image_url"] or "").endswith(".webp")
+      and _rw["url"] in fetched, "chạy bù ảnh: đọc lại trang gốc, lấy poster cho tin chưa có ảnh")
+check("img4" in db.q("SELECT ai_note FROM x24_event_meta WHERE event_id=?", (eid,), one=True)["ai_note"] and eid not in A.fix_images(),
+      "tin đã chạy bù không bị xử lý lại")
 os.environ["XANH24_EVENTS_AUTO"] = "0"
 check(c.post(f"/api/public/x24-events/{eid}/act", json={"kind": "save", "anon": anon}).status_code == 404 and
       c.get("/api/public/x24-events/recommend").json["items"] == [], "XANH24_EVENTS_AUTO tắt → API lưu/gợi ý tắt, danh sách vẫn chạy")
