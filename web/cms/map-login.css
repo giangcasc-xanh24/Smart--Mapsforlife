@@ -2,3 +2,12 @@
 .top-bar-login:hover,.top-bar-login:focus-visible{background:#2a62b8;color:#fff}
 .top-bar-login .lbl-short{display:none}
 @media(max-width:699px){.topbar-right{gap:6px}.top-bar-login{min-height:36px;padding:0 9px;font-size:.74rem;flex:none}.top-bar-login .lbl-full{display:none}.top-bar-login .lbl-short{display:inline}}
+.top-bar-login.is-user{gap:6px;background:#fff;color:#0F1E2E;border:1.5px solid #d8e2ea}
+.top-bar-login.is-user:hover,.top-bar-login.is-user:focus-visible{background:#f3f7fa;color:#0F1E2E}
+.top-bar-login.is-user svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.top-bar-login.is-user .lbl-short{display:inline}
+.go-logo{font-weight:800;font-size:1.15rem;color:#0F1E2E;white-space:nowrap;letter-spacing:-.01em}
+.go-logo i{font-style:normal;color:#FF6B2B}
+.x24-go #brand{background:none;border:0;padding:0 4px;cursor:pointer;display:inline-flex;align-items:center}
+.idle-go{font-size:2.4rem}
+@media(max-width:699px){.go-logo{font-size:1.02rem}}
