@@ -504,7 +504,11 @@ function hexMix(a, b, t) {  // trộn 2 màu hex, t = tỉ lệ b
   return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join("");
 }
 const PH = {W: 1023, H: 1537, top: 300, pitch: 41.5, xl: 278, xr: 803, lift: 435, liftTop: 300, liftBot: 1080, here: [440, 1142],
-  pod: {a: [478, 1040], b: [862, 1085], h: 53.75}, POD: 4,
+  POD: 4,
+  // khối đế G–3: mặt trước + mặt bên khối phải, mặt trước khối trái (y0 = mép trên tầng 3 tại x0, k = độ dốc), sảnh tròn (chỉ tầng G)
+  podF: [{x0: 480, x1: 800, y0: 1000, k: 0.31, h: 46}, {x0: 800, x1: 962, y0: 1100, k: -0.52, h: 46}, {x0: 72, x1: 330, y0: 865, k: 0.1, h: 42.5}],
+  lobby: {cx: 339, cy: 1060, rx: 111, ry: 40, h: 55},
+  labX: 18, labGap: 41,
   // mặt tháp cong: độ lệch dọc của mép sàn theo x (đo trên ảnh, so với x=500); tầng trên cùng bắt đầu y=300 tại x=500
   prof: [[278, -88], [300, -78], [320, -63], [340, -55], [360, -47], [380, -39], [400, -33], [420, -27], [440, -19], [460, -10], [480, -4], [500, 0], [520, 4], [540, 10], [560, 15], [580, 20], [600, 24], [620, 26], [640, 27], [660, 28], [680, 29], [700, 30], [720, 31], [740, 31], [760, 28], [780, 24], [790, 17], [803, 6]],
   view: "0 180 1023 1065"};
@@ -521,40 +525,54 @@ function vimcUrl() {
 // danh sách tầng từ thấp lên cao (bỏ tầng hầm), kèm hình đa giác của tầng trên ảnh
 function stackFloors() {
   const up = (D.building.floors || []).filter(f => !/^B/.test(f.id)).slice().reverse(), n = up.length;
-  return up.map((f, i) => {
+  const out = up.map((f, i) => {
     const cnt = {}; (f.units || []).forEach(u => { cnt[u.cat] = (cnt[u.cat] || 0) + 1; });
     const cat = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || "";
-    let poly, x0, x1, my;
+    let poly, polys, x0, x1, my, anchor;
     if (i < PH.POD) {
-      const t = PH.POD - 1 - i, a = PH.pod.a, b = PH.pod.b, h = PH.pod.h;
-      poly = [[a[0], a[1] + t * h], [b[0], b[1] + t * h], [b[0], b[1] + (t + 1) * h], [a[0], a[1] + (t + 1) * h]];
-      x0 = a[0]; x1 = b[0];
-      my = x => a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) + (t + .5) * h;
+      // cả mặt cắt tầng trên khối đế: các mặt nhìn thấy của khối phải, khối trái (+ sảnh tròn ở tầng G)
+      const t = PH.POD - 1 - i;
+      polys = PH.podF.map(F => { const a = F.y0 + t * F.h, b = F.y0 + F.k * (F.x1 - F.x0) + t * F.h; return [[F.x0, a], [F.x1, b], [F.x1, b + F.h], [F.x0, a + F.h]]; });
+      if (t === PH.POD - 1) {
+        const Lb = PH.lobby, arc = [];
+        for (let x = Lb.cx - Lb.rx; x <= Lb.cx + Lb.rx; x += 8) arc.push([x, Lb.cy + Lb.ry * Math.sqrt(Math.max(0, 1 - ((x - Lb.cx) / Lb.rx) ** 2))]);
+        polys.push(arc.concat(arc.slice().reverse().map(q => [q[0], q[1] + Lb.h])));
+      }
+      const R = PH.podF[0], Lf = PH.podF[2];
+      poly = polys[0]; x0 = R.x0; x1 = R.x1;
+      my = x => R.y0 + R.k * (x - R.x0) + (t + .5) * R.h;
+      anchor = [Lf.x0 + 40, Lf.y0 + Lf.k * 40 + (t + .5) * Lf.h];
     } else {
       // dải tầng ôm theo độ cong mặt kính: mép trên / dưới đi theo PH.prof
       const k = n - 1 - i, y = PH.top + k * PH.pitch, P = PH.prof;
       poly = P.map(p => [p[0], y + p[1]]).concat(P.slice().reverse().map(p => [p[0], y + PH.pitch + p[1]]));
-      x0 = PH.xl; x1 = PH.xr;
+      x0 = PH.xl; x1 = PH.xr; polys = [poly];
       my = x => y + PH.pitch / 2 + phDy(x);
+      anchor = [PH.xl, my(PH.xl)];
     }
-    return {f, id: f.id, i, pod: i < PH.POD, cat, poly, x0, x1, my, ym: my(PH.lift)};
+    return {f, id: f.id, i, pod: i < PH.POD, cat, poly, polys, x0, x1, my, ym: my(PH.lift), anchor};
   });
+  // nhãn số tầng: một cột sát mép trái ảnh, mỗi nhãn ngang tầm mặt cắt của nó (dãn ra cho khỏi chồng nhau)
+  let prev = -1e9;
+  out.slice().sort((a, b) => a.anchor[1] - b.anchor[1]).forEach(L => { L.ly = Math.max(L.anchor[1], prev + PH.labGap); prev = L.ly; });
+  return out;
 }
 const ptsStr = ps => ps.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+const polysD = pp => pp.map(ps => "M" + ps.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L") + "Z").join(" ");
 /** Ảnh toà nhà. o = {mode:"photo"|"map", sel: id tầng chọn, unit: tên đơn vị, route: true|false} */
 function vimcSvg(o) {
   o = o || {};
   const map = o.mode === "map";
   if (!map) return `<div class="bph photo" role="img" aria-label="${esc(D.building.name)}"></div>`;
   const F = stackFloors(), sel = F.find(L => L.id === o.sel);
-  let g = `<defs><filter id="fGlow" x="-20%" y="-60%" width="140%" height="220%"><feDropShadow dx="0" dy="0" stdDeviation="9" flood-color="#FFFFFF" flood-opacity=".95"/></filter></defs>`;
+  let g = `<defs><filter id="fGlow" x="-20%" y="-60%" width="140%" height="220%"><feDropShadow dx="0" dy="0" stdDeviation="9" flood-color="#FFFFFF" flood-opacity=".95"/></filter><filter id="fNeon" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="5"/></filter></defs>`;
   // lớp màu ngành trên từng tầng (chạm được)
   F.forEach(L => {
     const c = catC(L.cat)[0];
-    g += `<polygon class="fl" data-fl="${esc(L.id)}" points="${ptsStr(L.poly)}" fill="${c}" fill-opacity="${sel ? 0.001 : 0.2}" stroke="${c}" stroke-opacity="${sel ? 0 : .55}" stroke-width="1.5"/>`;
+    g += `<path class="fl" data-fl="${esc(L.id)}" d="${polysD(L.polys)}" fill="${c}" fill-opacity="${sel ? 0.001 : 0.2}" stroke="${c}" stroke-opacity="${sel ? 0 : .55}" stroke-width="1.5"/>`;
   });
   // các tầng khác mờ đi: phủ trắng toàn ảnh, khoét lỗ đúng tầng chọn
-  if (sel) g += `<path d="M0 0H${PH.W}V${PH.H}H0Z M${sel.poly.map(p => p[0] + " " + p[1]).join(" L")}Z" fill="#F7F9FB" fill-opacity=".62" fill-rule="evenodd" pointer-events="none"/>`;
+  if (sel) g += `<path d="M0 0H${PH.W}V${PH.H}H0Z ${polysD(sel.polys)}" fill="#F7F9FB" fill-opacity=".62" fill-rule="evenodd" pointer-events="none"/>`;
   // cột thang máy có chấm sáng chạy
   const H = PH.liftBot - PH.liftTop;
   g += `<g pointer-events="none"><rect x="${PH.lift - 9}" y="${PH.liftTop}" width="18" height="${H}" rx="9" fill="#00BFB0" fill-opacity=".22" stroke="#00BFB0" stroke-opacity=".8" stroke-width="2"/>`;
@@ -563,8 +581,16 @@ function vimcSvg(o) {
   if (sel) {
     // tầng chọn: sáng + nổi (dịch ra trước, viền phát sáng)
     const c = catC(sel.cat)[0];
-    g += `<g class="pop" data-fl="${esc(sel.id)}"><polygon points="${ptsStr(sel.poly)}" transform="translate(-14,-6)" fill="${c}" fill-opacity=".38" stroke="#FFFFFF" stroke-width="7" filter="url(#fGlow)"/>
-      <polygon points="${ptsStr(sel.poly)}" transform="translate(-14,-6)" fill="none" stroke="${c}" stroke-width="4"/></g>`;
+    // cả mặt cắt tầng sáng lên đúng hình khối (không dịch lệch, để không hở mép ảnh gốc)
+    g += `<g class="pop" data-fl="${esc(sel.id)}"><path d="${polysD(sel.polys)}" fill="${c}" fill-opacity=".42" stroke="#FFFFFF" stroke-width="7" stroke-linejoin="round" filter="url(#fGlow)"/>
+      <path d="${polysD(sel.polys)}" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round"/></g>`;
+    // đường neon từ nút số tầng trỏ vào mặt cắt tầng
+    const lx = PH.labX + 74, ax = sel.anchor[0], ay = sel.anchor[1], ex = Math.max(lx + 24, ax - 34);
+    const nd = `M${lx} ${sel.ly.toFixed(1)}H${ex.toFixed(1)}L${ax.toFixed(1)} ${ay.toFixed(1)}`;
+    g += `<g pointer-events="none"><path d="${nd}" fill="none" stroke="${c}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".35" filter="url(#fNeon)"/>
+      <path d="${nd}" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${nd}" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="flow"/>
+      <circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="9" fill="#FFFFFF" stroke="${c}" stroke-width="4"/><circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="9" fill="none" stroke="${c}" stroke-width="3" class="ring"/></g>`;
     g += `<circle cx="${PH.lift}" cy="${sel.ym.toFixed(1)}" r="11" fill="#FFFFFF" stroke="#00BFB0" stroke-width="5" pointer-events="none"/>`;
     if (o.unit) {
       const sl = floorSlots(sel.f).find(s => s.u.name === o.unit);
@@ -584,9 +610,9 @@ function vimcSvg(o) {
     <g transform="translate(${hp[0] + 18},${hp[1] + 40})"><rect x="0" y="-26" width="${LANG === "vi" ? 150 : 160}" height="38" rx="19" fill="#0F1E2E"/><text x="18" y="0" font-size="20" font-weight="800" fill="#FFFFFF">${LANG === "vi" ? "Bạn ở đây" : "You are here"}</text></g></g>`;
   // nhãn tầng bên trái tháp, chạm được
   F.forEach(L => {
-    const on = L === sel, c = catC(L.cat)[0], x = L.pod ? 400 : 210, y = L.pod ? L.ym : L.my(PH.xl);
-    g += `<g class="flab${on ? " on" : ""}" data-fl="${esc(L.id)}"><rect x="${x}" y="${(y - 17).toFixed(1)}" width="60" height="34" rx="17" fill="${on ? c : "#FFFFFF"}" stroke="${on ? "#FFFFFF" : c}" stroke-width="2.5"/>
-      <circle cx="${x + 14}" cy="${y.toFixed(1)}" r="5" fill="${on ? "#FFFFFF" : c}"/><text x="${x + 38}" y="${(y + 7).toFixed(1)}" text-anchor="middle" font-size="19" font-weight="800" fill="${on ? "#FFFFFF" : "#0F1E2E"}">${esc(L.id)}</text></g>`;
+    const on = L === sel, c = catC(L.cat)[0], x = PH.labX, y = L.ly;
+    g += `<g class="flab${on ? " on" : ""}" data-fl="${esc(L.id)}"><rect x="${x}" y="${(y - 19).toFixed(1)}" width="74" height="38" rx="19" fill="${on ? c : "#FFFFFF"}" stroke="${on ? "#FFFFFF" : c}" stroke-width="${on ? 4 : 2.5}"${on ? ` filter="url(#fGlow)"` : ""}/>
+      <circle cx="${x + 16}" cy="${y.toFixed(1)}" r="6" fill="${on ? "#FFFFFF" : c}"/><text x="${x + 46}" y="${(y + 7.5).toFixed(1)}" text-anchor="middle" font-size="22" font-weight="800" fill="${on ? "#FFFFFF" : "#0F1E2E"}">${esc(L.id)}</text></g>`;
   });
   // ảnh nằm trong SVG (không phải nền CSS) để lớp số hoá luôn khớp ảnh dù khung rộng / hẹp; khung nhìn cắt sẵn quanh toà nhà
   const img = vimcUrl() ? `<image href="${vimcUrl()}" x="0" y="0" width="${PH.W}" height="${PH.H}" preserveAspectRatio="none" pointer-events="none"/>` : "";
