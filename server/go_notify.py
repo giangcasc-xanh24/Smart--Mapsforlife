@@ -231,9 +231,8 @@ def register(app, ctx, h, refresh):
 
     @app.route("/api/public/go/cron/<job>", methods=["GET", "POST"], endpoint=f"mod_{KEY}_go_cron")
     def cron(job):
-        want = os.environ.get("GO_CRON_TOKEN") or os.environ.get("CRON_SECRET") or ""
-        got = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
-        if not want or not hmac.compare_digest(want, got):
+        from cron_auth import cron_ok
+        if not cron_ok():
             return err("Không có quyền", 401)
         try:
             if job == "tick":

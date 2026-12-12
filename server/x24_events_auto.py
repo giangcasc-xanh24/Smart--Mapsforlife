@@ -884,9 +884,8 @@ def fix_images(limit=4, deadline=None):
 
 @xea.route("/api/public/x24-events/cron", methods=["GET", "POST"])
 def cron():
-    want = os.environ.get("CRON_SECRET") or os.environ.get("GO_CRON_TOKEN") or ""
-    got = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip() or (request.args.get("key") or "")
-    if not want or not hmac.compare_digest(want, got):
+    from cron_auth import cron_ok
+    if not cron_ok():
         return jsonify(error="Không có quyền"), 401
     if not enabled():
         return jsonify(ok=True, note="chưa bật XANH24_EVENTS_AUTO")

@@ -373,9 +373,7 @@ def admin_watch_chats():
 
 @screen_watch.route("/api/public/screens/cron", methods=["GET", "POST"])
 def screens_cron():
-    import hmac
-    want = os.environ.get("CRON_SECRET") or os.environ.get("GO_CRON_TOKEN") or ""
-    got = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip() or (request.args.get("key") or "")
-    if not want or not hmac.compare_digest(want, got):
+    from cron_auth import cron_ok
+    if not cron_ok():
         return jsonify(error="Không có quyền"), 401
     return jsonify(ok=True, changed=sweep(force=True), at=int(time.time()))
