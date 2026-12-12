@@ -233,9 +233,19 @@ function recRow(where, title, items) {
 
 /* ---------- danh sách ---------- */
 let ALL = [], TAB = "all", CAT = "", AREA = "";
+/* Bộ lọc khu vực: đủ 126 phường/xã của Hà Nội (từ 01/7/2025), nhóm Phường / Xã, kèm số sự kiện đang có */
+let WARDS = [];
+function areaOpts() {
+  const n = {}; ALL.forEach(e => { if (e.area) n[e.area] = (n[e.area] || 0) + 1; });
+  const opt = a => `<option value="${esc(a)}" ${a === AREA ? "selected" : ""}>${esc(a.replace(/^(Phường|Xã) /, ""))}${n[a] ? ` (${n[a]})` : ""}</option>`;
+  const grp = (lab, xs) => xs.length ? `<optgroup label="${lab}">${xs.sort((a, b) => (n[b] || 0) - (n[a] || 0) || a.localeCompare(b, "vi")).map(opt).join("")}</optgroup>` : "";
+  const other = Object.keys(n).filter(a => !WARDS.includes(a));
+  if (!WARDS.length && !other.length) return "";
+  return grp("Phường", WARDS.filter(a => a.startsWith("Phường "))) + grp("Xã", WARDS.filter(a => a.startsWith("Xã "))) + grp("Khác", other);
+}
 function list() {
   document.title = "Sự kiện Hà Nội · Xanh24";
-  const cats = [...new Set(ALL.map(e => e.category).filter(Boolean))], areas = [...new Set(ALL.map(e => e.area).filter(Boolean))].sort();
+  const cats = [...new Set(ALL.map(e => e.category).filter(Boolean))], areas = areaOpts();
   let items = ALL.filter(e => TAB === "all" || (TAB === "saved" ? ME.saved.has(e.id) : TAB === "liked" ? ME.liked.has(e.id) : TAB === "free" ? e.is_free : TAB === "ci" ? e.checkin : TAB === "b" ? e.building : true));
   if (CAT) items = items.filter(e => e.category === CAT);
   if (AREA) items = items.filter(e => e.area === AREA);
@@ -245,7 +255,7 @@ function list() {
   const tabs = [["all", "Tất cả"], ...(FILMS && FILMS.enabled ? [["phim", "Phim chiếu rạp"]] : []), ["free", "Miễn phí vé"], ...(AUTO ? [["saved", `Đã lưu${ME.saved.size ? " · " + ME.saved.size : ""}`], ["liked", "Đã thích"]] : []), ["ci", "Có check-in"], ["b", "Tại toà nhà"]];
   $("#app").innerHTML = `<h1>Sự kiện Hà Nội sắp diễn ra</h1><p class="sub">Âm nhạc, triển lãm, hội chợ, thể thao, lễ hội… tổng hợp mỗi ngày, có chỉ đường trên bản đồ Xanh24.</p>
     <div class="chips">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === TAB ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
-    ${cats.length > 1 ? `<div class="chips"><button data-c="" class="${!CAT ? "on" : ""}">Mọi thể loại</button>${cats.map(c => `<button data-c="${esc(c)}" class="${c === CAT ? "on" : ""}">${esc(c)}</button>`).join("")}${areas.length ? `<select id="ar" style="width:auto;padding:5px 10px;border-radius:999px"><option value="">Mọi khu vực</option>${areas.map(a => `<option ${a === AREA ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>` : ""}</div>` : ""}
+    ${cats.length > 1 || areas ? `<div class="chips">${cats.length > 1 ? `<button data-c="" class="${!CAT ? "on" : ""}">Mọi thể loại</button>${cats.map(c => `<button data-c="${esc(c)}" class="${c === CAT ? "on" : ""}">${esc(c)}</button>`).join("")}` : ""}${areas ? `<select id="ar" style="width:auto;max-width:100%;padding:5px 10px;border-radius:999px"><option value="">Mọi khu vực</option>${areas}</select>` : ""}</div>` : ""}
     <div id="frow"></div><div id="rec"></div>
     ${TAB === "all" && !CAT && !AREA ? "<h2>Tất cả sự kiện</h2>" : ""}
     ${shown.length ? `<div class="grid" id="grid">${cells.join("")}</div>` : `<div class="empty">${TAB === "saved" ? "Bạn chưa lưu sự kiện nào. Bấm biểu tượng lưu trên thẻ sự kiện để xem lại sau." : TAB === "liked" ? "Bạn chưa thích sự kiện nào." : "Chưa có sự kiện phù hợp."}</div>`}
@@ -379,7 +389,7 @@ function route() {
   const m = location.pathname.match(/^\/events\/(\d+)/);
   if (m) return fetch("/api/public/x24-events/" + m[1]).then(r => r.ok ? r.json() : Promise.reject()).then(detail)
     .catch(() => { $("#app").innerHTML = '<div class="empty">Không tìm thấy sự kiện. <a href="/events/">Xem tất cả sự kiện</a></div>'; side(); });
-  return Promise.all([fetch("/api/public/x24-events").then(r => r.json()), FILMS ? null : loadFilms()]).then(([d]) => { ALL = d.items || []; list(); }).catch(() => { $("#app").innerHTML = '<div class="empty">Không tải được sự kiện.</div>'; });
+  return Promise.all([fetch("/api/public/x24-events").then(r => r.json()), FILMS ? null : loadFilms()]).then(([d]) => { ALL = d.items || []; WARDS = d.areas || []; list(); }).catch(() => { $("#app").innerHTML = '<div class="empty">Không tải được sự kiện.</div>'; });
 }
 addEventListener("popstate", route);
 fetch("/api/public/x24-events?limit=1").then(r => r.json()).then(d => { AUTO = !!d.auto; }).catch(() => {})
