@@ -195,20 +195,21 @@ header .clk span{font-size:calc(var(--u)*1.7);color:var(--mu)}
 .maiv .tag{position:absolute;left:calc(var(--u)*1);bottom:calc(var(--u)*1);display:flex;align-items:center;gap:calc(var(--u)*.6);padding:calc(var(--u)*.4) calc(var(--u)*1.2);border-radius:99px;background:rgba(15,30,46,.55);color:#fff;font-size:calc(var(--u)*1.6);font-weight:700}
 .maiv .tag i{width:calc(var(--u)*1);height:calc(var(--u)*1);border-radius:50%;background:var(--cy);box-shadow:0 0 0 0 rgba(0,191,176,.6);animation:mpulse 1.6s infinite}
 @keyframes mpulse{70%{box-shadow:0 0 0 calc(var(--u)*1) rgba(0,191,176,0)}100%{box-shadow:0 0 0 0 rgba(0,191,176,0)}}
-.maihead{display:flex;gap:calc(var(--u)*2.4);align-items:flex-end;margin-bottom:calc(var(--u)*2)}
+.maihead{display:flex;gap:calc(var(--u)*2.4);align-items:stretch;height:calc(var(--u)*37.3);margin:calc(var(--u)*-2.6) calc(var(--u)*-3.2) calc(var(--u)*2);padding:calc(var(--u)*1.2) calc(var(--u)*3.2);position:sticky;top:calc(var(--u)*-2.6);z-index:5;background:var(--bg);box-sizing:content-box}
 /* thẻ tên Mai (kiểu thẻ nhân viên): tên, chức danh, mã QR trò chuyện tiếp trên điện thoại */
 .maihead .maiv{align-self:stretch}
-.mbadge{position:relative;flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;background:#fff;border-radius:calc(var(--u)*2.4);overflow:hidden;box-shadow:0 0 0 1px var(--li),var(--sh)}
-.mbadge .mb-top{position:relative;padding:calc(var(--u)*2.2) calc(var(--u)*2.2) calc(var(--u)*1.4);background:linear-gradient(120deg,var(--cy),#0A9E93);color:#fff}
+.mbadge{position:relative;flex:1;min-width:0;align-self:stretch;height:100%;display:flex;flex-direction:column;background:#fff;border-radius:calc(var(--u)*2.4);overflow:hidden;box-shadow:0 0 0 1px var(--li),var(--sh)}
+.mbadge .mb-top{position:relative;padding:calc(var(--u)*1.9) calc(var(--u)*2.2) calc(var(--u)*1.1);background:linear-gradient(120deg,var(--cy),#0A9E93);color:#fff}
 .mbadge .mb-top:before{content:"";position:absolute;left:50%;top:calc(var(--u)*.7);transform:translateX(-50%);width:calc(var(--u)*5);height:calc(var(--u)*.8);border-radius:99px;background:rgba(255,255,255,.55)}
 .mbadge .mb-org{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*1);font-size:calc(var(--u)*1.35);font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.95}
 .mbadge .mb-org span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mbadge .mb-body{padding:calc(var(--u)*1.6) calc(var(--u)*2.2) 0}
+.mbadge .mb-body{padding:calc(var(--u)*1.3) calc(var(--u)*2.2) calc(var(--u)*1.2)}
+.mbadge .mb-row{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*1.2)}
 .mbadge .mb-name{font-size:calc(var(--u)*4);font-weight:800;line-height:1.05;letter-spacing:-.01em}
 .mbadge .mb-role{font-size:calc(var(--u)*1.8);color:var(--mu);margin-top:calc(var(--u)*.4)}
-.mbadge .mb-st{display:inline-flex;align-items:center;gap:calc(var(--u)*.7);margin-top:calc(var(--u)*1.2);font-size:calc(var(--u)*1.5);font-weight:700;color:#0A8F84;background:#E6F8F6;border-radius:99px;padding:calc(var(--u)*.4) calc(var(--u)*1.2)}
+.mbadge .mb-st{flex:none;display:inline-flex;align-items:center;gap:calc(var(--u)*.7);font-size:calc(var(--u)*1.5);font-weight:700;color:#0A8F84;background:#E6F8F6;border-radius:99px;padding:calc(var(--u)*.4) calc(var(--u)*1.2)}
 .mbadge .mb-st i{width:calc(var(--u)*.9);height:calc(var(--u)*.9);border-radius:50%;background:var(--cy);animation:mpulse 1.6s infinite}
-.mbadge .mb-qr{margin-top:auto;display:flex;align-items:center;gap:calc(var(--u)*1.4);padding:calc(var(--u)*1.4) calc(var(--u)*1.8);border-top:1.5px dashed var(--li);background:#FFF7F2}
+.mbadge .mb-qr{flex:1;min-height:0;margin-top:auto;display:flex;align-items:center;gap:calc(var(--u)*1.4);padding:calc(var(--u)*1) calc(var(--u)*1.8);border-top:1.5px dashed var(--li);background:#FFF7F2}
 .mbadge .mb-qr .qr{padding:calc(var(--u)*.6);border-radius:calc(var(--u)*1);border:2px solid var(--or)}
 .mbadge .mb-qr b{display:block;font-size:calc(var(--u)*2.1);line-height:1.3;color:var(--tx)}
 .mbadge .mb-qr span{display:block;font-size:calc(var(--u)*1.6);line-height:1.3;color:var(--mu);margin-top:calc(var(--u)*.4)}
@@ -863,7 +864,7 @@ let GUEST = null, GUEST_P = null;
 function maiBadge() {
   const q = GUEST && GUEST.qr;
   return `<div class="mbadge${q ? " hasqr" : ""}" id="maiB"><div class="mb-top"><div class="mb-org"><span>Xanh24 Go!</span><span>${esc(bName())}</span></div></div>
-    <div class="mb-body"><div class="mb-name">Mai</div><div class="mb-role">${t("maiRole")}</div><div class="mb-st"><i></i>${t("maiOn")}</div></div>
+    <div class="mb-body"><div class="mb-row"><div class="mb-name">Mai</div><div class="mb-st"><i></i>${t("maiOn")}</div></div><div class="mb-role">${t("maiRole")}</div></div>
     <div class="mb-qr"><div id="maiQRc">${q ? qrSvg(q, vmin(12)) : ""}</div><div><b>${t("scanMai")}</b><span>${t("scanMaiS")}</span></div></div></div>`;
 }
 function guestMsgs() { return CHAT.filter(x => (x.gq || x.q) && (x.ga || x.a)).map(x => ({q: x.gq || x.q, a: x.ga || x.a, units: x.units || [], t: x.t || Math.floor(Date.now() / 1000), src: "kiosk"})); }
