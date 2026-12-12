@@ -67,8 +67,13 @@ srcs = c.get("/api/admin/x24-events/auto", headers=H).json["sources"]
 check(all("hint" in x for x in srcs), "API nguồn trả kèm gợi ý xử lý lỗi")
 
 # --- trang giả lập
-def jpg(w, h, color=(200, 80, 40)):
-    b = io.BytesIO(); Image.new("RGB", (w, h), color).save(b, "JPEG"); return b.getvalue()
+def jpg(w, h, color=(200, 80, 40)):  # ảnh "thật": nhiều màu (ảnh một màu bị coi là logo)
+    im = Image.blend(Image.new("RGB", (w, h), color), Image.effect_noise((w, h), 90).convert("RGB"), 0.6)
+    b = io.BytesIO(); im.save(b, "JPEG"); return b.getvalue()
+def flatjpg(w, h):  # chữ cam trên nền trắng như logo Eventbrite
+    from PIL import ImageDraw
+    im = Image.new("RGB", (w, h), (255, 255, 255)); ImageDraw.Draw(im).rectangle((w // 5, h // 3, w * 4 // 5, h // 2), fill=(240, 85, 55))
+    b = io.BytesIO(); im.save(b, "JPEG"); return b.getvalue()
 
 LIST = """<html><body><a href="/live-concert-ha-noi-12345">Concert</a><a href="/expo-2027-99999">Expo</a>
 <a href="/search?q=x">search</a><a href="https://other.vn/live-concert-1">ngoài</a><a href="/old-show-55555">Cũ</a>
@@ -221,6 +226,44 @@ for k in ("/api/public/x24-events/recommend", "/act", "Xanh24 Go!", "nofollow no
 pg = c.get(f"/events/{eid}").data.decode()
 check('property="og:title" content="Live Concert Hà Nội 2027' in pg and '"@type": "Event"' in pg and "<title>Live Concert" in pg
       and pg.count("<title>") == 1, "trang chi tiết có tiêu đề, Open Graph, schema.org Event (chuẩn SEO)")
+
+# --- chống trùng
+check(A.url_fp("https://www.eventbrite.com/e/icuc-hanoi-burns-supper-27-tickets-1234567890?aff=ebdssbdestsearch")
+      == A.url_fp("https://www.eventbrite.sg/e/icuc-hanoi-burns-supper-2027-tickets-1234567890"), "link Eventbrite khác tên miền / tham số → cùng một sự kiện")
+d28 = t0 + 20 * 86400
+check(A.same_event({"title": "ICUC Hanoi Burns Supper '27: tiệc tối tôn vinh Robert Burns tại Sheraton Hà Nội, Tây Hồ", "starts_at": d28, "place": "Sheraton Hanoi Hotel"},
+                   {"title": "ICUC Hanoi Burns Supper 2027: tiệc tối tôn vinh Robert Burns tại Sheraton Hà Nội", "starts_at": d28 + 600, "place": "Sheraton Hanoi Hotel"})
+      and A.same_event({"title": "Hội thảo quốc tế ICSTEM về khoa học, công nghệ, kỹ thuật và quản lý tại khách sạn Bảo Sơn, Hà Nội", "starts_at": d28, "place": "Khách sạn Bảo Sơn"},
+                       {"title": "Hội thảo quốc tế về khoa học, công nghệ, kỹ thuật và quản lý ICSTEM tại khách sạn Bảo Sơn, Hà Nội", "starts_at": d28, "place": "Khách sạn Bảo Sơn"})
+      and not A.same_event({"title": "Đêm nhạc Trịnh Công Sơn tại Nhà hát Lớn", "starts_at": d28, "place": "Nhà hát Lớn"},
+                           {"title": "Hội chợ sách mùa đông tại Hoàng Thành", "starts_at": d28, "place": "Hoàng Thành Thăng Long"})
+      and not A.same_event({"title": "Đêm disco RIFF", "starts_at": d28, "place": "RIFF"}, {"title": "Đêm disco RIFF", "starts_at": d28 + 3 * 86400, "place": "RIFF"}),
+      "nhận ra cùng sự kiện dù AI viết tiêu đề khác; khác sự kiện / khác ngày thì không gộp")
+_ids = [db.ex("INSERT INTO x24_events(title,place,starts_at,status,building,created_at) VALUES(?,?,?,'published','',?)", (tt, "RIFF", d28 + 3600, t0))
+        for tt in ("Đêm disco và giao lưu sáng tạo Hà Nội – Bristol tại RIFF, phố Trương Hán Siêu",
+                   "Đêm disco và giao lưu sáng tạo Hà Nội – Bristol tại RIFF, phố Trương Hán Siêu",
+                   "Đêm disco giao lưu sáng tạo Hà Nội Bristol tại RIFF")]
+db.ex("INSERT INTO x24_event_acts(who,event_id,kind,created_at,updated_at) VALUES('u:1',?,'save',?,?)", (_ids[1], t0, t0))
+db.ex("INSERT INTO x24_event_acts(who,event_id,kind,created_at,updated_at) VALUES('u:2',?,'like',?,?)", (_ids[2], t0, t0))
+_m = A.merge_dups()
+_st = {r["id"]: r["status"] for r in db.q(f"SELECT id,status FROM x24_events WHERE id IN ({','.join(map(str, _ids))})")}
+_acts = db.q("SELECT who FROM x24_event_acts WHERE event_id=?", (_ids[0],))
+check(_st[_ids[0]] == "published" and _st[_ids[1]] == _st[_ids[2]] == "deleted" and len(_m) == 2 and len(_acts) == 2,
+      "gộp bản trùng đang có: giữ bản đầu, xoá bản sau, chuyển lượt lưu/thích sang bản giữ lại")
+check(A.find_dup({"title": "Đêm disco & giao lưu sáng tạo Hà Nội–Bristol ở RIFF", "starts_at": d28 + 7200, "place": "RIFF"}) == _ids[0],
+      "bài mới trùng sự kiện đã đăng → không đăng thêm")
+for _i in _ids:
+    db.ex("DELETE FROM x24_events WHERE id=?", (_i,))
+_rid = db.ex("INSERT INTO x24_event_raw(source_id,url,fp,raw,status,created_at) VALUES(1,'https://x.test/a','fp-claim','{}','new',?)", (t0,))
+check(A._claim(_rid) and not A._claim(_rid), "hai lượt chạy cùng lúc không xử lý cùng một bài")
+db.ex("DELETE FROM x24_event_raw WHERE id=?", (_rid,))
+# --- ảnh: bỏ logo
+_raw = A.page_raw("https://www.eventbrite.com/e/x-123456789", """<html><head><meta property="og:image" content="https://cdn.evbstatic.com/s3-build/images/eventbrite-logo.png">
+<script type="application/ld+json">{"@type":"Event","name":"X","image":"https://img.evbuc.com/https%3A%2F%2Fcdn.evbuc.com%2Fimages%2F1%2Fposter.jpg"}</script></head>
+<body><img src="/static/brand/logo-orange.png"><img src="https://img.evbuc.com/real2.jpg"></body></html>""")
+check(not any("evbstatic" in i or "logo" in i for i in _raw["images"]) and any("img.evbuc.com" in i for i in _raw["images"]),
+      "lọc logo / ảnh mặc định của trang nguồn (Eventbrite), giữ ảnh sự kiện")
+check(A.make_thumb(flatjpg(1600, 900)) is None and A.make_thumb(jpg(1600, 900)) is not None, "ảnh nền trơn kiểu logo không được dùng làm ảnh đại diện")
 
 # --- tắt bằng biến môi trường
 os.environ["XANH24_EVENTS_AUTO"] = "0"
