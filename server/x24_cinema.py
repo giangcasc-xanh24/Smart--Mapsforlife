@@ -75,10 +75,8 @@ CINEMA_MIN = 360  # lịch chiếu đổi theo ngày: quét lại mỗi 6 giờ 
 DAYS = 3          # giữ suất chiếu hôm nay + 2 ngày tới
 VN = 7 * 3600
 
-# Nguồn mặc định (Giang 12/12/2026). Máy chủ phát triển không vào được các trang này nên link / API là phỏng đoán theo cấu trúc
-# công khai của từng trang: lỗi (404, 403, trang trống) hiện ở admin, sửa cấu hình JSON ở nút "Sửa" của nguồn.
-# Cấu hình: chain, book (link đặt vé), req = [{url, method, headers, form}], {date} {ymd} {dmy} trong url/form = từng ngày.
-DEFAULT_CINEMA_SOURCES = [
+# Nguồn ban đầu (PR 78, 12/12/2026): link / API phỏng đoán khi chưa xem được trang thật. Giữ nguyên để nhận ra nguồn còn cấu hình cũ.
+V1_SOURCES = [
     ("CGV Cinemas (lịch chiếu)", "https://www.cgv.vn/default/cinox/site/", {
         "chain": "CGV", "book": "https://www.cgv.vn/",
         "req": [{"url": "https://www.cgv.vn/default/movies/now-showing.html"}]}),
@@ -98,6 +96,34 @@ DEFAULT_CINEMA_SOURCES = [
         "cinema": "Trung tâm Chiếu phim Quốc gia", "address": "87 Láng Hạ, Ba Đình, Hà Nội",
         "req": [{"url": "https://chieuphimquocgia.com.vn/lich-chieu"}]}),
 ]
+
+# Sửa lần 1 sau lần chạy thật đầu tiên (PR 79). Cũng chỉ để nhận ra cấu hình cũ.
+SRC_V2 = {
+    "Galaxy Cinema": {"chain": "Galaxy Cinema", "book": "https://www.galaxycine.vn/",
+                      "req": [{"url": "https://www.galaxycine.vn/api/v2/mobile/sessions?includeCinema=true&includeMovie=true"},
+                              {"url": "https://www.galaxycine.vn/phim-dang-chieu/"}]},
+    "Beta Cinemas": {"chain": "Beta Cinemas", "book": "https://betacinemas.vn/",
+                     "req": [{"url": "https://betacinemas.vn/lich-chieu.htm"}, {"url": "https://betacinemas.vn/"}]},
+    "Trung tâm Chiếu phim Quốc gia": {"chain": "Trung tâm Chiếu phim Quốc gia", "book": "https://chieuphimquocgia.com.vn/",
+                                      "cinema": "Trung tâm Chiếu phim Quốc gia", "address": "87 Láng Hạ, Ba Đình, Hà Nội",
+                                      "req": [{"url": "https://chieuphimquocgia.com.vn/"}]},
+}
+
+# Cấu hình hiện tại: bộ đọc riêng viết theo cách chính trang rạp tải lịch chiếu (xem bằng trình duyệt 12/12/2026).
+# CGV chưa có bộ đọc: trang có lớp chống máy đọc và không trả lời máy chủ Vercel (hết thời gian) → đọc như trang thường.
+SRC_V3 = {
+    "CGV": V1_SOURCES[0][2],
+    "Lotte Cinema": {"chain": "Lotte Cinema", "adapter": "lotte", "region": "0002",
+                     "book": "https://www.lottecinemavn.com/LCHS/Contents/ticketing/ticketing.aspx"},
+    "BHD Star": {"chain": "BHD Star", "adapter": "bhd", "book": "https://www.bhdstar.vn/lich-chieu-rap"},
+    "Galaxy Cinema": {"chain": "Galaxy Cinema", "adapter": "galaxy", "city": "f4bf5f53-4e80-40c8-b1e0-f11ffa9a636a",
+                      "book": "https://www.galaxycine.vn/"},
+    "Beta Cinemas": {"chain": "Beta Cinemas", "adapter": "beta", "book": "https://betacinemas.vn/lich-chieu.htm"},
+    "Trung tâm Chiếu phim Quốc gia": {"chain": "Trung tâm Chiếu phim Quốc gia", "adapter": "ncc",
+                                      "book": "https://chieuphimquocgia.com.vn/movies"},
+}
+
+DEFAULT_CINEMA_SOURCES = [(n, u, SRC_V3[c["chain"]]) for n, u, c in V1_SOURCES]
 
 CHAINS = ["CGV", "Lotte Cinema", "BHD Star", "Galaxy Cinema", "Beta Cinemas", "Trung tâm Chiếu phim Quốc gia"]
 
@@ -138,32 +164,21 @@ def init_cinema(log=print):
     return True
 
 
-# Sửa một lần sau lần chạy thật đầu tiên (12/12/2026): Galaxy thêm trang phim đang chiếu, Beta thêm trang chủ (danh sách phim),
-# Chiếu phim Quốc gia đọc trang chủ (robots.txt chặn /lich-chieu). Chỉ sửa nguồn còn đúng cấu hình mặc định cũ.
-SRC_V2 = {
-    "Galaxy Cinema": {"chain": "Galaxy Cinema", "book": "https://www.galaxycine.vn/",
-                      "req": [{"url": "https://www.galaxycine.vn/api/v2/mobile/sessions?includeCinema=true&includeMovie=true"},
-                              {"url": "https://www.galaxycine.vn/phim-dang-chieu/"}]},
-    "Beta Cinemas": {"chain": "Beta Cinemas", "book": "https://betacinemas.vn/",
-                     "req": [{"url": "https://betacinemas.vn/lich-chieu.htm"}, {"url": "https://betacinemas.vn/"}]},
-    "Trung tâm Chiếu phim Quốc gia": {"chain": "Trung tâm Chiếu phim Quốc gia", "book": "https://chieuphimquocgia.com.vn/",
-                                      "cinema": "Trung tâm Chiếu phim Quốc gia", "address": "87 Láng Hạ, Ba Đình, Hà Nội",
-                                      "req": [{"url": "https://chieuphimquocgia.com.vn/"}]},
-}
-
-
 def _migrate(conn):
+    """Một lần (cờ settings cinema_src_v3): nguồn rạp còn cấu hình cũ (PR 78 / PR 79) chuyển sang bộ đọc riêng, xoá lỗi cũ.
+    Nguồn admin đã tự sửa cấu hình thì giữ nguyên."""
     try:
-        if conn.execute("SELECT 1 FROM settings WHERE key='cinema_src_v2'").fetchone():
+        if conn.execute("SELECT 1 FROM settings WHERE key='cinema_src_v3'").fetchone():
             return
     except Exception:
         return
-    old = {json.dumps(c, ensure_ascii=False): c["chain"] for _n, _u, c in DEFAULT_CINEMA_SOURCES}
+    old = {json.dumps(c, ensure_ascii=False): c["chain"] for _n, _u, c in V1_SOURCES}
+    old.update({json.dumps(c, ensure_ascii=False): ch for ch, c in SRC_V2.items()})
     for r in conn.execute("SELECT id, link_re FROM x24_event_sources WHERE kind='cinema'").fetchall():
         chain = old.get(r["link_re"])
-        if chain in SRC_V2:
-            conn.execute("UPDATE x24_event_sources SET link_re=?, last_error='' WHERE id=?", (json.dumps(SRC_V2[chain], ensure_ascii=False), r["id"]))
-    conn.execute("INSERT INTO settings(key,value) VALUES('cinema_src_v2','true')")
+        if chain in SRC_V3 and json.dumps(SRC_V3[chain], ensure_ascii=False) != r["link_re"]:
+            conn.execute("UPDATE x24_event_sources SET link_re=?, last_error='' WHERE id=?", (json.dumps(SRC_V3[chain], ensure_ascii=False), r["id"]))
+    conn.execute("INSERT INTO settings(key,value) VALUES('cinema_src_v3','true')")
     conn.commit()
 
 
@@ -267,20 +282,24 @@ def _opener(v4=False):
     return urllib.request.build_opener(*hs)
 
 
-def http(url, method="GET", headers=None, form=None, timeout=25):
+def http(url, method="GET", headers=None, form=None, timeout=25, json_body=None):
     """Tải một trang / API: tôn trọng robots.txt, tự nhận là máy đọc của Xanh24, giữ cookie giữa các lần chuyển hướng,
     lỗi mạng (hết thời gian, Errno 16) thì thử lại một lần qua IPv4. Trả (text, content_type)."""
     import x24_events_auto as A
     if not url.startswith(("https://", "http://")):
         raise ValueError("link không hợp lệ")
     if not A._robots_ok(url):
-        raise PermissionError("robots.txt không cho phép")
+        raise PermissionError(A.robots_msg(url))
     h = {"User-Agent": A.UA, "Accept-Language": "vi,en;q=0.8",
          "Accept": "application/json, text/html;q=0.9, */*;q=0.5"}
     data = None
     if form is not None or method == "POST":
         data = urllib.parse.urlencode(form or {}).encode()
         h["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
+    if json_body is not None:
+        data = json.dumps(json_body, ensure_ascii=False).encode()
+        h["Content-Type"] = "application/json; charset=UTF-8"
+        method = "POST"
     h.update({str(k): str(v) for k, v in (headers or {}).items()})
     req = urllib.request.Request(url, data=data, headers=h, method=method)
     try:
@@ -486,63 +505,307 @@ def rows_from_ai(out, t=None):
     return rows
 
 
-def _lotte(cfg, days):
-    """Lotte Cinema: API LCWS công khai mà trang đặt vé của Lotte dùng. Lấy rạp ở Hà Nội rồi lịch từng rạp theo ngày."""
-    api = cfg.get("api") or "https://www.lottecinemavn.com/LCWS/Ticketing/TicketingData.aspx"
-    hdr = {"Referer": "https://www.lottecinemavn.com/"}
-    methods = cfg.get("cinema_methods") or [(api, "GetTicketingPageTOBE"),
-                                            ("https://www.lottecinemavn.com/LCWS/Cinema/CinemaData.aspx", "GetCinemaItems")]
-    cins, seen_names, peek = [], [], []
+# ------------------------------------------------------------------ bộ đọc riêng từng chuỗi rạp
+# Viết theo cách chính trang của rạp tải lịch chiếu (xem bằng trình duyệt ngày 12/12/2026), không đoán. Mỗi bộ đọc trả danh sách
+# dòng {film, cinema, address, lat, lng, ts, fmt, poster, age, minutes, genre, book}. Chỉ lấy rạp ở Hà Nội.
+def _row(film, cinema, ts, fmt="", poster="", age="", minutes=None, genre="", address="", lat=None, lng=None, book=""):
+    def f(v):
+        try:
+            v = float(v)
+            return v if v else None
+        except Exception:
+            return None
+    return {"film": re.sub(r"\s+", " ", str(film or "")).strip(), "cinema": str(cinema or "").strip(), "ts": ts,
+            "fmt": re.sub(r"\s+", " ", str(fmt or "")).strip()[:40], "poster": str(poster or ""), "age": str(age or ""),
+            "minutes": minutes, "genre": str(genre or "")[:60], "address": re.sub(r"\s+", " ", str(address or "")).strip(' "'),
+            "lat": f(lat), "lng": f(lng), "book": str(book or "")}
+
+
+def is_hn(addr):
+    """Địa chỉ ở Hà Nội (không nhầm "Xa Lộ Hà Nội, TP.HCM")."""
+    n = _norm(addr)
+    return "ha noi" in n and not re.search(r"\b(tp ?hcm|hcm|ho chi minh|sai gon)\b", n)
+
+
+def _in_days(ts, days):
+    return ts is not None and days[0] <= ts < days[-1] + 86400
+
+
+def _late(deadline, margin=20):
+    return bool(deadline) and time.time() > deadline - margin
+
+
+GALAXY_HN = "f4bf5f53-4e80-40c8-b1e0-f11ffa9a636a"  # cityId Hà Nội trong API của Galaxy
+# Trang galaxycine.vn gọi API này kèm hai header công khai của bản web (không phải khoá bí mật, ai mở trang cũng thấy).
+GALAXY_HDR = {"clientid": "3da4eba4-94dd-4e74-bc25-38e89a01fe07", "platform": "website", "Referer": "https://www.galaxycine.vn/"}
+
+
+def _galaxy(cfg, days, deadline=None):
+    """Galaxy Cinema: API sessions2 (lọc theo thành phố) trả mọi suất kèm phim (poster dọc, độ tuổi, thời lượng) và rạp (toạ độ)."""
+    city = cfg.get("city") or GALAXY_HN
+    url = cfg.get("api") or ("https://www.galaxycine.vn/api/v2/mobile/sessions2?includeCinema=true&includeMovie=true&cityId=" + city)
+    txt, ctype = http(url, headers=dict(GALAXY_HDR, **(cfg.get("headers") or {})))
+    j = _maybe_json(txt)
+    if j is None:
+        raise ValueError(f"Galaxy không trả JSON ({ctype}, {len(txt)} ký tự)")
+    items = j if isinstance(j, list) else ((j.get("data") or {}).get("result") if isinstance(j.get("data"), dict) else j.get("data")) or []
+    rows = []
+    for s in items:
+        if not isinstance(s, dict):
+            continue
+        m, c = s.get("movie") or {}, s.get("cinema") or {}
+        if c.get("cityId") and c.get("cityId") != city:
+            continue
+        ts = to_ts(s.get("showDate"), s.get("showTime"))
+        if not (m.get("name") and _in_days(ts, days)):
+            continue
+        rows.append(_row(m["name"], c.get("name"), ts, s.get("movieFormat") or f"{s.get('version', '')} {s.get('caption', '')}",
+                         m.get("imagePortrait") or m.get("imageLandscape"), m.get("age"), m.get("duration"), "",
+                         c.get("address"), c.get("latitude"), c.get("longitude"),
+                         f"https://www.galaxycine.vn/dat-ve/{m['slug']}" if m.get("slug") else ""))
+    return rows
+
+
+LOTTE_API = "https://www.lottecinemavn.com/LCWS/Ticketing/TicketingData.aspx"
+
+
+def _lotte(cfg, days, deadline=None):
+    """Lotte Cinema: như trang đặt vé — GetTicketingPage (danh sách rạp: vùng, địa chỉ, toạ độ) rồi GetPlaySequence từng rạp / ngày.
+    Tên phim + định dạng nằm ở PlaySeqsHeader (theo MovieCode), giờ chiếu ở PlaySeqs."""
+    api = cfg.get("api") or LOTTE_API
+    hdr = {"Referer": "https://www.lottecinemavn.com/LCHS/Contents/ticketing/ticketing.aspx"}
+    base = {"channelType": "HO", "osType": "Chrome", "osVersion": "Xanh24EventsBot"}
+
+    def call(p):
+        txt, ctype = http(api, "POST", hdr, {"paramList": json.dumps(dict(base, **p), ensure_ascii=False)})
+        j = _maybe_json(txt)
+        if not isinstance(j, dict):
+            raise ValueError(f"{p['MethodName']}: không phải JSON ({ctype}, {txt[:100]!r})")
+        return j
+    tp = call({"MethodName": "GetTicketingPage", "memberOnNo": ""})
+    items = []
 
     def walk(o):
         if isinstance(o, list):
             for x in o:
                 walk(x)
         elif isinstance(o, dict):
-            idk = next((k for k in o if isinstance(k, str) and re.fullmatch(r"cinema_?(id|code)", k, re.I)), None)
-            namek = next((k for k in o if isinstance(k, str) and re.search(r"cinema_?name", k, re.I) and isinstance(o[k], str) and o[k]), None)
-            if idk and namek:
-                name = str(o.get("CinemaNameVN") or o[namek])
-                seen_names.append(name)
-                blob = _norm(json.dumps(o, ensure_ascii=False))
-                if "ha noi" in blob or "hanoi" in blob or any(k in _norm(name) for k in cfg.get("hn_keys") or LOTTE_HN):
-                    cins.append((str(o.get("DivisionCode") or 1), str(o.get("DetailDivisionCode") or "0001"), str(o[idk]), name))
+            if "CinemaID" in o and o.get("CinemaName"):
+                items.append(o)
             for v in o.values():
                 if isinstance(v, (list, dict)):
                     walk(v)
-    for url, mname in methods:
-        try:
-            txt, ctype = http(url, "POST", hdr, {"paramList": json.dumps({"MethodName": mname, "channelType": "HO", "osType": "W",
-                                                                          "osVersion": "", "memberOnNo": "0", "multiLanguageID": "LL"})})
-        except Exception as e:  # noqa: BLE001
-            peek.append(f"{mname}: {type(e).__name__}: {str(e)[:80]}")
-            continue
-        j = _maybe_json(txt)
-        if j is None:
-            peek.append(f"{mname}: không phải JSON ({ctype}, {len(txt)} ký tự: {txt[:120]!r})")
-            continue
-        walk(j)
-        if cins:
-            break
-        peek.append(f"{mname}: khoá {_keys(j)}")
-    rows, seen = [], set()
-    for div, det, cid, name in cins[:12]:
-        if cid in seen:
-            continue
-        seen.add(cid)
-        for ts in days:
-            txt, _ = http(api, "POST", hdr, {"paramList": json.dumps({"MethodName": "GetPlaySequence", "channelType": "HO", "osType": "W",
-                                                                      "osVersion": "", "playDate": day_str(ts),
-                                                                      "cinemaID": f"{div}|{det}|{cid}", "representationMovieCode": ""})})
-            for r in json_rows(_maybe_json(txt) or {}):
-                rows.append(dict(r, cinema=r["cinema"] or name))
+    walk(tp.get("Cinemas") or tp)
+    region = str(cfg.get("region") or "0002")
+    cins, seen = [], set()
+    for c in items:
+        hn = str(c.get("DetailDivisionCode")) == region or is_hn(c.get("Address"))
+        if str(c.get("DivisionCode")) == "1" and hn and str(c["CinemaID"]) not in seen:
+            seen.add(str(c["CinemaID"]))
+            cins.append(c)
     if not cins:
-        raise ValueError("không tìm thấy rạp Lotte ở Hà Nội. Rạp thấy được: "
-                         + (", ".join(seen_names[:8]) or "không có") + ". " + " | ".join(peek))
+        raise ValueError("không thấy rạp Lotte ở Hà Nội. Rạp thấy được: " + (", ".join(str(c.get("CinemaName")) for c in items[:8]) or "không có")
+                         + f". Cấu trúc: {_keys(tp)}")
+    rows = []
+    for c in cins[:12]:
+        cid = f"1|{c.get('DetailDivisionCode') or region}|{c['CinemaID']}"
+        for ts in days:
+            if _late(deadline):
+                break
+            ps = call({"MethodName": "GetPlaySequence", "playDate": day_str(ts), "cinemaID": cid, "representationMovieCode": ""})
+            heads = {}
+            for h in ((ps.get("PlaySeqsHeader") or {}).get("Items") or []):
+                heads.setdefault((str(h.get("MovieCode")), str(h.get("FilmCode")), str(h.get("TranslationDivisionCode"))), h)
+                heads.setdefault((str(h.get("MovieCode")),), h)
+            for s in ((ps.get("PlaySeqs") or {}).get("Items") or []):
+                h = heads.get((str(s.get("MovieCode")), str(s.get("FilmCode")), str(s.get("TranslationDivisionCode")))) or heads.get((str(s.get("MovieCode")),)) or {}
+                film = h.get("MovieName") or s.get("MovieName")
+                t = to_ts(str(s.get("PlayDt") or day_str(ts)), s.get("StartTime"))
+                if not (film and _in_days(t, days)):
+                    continue
+                g = str(h.get("ViewGradeCode") or s.get("ViewGradeCode") or "")
+                rows.append(_row(film, c.get("CinemaName"), t, f"{h.get('FilmName') or ''} {h.get('TranslationDivisionName') or ''}",
+                                 h.get("ImageUrl") or "", "P" if g == "0" else g, None, "", c.get("Address"), c.get("Latitude"), c.get("Longitude")))
     return rows
 
 
+BHD = "https://www.bhdstar.vn"
+BHD_HN = [("bhd-star-the-garden", "BHD Star The Garden", "Tầng 4, TTTM The Garden, khu đô thị The Manor, Mễ Trì, Từ Liêm, Hà Nội"),
+          ("bhd-star-pham-ngoc-thach", "BHD Star Phạm Ngọc Thạch", "Tầng 8, TTTM Vincom, số 2 Phạm Ngọc Thạch, Kim Liên, Hà Nội"),
+          ("bhd-star-discovery", "BHD Star Discovery", "Tầng 8, TTTM Discovery, 302 Cầu Giấy, Cầu Giấy, Hà Nội")]
+
+
+def _strip(h):
+    import html as H
+    return re.sub(r"\s+", " ", H.unescape(re.sub(r"<[^>]+>", " ", h or ""))).strip()
+
+
+def bhd_cinemas(page):
+    """Trang /lich-chieu-rap: rạp có địa chỉ ở Hà Nội → [(slug, tên, địa chỉ)]."""
+    out, seen = [], set()
+    for m in re.finditer(r'lich-chieu-rap\?c=([a-z0-9-]+)"[^>]*>([^<]{3,80})</a>', page or ""):
+        slug, name = m.group(1), _strip(m.group(2))
+        if slug in seen or not name or name.lower().startswith("xem"):
+            continue
+        tail = _strip(page[m.end():m.end() + 700])
+        addr = re.split(r"Xem lịch chiếu", tail)[0].strip()[:200]
+        seen.add(slug)
+        if is_hn(addr):
+            out.append((slug, name, addr))
+    return out
+
+
+def bhd_rows(page, day, cinema, address):
+    """Trang /lich-chieu-rap?c=<rạp>&date=<ngày> (dựng sẵn trên máy chủ): mỗi <article> một phim, mỗi ô giờ có định dạng + link đặt vé."""
+    act = re.search(r'date=(\d{4}-\d{2}-\d{2})[^"]*"\s+class="bhd-date-tab is-active"', page or "")
+    if act and act.group(1) != day:
+        return []  # ngày này rạp không có suất, trang hiện ngày khác
+    rows = []
+    for art in re.split(r'<article class="bhd-fs-cinema bhd-cs-film"', page or "")[1:]:
+        art = art.split("</article>")[0]
+        tm = re.search(r"<h3><a[^>]*>(.*?)</a>", art, re.S)
+        if not tm:
+            continue
+        title = _strip(tm.group(1))
+        poster = (re.search(r'<img src="([^"]+)"', art) or [None, ""])[1]
+        age = (re.search(r"bhd-age-([A-Z0-9]+)", art) or [None, ""])[1]
+        mins = (re.search(r"(\d{2,3}) phút", art) or [None, None])[1]
+        for slot in art.split('class="bhd-fs-slot"')[1:]:
+            st = re.search(r'href="([^"]*)"[^>]*>\s*<strong>(\d{1,2}:\d{2})</strong>', slot)
+            if not st:
+                continue
+            chips = [_strip(c) for c in re.findall(r'class="bhd-chip[^"]*">([^<]+)<', slot)]
+            fmt = " ".join([c for c in chips if re.match(r"\d|imax|4dx", c, re.I)] + [c for c in chips if not re.match(r"\d|imax|4dx", c, re.I)])
+            import html as H
+            rows.append(_row(title, cinema, to_ts(day, st.group(2)), fmt, H.unescape(poster), age, mins, "", address,
+                             book=urllib.parse.urljoin(BHD + "/", H.unescape(st.group(1)))))
+    return [r for r in rows if r["ts"]]
+
+
+def _bhd(cfg, days, deadline=None):
+    base = cfg.get("base") or BHD
+    cins = [tuple(c) for c in cfg.get("cinemas") or []]
+    if not cins:
+        try:
+            cins = bhd_cinemas(http(base + "/lich-chieu-rap")[0])
+        except Exception:  # noqa: BLE001
+            cins = []
+        cins = cins or BHD_HN
+    rows = []
+    for slug, name, addr in cins[:10]:
+        for ts in days:
+            if _late(deadline):
+                break
+            page, _ = http(f"{base}/lich-chieu-rap?c={slug}&date={day_str(ts)}")
+            rows += bhd_rows(page, day_str(ts), name, addr)
+    return rows
+
+
+BETA = "https://betacinemas.vn"
+BETA_HN = [("1f0b7d55-9dd6-4c46-bd4d-3b50024d14ec", "Beta Thanh Xuân"), ("86fa4c35-8d26-4f60-9cf2-fbaaba0ee25d", "Beta Mỹ Đình"),
+           ("8bdac2c9-2cc7-464b-8cff-4bc41403b74f", "Beta Đan Phượng"), ("94d6c0ca-125b-43d0-8f65-9f0880b90beb", "Beta Giải Phóng"),
+           ("ea1c1507-9560-49ff-b5e7-3fc94d5dd409", "Beta Xuân Thủy"), ("381f745f-c110-4d0c-9117-3a79f36ba9c4", "Beta Tây Sơn")]
+
+
+def beta_rows(frag, cinema):
+    """Khối HTML lịch một ngày của Beta (Ajax.aspx/LoadData): mỗi phim một khối ảnh, sau đó định dạng + nút giờ (bookingSeat
+    [rạp, mã phim, mã suất, giờ, ngày dd/mm/yyyy, tên phim, ...])."""
+    import html as H
+    rows = []
+    for ch in (frag or "").split("pi-img-wrapper")[1:]:
+        title = (re.search(r"chi-tiet-phim\.htm\?gf=[^'\"]*['\"]>([^<]+)</a>", ch) or [None, ""])[1]
+        poster = (re.search(r"src='(https?://[^']+)'", ch) or [None, ""])[1]
+        age = (re.search(r'alt="(T\d+|C\d+|P|K)"', ch) or [None, ""])[1]
+        genre = (re.search(r"fa-tags'></i>([^<]+)</li>", ch) or [None, ""])[1]
+        mins = (re.search(r"(\d{2,3}) phút", ch) or [None, None])[1]
+        fmt = ""
+        for m in re.finditer(r"font-transform-uppercase'>([^<]+)</span>|data-static-onclick=\"bookingSeat\" data-static-onclick-arg=\"([^\"]*)\"", ch):
+            if m.group(1):
+                fmt = H.unescape(m.group(1)).strip()
+                continue
+            try:
+                a = json.loads(H.unescape(m.group(2)))
+            except Exception:
+                continue
+            if not (isinstance(a, list) and len(a) >= 6):
+                continue
+            rows.append(_row(H.unescape(a[5] or title), a[0] or cinema, to_ts(a[4], a[3]), fmt, poster, age, mins, H.unescape(genre).strip(),
+                             "Hà Nội", book=BETA + "/lich-chieu.htm"))
+    return [r for r in rows if r["ts"] and r["film"]]
+
+
+def _beta(cfg, days, deadline=None):
+    """Beta Cinemas: trang lịch chiếu theo rạp đang chọn (phiên). Như trang web: Ajax.aspx/ChooseCinema [mã rạp, tên] → lich-chieu.htm
+    (các tab ngày, mỗi tab một mã) → Ajax.aspx/LoadData [mã tab] trả HTML lịch của ngày đó."""
+    base = cfg.get("base") or BETA
+    want = {(int(time.strftime("%d", time.gmtime(ts + VN))), int(time.strftime("%m", time.gmtime(ts + VN)))) for ts in days}
+    rows, notes = [], []
+    for cid, name in [tuple(c) for c in cfg.get("cinemas") or BETA_HN][:10]:
+        if _late(deadline):
+            break
+        hx = {"X-Requested-With": "XMLHttpRequest", "Referer": base + "/lich-chieu.htm"}
+        http(base + "/Ajax.aspx/ChooseCinema", headers=hx, json_body={"aData": [cid, name]})
+        page, _ = http(base + "/lich-chieu.htm")
+        cur = re.search(r'dropdown-toggle[^>]*>\s*([^<]+?)\s*<i', page)
+        if not cur or _norm(cur.group(1)) != _norm(name):
+            notes.append(f"{name}: trang không chuyển sang rạp này (đang là {cur.group(1) if cur else '?'})")
+            continue
+        tabs = re.findall(r'data-date="(\d+)"[^>]*>\s*<span[^>]*>(\d{1,2})</span>\s*/\s*(\d{1,2})', page)
+        for tid, d, mo in tabs:
+            if (int(d), int(mo)) not in want or _late(deadline):
+                continue
+            txt, _ = http(base + "/Ajax.aspx/LoadData", headers=hx, json_body={"aData": [tid]})
+            j = _maybe_json(txt)
+            rows += [r for r in beta_rows(j.get("d") if isinstance(j, dict) else "", name) if _in_days(r["ts"], days)]
+    if not rows and notes:
+        raise ValueError("; ".join(notes)[:300])
+    return rows
+
+
+NCC_NAME, NCC_ADDR = "Trung tâm Chiếu phim Quốc gia", "87 Láng Hạ, Ba Đình, Hà Nội"
+
+
+def ncc_rows(page, days):
+    """Trang /movies (Next.js): lịch chiếu nằm trong dữ liệu dựng trang (self.__next_f): mỗi phim {FilmName, Duration, ImageUrl,
+    AgeAboveShow, lstSession: [{ProjectTime}]}."""
+    parts = []
+    for m in re.findall(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)', page or ""):
+        try:
+            parts.append(json.loads(m))
+        except Exception:
+            continue
+    s = "".join(parts) or (page or "")
+    dec, rows, seen = json.JSONDecoder(), [], set()
+    for m in re.finditer(r'\{\s*"ProjectDate"\s*:\s*"\d{2}-\d{2}-\d{4}"', s):
+        try:
+            f, _ = dec.raw_decode(s, m.start())
+        except Exception:
+            continue
+        name = str(f.get("FilmName") or "")
+        dub = "long tieng" in _norm(name)
+        title = re.sub(r"\s*\([^)]*\)", "", re.split(r"\s+/\s+", name)[0])
+        title = re.sub(r"\s*[-–]\s*[TCKP]\d*\s*$", "", title).strip()
+        lang = "Lồng tiếng" if dub else ("Phụ đề" if str(f.get("LanguageCode") or "").upper().startswith("PD") else "")
+        for se in f.get("lstSession") or []:
+            ts = to_ts("", str(se.get("ProjectTime") or ""))
+            if not (title and _in_days(ts, days)) or (title, ts) in seen:
+                continue
+            seen.add((title, ts))
+            rows.append(_row(title, NCC_NAME, ts, f"{f.get('VersionCode') or ''} {lang}", f.get("ImageUrl"), f.get("AgeAboveShow") or f.get("AgeAbove"),
+                             f.get("Duration"), f.get("Category"), NCC_ADDR, book="https://chieuphimquocgia.com.vn/movies"))
+    return rows
+
+
+def _ncc(cfg, days, deadline=None):
+    page, _ = http(cfg.get("url") or "https://chieuphimquocgia.com.vn/movies")
+    return ncc_rows(page, days)
+
+
+ADAPTERS = {"galaxy": _galaxy, "lotte": _lotte, "bhd": _bhd, "beta": _beta, "ncc": _ncc}
+
+
 def _keys(j, depth=0):
+
     """Tóm tắt cấu trúc JSON (để ghi vào lỗi nguồn khi chưa đọc được)."""
     if depth > 2:
         return "…"
@@ -551,10 +814,6 @@ def _keys(j, depth=0):
     if isinstance(j, list):
         return f"[{len(j)}×" + (_keys(j[0], depth + 1) if j else "") + "]"
     return type(j).__name__
-
-
-LOTTE_HN = ["west lake", "westlake", "tay ho", "kosmo", "thang long", "ha dong", "long bien", "landmark", "keangnam", "my dinh",
-            "thanh xuan", "cau giay", "hai ba trung", "hoang mai", "nam tu liem"]
 
 
 FOLLOW_RX = r"/(phim|movie|movies|film|dat-ve|chi-tiet-phim)(/[^?#]{3,}|[.-][^?#]{2,})"
@@ -587,8 +846,10 @@ def collect(src, deadline=None, t=None):
     t = now() if t is None else t
     cfg = cfg_of(src)
     days = [day0(t) + 86400 * i for i in range(cfg.get("days") or 2)]
-    if cfg.get("adapter") == "lotte":
-        return _lotte(cfg, days), "lotte api"
+    ad = ADAPTERS.get(str(cfg.get("adapter") or ""))
+    if ad:
+        rows = ad(cfg, days, deadline)
+        return rows, f"bộ đọc {cfg['adapter']}: {len(rows)} suất"
     reqs = cfg.get("req") or [{"url": src["list_url"]}]
     rows, ai_payload, notes, pages, errs = [], [], [], [], []
     n_ok = 0
@@ -701,22 +962,28 @@ def upsert_film(title, poster="", minutes=None, age="", genre="", t=None):
               (k, clean, poster, _int(minutes), _age(age), str(genre or "")[:60], t, t))
 
 
-def upsert_cinema(chain, name, address="", area="", t=None):
+def upsert_cinema(chain, name, address="", area="", t=None, lat=None, lng=None):
+    """lat/lng có sẵn từ dữ liệu rạp (Galaxy, Lotte) thì dùng luôn, không tra địa chỉ."""
     t = now() if t is None else t
     name = re.sub(r"\s+", " ", str(name or "")).strip()[:120] or chain
     k = cinema_key(chain, name)
     r = q("SELECT * FROM x24_cinemas WHERE nkey=?", (k,), one=True)
     if r:
-        if address and not r["address"]:
+        if address and (not r["address"] or (r["address"] == "Hà Nội" and address != "Hà Nội")):
             ex("UPDATE x24_cinemas SET address=?, updated_at=? WHERE id=?", (str(address)[:250], t, r["id"]))
-        if r["lat"] is None and (address or r["address"]):
-            _geo(r["id"], address or r["address"], name)
+        if lat is not None and lng is not None and r["lat"] is None:
+            ex("UPDATE x24_cinemas SET lat=?, lng=? WHERE id=?", (lat, lng, r["id"]))
+        elif r["lat"] is None and (address or r["address"]):
+            addr = address or r["address"]
+            _geo(r["id"], "" if addr == "Hà Nội" else addr, name)
         return r["id"]
     if chain and not _norm(name).startswith(_norm(chain).split(" ")[0]):
         name = f"{chain} {name}" if _norm(chain) not in _norm(name) else name
-    cid = ex("INSERT INTO x24_cinemas(nkey,chain,name,address,area,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
-             (k, chain, name, str(address or "")[:250], str(area or "")[:40], t, t))
-    _geo(cid, address, name)
+    ok_ll = lat is not None and lng is not None and 20.5 < lat < 21.5 and 105.2 < lng < 106.1
+    cid = ex("INSERT INTO x24_cinemas(nkey,chain,name,address,area,lat,lng,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
+             (k, chain, name, str(address or "")[:250], str(area or "")[:40], lat if ok_ll else None, lng if ok_ll else None, t, t))
+    if not ok_ll:
+        _geo(cid, "" if address == "Hà Nội" else address, name)
     return cid
 
 
@@ -749,15 +1016,16 @@ def store(src, rows, t=None):
         cname = r.get("cinema") or cfg.get("cinema") or chain
         ck = cinema_key(chain, cname)
         if ck not in cins:
-            cins[ck] = upsert_cinema(chain, cname, r.get("address") or cfg.get("address") or "", r.get("area") or "", t)
+            cins[ck] = upsert_cinema(chain, cname, r.get("address") or cfg.get("address") or "", r.get("area") or "", t, r.get("lat"), r.get("lng"))
         fmt = re.sub(r"\s+", " ", str(r.get("fmt") or "")).strip()[:40]
         hit = q("SELECT id FROM x24_showtimes WHERE film_id=? AND cinema_id=? AND starts_at=? AND fmt=?", (films[fk], cins[ck], r["ts"], fmt), one=True)
         if hit:
-            ex("UPDATE x24_showtimes SET seen_at=?, source_id=? WHERE id=?", (t, src["id"], hit["id"]))
+            ex("UPDATE x24_showtimes SET seen_at=?, source_id=?, book_url=CASE WHEN ?<>'' THEN ? ELSE book_url END WHERE id=?",
+               (t, src["id"], str(r.get("book") or "")[:300], str(r.get("book") or "")[:300], hit["id"]))
             touched.add(hit["id"])
         else:
             touched.add(ex("INSERT INTO x24_showtimes(film_id,cinema_id,starts_at,fmt,book_url,source_id,seen_at) VALUES(?,?,?,?,?,?,?)",
-                           (films[fk], cins[ck], r["ts"], fmt, str(cfg.get("book") or src["list_url"])[:300], src["id"], t)))
+                           (films[fk], cins[ck], r["ts"], fmt, str(r.get("book") or cfg.get("book") or src["list_url"])[:300], src["id"], t)))
         n += 1
         days_seen.add(day0(r["ts"]))
     for d in days_seen:

@@ -129,6 +129,7 @@ MAX_PAGE = 3 * 1024 * 1024
 MAX_IMG = 12 * 1024 * 1024
 RUN_BUDGET = 200
 _robots = {}
+_robots_code = {}  # robots.txt trả 401/403 (trang chặn máy đọc ngay từ đầu) → báo đúng lý do
 _lock = threading.Lock()
 
 
@@ -338,6 +339,8 @@ def _robots_ok(url):
                 rp.parse(r.read(200_000).decode("utf-8", "replace").splitlines())
         except urllib.error.HTTPError as e:
             rp.parse(["User-agent: *", "Disallow: /"] if e.code in (401, 403) else [])
+            if e.code in (401, 403):
+                _robots_code[base] = e.code
         except Exception:
             rp.parse([])  # không đọc được robots.txt (mạng) → coi như không cấm
         hit = (rp, time.time() + 6 * 3600)
@@ -349,12 +352,20 @@ def _robots_ok(url):
         return True
 
 
+def robots_msg(url):
+    p = urllib.parse.urlsplit(url)
+    code = _robots_code.get(f"{p.scheme}://{p.netloc}")
+    if code:
+        return f"trang chặn máy đọc tự động (HTTP {code} ngay cả với robots.txt)"
+    return "robots.txt không cho phép"
+
+
 def fetch(url, binary=False, limit=MAX_PAGE, timeout=15):
     """Tải một trang (tôn trọng robots.txt). Trả (bytes|str, content_type, final_url)."""
     if not url.startswith(("https://", "http://")):
         raise ValueError("link không hợp lệ")
     if not _robots_ok(url):
-        raise PermissionError("robots.txt không cho phép")
+        raise PermissionError(robots_msg(url))
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "vi,en;q=0.8",
                                                "Accept": "*/*" if binary else "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.5"})
     try:

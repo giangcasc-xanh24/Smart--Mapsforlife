@@ -78,3 +78,15 @@ Lần chạy thật đầu (12/12/2026, PR sau 78): giữ cookie qua chuyển h�
 `/chi-tiet-phim...`, `/dat-ve/...`) để lấy giờ chiếu (BHD, Beta), một link lỗi không bỏ cả nguồn, Lotte thử thêm `CinemaData.aspx`
 (`GetCinemaItems`) và ghi tên rạp + cấu trúc dữ liệu vào lỗi nếu chưa nhận ra rạp Hà Nội. Chiếu phim Quốc gia: robots.txt chặn trang
 lịch chiếu → thử trang chủ; vẫn chặn thì giữ nguyên lỗi (không vượt robots.txt).
+
+Bộ đọc riêng (12/12/2026, sau khi mở trang thật của từng rạp bằng trình duyệt, cấu hình `adapter`; nguồn còn cấu hình cũ tự chuyển
+một lần, cờ `settings.cinema_src_v3`; nguồn admin tự sửa thì giữ):
+
+| Chuỗi | `adapter` | Trang rạp tải lịch thế nào |
+|---|---|---|
+| Galaxy | `galaxy` | `GET /api/v2/mobile/sessions2?includeCinema=true&includeMovie=true&cityId=<Hà Nội>` kèm header công khai của bản web `clientid`, `platform: website` (thiếu → 403). Trả mọi suất kèm phim (poster dọc, tuổi, thời lượng, slug → `/dat-ve/<slug>`) và rạp (toạ độ). Không lọc thành phố thì 11 MB. |
+| Lotte | `lotte` | `TicketingData.aspx` `GetTicketingPage` (rạp: `DivisionCode 1`, `DetailDivisionCode "0002"` = Hà Nội, địa chỉ, toạ độ) → `GetPlaySequence` (`cinemaID "1|0002|<id>"`, từng ngày). Tên phim chỉ có ở `PlaySeqsHeader`, ghép theo `MovieCode`. |
+| BHD | `bhd` | Trang dựng sẵn `/lich-chieu-rap?c=<rạp>&date=YYYY-MM-DD`; danh sách rạp ở `/lich-chieu-rap` (lọc địa chỉ Hà Nội). Mỗi suất có link đặt vé riêng. |
+| Beta | `beta` | Theo phiên: `POST Ajax.aspx/ChooseCinema {"aData":[mã rạp, tên]}` → `lich-chieu.htm` (tab ngày có mã) → `POST Ajax.aspx/LoadData {"aData":[mã tab]}` trả HTML lịch ngày đó. 6 rạp Hà Nội trong `BETA_HN` (đổi được bằng `cinemas`). |
+| Chiếu phim QG | `ncc` | `/movies` (Next.js): lịch nằm trong dữ liệu dựng trang `self.__next_f` (`lstFilm` → `lstSession.ProjectTime`). Máy chủ Vercel nhận 403 ngay cả với robots.txt (Cloudflare chặn máy đọc) → lỗi ghi rõ "trang chặn máy đọc"; vẫn chặn thì nên tắt. |
+| CGV | (không) | Trang có lớp chống máy đọc (TSPD) và không trả lời máy chủ Vercel (Errno 110) → nên tắt nguồn. |
