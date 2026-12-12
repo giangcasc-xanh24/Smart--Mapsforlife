@@ -88,6 +88,15 @@ input:focus,select:focus{border-color:var(--cy)}
 .menu{position:absolute;right:18px;top:56px;background:#fff;border-radius:12px;box-shadow:0 8px 24px rgba(15,30,46,.18);padding:6px;min-width:200px;z-index:6}
 .menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:8px;font-weight:700}
 .menu button:hover{background:var(--bg)}
+.fcard .thumb{aspect-ratio:2/3}.fcard .thumb img{object-fit:cover}
+.age{display:inline-block;background:#FF2E4D;color:#fff;border-radius:6px;padding:0 6px;font-weight:800;font-size:.75rem}
+.tm{display:inline-block;border:1.5px solid var(--li);border-radius:9px;padding:5px 10px;font-weight:800;text-decoration:none;background:#fff}
+a.tm:hover{border-color:var(--or);color:var(--or)}
+.cin{padding:12px 0;border-top:1px solid var(--li)}.cin:first-child{border-top:0}
+.cin .times{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.frow .card{min-width:150px;max-width:150px}
+.fhead{display:flex;gap:18px;align-items:flex-start;margin-top:18px}.fhead img{width:160px;border-radius:14px;flex:none;background:#dde3ea}
+@media(max-width:560px){.fhead img{width:110px}}
 footer{color:var(--mu);font-size:.82rem;text-align:center;padding:30px 0}
 </style>
 </head>
@@ -220,15 +229,16 @@ function list() {
   const locked = !USER && AUTO && TAB === "all" && !CAT && !AREA && items.length > FREE_LIMIT;
   const shown = locked ? items.slice(0, FREE_LIMIT) : items, rest = locked ? items.slice(FREE_LIMIT, FREE_LIMIT + 6) : [];
   const cells = []; shown.forEach((e, i) => { cells.push(card(e)); if (i === 5) cells.push(goCard(true)); });
-  const tabs = [["all", "Tất cả"], ["free", "Miễn phí vé"], ...(AUTO ? [["saved", `Đã lưu${ME.saved.size ? " · " + ME.saved.size : ""}`], ["liked", "Đã thích"]] : []), ["ci", "Có check-in"], ["b", "Tại toà nhà"]];
+  const tabs = [["all", "Tất cả"], ...(FILMS && FILMS.enabled ? [["phim", "Phim chiếu rạp"]] : []), ["free", "Miễn phí vé"], ...(AUTO ? [["saved", `Đã lưu${ME.saved.size ? " · " + ME.saved.size : ""}`], ["liked", "Đã thích"]] : []), ["ci", "Có check-in"], ["b", "Tại toà nhà"]];
   $("#app").innerHTML = `<h1>Sự kiện Hà Nội sắp diễn ra</h1><p class="sub">Âm nhạc, triển lãm, hội chợ, thể thao, lễ hội… tổng hợp mỗi ngày, có chỉ đường trên bản đồ Xanh24.</p>
     <div class="chips">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === TAB ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
     ${cats.length > 1 ? `<div class="chips"><button data-c="" class="${!CAT ? "on" : ""}">Mọi thể loại</button>${cats.map(c => `<button data-c="${esc(c)}" class="${c === CAT ? "on" : ""}">${esc(c)}</button>`).join("")}${areas.length ? `<select id="ar" style="width:auto;padding:5px 10px;border-radius:999px"><option value="">Mọi khu vực</option>${areas.map(a => `<option ${a === AREA ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>` : ""}</div>` : ""}
-    <div id="rec"></div>
+    <div id="frow"></div><div id="rec"></div>
     ${TAB === "all" && !CAT && !AREA ? "<h2>Tất cả sự kiện</h2>" : ""}
     ${shown.length ? `<div class="grid" id="grid">${cells.join("")}</div>` : `<div class="empty">${TAB === "saved" ? "Bạn chưa lưu sự kiện nào. Bấm biểu tượng lưu trên thẻ sự kiện để xem lại sau." : TAB === "liked" ? "Bạn chưa thích sự kiện nào." : "Chưa có sự kiện phù hợp."}</div>`}
     ${locked ? `<div class="lock"><div class="grid">${rest.map(card).join("")}</div><div class="ov"><b style="font-size:1.1rem">Còn ${items.length - FREE_LIMIT} sự kiện nữa</b><span class="sub" style="margin:0">Đăng nhập miễn phí để xem toàn bộ danh sách, lưu tin và nhận gợi ý.</span><button class="btn" id="unl">Đăng nhập để xem tất cả</button></div></div>` : ""}`;
-  document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { TAB = b.dataset.t; list(); });
+  document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { if (b.dataset.t === "phim") { history.pushState(null, "", "/events/phim" + sq()); return route(); } TAB = b.dataset.t; list(); });
+  if (TAB === "all" && !CAT && !AREA) filmRow("#frow");
   document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { CAT = b.dataset.c; list(); });
   const ar = $("#ar"); if (ar) ar.onchange = () => { AREA = ar.value; list(); };
   const u = $("#unl"); if (u) u.onclick = () => login("Đăng nhập để xem toàn bộ sự kiện và lưu những sự kiện bạn thích.");
@@ -238,6 +248,63 @@ function list() {
   const g = $("#grid");
   if (g && !USER && "IntersectionObserver" in window) { const c5 = g.querySelectorAll(".card")[5]; if (c5) new IntersectionObserver((en, ob) => { if (en[0].isIntersecting) { ob.disconnect(); nudge("Đăng nhập tài khoản Xanh24 để lưu sự kiện, nhận nhắc lịch trước giờ diễn ra và mở toàn bộ danh sách tin."); } }).observe(c5); }
   side();
+}
+
+/* ---------- phim chiếu rạp (server/x24_cinema.py) ---------- */
+let FILMS = null, FDAY = "", FCHAIN = "", GEO = null;
+const GEOQ = () => GEO ? `&lat=${GEO[0]}&lng=${GEO[1]}` : "";
+function loadFilms() {
+  return fetch(`/api/public/x24-cinema?date=${FDAY}${FCHAIN ? "&chain=" + encodeURIComponent(FCHAIN) : ""}${GEOQ()}`).then(r => r.json())
+    .then(d => { FILMS = d; if (!FDAY && d.days && d.days[0]) FDAY = d.days[0].date; return d; }).catch(() => (FILMS = {items: [], days: [], enabled: false}));
+}
+const finfo = f => [f.age ? `<span class="age">${esc(f.age)}</span>` : "", f.minutes ? f.minutes + " phút" : "", f.genre ? esc(f.genre) : ""].filter(Boolean).join(" · ");
+function fcard(f) {
+  const nx = f.next ? fmt(f.next).hm : "";
+  return `<div class="card fcard"><a class="cv" href="/events/phim/${f.id}${sq()}"><div class="thumb">${f.poster ? `<img src="${esc(f.poster)}" alt="" loading="lazy">` : "Phim"}</div>
+    <div class="cb"><h3>${esc(f.title)}</h3><div class="meta">${finfo(f)}</div><div class="meta">${f.n_cinemas} rạp${nx ? " · suất gần nhất " + nx : ""}</div></div></a></div>`;
+}
+function filmRow(where) {
+  const el = $(where); if (!el || !FILMS || !(FILMS.items || []).length) return;
+  el.innerHTML = `<h2 style="display:flex;align-items:center;gap:10px">Phim chiếu rạp hôm nay<span class="sp" style="flex:1"></span><a href="/events/phim${sq()}" style="font-size:.95rem;color:var(--or);text-decoration:none">Xem lịch chiếu ›</a></h2><div class="row frow">${FILMS.items.slice(0, 12).map(fcard).join("")}</div>`;
+}
+function near(cb) {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(p => { GEO = [p.coords.latitude.toFixed(4), p.coords.longitude.toFixed(4)]; cb(); }, () => alert("Chưa lấy được vị trí. Hãy cho phép trình duyệt dùng vị trí."), {timeout: 8000});
+}
+function films() {
+  document.title = "Lịch chiếu phim Hà Nội hôm nay · Xanh24";
+  const d = FILMS || {items: [], days: []};
+  $("#app").innerHTML = `<p style="margin-top:18px"><a href="/events/${sq()}">← Sự kiện Hà Nội</a></p><h1>Lịch chiếu phim Hà Nội</h1>
+    <p class="sub">Phim đang chiếu và giờ chiếu tại CGV, Lotte Cinema, BHD Star, Galaxy, Beta và Trung tâm Chiếu phim Quốc gia, cập nhật nhiều lần mỗi ngày.</p>
+    <div class="chips">${(d.days || []).map(x => `<button data-fd="${x.date}" class="${x.date === FDAY ? "on" : ""}">${x.label} ${x.date.slice(8)}/${x.date.slice(5, 7)}</button>`).join("")}<button data-near="1">${IC.pin} ${GEO ? "Đang xếp theo rạp gần bạn" : "Rạp gần tôi"}</button></div>
+    <div class="chips"><button data-fc="" class="${!FCHAIN ? "on" : ""}">Mọi rạp</button>${(d.chains || []).map(c => `<button data-fc="${esc(c)}" class="${c === FCHAIN ? "on" : ""}">${esc(c)}</button>`).join("")}</div>
+    ${(d.items || []).length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">${d.items.map(fcard).join("")}</div>` : `<div class="empty">${d.enabled === false ? "Lịch chiếu phim chưa bật." : "Chưa có lịch chiếu cho ngày này."}</div>`}
+    <div class="src">Lịch chiếu tổng hợp tự động từ website các hệ thống rạp. Giờ chiếu có thể thay đổi, vui lòng kiểm tra lại khi đặt vé tại rạp.</div>`;
+  document.querySelectorAll("[data-fd]").forEach(b => b.onclick = () => { FDAY = b.dataset.fd; loadFilms().then(films); });
+  document.querySelectorAll("[data-fc]").forEach(b => b.onclick = () => { FCHAIN = b.dataset.fc; loadFilms().then(films); });
+  $("[data-near]").onclick = () => near(() => loadFilms().then(films));
+  side();
+}
+function filmDetail(id) {
+  return fetch(`/api/public/x24-cinema/film/${id}?x=1${GEOQ()}`).then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+    const f = d.film; document.title = `${f.title} · Lịch chiếu Hà Nội · Xanh24`;
+    let di = Math.max(0, d.days.findIndex(x => x.cinemas.length));
+    const draw = () => {
+      const day = d.days[di];
+      $("#app").innerHTML = `<p style="margin-top:18px"><a href="/events/phim${sq()}">← Lịch chiếu phim</a></p>
+        <div class="fhead">${f.poster ? `<img src="${esc(f.poster)}" alt="${esc(f.title)}">` : ""}<div><h1 style="margin-top:0">${esc(f.title)}</h1><div class="meta" style="font-size:.95rem">${finfo(f)}</div></div></div>
+        <div class="chips" style="margin-top:18px">${d.days.map((x, i) => `<button data-di="${i}" class="${i === di ? "on" : ""}">${x.label} ${x.date.slice(8)}/${x.date.slice(5, 7)}</button>`).join("")}<button data-near="1">${IC.pin} ${GEO ? "Rạp gần bạn xếp trước" : "Rạp gần tôi"}</button></div>
+        <div class="box">${day.cinemas.length ? day.cinemas.map(c => `<div class="cin"><b>${esc(c.name)}</b>${c.dist_km != null ? ` <span class="sub" style="margin:0">· ${c.dist_km} km</span>` : ""}
+          <div class="sub" style="margin:2px 0 0;font-size:.88rem">${esc(c.address || "")}${c.lat && c.lng ? ` · <a href="/?pt=${c.lat},${c.lng}&name=${encodeURIComponent(c.name)}&dir=foot&locate=1&mode=web">Chỉ đường</a>` : ""}</div>
+          <div class="times">${c.times.map(x => `<a class="tm" href="${esc(x.url || "#")}" rel="nofollow noopener" target="_blank" title="${esc(x.fmt || "")}">${x.hm}${x.fmt ? ` <span class="sub" style="margin:0;font-weight:600;font-size:.75rem">${esc(x.fmt)}</span>` : ""}</a>`).join("")}</div></div>`).join("") : '<div class="empty" style="padding:20px 0">Không còn suất chiếu trong ngày này.</div>'}</div>
+        <div class="src">Bấm vào giờ chiếu để đặt vé trên website của rạp. Lịch chiếu tổng hợp tự động, có thể thay đổi; vui lòng kiểm tra lại khi đặt vé.</div>
+        <div style="margin-top:20px">${goCard(true)}</div>`;
+      document.querySelectorAll("[data-di]").forEach(b => b.onclick = () => { di = +b.dataset.di; draw(); });
+      $("[data-near]").onclick = () => near(() => filmDetail(id));
+      side();
+    };
+    draw();
+  }).catch(() => { $("#app").innerHTML = '<div class="empty">Không tìm thấy phim. <a href="/events/phim">Xem lịch chiếu</a></div>'; side(); });
 }
 
 /* ---------- chi tiết ---------- */
@@ -294,10 +361,12 @@ function detail(e) {
 
 function route() {
   sendView(); VIEW = null;
+  const fm = location.pathname.match(/^\/events\/phim(?:\/(\d+))?/);
+  if (fm) return fm[1] ? filmDetail(fm[1]) : (FILMS ? Promise.resolve() : loadFilms()).then(films);
   const m = location.pathname.match(/^\/events\/(\d+)/);
   if (m) return fetch("/api/public/x24-events/" + m[1]).then(r => r.ok ? r.json() : Promise.reject()).then(detail)
     .catch(() => { $("#app").innerHTML = '<div class="empty">Không tìm thấy sự kiện. <a href="/events/">Xem tất cả sự kiện</a></div>'; side(); });
-  return fetch("/api/public/x24-events").then(r => r.json()).then(d => { ALL = d.items || []; list(); }).catch(() => { $("#app").innerHTML = '<div class="empty">Không tải được sự kiện.</div>'; });
+  return Promise.all([fetch("/api/public/x24-events").then(r => r.json()), FILMS ? null : loadFilms()]).then(([d]) => { ALL = d.items || []; list(); }).catch(() => { $("#app").innerHTML = '<div class="empty">Không tải được sự kiện.</div>'; });
 }
 addEventListener("popstate", route);
 fetch("/api/public/x24-events?limit=1").then(r => r.json()).then(d => { AUTO = !!d.auto; }).catch(() => {})

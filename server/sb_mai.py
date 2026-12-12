@@ -485,6 +485,9 @@ Cách làm:
    Nếu nhu cầu của khách khớp với dịch vụ trong QUẢNG CÁO ĐANG PHÁT TRÊN MÀN HÌNH, giới thiệu ngắn dịch vụ đó và đưa id quảng cáo vào "ads"
    (màn hình sẽ hiện ảnh quảng cáo). Trong toà nhà không có dịch vụ phù hợp, hoặc khách hỏi chỗ bên ngoài, gợi ý tối đa 3 ĐỊA ĐIỂM NGOÀI TOÀ NHÀ
    gần nhất phù hợp, nói khoảng cách đi bộ, đưa id vào "places" (màn hình sẽ hiện bản đồ chỉ đường và mã QR mở trên điện thoại).
+   Khách muốn xem phim / hỏi rạp / tìm chỗ giải trí buổi tối và DỮ LIỆU có PHIM CHIẾU RẠP: gợi ý tối đa 3 phim hợp ý khách (thể loại,
+   độ tuổi, giờ rảnh), nêu rạp gần toà nhà nhất và 1–3 giờ chiếu sắp tới, đưa id phim (dạng F12) vào "films" (màn hình hiện poster
+   + mã QR xem đủ lịch chiếu trên điện thoại). Giờ chiếu chỉ lấy đúng từ dữ liệu.
 3. Mọi thông tin về toà nhà (tầng, giờ, giá, số điện thoại, đơn vị thuê, dịch vụ) CHỈ được lấy từ DỮ LIỆU. Tuyệt đối không bịa,
    không đoán tầng hay giá. Dữ liệu không có thì không nói như thể có.
 4. Câu xã giao (chào, cảm ơn, khen) thì đáp tự nhiên, thân thiện. Câu hỏi kiến thức phổ thông vô hại, ổn định, không liên quan toà nhà
@@ -499,11 +502,20 @@ Trả lời CHỈ một đối tượng JSON:
 {"kind": "answer|general|unknown|refuse", "intent": "ý của khách, 3–8 từ tiếng Việt", "text": "câu trả lời",
  "units": ["tên đơn vị CHÉP ĐÚNG từ danh bạ mà khách nên tới (tối đa 3), để hiện nút chỉ đường"],
  "ads": ["id quảng cáo liên quan, dạng A12 (tối đa 2)"], "places": ["id địa điểm ngoài toà nhà, dạng P33 (tối đa 3)"],
+ "films": ["id phim, dạng F12 (tối đa 3)"],
  "ids": ["id mục kho kiến thức đã dùng"]}
 kind: answer = dựa trên dữ liệu toà nhà; general = xã giao / kiến thức phổ thông."""
 
 _chat_cache = {}
 _chat_lock = threading.Lock()
+
+
+def _film_q(question, hist):
+    try:
+        import x24_cinema
+        return x24_cinema.asks_film(question) or any(x24_cinema.asks_film(h.get("q") or "") for h in (hist or [])[-2:] if isinstance(h, dict))
+    except Exception:
+        return False
 
 
 def think(slug, question, lang="vi", hist=None, screen=None):
@@ -515,6 +527,19 @@ def think(slug, question, lang="vi", hist=None, screen=None):
         return {"kind": "refused", "text": REFUSE if lang == "vi" else "Sorry, Mai can't answer this question as it isn't appropriate.", "reason": bad}
     o = outside(slug, screen)
     ctx = chat_context(slug) + _outside_text(o)
+    films = {}
+    if _film_q(question, hist):  # khách hỏi phim / rạp / giải trí: thêm lịch chiếu gần toà nhà (server/x24_cinema.py)
+        try:
+            import sb as sbm
+            import x24_cinema
+            b, _ = sbm.building(slug)
+            if x24_cinema.enabled():
+                ftxt = x24_cinema.mai_text((b or {}).get("lat"), (b or {}).get("lng"))
+                if ftxt:
+                    ctx += ftxt
+                    films = {f"F{f['id']}": f for f in x24_cinema.for_kiosk((b or {}).get("lat"), (b or {}).get("lng"), screen, limit=24)}
+        except Exception as e:
+            print(f"  (mai: không đọc được lịch chiếu: {type(e).__name__}: {e})")
     hist = [h for h in (hist or []) if isinstance(h, dict) and h.get("q") and h.get("a")][-3:]
     key = (slug, lang, mnorm(question), hash(ctx)) if not hist else None
     if key:
@@ -549,8 +574,9 @@ def think(slug, question, lang="vi", hist=None, screen=None):
     res["ads"] = [dict(am[x], place=pid.get(am[x]["poi"])) for x in (out.get("ads") or []) if isinstance(x, str) and x in am][:2]
     res["places"] = [pm[x] for x in (out.get("places") or []) if isinstance(x, str) and x in pm
                      and not any(a["place"] and a["place"]["id"] == x for a in res["ads"])][:3]
+    res["films"] = [films[x] for x in (out.get("films") or []) if isinstance(x, str) and x in films][:3]
     if kind not in ("answer", "general"):
-        res["ads"], res["places"] = [], []
+        res["ads"], res["places"], res["films"] = [], [], []
     if kind == "refuse":
         res.update(kind="refused", text=REFUSE if lang == "vi" else "Sorry, Mai can't answer this question as it isn't appropriate.", reason="AI đánh giá không phù hợp")
     elif kind == "unknown":
@@ -621,6 +647,7 @@ def ask_core(slug, question, lang="vi", hist=None, screen=None):
     out = {k: res.get(k) for k in ("kind", "text", "units", "intent")}
     out["ads"] = [{k: a[k] for k in ("id", "title", "kind", "url")} | {"place": _with_qr(a.get("place"))} for a in res.get("ads") or []]
     out["places"] = [_with_qr(p) for p in res.get("places") or []]
+    out["films"] = res.get("films") or []
     out["ok"] = True
     return out, 200
 

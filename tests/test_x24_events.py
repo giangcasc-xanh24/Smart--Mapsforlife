@@ -95,7 +95,7 @@ check(r["places"] == [], "địa điểm đã có trong thẻ quảng cáo thì 
 
 # --- slide sự kiện trên màn chờ kiosk: QR mở thẳng trang chi tiết, nhãn "Sắp diễn ra", tự gỡ sự kiện đã qua
 _k = open(os.path.join(ROOT, "web", "sb", "kiosk.html"), encoding="utf-8").read()
-check("function evHtml" in _k and "evSoon" in _k and "evSlides().length" in _k and "@keyframes soon" in _k,
+check("function evHtml" in _k and "evSoon" in _k and "feedSlides().length" in _k and "@keyframes soon" in _k,
       "kiosk: slide sự kiện xen kẽ quảng cáo ở màn chờ, nhãn Sắp diễn ra nhấp nháy")
 import x24_events as _X
 with app.app_context():

@@ -300,6 +300,16 @@ header .clk span{font-size:calc(var(--u)*1.7);color:var(--mu)}
 .evs .scan p{margin:0;font-size:calc(var(--u)*2.7);font-weight:700;line-height:1.35}.evs .scan p span{display:block;font-weight:500;font-size:calc(var(--u)*2.2);color:#B9C8D6;margin-top:calc(var(--u)*.6)}
 .land .evs{flex-direction:row}.land .evs .pic{height:auto;width:46%;margin:calc(var(--u)*4)}.land .evs .txt{flex:1;padding:calc(var(--u)*5) calc(var(--u)*4) 0 0}
 .land .evs .scan{position:absolute;right:calc(var(--u)*4);bottom:calc(var(--u)*22);margin:0}
+/* phim chiếu rạp (server/x24_cinema.py): slide màn chờ, danh sách trong mục Sự kiện, thẻ trong khung chat của Mai */
+.evs.fm .pic{background-size:contain;background-color:transparent;box-shadow:none}
+.evs.fm .cin{display:flex;flex-direction:column;gap:calc(var(--u)*1.1);font-size:calc(var(--u)*2.5)}
+.evs.fm .cin div{display:flex;flex-wrap:wrap;align-items:center;gap:calc(var(--u)*.8)}
+.evs.fm .cin b{color:#fff;margin-right:calc(var(--u)*.6)}.evs.fm .cin i{font-style:normal;color:#B9C8D6;font-size:calc(var(--u)*2.1)}
+.tm{display:inline-block;background:rgba(255,180,143,.18);color:#FFB48F;border-radius:calc(var(--u)*1);padding:calc(var(--u)*.3) calc(var(--u)*1.1);font-weight:800}
+.card.fm{gap:calc(var(--u)*1.8)}.card.fm .pst{width:calc(var(--u)*11);height:calc(var(--u)*15.5);border-radius:calc(var(--u)*1.2);background:#E3E8EE center/cover no-repeat;flex:none}
+.card.fm .tm,.maic .tm,.fmd .tm{background:#FFEDE4;color:#C24A12}
+.agetag{display:inline-block;background:#FF2E4D;color:#fff;border-radius:calc(var(--u)*.8);padding:0 calc(var(--u)*.8);font-weight:800;font-size:.85em}
+.fmd .row{display:flex;flex-wrap:wrap;gap:calc(var(--u)*.7);align-items:center;margin:calc(var(--u)*.9) 0}
 .card.ev.tap{cursor:pointer}.card.ev .evsum{font-size:calc(var(--u)*1.9);margin-top:calc(var(--u)*.8);color:var(--mu);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .card.ev .evmore{margin-top:calc(var(--u)*.8);font-weight:800;color:#7C4DEB;font-size:calc(var(--u)*2)}
 .card.ev .evqr{flex:none;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.6);margin-left:calc(var(--u)*1.4);text-align:center;max-width:calc(var(--u)*14)}
@@ -394,7 +404,7 @@ const T = {
     none:"Không tìm thấy kết quả", noEvents:"Chưa có sự kiện sắp diễn ra", noNotices:"Không có thông báo mới", warnT:"Phiên sắp kết thúc", warnB:"Màn hình sẽ trở về trang chờ và xoá thông tin bạn vừa nhập.", cont:"Tiếp tục", end:"Kết thúc",
     ask:"Nhập câu hỏi cho Mai…", send:"Gửi", hello:"Xin chào! Tôi là Mai, lễ tân số của toà nhà. Bạn cần tìm công ty nào, hay hỏi về gửi xe, thị thực, ăn uống?", fallback:"Hiện tôi chưa có dữ liệu để trả lời ngay câu hỏi này. Mong bạn thông cảm và tiếp tục hỏi câu hỏi khác!", refuse:"Mai xin phép không trả lời câu hỏi này do không phù hợp dữ liệu!", sugT:"Câu hỏi thường gặp", thinking:"Mai đang suy nghĩ…", scanMai:"Quét để trò chuyện tiếp với Mai trên điện thoại", scanMaiS:"Giữ nguyên cuộc trò chuyện này", maiOn:"Đang trực 24/7", adTag:"Quảng cáo", outRoute:"Chỉ đường", walk:"phút đi bộ", scanRoute:"Quét mã để xem đường đi trên điện thoại (bản đồ xanh24.com)", showRoute:"Xem đường đi",
     offline:"Đang ngoại tuyến · hiển thị dữ liệu đã lưu", owner:"Chủ đầu tư", manager:"Quản lý vận hành", address:"Địa chỉ", where:"ở", now:"Đang diễn ra", srcX:"xanh24.com", srcN:"Mạng Xanh24 Go!", srcB:"Toà nhà", ciB:"Check-in", ciT:"Check-in sự kiện", ciS:"Quét mã bằng điện thoại, hoặc nhập ngay tại đây", ciName:"Họ và tên", ciPhone:"Số điện thoại", ciCo:"Công ty (không bắt buộc)", ciOk:"Check-in thành công. Mã của bạn:", ciErr:"Chưa check-in được, vui lòng thử lại", evCheck:"Sự kiện tại toà nhà · Check-in",
-    welcome:"Chào mừng đến", adBook:"Quảng cáo tại toà nhà này", adBookS:"Quét mã để đặt lịch phát trên màn hình sảnh, mọi toà nhà Smart Building hoặc điểm công cộng Xanh24 Go!", nextEv:"Sắp diễn ra", evSoon:"Sắp diễn ra", evMore:"Chạm để xem chi tiết", evQrS:"Quét để lưu", evSave:"Quét mã để lưu sự kiện về điện thoại", evSaveS:"Mở trang sự kiện trên xanh24.com: tự lưu tin, thêm vào lịch, chỉ đường.", evLive:"Đang diễn ra", evKick:"Sự kiện Hà Nội", evScan:"Quét mã để xem chi tiết", evScanS:"Lưu, chia sẻ và chỉ đường trên điện thoại", visaS:"Các trung tâm thị thực trong toà nhà",
+    welcome:"Chào mừng đến", adBook:"Quảng cáo tại toà nhà này", adBookS:"Quét mã để đặt lịch phát trên màn hình sảnh, mọi toà nhà Smart Building hoặc điểm công cộng Xanh24 Go!", nextEv:"Sắp diễn ra", evSoon:"Sắp diễn ra", evMore:"Chạm để xem chi tiết", evQrS:"Quét để lưu", evSave:"Quét mã để lưu sự kiện về điện thoại", evSaveS:"Mở trang sự kiện trên xanh24.com: tự lưu tin, thêm vào lịch, chỉ đường.", evLive:"Đang diễn ra", evKick:"Sự kiện Hà Nội", evScan:"Quét mã để xem chi tiết", evScanS:"Lưu, chia sẻ và chỉ đường trên điện thoại", fmKick:"Phim chiếu rạp hôm nay", fmScan:"Quét mã xem đủ lịch chiếu", fmScanS:"Rạp gần bạn, giờ chiếu 3 ngày tới, đặt vé", fmList:"Phim chiếu rạp hôm nay", fmMin:"phút", fmNear:"Rạp gần toà nhà", fmMore:"Chạm xem giờ chiếu", visaS:"Các trung tâm thị thực trong toà nhà",
     lifts:"Thang máy", callB:"Gọi lễ tân", offlineV2:"Đang ngoại tuyến, vẫn tìm đường và xem thông tin", wheel:"Lối không bậc", sendPhone:"Quét để mở đường đi trên điện thoại", calling:"Đang gọi lễ tân / bảo vệ", callingS:"Vui lòng đợi tại kiosk hoặc tới quầy:", close:"Đóng",
     pickFloor:"Chạm vào một tầng trên sơ đồ, hoặc tìm công ty", legend:"Màu theo ngành", tapB:"Chạm vào toà nhà để xem sơ đồ", tapHint:"Chạm tầng để xem chi tiết", unitsOn:"đơn vị", liftAll:"Cả 6 thang ở sảnh G đều dừng tầng này", sponsor:"Tài trợ",
     maiHi:"Xin chào, tôi là Mai", maiS:"Lễ tân số Xanh24 Go! của toà nhà. Chạm màn hình để tìm đường, tra danh bạ hoặc giao hàng.", maiRole:"Lễ tân số",
@@ -411,7 +421,7 @@ const T = {
     none:"No results", noEvents:"No upcoming events", noNotices:"No new notices", warnT:"Session ending", warnB:"The screen will return to standby and clear what you entered.", cont:"Continue", end:"End",
     ask:"Ask Mai a question…", send:"Send", hello:"Hello! I'm Mai, the building's digital receptionist. Which company are you looking for? You can also ask about parking, visas or food.", fallback:"I don't have the information to answer this question yet. Sorry about that, please feel free to ask me something else!", refuse:"Sorry, Mai can't answer this question as it isn't appropriate.", sugT:"Popular questions", thinking:"Mai is thinking…", scanMai:"Scan to keep chatting with Mai on your phone", scanMaiS:"Your conversation continues on xanh24.com", maiOn:"On duty 24/7", adTag:"Sponsored", outRoute:"Directions", walk:"min walk", scanRoute:"Scan to see the walking route on your phone (xanh24.com map)", showRoute:"Show directions",
     offline:"Offline · showing saved data", owner:"Owner", manager:"Property manager", address:"Address", where:"is on", now:"Happening now", srcX:"xanh24.com", srcN:"Xanh24 Go! network", srcB:"Building", ciB:"Check in", ciT:"Event check-in", ciS:"Scan with your phone, or check in right here", ciName:"Full name", ciPhone:"Phone number", ciCo:"Company (optional)", ciOk:"You are checked in. Your code:", ciErr:"Check-in failed, please try again", evCheck:"Event in this building · Check in",
-    welcome:"Welcome to", adBook:"Advertise in this building", adBookS:"Scan to book the lobby screen, all Smart Buildings or Xanh24 Go! public screens", nextEv:"Coming up", evSoon:"Coming up today", evMore:"Tap for details", evQrS:"Scan to save", evSave:"Scan to save this event to your phone", evSaveS:"Opens the event on xanh24.com: saved automatically, add to calendar, get directions.", evLive:"Happening now", evKick:"Events in Hanoi", evScan:"Scan for details", evScanS:"Save, share and get directions on your phone", visaS:"Visa centres in this building",
+    welcome:"Welcome to", adBook:"Advertise in this building", adBookS:"Scan to book the lobby screen, all Smart Buildings or Xanh24 Go! public screens", nextEv:"Coming up", evSoon:"Coming up today", evMore:"Tap for details", evQrS:"Scan to save", evSave:"Scan to save this event to your phone", evSaveS:"Opens the event on xanh24.com: saved automatically, add to calendar, get directions.", evLive:"Happening now", evKick:"Events in Hanoi", evScan:"Scan for details", evScanS:"Save, share and get directions on your phone", fmKick:"Now showing in cinemas today", fmScan:"Scan for all showtimes", fmScanS:"Nearby cinemas, next 3 days, book tickets", fmList:"In cinemas today", fmMin:"min", fmNear:"Cinemas near this building", fmMore:"Tap for showtimes", visaS:"Visa centres in this building",
     lifts:"Lifts", callB:"Call reception", offlineV2:"Offline, wayfinding and info still work", wheel:"Step-free", sendPhone:"Scan to open directions on your phone", calling:"Calling reception / security", callingS:"Please wait at the kiosk or go to:", close:"Close",
     pickFloor:"Tap a floor on the map, or search a company", legend:"Colour by sector", tapB:"Tap the building to open the map", tapHint:"Tap a floor for details", unitsOn:"tenants", liftAll:"All 6 lobby lifts stop at this floor", sponsor:"Sponsored by",
     maiHi:"Hello, I'm Mai", maiS:"The building's Xanh24 Go! digital receptionist. Touch the screen for directions, the directory or deliveries.", maiRole:"Digital receptionist",
@@ -853,7 +863,48 @@ function checkin(id) {
       }).catch(() => { $("#ciM").textContent = t("ciErr"); });
   };
 }
-function events() { return subHead("events", t("events")) + ((D.events || []).map(evRow).join("") || `<div class="empty">${t("noEvents")}</div>`); }
+function events() {
+  const fl = filmsLive();
+  return subHead("events", t("events")) + ((D.events || []).map(evRow).join("") || (fl.length ? "" : `<div class="empty">${t("noEvents")}</div>`))
+    + (fl.length ? `<div class="h1" style="font-size:calc(var(--u)*3);margin:calc(var(--u)*3) 0 calc(var(--u)*1.4)">${ic("events")} ${t("fmList")}</div>` + fl.map(fmRow).join("") : "");
+}
+// Phim chiếu rạp hôm nay (gói dữ liệu D.films): bỏ giờ đã qua lúc hiển thị, rạp không còn suất thì ẩn, phim hết suất thì ẩn
+function filmsLive() {
+  const n = Date.now() / 1000;
+  return (D.films || []).map(f => Object.assign({}, f, {cinemas: (f.cinemas || []).map(c => Object.assign({}, c, {times: (c.times || []).filter(x => x.ts > n)})).filter(c => c.times.length)}))
+    .filter(f => f.cinemas.length);
+}
+const fmInfo = f => [f.age ? `<span class="agetag">${esc(f.age)}</span>` : "", f.minutes ? `${f.minutes} ${t("fmMin")}` : "", f.genre ? esc(f.genre) : ""].filter(Boolean).join(" · ");
+const fmTimes = (c, k) => c.times.slice(0, k).map(x => `<span class="tm">${x.hm}</span>`).join("");
+const fmDist = c => c.dist_km != null ? ` <i>${c.dist_km} km</i>` : "";
+function fmRow(f) {
+  const c = f.cinemas[0];
+  return `<div class="card ev fm tap" data-film="${f.id}"><div class="pst"${f.poster ? ` style="background-image:url('${esc(f.poster)}')"` : ""}></div>
+    <div style="flex:1;min-width:0"><b style="font-size:calc(var(--u)*2.6)">${esc(f.title)}</b><div class="meta">${fmInfo(f)}</div>
+    <div class="meta" style="margin-top:calc(var(--u)*.8)">${ic("pin")}${esc(c.name)}${fmDist(c)}</div><div style="display:flex;flex-wrap:wrap;gap:calc(var(--u)*.6);margin-top:calc(var(--u)*.6)">${fmTimes(c, 6)}</div>
+    <div class="evmore">${t("fmMore")} ›</div></div>${f.qr ? `<div class="evqr">${qrSvg(f.qr, vmin(12))}<span>${t("fmScan")}</span></div>` : ""}</div>`;
+}
+function filmOpen(id) {
+  const f = filmsLive().find(x => x.id == id) || (D.films || []).find(x => x.id == id); if (!f) return;
+  $("#modalB").className = "box wide evd fmd";
+  $("#modalB").innerHTML = `<button class="x" data-close="1">${ic("close")}</button>
+    <div style="display:flex;gap:calc(var(--u)*2.4);align-items:flex-start;padding-right:calc(var(--u)*6)">${f.poster ? `<div style="width:calc(var(--u)*20);height:calc(var(--u)*28);border-radius:calc(var(--u)*1.6);background:#E3E8EE url('${esc(f.poster)}') center/cover;flex:none"></div>` : ""}
+      <div style="min-width:0"><div class="h1" style="font-size:calc(var(--u)*3.4);margin:0 0 calc(var(--u)*1)">${esc(f.title)}</div><div class="meta" style="font-size:calc(var(--u)*2.2)">${fmInfo(f)}</div>
+      <div class="evd-qr" style="margin-top:calc(var(--u)*1.6)">${f.qr ? qrSvg(f.qr, vmin(20)) : ""}<div><b>${t("fmScan")}</b><p>${t("fmScanS")}</p><span>xanh24.com/events/phim/${f.id}</span></div></div></div></div>
+    <div style="margin-top:calc(var(--u)*2);font-weight:800">${t("fmNear")}</div>
+    ${(f.cinemas || []).map(c => `<div class="row"><b>${esc(c.name)}</b>${fmDist(c)}<span style="flex-basis:100%;height:0"></span>${fmTimes(c, 12)}</div>`).join("")}
+    <button class="btn" data-close="1" style="width:100%;margin-top:calc(var(--u)*1.6)">${t("close")}</button>`;
+  $("#modal").classList.add("on");
+}
+function fmHtml(f) {
+  const img = f.poster ? esc(f.poster) : "";
+  return `<div class="evs fm">${img ? `<div class="bg" style="background-image:url('${img}')"></div>` : ""}
+    <div class="pic${img ? "" : " none"}"${img ? ` style="background-image:url('${img}')"` : ""}></div>
+    <div class="txt"><div class="kick">${ic("events")} ${t("fmKick")}</div><h2>${esc(f.title)}</h2>
+      <div class="meta">${fmInfo(f)}</div>
+      <div class="cin">${f.cinemas.slice(0, 3).map(c => `<div><b>${esc(c.name)}</b>${fmDist(c)} ${fmTimes(c, 5)}</div>`).join("")}</div></div>
+    ${f.qr ? `<div class="scan">${qrSvg(f.qr, vmin(17))}<p>${t("fmScan")}<span>${t("fmScanS")}</span><span>xanh24.com/events/phim/${f.id}</span></p></div>` : ""}</div>`;
+}
 function notices() {
   return subHead("notices", t("notices")) + ((D.notices || []).map(n => `<div class="card nt">${bub(n.level === "warning" ? "alert" : "notices", "notices")}<div><b>${esc(n.title)}</b>${n.body ? `<p>${esc(n.body)}</p>` : ""}</div></div>`).join("") || `<div class="empty">${t("noNotices")}</div>`);
 }
@@ -949,6 +1000,7 @@ function askBot(qs, kid) {
     m.html = esc(r.text) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
       + maiCards(r) + (r.kind === "unknown" ? `<button data-call="1">${ic("phone")}${t("callB")}</button>` : "");
     if (r.kind === "answer" || r.kind === "general") { m.q = qs; m.a = r.text; }
+    (r.films || []).forEach(f => { if (!(D.films || []).some(x => x.id == f.id)) (D.films = D.films || []).push(f); });
     m.gq = qs; m.ga = r.text; m.units = r.units || []; m.t = Math.floor(Date.now() / 1000); guestSync();
     if (CHAT.includes(m) && $("#chat")) maiSay(r.text);
   }).catch(() => { m.html = botAnswer(qs); m.gq = qs; m.ga = htmlText(m.html); guestSync(); }).finally(drawChat);
@@ -961,7 +1013,8 @@ function maiCards(r) {
   const ads = (r.ads || []).map(a => `<div class="maic">${a.kind === "image" && a.url ? `<img src="${esc(a.url)}" alt="">` : a.kind === "video" && a.url ? `<video src="${esc(a.url)}" muted autoplay loop playsinline></video>` : ""}
     <div style="min-width:0"><div class="tg">${t("adTag")}</div><b>${esc(a.place ? a.place.name : a.title)}</b>${a.place ? place(a.place) : `<div class="mu">${esc(a.title)}</div>`}</div></div>`);
   const pl = (r.places || []).map(p => `<div class="maic"><span class="bub" style="flex:none">${ic("find")}</span><div style="min-width:0"><b>${esc(p.name)}</b>${place(p)}</div></div>`);
-  return ads.concat(pl).join("");
+  const fm = (r.films || []).map(f => { const c = (f.cinemas || [])[0]; return `<div class="maic">${f.poster ? `<img src="${esc(f.poster)}" alt="" style="height:calc(var(--u)*20);width:calc(var(--u)*14)">` : ""}<div style="min-width:0"><div class="tg">${t("fmKick")}</div><b>${esc(f.title)}</b><div class="mu">${fmInfo(f)}</div>${c ? `<div class="mu">${esc(c.name)}${c.dist_km != null ? ` · ${c.dist_km} km` : ""}</div><div style="display:flex;flex-wrap:wrap;gap:calc(var(--u)*.5);margin-top:calc(var(--u)*.4)">${fmTimes(Object.assign({}, c, {times: (c.times || []).filter(x => x.ts > Date.now() / 1000)}), 5)}</div>` : ""}<button data-film="${f.id}">${ic("events")}${t("fmMore")}</button></div></div>`; });
+  return ads.concat(pl, fm).join("");
 }
 function outRoute(id) {
   const p = OUTP[id]; if (!p) return;
@@ -1109,7 +1162,13 @@ function evHtml(e) {
     <div class="scan">${qrSvg(e.qr, vmin(17))}<p>${t("evScan")}<span>${t("evScanS")}</span><span>xanh24.com/events</span></p></div></div>`;
 }
 let ei = -1, evTurn = 0;
-function nextEv() { const l = evSlides(); if (!l.length) return null; ei = (ei + 1) % l.length; const e = l[ei]; return {html: evHtml(e), ev: e.event_id}; }
+// Slide nội dung cho slot quảng cáo: sự kiện và phim chiếu rạp hôm nay xen kẽ nhau
+function feedSlides() {
+  const ev = evSlides(), fm = filmsLive().filter(f => f.qr).slice(0, 8), out = [];
+  for (let k = 0; k < Math.max(ev.length, fm.length); k++) { if (ev[k]) out.push({ev: ev[k]}); if (fm[k]) out.push({fm: fm[k]}); }
+  return out;
+}
+function nextEv() { const l = feedSlides(); if (!l.length) return null; ei = (ei + 1) % l.length; const x = l[ei]; return x.ev ? {html: evHtml(x.ev), ev: x.ev.event_id} : {html: fmHtml(x.fm), film: x.fm.id}; }
 function activeAds() { const n = Date.now() / 1000; return (D.ads || []).filter(a => (!a.start_at || a.start_at <= n) && (!a.end_at || a.end_at > n)); }
 // kiểu chữ cho quảng cáo HTML mẫu của hệ thống (giống web/css/app.css, mục .ad-*)
 const AD_CSS = `<meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#0D2554;font-family:Inter,"Be Vietnam Pro",system-ui,sans-serif;overflow:hidden}.ad-hero{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 8vw;color:#fff}.ad-hero h1{font-size:clamp(2rem,4.6vw,4.4rem);line-height:1.08;margin:.3em 0;font-weight:800;letter-spacing:-.01em}.ad-hero p{font-size:clamp(1rem,1.6vw,1.5rem);max-width:760px;opacity:.9;line-height:1.5;margin:0}.ad-kicker{display:inline-block;align-self:flex-start;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.16);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:.9rem}.ad-g1{background:radial-gradient(1200px 600px at 85% 20%,rgba(34,201,138,.55),transparent 60%),radial-gradient(900px 700px at 10% 90%,rgba(31,163,184,.5),transparent 60%),linear-gradient(135deg,#14346F,#0D2554)}.ad-g2{background:radial-gradient(900px 600px at 80% 80%,rgba(42,98,184,.7),transparent 60%),linear-gradient(135deg,#0E6B58,#14346F)}.ad-g3{background:radial-gradient(1000px 700px at 20% 20%,rgba(255,255,255,.12),transparent 60%),linear-gradient(135deg,#1E4FA0,#17A673)}.ad-hero::after{content:"";position:absolute;right:6vw;top:50%;width:34vmin;height:34vmin;transform:translateY(-50%);border-radius:50%;border:2px solid rgba(255,255,255,.18);box-shadow:0 0 0 5vmin rgba(255,255,255,.05),0 0 0 11vmin rgba(255,255,255,.035)}</style>`;
@@ -1134,7 +1193,7 @@ function buildIdle() {
   const adSlots = Math.round(5 * (ac.idle_ads_percent || 80) / 100);
   SL = [];
   for (let k = 0; k < 5; k++) SL.push(k < adSlots ? {slot: "ad", max: step} : {slot: "info", dur: step});
-  if (!PAID.length && !promo.length && !evSlides().length) SL = SL.filter(x => x.slot === "info");
+  if (!PAID.length && !promo.length && !feedSlides().length) SL = SL.filter(x => x.slot === "info");
   SL.promo = promo;
   memSync();
   $("#iName").textContent = bName();
@@ -1163,7 +1222,7 @@ function nextSlide() {
   const slot = SL[si];
   let s;
   // Slot quảng cáo: xen kẽ quảng cáo và slide sự kiện (không có quảng cáo → toàn slide sự kiện)
-  const evNow = slot.slot === "ad" && evSlides().length && (!PAID.length || (evTurn++ % 2 === 1)) ? nextEv() : null;
+  const evNow = slot.slot === "ad" && feedSlides().length && (!PAID.length || (evTurn++ % 2 === 1)) ? nextEv() : null;
   if (evNow) s = Object.assign(evNow, {dur: Math.max(slot.max, 12)});
   else if (slot.slot === "ad") {
     // bỏ qua quảng cáo vừa không tải được (mất mạng, chưa có trên máy) trong 2 phút, thay bằng slot khác
@@ -1481,7 +1540,7 @@ document.addEventListener("click", e => {
   if (e.target.closest("#modal")) {
     if (e.target.id === "modal" || e.target.closest("[data-close]")) { closeModal(); return; }
   }
-  const g = e.target.closest("[data-go],[data-pop],[data-route],[data-outp],[data-ci],[data-ev],[data-pick],[data-fl],[data-cat],[data-ask],[data-wheel],[data-call],[data-recv],[data-act],[data-dmode]");
+  const g = e.target.closest("[data-go],[data-pop],[data-route],[data-outp],[data-ci],[data-ev],[data-film],[data-pick],[data-fl],[data-cat],[data-ask],[data-wheel],[data-call],[data-recv],[data-act],[data-dmode]");
   if (!g) return;
   if (g.dataset.wheel) { WHEEL = !WHEEL; return render(); }
   if (g.dataset.call) { closeModal(); return callDesk(); }
@@ -1494,6 +1553,7 @@ document.addEventListener("click", e => {
   if (g.dataset.outp) return outRoute(g.dataset.outp);
   if (g.dataset.ci) return checkin(g.dataset.ci);
   if (g.dataset.ev) return evOpen(g.dataset.ev);
+  if (g.dataset.film) return filmOpen(g.dataset.film);
   if (g.dataset.route) { closeModal(); return go("find", {unit: g.dataset.route, route: true}); }
   if (g.dataset.pick) return pickUnit(g.dataset.pick, g.dataset.fl2);
   if (g.dataset.fl) return pickFloor(g.dataset.fl);

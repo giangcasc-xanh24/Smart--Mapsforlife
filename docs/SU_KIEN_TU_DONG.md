@@ -53,3 +53,22 @@ Trọng số: lưu 3, thích 2, đọc ≥ 20 giây 1, xem lướt 0,3. Đặc t
 - Bài luôn ghi "Nguồn tổng hợp" + link gốc (`rel="nofollow noopener" target="_blank"`), nội dung được viết lại; ảnh vẫn là ảnh của nguồn/ban tổ chức — nếu chủ sở hữu yêu cầu gỡ, ẩn bài trong admin.
 - Bài AI không chắc (confidence < 0,6) chờ duyệt; có thể tắt "Tự đăng" để duyệt tất cả.
 - Chưa làm: nhắc lịch trước giờ diễn ra (cần kênh gửi: email đã có `go_mail`, Zalo ZNS chưa có).
+
+## 6. Lịch chiếu phim rạp (`server/x24_cinema.py`)
+
+Giang 12/12/2026: phim + giờ chiếu + rạp của CGV, Lotte Cinema, BHD Star, Galaxy, Beta, Trung tâm Chiếu phim Quốc gia,
+hiện trên `/events`, màn chờ kiosk, và để Mai tư vấn.
+
+| Phần | Cách làm |
+|---|---|
+| Nguồn | Chung bảng `x24_event_sources`, `kind = 'cinema'`, cột `link_re` = cấu hình JSON: `chain`, `book` (link đặt vé), `req = [{url, method, headers, form}]`; `{date}` `{ymd}` `{dmy}` trong url/form → đọc từng ngày (hôm nay, ngày mai). Lotte dùng `adapter: "lotte"` (API LCWS: tìm rạp ở Hà Nội → lịch từng rạp). |
+| Lịch quét | Cùng cron sự kiện; mỗi nguồn rạp 6 giờ/lần, tối đa 2 chuỗi rạp mỗi lượt. Admin → Sự kiện → Thu thập tự động → "Chạy" để thử từng rạp. |
+| Đọc dữ liệu | JSON (API, `__NEXT_DATA__`) và schema.org `ScreeningEvent` đọc thẳng, không tốn AI. Trang chỉ có chữ → AI nhẹ `CINEMA_AI_MODEL` (mặc định `claude-haiku-5-5`) trả JSON gọn phim / rạp / giờ. Không viết bài. |
+| Lưu | `x24_films` (một thẻ phim cho mọi chuỗi rạp), `x24_cinemas` (tra toạ độ), `x24_showtimes`. Lần quét sau: suất không còn → xoá. Suất chiếu xong 30 phút → xoá. |
+| Hiển thị | `/events`: hàng "Phim chiếu rạp hôm nay", trang `/events/phim` (ngày, chuỗi rạp, "Rạp gần tôi"), `/events/phim/<id>` (rạp + giờ 3 ngày, bấm giờ → web đặt vé của rạp). Kiosk: slide phim xen kẽ slide sự kiện ở slot quảng cáo, mục Sự kiện có danh sách phim, chạm → giờ chiếu + QR. |
+| Mai | Câu hỏi có ý xem phim / rạp / giải trí → thêm lịch chiếu hôm nay + mai, 3 rạp gần toà nhà nhất; Mai trả `films` → thẻ poster + QR trên kiosk. |
+| API | `GET /api/public/x24-cinema?date=&lat=&lng=&chain=`, `GET /api/public/x24-cinema/film/<id>?lat=&lng=` |
+
+Bật: Vercel → `XANH24_CINEMA=1` → triển khai lại. Máy chủ tự tạo 3 bảng (`server/migrations_main/0008_x24_cinema.sql`) và 6 nguồn rạp
+(một lần). Link / API mặc định là phỏng đoán (máy phát triển không vào được trang rạp): nguồn báo lỗi thì sửa cấu hình ở nút "Sửa".
+Trang trả 403 hoặc robots.txt cấm → để nguồn báo lỗi / tắt nguồn, không giả trình duyệt để vượt chặn.
