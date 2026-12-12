@@ -128,9 +128,32 @@ def _can_read(r, uid):
     return (r["updated_at"] or 0) > now() - ANON_TTL
 
 
+def general(r):
+    """Phiên mở trên web/app (không qua QR kiosk): Mai dùng dữ liệu chung của Xanh24, không gắn toà nhà (Giang 12/12/2026)."""
+    return r["source"] != "kiosk" or not r["building"]
+
+
+def _name(r):
+    if general(r):
+        return "Xanh24"
+    b = _building(r["building"]) or {}
+    return b.get("display_name") or b.get("name") or r["building"]
+
+
 def _pub(r, uid=None):
     import sb
     import sb_mai
+    if general(r):
+        import mai_general
+        try:
+            msgs = json.loads(r["msgs"] or "[]")
+        except ValueError:
+            msgs = []
+        lang = r["lang"] or "vi"
+        return {"token": r["token"], "building": "", "building_name": "Xanh24", "mode": "general", "lang": lang, "msgs": msgs,
+                "mine": bool(uid and r["account_id"] == uid), "claimed": bool(r["account_id"]), "mai": {},
+                "suggested": mai_general.SUGGESTED_EN if lang == "en" else mai_general.SUGGESTED, "ai": sb_mai.chat_on(),
+                "source": r["source"], "url": f"{public_base()}/guest/{r['token']}"}
     b = _building(r["building"]) or {}
     kb = sb_mai.kiosk_kb(r["building"]) if b else {}
     lang = r["lang"] or "vi"
@@ -143,7 +166,7 @@ def _pub(r, uid=None):
         msgs = []
     return {"token": r["token"], "building": r["building"], "building_name": b.get("display_name") or b.get("name") or r["building"],
             "lang": lang, "msgs": msgs, "mine": bool(uid and r["account_id"] == uid), "claimed": bool(r["account_id"]),
-            "mai": sb.mai_media(b) if b else {}, "suggested": sug, "ai": sb_mai.chat_on(), "source": r["source"],
+            "mai": sb.mai_media(b) if b else {}, "suggested": sug, "mode": "building", "ai": sb_mai.chat_on(), "source": r["source"],
             "url": f"{public_base()}/guest/{r['token']}"}
 
 
@@ -217,20 +240,11 @@ def start():
     if not _rate_ok("start|" + _ip(), limit=10):
         return jsonify(ok=False, error="Quá nhiều yêu cầu"), 429
     d = request.get_json(silent=True) or {}
-    slug = str(d.get("b") or "")[:60]
-    if not _building(slug):
-        try:
-            import sb
-            slug = next(iter(sb.buildings().keys()), "")
-        except Exception:
-            slug = ""
-    if not slug:
-        return jsonify(ok=False, error="Chưa có toà nhà"), 404
     uid = _account()
     token = secrets.token_urlsafe(16)
     t = now()
     ex("INSERT INTO x24_guest_chats(token,building,lang,msgs,account_id,source,kiosk_open,created_at,updated_at) VALUES(?,?,?,'[]',?,'web',0,?,?)",
-       (token, slug, "en" if d.get("lang") == "en" else "vi", uid, t, t))
+       (token, "", "en" if d.get("lang") == "en" else "vi", uid, t, t))
     return jsonify(ok=True, **_pub(_row(token), uid))
 
 
@@ -269,16 +283,34 @@ def ask(token):
         msgs = []
     hist = [{"q": m["q"], "a": m["a"]} for m in msgs[-3:]]
     lang = r["lang"] or "vi"
-    if sb_mai.chat_on():
+    if general(r):
+        out = _ask_general(question, lang, hist)
+    elif sb_mai.chat_on():
         out, code = sb_mai.ask_core(r["building"], question, lang, hist, (r["screen"] or None))
         if code != 200:
             out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     else:
         out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
-    msgs.append({"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "t": now(), "src": "web"})
+    msgs.append({"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
+                 "t": now(), "src": "web"})
     ex("UPDATE x24_guest_chats SET msgs=?, account_id=COALESCE(account_id, ?), updated_at=? WHERE id=?",
        (json.dumps(msgs[-MAX_MSGS:], ensure_ascii=False), uid, now(), r["id"]))
     return jsonify(**out)
+
+
+def _ask_general(question, lang, hist):
+    import mai_general
+    import sb_mai
+    if not sb_mai.chat_on():
+        return {"ok": True, "kind": "unknown", "text": "Mai đang tạm nghỉ, anh/chị quay lại sau ít phút nhé." if lang == "vi"
+                else "Mai is taking a short break, please come back in a few minutes.", "units": [], "links": []}
+    try:
+        res = mai_general.think(question, lang, hist)
+    except sb_mai.AIError as e:
+        print(f"  (mai web: {e})")
+        return {"ok": True, "kind": "error", "text": "Mai chưa trả lời được lúc này, anh/chị thử lại sau ít phút nhé." if lang == "vi"
+                else "Mai can't answer right now, please try again in a few minutes.", "units": [], "links": []}
+    return {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
 
 
 @xg.route("/api/public/guest/<token>/claim", methods=["POST"])
@@ -312,7 +344,6 @@ def mine():
             msgs = json.loads(r["msgs"] or "[]")
         except ValueError:
             msgs = []
-        b = _building(r["building"]) or {}
-        out.append({"token": r["token"], "building_name": b.get("display_name") or b.get("name") or r["building"], "n": len(msgs),
+        out.append({"token": r["token"], "building_name": _name(r), "n": len(msgs),
                     "last": msgs[-1]["q"] if msgs else "", "updated_at": r["updated_at"]})
     return jsonify(ok=True, items=out)
