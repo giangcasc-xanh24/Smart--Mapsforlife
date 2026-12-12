@@ -28,7 +28,7 @@ iso = lambda ts: time.strftime("%Y-%m-%dT%H:%M:00+07:00", time.gmtime(ts + 7 * 3
 # --- nguồn mặc định
 srcs = c.get("/api/admin/x24-events/auto", headers=H).json["sources"]
 check(len(srcs) == len(A.DEFAULT_SOURCES) and any(s["name"] == "Ticketbox" for s in srcs), "tạo sẵn các nguồn mặc định (Ticketbox, Saigoneer, cổng Sở...)")
-check(all(x["interval_min"] == 120 for x in srcs) and not any("hanoigrapevine" in x["list_url"] or "elleman" in x["list_url"] for x in srcs),
+check(all(x["interval_min"] == 120 for x in srcs) and not any("hanoigrapevine.com/events" in x["list_url"] or "elleman" in x["list_url"] for x in srcs),
       "nguồn mặc định quét mỗi 2 giờ, bỏ link chết (Grapevine, Elle Man)")
 # nguồn cũ (5 giờ, link chết) được sửa một lần khi khởi động
 _cn = db.connect()
@@ -44,6 +44,20 @@ _cn.execute("DELETE FROM x24_event_sources WHERE created_at=0"); _cn.commit(); _
 check(all(r["interval_min"] == 120 for r in _rows) and any(r["list_url"] == "https://saigoneer.com/hanoi-events" and r["enabled"] for r in _rows)
       and any(r["name"] == "Elle Man" and not r["enabled"] for r in _rows) and _tb == 300,
       "nguồn cũ: 5 giờ → 2 giờ, Grapevine → Saigoneer, Elle Man tắt; chỉ sửa một lần (admin đặt lại 300 vẫn giữ)")
+# máy cũ (đã chạy v2, chưa có nguồn mới trong danh sách Giang gửi) → thêm một lần, không trùng, admin xoá rồi không thêm lại
+_cn = db.connect()
+_new = [u for _, _, u, _ in A.EXTRA_SOURCES_V3]
+_cn.execute("DELETE FROM x24_event_sources WHERE list_url IN (%s)" % ",".join("?" * len(_new)), _new)
+_cn.execute("DELETE FROM settings WHERE key='events_src_v3'"); _cn.commit()
+A._migrate_sources(_cn)
+_n1 = _cn.execute("SELECT COUNT(*) FROM x24_event_sources WHERE list_url IN (%s)" % ",".join("?" * len(_new)), _new).fetchone()[0]
+_cn.execute("DELETE FROM x24_event_sources WHERE list_url=?", (_new[0],)); _cn.commit(); A._migrate_sources(_cn)
+_n2 = _cn.execute("SELECT COUNT(*) FROM x24_event_sources WHERE list_url IN (%s)" % ",".join("?" * len(_new)), _new).fetchone()[0]
+_cn.close()
+check(_n1 == len(_new) and _n2 == len(_new) - 1, "thêm nguồn mới (Ticketgo, Noise Hanoi, Grapevine, VEC, Thăng Long, Hà Nội Online) đúng một lần")
+import re as _re
+check(_re.search(A.EXTRA_SOURCES_V3[1][3], "https://www.noisehanoi.com/gigs/jazz-night-at-binh-minh") and _re.search(A.EXTRA_SOURCES_V3[2][3], "https://hanoigrapevine.com/vi/2026/12/trien-lam-abc/")
+      and not _re.search(A.EXTRA_SOURCES_V3[0][3], "https://ticketgo.vn/tin-tuc/abc"), "mẫu link bài của nguồn mới")
 # lỗi nguồn có lời giải thích + thử lại qua IPv4 khi Errno 16
 check("chặn" in A.explain("HTTPError: HTTP Error 403: Forbidden") and "sửa link" in A.explain("HTTPError: HTTP Error 404: Not Found")
       and "www." in A.explain("certificate verify failed: Hostname mismatch") and "thử lại" in A.explain("URLError: <urlopen error [Errno 16] Device or resource busy>")

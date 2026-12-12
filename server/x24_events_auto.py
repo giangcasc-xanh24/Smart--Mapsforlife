@@ -123,6 +123,18 @@ DEFAULT_SOURCES = [
     ("Hà Nội Mới – Văn hóa", "rss", "https://hanoimoi.vn/rss/van-hoa", ""),
 ]
 
+# Danh sách web sự kiện Hà Nội (Giang gửi PDF 12/12/2026). Chỉ lấy trang web công khai; bỏ Facebook/Instagram/TikTok/
+# Telegram (cần đăng nhập, điều khoản cấm thu thập tự động) và KKday (vé tour/tham quan, không phải lịch sự kiện có ngày).
+EXTRA_SOURCES_V3 = [
+    ("Ticketgo", "html", "https://ticketgo.vn/", r"ticketgo\.vn/(?!(?:tin-tuc|blog|lien-he|gioi-thieu|chinh-sach|dang-nhap|dang-ky)(?:/|$))[a-z0-9-]{8,}"),
+    ("Noise Hanoi – Gigs", "html", "https://www.noisehanoi.com/gigs", r"noisehanoi\.com/(gigs?|events?)/[^/?#]{4,}"),
+    ("Hanoi Grapevine – What's on", "html", "https://hanoigrapevine.com/vi/tag/whats-on-hanoi/", r"hanoigrapevine\.com/(?:vi/)?(?:\d{4}/\d{2}/|events?/)[^?#]{6,}"),
+    ("Trung tâm Triển lãm Việt Nam (VEC)", "html", "https://vec.global/events", r"vec\.global/(?:vi/)?events?/[^?#]{4,}"),
+    ("Thăng Long – Chính phủ", "html", "https://thanglong.chinhphu.vn/", r"thanglong\.chinhphu\.vn/[^?#]{20,}"),
+    ("Hà Nội Online (Đài PT-TH Hà Nội)", "html", "https://hanoionline.vn/", r"hanoionline\.vn/[^?#]{20,}"),
+]
+DEFAULT_SOURCES = DEFAULT_SOURCES + EXTRA_SOURCES_V3
+
 SCAN_MIN = 120  # Giang 12/12/2026: quét lại mỗi 2 giờ
 UA = "Xanh24EventsBot/1.0 (+https://www.xanh24.com/events)"
 MAX_PAGE = 3 * 1024 * 1024
@@ -164,7 +176,7 @@ def _migrate_sources(conn):
     """Sửa một lần các nguồn mặc định cũ (12/12/2026): link chết, chu kỳ 5 giờ → 2 giờ."""
     try:
         if conn.execute("SELECT 1 FROM settings WHERE key='events_src_v2'").fetchone():
-            return
+            return _migrate_sources_v3(conn)
     except Exception:
         return  # chưa có bảng settings → để lần khởi động sau
     conn.execute("UPDATE x24_event_sources SET interval_min=? WHERE interval_min=300", (SCAN_MIN,))
@@ -174,6 +186,21 @@ def _migrate_sources(conn):
     conn.execute("UPDATE x24_event_sources SET enabled=0, last_error=? WHERE list_url=? AND enabled=1",
                  ("Elle Man không có mục sự kiện (404) – đã tạm tắt", "https://www.elleman.vn/su-kien/"))
     conn.execute("INSERT INTO settings(key,value) VALUES('events_src_v2','true')")
+    conn.commit()
+    _migrate_sources_v3(conn)
+
+
+def _migrate_sources_v3(conn):
+    """Thêm một lần các nguồn trong danh sách Giang gửi (12/12/2026) cho máy đã có sẵn nguồn; nguồn đã có (cùng link) thì bỏ qua."""
+    if conn.execute("SELECT 1 FROM settings WHERE key='events_src_v3'").fetchone():
+        return
+    have = {(r[0] or "").rstrip("/").lower() for r in conn.execute("SELECT list_url FROM x24_event_sources").fetchall()}
+    t = now()
+    for name, kind, url, rx in EXTRA_SOURCES_V3:
+        if url.rstrip("/").lower() not in have:
+            conn.execute("INSERT INTO x24_event_sources(name,kind,list_url,link_re,enabled,interval_min,created_at) VALUES(?,?,?,?,1,?,?)",
+                         (name, kind, url, rx, SCAN_MIN, t))
+    conn.execute("INSERT INTO settings(key,value) VALUES('events_src_v3','true')")
     conn.commit()
 
 
