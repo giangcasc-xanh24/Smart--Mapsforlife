@@ -526,6 +526,18 @@ def _mai_kb(slug):
         return {}
 
 
+def _films(b, code=None):
+    """Phim chiếu rạp hôm nay gần toà nhà (server/x24_cinema.py) cho slide màn chờ; chưa bật XANH24_CINEMA → rỗng."""
+    try:
+        import x24_cinema
+        if not x24_cinema.enabled():
+            return []
+        return x24_cinema.for_kiosk(b.get("lat"), b.get("lng"), code)
+    except Exception as e:
+        print(f"  (sb: không tải được lịch chiếu phim: {type(e).__name__}: {e})")
+        return []
+
+
 def bundle(slug, code=None):
     b, ver = building(slug)
     if not b:
@@ -545,6 +557,7 @@ def bundle(slug, code=None):
            "mai_kb": _mai_kb(slug) if on["assistant"] else {}, "emergency": None, "ads": [], "server_time": now(),
            "ads_config": ads_config(b), "session": session_config(b), "route_base": _public_base() + "/sb/kiosk/?b=" + slug,
            "page_rev": _page_rev()}
+    out["films"] = _films(b, code) if on["events"] else []
     r = _db_row(slug)
     if r and r["emergency"]:
         try:

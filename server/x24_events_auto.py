@@ -749,7 +749,11 @@ def geocode_addr(addr, place):
 
 # ------------------------------------------------------------------ chạy
 def crawl_source(src, deadline, per_source=8):
-    """Đọc trang danh sách, lưu link mới vào x24_event_raw (tối đa per_source trang chi tiết)."""
+    """Đọc trang danh sách, lưu link mới vào x24_event_raw (tối đa per_source trang chi tiết).
+    Nguồn lịch chiếu phim (kind='cinema') đi đường riêng nhẹ hơn: server/x24_cinema.py."""
+    if src["kind"] == "cinema":
+        import x24_cinema
+        return x24_cinema.crawl(src, deadline)
     t = now()
     found = 0
     try:
@@ -846,10 +850,20 @@ def run_once(budget=RUN_BUDGET, max_posts=6, source_id=None):
     ex("UPDATE x24_event_raw SET status='new' WHERE status='working' AND done_at < ?", (t - 600,))  # lượt trước bị ngắt
     merged = merge_dups()
     crawled = []
+    n_cin = 0
     for s in srcs:
         if time.time() > t0 + budget * 0.45:
             break
+        if s["kind"] == "cinema" and not source_id:
+            n_cin += 1
+            if n_cin > 2:  # lịch chiếu: tối đa 2 chuỗi rạp mỗi lượt, để còn thời gian cho bài sự kiện
+                continue
         crawled.append(crawl_source(s, t0 + budget * 0.45))
+    try:
+        import x24_cinema
+        x24_cinema.cleanup()
+    except Exception as e:
+        print(f"  (events auto: dọn lịch chiếu lỗi: {type(e).__name__})")
     posted = []
     sql = "SELECT * FROM x24_event_raw WHERE status='new'" + (" AND source_id=?" if source_id else "") + " ORDER BY id LIMIT ?"
     for r in q(sql, ((source_id, max_posts * 2) if source_id else (max_posts * 2,))):
@@ -1182,7 +1196,17 @@ def admin_auto():
     recent = [dict(r) for r in q("SELECT r.id, r.url, r.status, r.note, r.event_id, r.created_at, s.name AS source FROM x24_event_raw r "
                                  "LEFT JOIN x24_event_sources s ON s.id=r.source_id ORDER BY r.id DESC LIMIT 60")]
     import sb_mai
-    return jsonify(sources=srcs, stats=stats, review=review, recent=recent, ai=bool(sb_mai.ai_key()),
+    cinema = None
+    try:
+        import x24_cinema
+        if x24_cinema.enabled():
+            t = now()
+            cinema = {"films": q("SELECT COUNT(DISTINCT film_id) AS n FROM x24_showtimes WHERE starts_at>=?", (t,), one=True)["n"],
+                      "cinemas": q("SELECT COUNT(DISTINCT cinema_id) AS n FROM x24_showtimes WHERE starts_at>=?", (t,), one=True)["n"],
+                      "shows": q("SELECT COUNT(*) AS n FROM x24_showtimes WHERE starts_at>=?", (t,), one=True)["n"]}
+    except Exception as e:
+        print(f"  (events auto: thống kê lịch chiếu lỗi {type(e).__name__})")
+    return jsonify(sources=srcs, stats=stats, review=review, recent=recent, ai=bool(sb_mai.ai_key()), cinema=cinema,
                    auto_publish=get_setting("events_auto_publish", True) is not False, categories=CATEGORIES)
 
 
@@ -1200,11 +1224,17 @@ def admin_source(sid=None):
     d = request.get_json(silent=True) or {}
     name = str(d.get("name") or "").strip()[:80]
     url = str(d.get("list_url") or "").strip()[:400]
-    kind = d.get("kind") if d.get("kind") in ("html", "rss") else "html"
-    rx = str(d.get("link_re") or "").strip()[:200]
+    kind = d.get("kind") if d.get("kind") in ("html", "rss", "cinema") else "html"
+    rx = str(d.get("link_re") or "").strip()[:200 if kind != "cinema" else 4000]
     if len(name) < 2 or not url.startswith(("https://", "http://")):
         return jsonify(error="Cần tên nguồn và link trang danh sách"), 400
-    if rx:
+    if kind == "cinema":  # nguồn lịch chiếu: cột link_re chứa cấu hình JSON (server/x24_cinema.py)
+        try:
+            cfg = json.loads(rx or "{}")
+            assert isinstance(cfg, dict)
+        except Exception:
+            return jsonify(error="Cấu hình lịch chiếu phải là JSON, VD {\"chain\": \"CGV\", \"req\": [{\"url\": \"https://...\"}]}"), 400
+    elif rx:
         try:
             re.compile(rx)
         except re.error:
