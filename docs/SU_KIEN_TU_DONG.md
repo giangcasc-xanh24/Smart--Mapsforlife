@@ -72,3 +72,9 @@ hiện trên `/events`, màn chờ kiosk, và để Mai tư vấn.
 Bật: Vercel → `XANH24_CINEMA=1` → triển khai lại. Máy chủ tự tạo 3 bảng (`server/migrations_main/0008_x24_cinema.sql`) và 6 nguồn rạp
 (một lần). Link / API mặc định là phỏng đoán (máy phát triển không vào được trang rạp): nguồn báo lỗi thì sửa cấu hình ở nút "Sửa".
 Trang trả 403 hoặc robots.txt cấm → để nguồn báo lỗi / tắt nguồn, không giả trình duyệt để vượt chặn.
+
+Lần chạy thật đầu (12/12/2026, PR sau 78): giữ cookie qua chuyển hướng (Galaxy báo vòng lặp 302), lỗi mạng / hết thời gian thử lại qua IPv4
+(CGV Errno 110), trang danh sách chỉ có tên phim → vào tối đa `follow_max` (6) trang phim theo mẫu `follow` (mặc định link `/phim/...`,
+`/chi-tiet-phim...`, `/dat-ve/...`) để lấy giờ chiếu (BHD, Beta), một link lỗi không bỏ cả nguồn, Lotte thử thêm `CinemaData.aspx`
+(`GetCinemaItems`) và ghi tên rạp + cấu trúc dữ liệu vào lỗi nếu chưa nhận ra rạp Hà Nội. Chiếu phim Quốc gia: robots.txt chặn trang
+lịch chiếu → thử trang chủ; vẫn chặn thì giữ nguyên lỗi (không vượt robots.txt).
