@@ -108,16 +108,18 @@ AREAS = ["Ba Đình", "Hoàn Kiếm", "Tây Hồ", "Long Biên", "Cầu Giấy",
          "Hoài Đức", "Đan Phượng", "Thạch Thất", "Quốc Oai", "Chương Mỹ", "Thanh Oai", "Thường Tín", "Phú Xuyên",
          "Ứng Hòa", "Mỹ Đức", "Ba Vì", "Phúc Thọ"]
 
+SAIGONEER_URL = "https://saigoneer.com/saigon-events/296-hanoi-events"  # 12/12/2026: /hanoi-events cũ trả 404
+SAIGONEER_RE = r"saigoneer\.com/(?:[a-z-]+/)?296-hanoi-events/\d+-"
+TICKETGO_RE = r"ticketgo\.vn/event/(?!category/)[a-z0-9-]{4,}"
+
 # Nguồn mặc định (Giang 12/12/2026). Link danh sách có thể đổi theo trang nguồn: sửa trong /admin → Sự kiện → Nguồn tự động.
 DEFAULT_SOURCES = [
     ("Ticketbox", "html", "https://ticketbox.vn/search?q=H%C3%A0%20N%E1%BB%99i", r"ticketbox\.vn/[a-z0-9-]+-\d+"),
     ("Cticket", "html", "https://cticket.vn/", r"cticket\.vn/(event|su-kien)/"),
-    ("Metaticket", "html", "https://metaticket.vn/", r"metaticket\.vn/(event|events|su-kien)/"),
-    ("iVé", "html", "https://ive.vn/", r"ive\.vn/(event|su-kien|events)/"),
     ("Eventbrite Hà Nội", "html", "https://www.eventbrite.com/d/vietnam--hanoi/events/", r"eventbrite\.[a-z.]+/e/"),
-    ("Saigoneer – Hanoi Events", "html", "https://saigoneer.com/hanoi-events", r"saigoneer\.com/.*hanoi-events/\d+-"),
+    ("Saigoneer – Hanoi Events", "html", SAIGONEER_URL, SAIGONEER_RE),
     ("Đẹp", "html", "https://dep.com.vn/su-kien/", r"dep\.com\.vn/[a-z0-9-]{20,}"),
-    ("Sở VH&TT Hà Nội", "html", "https://sovhtt.hanoi.gov.vn/", r"sovhtt\.hanoi\.gov\.vn/.{20,}"),
+    ("Sở VH&TT Hà Nội", "rss", "https://sovhtt.hanoi.gov.vn/feed/", ""),
     ("Sở Du lịch Hà Nội", "html", "https://sodulich.hanoi.gov.vn/", r"sodulich\.hanoi\.gov\.vn/.{20,}"),
     ("Hanoi Promotion Agency", "html", "https://hpa.hanoi.gov.vn/", r"hpa\.hanoi\.gov\.vn/.{20,}"),
     ("Hà Nội Mới – Văn hóa", "rss", "https://hanoimoi.vn/rss/van-hoa", ""),
@@ -126,12 +128,10 @@ DEFAULT_SOURCES = [
 # Danh sách web sự kiện Hà Nội (Giang gửi PDF 12/12/2026). Chỉ lấy trang web công khai; bỏ Facebook/Instagram/TikTok/
 # Telegram (cần đăng nhập, điều khoản cấm thu thập tự động) và KKday (vé tour/tham quan, không phải lịch sự kiện có ngày).
 EXTRA_SOURCES_V3 = [
-    ("Ticketgo", "html", "https://ticketgo.vn/", r"ticketgo\.vn/(?!(?:tin-tuc|blog|lien-he|gioi-thieu|chinh-sach|dang-nhap|dang-ky)(?:/|$))[a-z0-9-]{8,}"),
-    ("Noise Hanoi – Gigs", "html", "https://www.noisehanoi.com/gigs", r"noisehanoi\.com/(gigs?|events?)/[^/?#]{4,}"),
+    ("Ticketgo – Âm nhạc", "html", "https://ticketgo.vn/event/category/am-nhac", TICKETGO_RE),
+    ("Ticketgo – Văn hoá nghệ thuật", "html", "https://ticketgo.vn/event/category/van-hoa-nghe-thuat", TICKETGO_RE),
     ("Hanoi Grapevine – What's on", "html", "https://hanoigrapevine.com/vi/tag/whats-on-hanoi/", r"hanoigrapevine\.com/(?:vi/)?(?:\d{4}/\d{2}/|events?/)[^?#]{6,}"),
     ("Trung tâm Triển lãm Việt Nam (VEC)", "html", "https://vec.global/events", r"vec\.global/(?:vi/)?events?/[^?#]{4,}"),
-    ("Thăng Long – Chính phủ", "html", "https://thanglong.chinhphu.vn/", r"thanglong\.chinhphu\.vn/[^?#]{20,}"),
-    ("Hà Nội Online (Đài PT-TH Hà Nội)", "html", "https://hanoionline.vn/", r"hanoionline\.vn/[^?#]{20,}"),
 ]
 DEFAULT_SOURCES = DEFAULT_SOURCES + EXTRA_SOURCES_V3
 
@@ -193,7 +193,7 @@ def _migrate_sources(conn):
 def _migrate_sources_v3(conn):
     """Thêm một lần các nguồn trong danh sách Giang gửi (12/12/2026) cho máy đã có sẵn nguồn; nguồn đã có (cùng link) thì bỏ qua."""
     if conn.execute("SELECT 1 FROM settings WHERE key='events_src_v3'").fetchone():
-        return
+        return _migrate_sources_v4(conn)
     have = {(r[0] or "").rstrip("/").lower() for r in conn.execute("SELECT list_url FROM x24_event_sources").fetchall()}
     t = now()
     for name, kind, url, rx in EXTRA_SOURCES_V3:
@@ -201,6 +201,45 @@ def _migrate_sources_v3(conn):
             conn.execute("INSERT INTO x24_event_sources(name,kind,list_url,link_re,enabled,interval_min,created_at) VALUES(?,?,?,?,1,?,?)",
                          (name, kind, url, rx, SCAN_MIN, t))
     conn.execute("INSERT INTO settings(key,value) VALUES('events_src_v3','true')")
+    conn.commit()
+    _migrate_sources_v4(conn)
+
+
+# Kết quả "Chạy ngay" 12/12/2026 21:24: nguồn chết / không có sự kiện → tắt (bật lại được trong admin), nguồn sai link → sửa.
+DISABLE_V4 = [
+    ("https://ive.vn", "Tên miền ive.vn không còn hoạt động (không tìm thấy địa chỉ) – đã tạm tắt"),
+    ("https://metaticket.vn", "Trang Metaticket hỏng chứng chỉ bảo mật cả bản có và không có www – đã tạm tắt"),
+    ("https://www.noisehanoi.com/gigs", "Trang Gigs của Noise Hanoi không có link sự kiện (chỉ đăng trên Instagram/Facebook) – đã tạm tắt"),
+    ("https://thanglong.chinhphu.vn", "Trang tin tức chung, quét 8 bài không có sự kiện sắp tới nào – đã tạm tắt"),
+    ("https://hanoionline.vn", "Trang tin tức chung, quét 8 bài không có sự kiện sắp tới nào – đã tạm tắt"),
+]
+
+
+def _migrate_sources_v4(conn):
+    if conn.execute("SELECT 1 FROM settings WHERE key='events_src_v4'").fetchone():
+        return
+    rows = conn.execute("SELECT id, list_url FROM x24_event_sources").fetchall()
+    by = {(r[1] or "").rstrip("/").lower(): r[0] for r in rows}
+
+    def upd(old, sql, args):
+        sid = by.get(old.rstrip("/").lower())
+        if sid is not None:
+            conn.execute(sql + " WHERE id=?", (*args, sid))
+        return sid
+    for url, why in DISABLE_V4:
+        upd(url, "UPDATE x24_event_sources SET enabled=0, last_error=?", (why,))
+    upd("https://saigoneer.com/hanoi-events", "UPDATE x24_event_sources SET list_url=?, link_re=?, last_error=''",
+        (SAIGONEER_URL, SAIGONEER_RE))
+    upd("https://sovhtt.hanoi.gov.vn", "UPDATE x24_event_sources SET kind='rss', list_url=?, link_re='', last_error=''",
+        ("https://sovhtt.hanoi.gov.vn/feed/",))
+    # Ticketgo: trang chủ chỉ có vài link (cả "Sự kiện đã diễn ra") → đọc theo chuyên mục
+    if upd("https://ticketgo.vn", "UPDATE x24_event_sources SET name=?, list_url=?, link_re=?, last_error=''",
+           ("Ticketgo – Âm nhạc", "https://ticketgo.vn/event/category/am-nhac", TICKETGO_RE)) is not None:
+        if "https://ticketgo.vn/event/category/van-hoa-nghe-thuat" not in by:
+            conn.execute("INSERT INTO x24_event_sources(name,kind,list_url,link_re,enabled,interval_min,created_at) VALUES(?,?,?,?,1,?,?)",
+                         ("Ticketgo – Văn hoá nghệ thuật", "html", "https://ticketgo.vn/event/category/van-hoa-nghe-thuat",
+                          TICKETGO_RE, SCAN_MIN, now()))
+    conn.execute("INSERT INTO settings(key,value) VALUES('events_src_v4','true')")
     conn.commit()
 
 
@@ -241,12 +280,22 @@ def _net_busy(e):
     return isinstance(r, OSError) and getattr(r, "errno", None) in (16, 97, 99, 101, 113)
 
 
+def _dns_flaky(e):
+    r = getattr(e, "reason", e)
+    return isinstance(r, socket.gaierror) and r.errno in (socket.EAI_NONAME, socket.EAI_AGAIN)
+
+
 def _open(req, timeout):
-    """urlopen + thử lại qua IPv4 khi lỗi mạng kiểu Errno 16 (Vercel)."""
+    """urlopen + thử lại qua IPv4 khi lỗi mạng kiểu Errno 16 (Vercel); thử lại một lần khi tra tên miền lỗi tạm (Errno -2/-3)."""
     try:
         return urllib.request.urlopen(req, timeout=timeout)
     except urllib.error.URLError as e:
-        if isinstance(e, urllib.error.HTTPError) or not _net_busy(e):
+        if isinstance(e, urllib.error.HTTPError):
+            raise
+        if _dns_flaky(e):
+            time.sleep(1.5)
+            return urllib.request.urlopen(req, timeout=timeout)
+        if not _net_busy(e):
             raise
     return _v4.open(req, timeout=timeout)
 
@@ -260,6 +309,8 @@ def explain(err):
         return "Link danh sách không còn. Mở trang nguồn, tìm mục sự kiện rồi sửa link."
     if "Hostname mismatch" in e or "CERTIFICATE_VERIFY_FAILED" in e:
         return "Chứng chỉ bảo mật của trang nguồn sai tên miền. Thử đổi link sang www. hoặc tắt nguồn."
+    if "Errno -5" in e:
+        return "Tên miền nguồn không còn địa chỉ (trang có thể đã đóng). Nên tắt nguồn này."
     if "Errno 16" in e or "timed out" in e or "Errno" in e:
         return "Không kết nối được tới trang nguồn lúc quét. Hệ thống sẽ tự thử lại lượt sau."
     if "robots" in e:
@@ -531,6 +582,10 @@ def discover(src, page_text, base):
             if isinstance(e.get("url"), str):
                 links.append(e["url"])
         links += [h for h, _ in p.links]
+        if src["link_re"]:  # trang dựng bằng JS (Ticketbox/Next.js): link nằm trong dữ liệu JSON của trang
+            raw = page_text.replace("\\/", "/").replace("\\u002F", "/").replace("\\u002f", "/")
+            links += re.findall(r"https?://[^\s\"'<>\\]+", raw)
+            links += re.findall(r'"(/[a-z0-9][a-z0-9/_-]{6,})"', raw)
     host = urllib.parse.urlsplit(base).netloc.lower().removeprefix("www.")
     rx = re.compile(src["link_re"], re.I) if src["link_re"] else None
     seen, out = set(), []
