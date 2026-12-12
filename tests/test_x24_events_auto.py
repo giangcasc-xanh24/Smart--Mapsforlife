@@ -157,12 +157,12 @@ def fake_claude(body, timeout=110):
     elif "Expo" in name:
         out = {"relevant": True, "title": "Hội chợ đồ cũ Expo 2027 tại Mỹ Đình", "summary": "Hội chợ đồ cũ.", "body": BODY,
                "category": "Hội chợ", "tags": ["Đồ cũ", "Miễn phí vé"], "starts_at": ev.get("startDate"), "ends_at": None,
-               "venue": "Cung Điền kinh Mỹ Đình", "address": "Lê Đức Thọ, Hà Nội", "area": "Quận Nam Từ Liêm", "price_text": "Miễn phí",
+               "venue": "Cung Điền kinh Mỹ Đình", "address": "Lê Đức Thọ, Hà Nội", "area": "phường Từ Liêm", "price_text": "Miễn phí",
                "price_min": 0, "is_free": True, "confidence": 0.4, "image": "https://cdn.tix.test/small.jpg"}
     else:
         out = {"relevant": True, "title": "Live Concert Hà Nội 2027 tại sân Mỹ Đình", "summary": "Đêm nhạc lớn nhất năm.", "body": BODY,
                "category": "Âm nhạc", "tags": ["Âm nhạc", "Concert", "Nhạc Việt"], "starts_at": ev.get("startDate"), "ends_at": None,
-               "venue": "Cung Điền kinh Mỹ Đình", "address": "Lê Đức Thọ, Nam Từ Liêm, Hà Nội", "area": "Nam Từ Liêm",
+               "venue": "Cung Điền kinh Mỹ Đình", "address": "Lê Đức Thọ, Nam Từ Liêm, Hà Nội", "area": "Từ Liêm",
                "price_text": "Từ 500.000đ", "price_min": 500000, "is_free": False, "confidence": 0.9, "image": "https://cdn.tix.test/poster.jpg"}
     return {"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}]}
 M._claude = fake_claude
@@ -196,7 +196,7 @@ check(eid and notes["live-concert-ha-noi-12345"]["note"] == "published", "sự k
 check(xid and notes["expo-2027-99999"]["note"] == "review", "AI không chắc → chờ duyệt, chưa hiện công khai")
 e = c.get(f"/api/public/x24-events/{eid}").json
 check(e["source_name"] == "Tix thử" and e["source_url"].endswith("live-concert-ha-noi-12345") and e["category"] == "Âm nhạc"
-      and e["area"] == "Nam Từ Liêm" and e["price_text"] == "Từ 500.000đ" and e["lat"] == 21.0205, "bài có nguồn, nhóm, khu vực, giá, toạ độ")
+      and e["area"] == "Phường Từ Liêm" and e["price_text"] == "Từ 500.000đ" and e["lat"] == 21.0205, "bài có nguồn, nhóm, khu vực, giá, toạ độ")
 check(e["image_url"].startswith("/uploads/events/") and e["image_url"].endswith(".webp"), "ảnh lưu về kho hệ thống dạng WebP")
 im = Image.open(os.path.join(db.UPLOAD_DIR, e["image_url"][len("/uploads/"):]))
 check(im.format == "WEBP" and im.width == 1280 and abs(im.width / im.height - 4 / 3) < 0.01, "ảnh dọc cắt về 4:3, rộng 1280px")
@@ -204,7 +204,7 @@ check(c.get("/api/public/x24-events/%d" % xid).status_code == 404, "bài chờ d
 xr = db.q("SELECT image_url FROM x24_events WHERE id=?", (xid,), one=True)
 check(xr["image_url"] == "", "ảnh < 800px → không dùng")
 meta = db.q("SELECT * FROM x24_event_meta WHERE event_id=?", (xid,), one=True)
-check(meta["area"] == "Nam Từ Liêm" and "Miễn phí vé" in json.loads(meta["tags"]) and meta["is_free"] == 1, "chuẩn hoá khu vực 'Quận ...', thêm thẻ Miễn phí vé")
+check(meta["area"] == "Phường Từ Liêm" and "Miễn phí vé" in json.loads(meta["tags"]) and meta["is_free"] == 1, "chuẩn hoá khu vực theo phường/xã mới, thêm thẻ Miễn phí vé")
 st = c.get("/api/admin/x24-events/auto", headers=H).json
 check([x["id"] for x in st["review"]] == [xid], "admin thấy hàng chờ duyệt")
 check(c.post(f"/api/admin/x24-events/{xid}/approve", headers=H, json={}).json["ok"] and c.get(f"/api/public/x24-events/{xid}").status_code == 200, "duyệt → hiện công khai")
@@ -306,6 +306,40 @@ check(not any("evbstatic" in i or "logo" in i for i in _raw["images"]) and any("
 check(A.make_thumb(flatjpg(1600, 900)) is None and A.make_thumb(jpg(1600, 900)) is not None, "ảnh nền trơn kiểu logo không được dùng làm ảnh đại diện")
 
 # --- tắt bằng biến môi trường
+
+# --- ảnh đại diện (12/12/2026): srcset/lazy-load, poster nền tối, bỏ ảnh dùng chung của trang nguồn
+check(A._best_src("a.jpg 300w, https://x.vn/b.jpg 1024w, c.jpg 768w") == "https://x.vn/b.jpg", "srcset → lấy ảnh lớn nhất")
+_pg = A.parse_page('<img src="data:image/gif;base64,R0" data-lazy-src="/wp/poster.jpg"><img srcset="/s.jpg 300w, /l.jpg 1200w" src="/s.jpg">')
+check([x[0] for x in _pg.imgs] == ["/wp/poster.jpg", "/l.jpg"], "nhận ảnh lazy-load (data-lazy-src) và srcset")
+_dark = Image.new("RGB", (1200, 675), (8, 8, 10))
+from PIL import ImageDraw as _ID
+_d = _ID.Draw(_dark)
+for _k in range(14):
+    _d.rectangle((60 + _k * 70, 200 + (_k % 3) * 60, 110 + _k * 70, 420 + (_k % 4) * 40), fill=((_k * 37) % 255, 90 + _k * 9, 200 - _k * 11))
+_logo = Image.new("RGB", (1200, 675), (255, 255, 255)); _ID.Draw(_logo).rectangle((500, 300, 700, 380), fill=(230, 30, 40))
+check(not A.is_flat(_dark) and A.is_flat(_logo), "poster nền tối vẫn nhận, logo trên nền trơn vẫn bỏ")
+_sid = db.ex("INSERT INTO x24_event_sources(name,kind,list_url,link_re,enabled,interval_min,created_at) VALUES('VEC thử','html','https://vec.test/events','',0,120,0)")
+for _k in range(3):
+    db.ex("INSERT INTO x24_event_raw(source_id,url,fp,raw,status,created_at) VALUES(?,?,?,?,'done',0)",
+          (_sid, f"https://vec.test/e{_k}", f"fpvec{_k}", json.dumps({"images": ["https://vec.test/og-default.jpg", f"https://vec.test/poster{_k}.jpg"]})))
+_c = A.image_cands({"images": ["https://vec.test/og-default.jpg", "https://vec.test/poster9.jpg"]}, _sid, None, "https://vec.test/og-default.jpg")
+check(_c == ["https://vec.test/poster9.jpg"], "ảnh minh hoạ chung của trang nguồn (lặp ở nhiều bài) bị bỏ, dùng poster trong bài")
+_small = io.BytesIO(); _dark.resize((640, 360)).save(_small, "JPEG")
+_of = A.fetch
+A.fetch = lambda u, binary=False, limit=0, timeout=0: (_small.getvalue(), "image/jpeg", u)
+check(A.pick_image(["https://x.test/p.jpg"]).endswith(".webp"), "chỉ có ảnh vừa (640px) vẫn lấy làm ảnh đại diện")
+A.fetch = _of
+# --- khu vực theo 126 phường/xã mới
+import hn_wards as W
+check(len(W.PHUONG) == 51 and len(W.XA) == 75 and len(set(W.UNITS)) == 126, "đủ 51 phường + 75 xã của Hà Nội")
+check(W.from_address("Tầng 7, 101A Nguyễn Khuyến, phường Văn Miếu – Quốc Tử Giám, Hà Nội") == "Phường Văn Miếu - Quốc Tử Giám"
+      and W.canon("xã Đông Anh") == "Xã Đông Anh" and W.canon("Đống Đa") == "Phường Đống Đa" and W.canon("Quận Cầu Giấy") == "", "nhận tên phường/xã mới")
+db.ex("UPDATE x24_event_meta SET area='Đống Đa' WHERE event_id=?", (eid,))
+db.ex("UPDATE x24_events SET lat=NULL, lng=NULL, address='12 Hào Nam, phường Ô Chợ Dừa, Hà Nội' WHERE id=?", (eid,))
+db.ex("DELETE FROM settings WHERE key='events_area_v2'")
+A.fix_areas()
+check(db.q("SELECT area FROM x24_event_meta WHERE event_id=?", (eid,), one=True)["area"] == "Phường Ô Chợ Dừa", "sự kiện cũ: khu vực quận → phường mới theo địa chỉ")
+check(len(c.get("/api/public/x24-events").json.get("areas") or []) == 126, "API trả đủ danh sách phường/xã cho bộ lọc")
 os.environ["XANH24_EVENTS_AUTO"] = "0"
 check(c.post(f"/api/public/x24-events/{eid}/act", json={"kind": "save", "anon": anon}).status_code == 404 and
       c.get("/api/public/x24-events/recommend").json["items"] == [], "XANH24_EVENTS_AUTO tắt → API lưu/gợi ý tắt, danh sách vẫn chạy")

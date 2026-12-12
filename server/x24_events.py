@@ -231,7 +231,8 @@ def api_list():
     b = request.args.get("b")
     items = upcoming(b if b else None, limit=min(int(request.args.get("limit") or 60), 200))
     items = _attach(items)
-    return jsonify(items=items, enabled=enabled(), auto=_auto_on())
+    import hn_wards
+    return jsonify(items=items, enabled=enabled(), auto=_auto_on(), areas=hn_wards.UNITS)
 
 
 @xev.route("/api/public/x24-events/<int:eid>")
