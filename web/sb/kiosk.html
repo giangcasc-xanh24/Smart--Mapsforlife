@@ -92,7 +92,11 @@ header .clk span{font-size:calc(var(--u)*1.7);color:var(--mu)}
 /* ---------- sơ đồ 2.5D + tìm đường: trái 2/3 sơ đồ, phải 1/3 chi tiết tầng */
 .wf{display:grid;grid-template-columns:2fr 1fr;gap:calc(var(--u)*1.6);height:calc(100% - var(--u)*9)}
 .mapbox{position:relative;border-radius:calc(var(--u)*3);background:#fff;box-shadow:var(--sh);overflow:hidden;min-height:0}
-.mapbox .bph{background-color:#DCEAF7}
+.mapbox .bph{background:#DCEAF7}
+/* màn dọc: ảnh toà nhà rộng trọn chiều ngang, hướng dẫn + thang máy xuống dưới chân ảnh (2 cột) */
+body:not(.land):not(.mobile) .wf{grid-template-columns:1fr;grid-template-rows:minmax(0,64fr) minmax(0,36fr)}
+body:not(.land):not(.mobile) .side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;gap:calc(var(--u)*1.2)}
+body:not(.land):not(.mobile) .side>.search,body:not(.land):not(.mobile) .side>.route,body:not(.land):not(.mobile) .side>.ulist,body:not(.land):not(.mobile) .side>.wide{grid-column:1/-1}
 .mapbox .hint{position:absolute;left:50%;bottom:calc(var(--u)*2);transform:translateX(-50%);background:var(--tx);color:#fff;border-radius:99px;padding:calc(var(--u)*1) calc(var(--u)*2.4);font-size:calc(var(--u)*1.8);font-weight:700;white-space:nowrap}
 .b3d .fl,.b3d .flab,.b3d .pop{cursor:pointer}
 .b3d .fl,.b3d .crown,.b3d g{transition:opacity .35s}
@@ -114,6 +118,7 @@ header .clk span{font-size:calc(var(--u)*1.7);color:var(--mu)}
 .side .toggle{font-size:calc(var(--u)*1.6);padding:calc(var(--u)*.8) calc(var(--u)*1.3)}
 .fhead{display:flex;align-items:center;gap:calc(var(--u)*1.6)}
 .fhead .flb{min-width:calc(var(--u)*10);height:calc(var(--u)*10);font-size:calc(var(--u)*4.6);border-radius:calc(var(--u)*2.2)}
+.scol{display:flex;flex-direction:column;gap:calc(var(--u)*1.2)}
 .ulist{display:flex;flex-direction:column;gap:calc(var(--u)*.8)}
 .ul{display:flex;align-items:center;gap:calc(var(--u)*1.2);padding:calc(var(--u)*1.2) calc(var(--u)*1.4);border-radius:calc(var(--u)*1.6);border:2px solid var(--li2);background:var(--li2);text-align:left;width:100%;font-size:calc(var(--u)*1.9);font-weight:700}
 .ul span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -499,24 +504,40 @@ function hexMix(a, b, t) {  // trộn 2 màu hex, t = tỉ lệ b
   return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join("");
 }
 const PH = {W: 1023, H: 1537, top: 300, pitch: 41.5, xl: 278, xr: 803, lift: 435, liftTop: 300, liftBot: 1080, here: [440, 1142],
-  pod: {a: [478, 1040], b: [862, 1085], h: 53.75}, POD: 4};
+  pod: {a: [478, 1040], b: [862, 1085], h: 53.75}, POD: 4,
+  // mặt tháp cong: độ lệch dọc của mép sàn theo x (đo trên ảnh, so với x=500); tầng trên cùng bắt đầu y=300 tại x=500
+  prof: [[278, -88], [300, -78], [320, -63], [340, -55], [360, -47], [380, -39], [400, -33], [420, -27], [440, -19], [460, -10], [480, -4], [500, 0], [520, 4], [540, 10], [560, 15], [580, 20], [600, 24], [620, 26], [640, 27], [660, 28], [680, 29], [700, 30], [720, 31], [740, 31], [760, 28], [780, 24], [790, 17], [803, 6]],
+  view: "0 180 1023 1065"};
+function phDy(x) {
+  const P = PH.prof; if (x <= P[0][0]) return P[0][1];
+  for (let i = 1; i < P.length; i++) if (x <= P[i][0]) { const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); }
+  return P[P.length - 1][1];
+}
+let VIMC_URL = null;
+function vimcUrl() {
+  if (VIMC_URL === null) { const m = getComputedStyle(document.documentElement).getPropertyValue("--vimc").match(/url\(\s*["']?([^"')]+)["']?\s*\)/); VIMC_URL = m ? m[1] : ""; }
+  return VIMC_URL;
+}
 // danh sách tầng từ thấp lên cao (bỏ tầng hầm), kèm hình đa giác của tầng trên ảnh
 function stackFloors() {
   const up = (D.building.floors || []).filter(f => !/^B/.test(f.id)).slice().reverse(), n = up.length;
   return up.map((f, i) => {
     const cnt = {}; (f.units || []).forEach(u => { cnt[u.cat] = (cnt[u.cat] || 0) + 1; });
     const cat = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || "";
-    let poly, x0, x1, ym;
+    let poly, x0, x1, my;
     if (i < PH.POD) {
       const t = PH.POD - 1 - i, a = PH.pod.a, b = PH.pod.b, h = PH.pod.h;
       poly = [[a[0], a[1] + t * h], [b[0], b[1] + t * h], [b[0], b[1] + (t + 1) * h], [a[0], a[1] + (t + 1) * h]];
-      x0 = a[0]; x1 = b[0]; ym = (a[1] + b[1]) / 2 + (t + .5) * h;
+      x0 = a[0]; x1 = b[0];
+      my = x => a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) + (t + .5) * h;
     } else {
-      const k = n - 1 - i, y = PH.top + k * PH.pitch;
-      poly = [[PH.xl, y], [PH.xr, y - 4], [PH.xr, y - 4 + PH.pitch], [PH.xl, y + PH.pitch]];
-      x0 = PH.xl; x1 = PH.xr; ym = y + PH.pitch / 2 - 2;
+      // dải tầng ôm theo độ cong mặt kính: mép trên / dưới đi theo PH.prof
+      const k = n - 1 - i, y = PH.top + k * PH.pitch, P = PH.prof;
+      poly = P.map(p => [p[0], y + p[1]]).concat(P.slice().reverse().map(p => [p[0], y + PH.pitch + p[1]]));
+      x0 = PH.xl; x1 = PH.xr;
+      my = x => y + PH.pitch / 2 + phDy(x);
     }
-    return {f, id: f.id, i, pod: i < PH.POD, cat, poly, x0, x1, ym};
+    return {f, id: f.id, i, pod: i < PH.POD, cat, poly, x0, x1, my, ym: my(PH.lift)};
   });
 }
 const ptsStr = ps => ps.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
@@ -548,7 +569,7 @@ function vimcSvg(o) {
     if (o.unit) {
       const sl = floorSlots(sel.f).find(s => s.u.name === o.unit);
       if (sl) {
-        const ux = sel.x0 + (sl.x + sl.w / 2) / 100 * (sel.x1 - sel.x0) - 14, uy = sel.ym - 6;
+        const ux = sel.x0 + 20 + (sl.x + sl.w / 2) / 100 * (sel.x1 - sel.x0 - 40) - 14, uy = sel.my(ux + 14) - 6;
         if (o.route) {
           const d = `M${PH.here[0]} ${PH.here[1]}L${PH.lift} ${PH.liftBot}L${PH.lift} ${sel.ym.toFixed(1)}L${ux.toFixed(1)} ${uy.toFixed(1)}`;
           g += `<path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity=".95" pointer-events="none"/><path d="${d}" fill="none" stroke="#FF6B2B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" class="flow" pointer-events="none"/>`;
@@ -563,11 +584,13 @@ function vimcSvg(o) {
     <g transform="translate(${hp[0] + 18},${hp[1] + 40})"><rect x="0" y="-26" width="${LANG === "vi" ? 150 : 160}" height="38" rx="19" fill="#0F1E2E"/><text x="18" y="0" font-size="20" font-weight="800" fill="#FFFFFF">${LANG === "vi" ? "Bạn ở đây" : "You are here"}</text></g></g>`;
   // nhãn tầng bên trái tháp, chạm được
   F.forEach(L => {
-    const on = L === sel, c = catC(L.cat)[0], x = L.pod ? 400 : 210, y = L.ym;
+    const on = L === sel, c = catC(L.cat)[0], x = L.pod ? 400 : 210, y = L.pod ? L.ym : L.my(PH.xl);
     g += `<g class="flab${on ? " on" : ""}" data-fl="${esc(L.id)}"><rect x="${x}" y="${(y - 17).toFixed(1)}" width="60" height="34" rx="17" fill="${on ? c : "#FFFFFF"}" stroke="${on ? "#FFFFFF" : c}" stroke-width="2.5"/>
       <circle cx="${x + 14}" cy="${y.toFixed(1)}" r="5" fill="${on ? "#FFFFFF" : c}"/><text x="${x + 38}" y="${(y + 7).toFixed(1)}" text-anchor="middle" font-size="19" font-weight="800" fill="${on ? "#FFFFFF" : "#0F1E2E"}">${esc(L.id)}</text></g>`;
   });
-  return `<div class="bph map"><svg class="b3d map${sel ? " sel" : ""}" viewBox="0 0 ${PH.W} ${PH.H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(D.building.name)}">${g}</svg></div>`;
+  // ảnh nằm trong SVG (không phải nền CSS) để lớp số hoá luôn khớp ảnh dù khung rộng / hẹp; khung nhìn cắt sẵn quanh toà nhà
+  const img = vimcUrl() ? `<image href="${vimcUrl()}" x="0" y="0" width="${PH.W}" height="${PH.H}" preserveAspectRatio="none" pointer-events="none"/>` : "";
+  return `<div class="bph map"><svg class="b3d map${sel ? " sel" : ""}" viewBox="${PH.view}" preserveAspectRatio="xMidYMid meet" style="overflow:visible" role="img" aria-label="${esc(D.building.name)}">${img}${g}</svg></div>`;
 }
 function load() {
   if (window.SB_BUNDLE) { apply(window.SB_BUNDLE, true); return; }
@@ -675,9 +698,9 @@ function findSide() {
   return srch + `<div class="card"><div class="fhead"><span class="flb" style="background:${cc[0]}"><small>${t("floor")}</small>${esc(FS.fl)}</span>
       <div style="min-width:0"><b style="font-size:calc(var(--u)*2.6)">${us.length}</b> <span class="mu" style="font-size:calc(var(--u)*1.9)">${t("unitsOn")}</span></div></div><div style="margin-top:calc(var(--u)*1.2)">${catTag(L.cat)}</div>
       <div class="ulist" style="margin-top:calc(var(--u)*1.8)">${us.map(u => `<button class="ul${u.name === FS.unit ? " on" : ""}" data-pick="${esc(u.name)}"><i style="background:${catC(u.cat)[0]}"></i><span>${esc(u.name)}</span></button>`).join("") || `<div class="mu">—</div>`}</div></div>
-    <div class="card">${liftCard(FS.fl)}</div>
+    <div class="scol"><div class="card">${liftCard(FS.fl)}</div>
     <button class="btn p w" data-act="route">${ic("find")}${t("route")}</button>
-    <button class="btn c w" data-act="plan">${ic("layers")}${t("plan")}</button>
+    <button class="btn c w" data-act="plan">${ic("layers")}${t("plan")}</button></div>
     ${FS.route ? routeCard() : ""}`;
 }
 function findHits(q) {
@@ -703,9 +726,9 @@ function routeSteps() {
   return s;
 }
 function routeCard() {
-  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:1vmin"><div class="h2" style="margin:0">${t("route")}</div>
+  return `<div class="card wide"><div style="display:flex;justify-content:space-between;align-items:center;gap:1vmin"><div class="h2" style="margin:0">${t("route")}</div>
       <button class="toggle ${WHEEL ? "on" : ""}" data-wheel="1">${ic("wheel")}${t("wheel")}</button></div>
-    <ol class="steps">${routeSteps().map(s => `<li><div>${s}</div></li>`).join("")}</ol></div><div id="rq"></div>`;
+    <ol class="steps">${routeSteps().map(s => `<li><div>${s}</div></li>`).join("")}</ol></div><div id="rq" class="wide"></div>`;
 }
 function bindFind() {
   const i = $("#fq"); if (!i) return;
