@@ -81,11 +81,14 @@ def fake_http(url, method="GET", headers=None, form=None, timeout=20):
     if url in pages:
         return pages[url], "text/html"
     raise A.urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+_real_http = C.http
 C.http = fake_http
 ai_calls = []
 def fake_claude(body, timeout=110):
     ai_calls.append(body)
     if body["model"] == C._ai_model():
+        if "CGV" not in body["messages"][0]["content"]:
+            return {"model": body["model"], "stop_reason": "end_turn", "content": [{"type": "text", "text": '{"films": [], "cinemas": [], "shows": []}'}]}
         return {"model": body["model"], "stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(ai, ensure_ascii=False)}]}
     sysm = body["system"][1]["text"] if len(body["system"]) > 1 else ""
     films = "Avatar" in sysm
@@ -108,6 +111,61 @@ gsrc = dict(src["cinema:Galaxy Cinema"]); pages[C.cfg_of(gsrc)["req"][0]["url"]]
 with app.app_context():
     rg = A.crawl_source(gsrc, time.time() + 60)
 check(rg["shows"] == 1 and len(ai_calls) == n_ai, "API JSON (Galaxy) đọc thẳng, không tốn lượt AI")
+
+# --- sửa sau lần chạy thật (12/12): trang danh sách chỉ có tên phim → vào trang từng phim; một link lỗi không bỏ cả nguồn
+bsrc = dict(bhd, link_re=json.dumps({"chain": "BHD Star", "book": "https://bhdstar.vn/", "req": [{"url": "https://bhdstar.vn/lich-chieu/"}, {"url": "https://bhdstar.vn/hong/"}]}))
+pages["https://bhdstar.vn/lich-chieu/"] = "<html><body>" + "".join(f'<p><a href="/phim/phim-so-{i}/">Phim số {i}</a> đang chiếu tại BHD Star</p>' for i in range(8)) + '<a href="/tin-tuc/abc">tin</a></body></html>'
+for i in range(8):
+    pages[f"https://bhdstar.vn/phim/phim-so-{i}/"] = ('<script type="application/ld+json">{"@type":"ScreeningEvent","workPresented":{"@type":"Movie","name":"Phim số %d"},'
+                                                    '"location":{"@type":"MovieTheater","name":"BHD Star Discovery"},"startDate":"%sT%s:00+07:00"}</script>' % (i, C.day_str(later[0]), hm(later[0])))
+with app.app_context():
+    rb2 = A.crawl_source(bsrc, time.time() + 60)
+    e2 = db.q("SELECT last_error FROM x24_event_sources WHERE id=?", (bhd["id"],), one=True)["last_error"]
+check(rb2.get("shows") == 6 and "vào 6/8 trang phim" in rb2["note"] and "bhdstar.vn/hong/" in rb2["note"] and not e2,
+      "danh sách chỉ có tên phim → vào 6 trang phim lấy giờ chiếu; link lỗi chỉ ghi chú, không bỏ cả nguồn")
+pages["https://betacinemas.vn/lich-chieu.htm"] = "<html><body>" + "x" * 50 + "</body></html>"
+beta = dict(src["cinema:Beta Cinemas"])
+with app.app_context():
+    A.crawl_source(beta, time.time() + 60)
+    e3 = db.q("SELECT last_error FROM x24_event_sources WHERE id=?", (beta["id"],), one=True)["last_error"]
+check("gần như trống" in e3 and "JavaScript" in e3, "trang trống ghi rõ lý do vào lỗi nguồn (để sửa cấu hình)")
+_lotte_ok = C.http
+def lotte_other(url, method="GET", headers=None, form=None, timeout=20):
+    return json.dumps({"Cinemas": {"Items": [{"CinemaCode": 9, "CinemaNameKR": "Lotte Gò Vấp"}]}, "ResultCode": 0}), "application/json"
+C.http = lotte_other
+with app.app_context():
+    rl2 = A.crawl_source(lot, time.time() + 60)
+C.http = _lotte_ok
+check("Lotte Gò Vấp" in rl2["error"] and "GetCinemaItems" in rl2["error"] and "khoá" in rl2["error"],
+      "Lotte không thấy rạp Hà Nội: lỗi ghi rạp thấy được + cấu trúc dữ liệu để sửa lần sau")
+# cấu hình cũ (lần chạy đầu) được sửa một lần: Galaxy thêm trang phim đang chiếu, Beta thêm trang chủ, Chiếu phim QG đọc trang chủ
+_cn = db.connect()
+_cn.execute("DELETE FROM settings WHERE key='cinema_src_v2'")
+for _n, _u, _c in C.DEFAULT_CINEMA_SOURCES:
+    _cn.execute("UPDATE x24_event_sources SET link_re=? WHERE kind='cinema' AND name=?", (json.dumps(_c, ensure_ascii=False), _n))
+_cn.commit(); C._migrate(_cn)
+_cfg = {r["name"]: json.loads(r["link_re"]) for r in _cn.execute("SELECT name, link_re FROM x24_event_sources WHERE kind='cinema'").fetchall()}
+_cn.close()
+check(len(_cfg["Galaxy Cinema (lịch chiếu)"]["req"]) == 2 and _cfg["Trung tâm Chiếu phim Quốc gia (lịch chiếu)"]["req"][0]["url"] == "https://chieuphimquocgia.com.vn/"
+      and _cfg["CGV Cinemas (lịch chiếu)"] == C.DEFAULT_CINEMA_SOURCES[0][2], "sửa cấu hình nguồn rạp một lần (chỉ nguồn còn mặc định)")
+
+# --- kết nối thật (máy chủ thử trong máy): giữ cookie qua chuyển hướng (Galaxy báo vòng lặp 302 khi thiếu cookie)
+import http.server, threading
+class _H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        if self.path == "/robots.txt":
+            self.send_response(404); self.end_headers(); return
+        if "seen=1" not in (self.headers.get("Cookie") or ""):
+            self.send_response(302); self.send_header("Set-Cookie", "seen=1; Path=/"); self.send_header("Location", self.path); self.end_headers(); return
+        b = json.dumps(gal).encode(); self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
+_srv = http.server.HTTPServer(("127.0.0.1", 0), _H); threading.Thread(target=_srv.serve_forever, daemon=True).start()
+C.http = _real_http
+C._jar = None
+_txt, _ct = C.http(f"http://127.0.0.1:{_srv.server_port}/api/sessions")
+C.http = fake_http
+check(json.loads(_txt)["data"][0]["movie"]["name"] == "Zootopia 2", "giữ cookie qua chuyển hướng 302 (không còn lỗi vòng lặp)")
+_srv.shutdown()
 
 # --- đọc ra: một thẻ phim cho cả CGV và Lotte, rạp gần nhất trước
 with app.app_context():

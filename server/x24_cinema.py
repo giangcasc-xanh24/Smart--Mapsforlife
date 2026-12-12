@@ -23,6 +23,7 @@ import math
 import os
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -130,10 +131,40 @@ def init_cinema(log=print):
                 except Exception:
                     pass
                 conn.commit()
+        _migrate(conn)
     finally:
         conn.close()
     log("  (Lịch chiếu phim: đã bật, bảng x24_films/x24_cinemas/x24_showtimes sẵn sàng)")
     return True
+
+
+# Sửa một lần sau lần chạy thật đầu tiên (12/12/2026): Galaxy thêm trang phim đang chiếu, Beta thêm trang chủ (danh sách phim),
+# Chiếu phim Quốc gia đọc trang chủ (robots.txt chặn /lich-chieu). Chỉ sửa nguồn còn đúng cấu hình mặc định cũ.
+SRC_V2 = {
+    "Galaxy Cinema": {"chain": "Galaxy Cinema", "book": "https://www.galaxycine.vn/",
+                      "req": [{"url": "https://www.galaxycine.vn/api/v2/mobile/sessions?includeCinema=true&includeMovie=true"},
+                              {"url": "https://www.galaxycine.vn/phim-dang-chieu/"}]},
+    "Beta Cinemas": {"chain": "Beta Cinemas", "book": "https://betacinemas.vn/",
+                     "req": [{"url": "https://betacinemas.vn/lich-chieu.htm"}, {"url": "https://betacinemas.vn/"}]},
+    "Trung tâm Chiếu phim Quốc gia": {"chain": "Trung tâm Chiếu phim Quốc gia", "book": "https://chieuphimquocgia.com.vn/",
+                                      "cinema": "Trung tâm Chiếu phim Quốc gia", "address": "87 Láng Hạ, Ba Đình, Hà Nội",
+                                      "req": [{"url": "https://chieuphimquocgia.com.vn/"}]},
+}
+
+
+def _migrate(conn):
+    try:
+        if conn.execute("SELECT 1 FROM settings WHERE key='cinema_src_v2'").fetchone():
+            return
+    except Exception:
+        return
+    old = {json.dumps(c, ensure_ascii=False): c["chain"] for _n, _u, c in DEFAULT_CINEMA_SOURCES}
+    for r in conn.execute("SELECT id, link_re FROM x24_event_sources WHERE kind='cinema'").fetchall():
+        chain = old.get(r["link_re"])
+        if chain in SRC_V2:
+            conn.execute("UPDATE x24_event_sources SET link_re=?, last_error='' WHERE id=?", (json.dumps(SRC_V2[chain], ensure_ascii=False), r["id"]))
+    conn.execute("INSERT INTO settings(key,value) VALUES('cinema_src_v2','true')")
+    conn.commit()
 
 
 # ------------------------------------------------------------------ tiện ích
@@ -221,24 +252,56 @@ def _fill(s, ts):
             .replace("{dmy}", time.strftime("%d/%m/%Y", time.gmtime(ts + VN))))
 
 
-def http(url, method="GET", headers=None, form=None, timeout=20):
-    """Tải một trang / API (tôn trọng robots.txt, dùng chung cách kết nối của bộ thu thập sự kiện). Trả (text, content_type)."""
+_jar = None  # cookie của lượt đọc hiện tại (một số rạp đặt cookie rồi chuyển hướng; thiếu cookie → vòng lặp 302)
+
+
+def _opener(v4=False):
+    import http.cookiejar
     import x24_events_auto as A
-    if method == "GET" and not form:
-        text, ctype, _final = A.fetch(url, timeout=timeout)
-        return text, ctype
+    global _jar
+    if _jar is None:
+        _jar = http.cookiejar.CookieJar()
+    hs = [urllib.request.HTTPCookieProcessor(_jar)]
+    if v4:
+        hs += [A._V4HTTPHandler, A._V4HTTPSHandler]
+    return urllib.request.build_opener(*hs)
+
+
+def http(url, method="GET", headers=None, form=None, timeout=25):
+    """Tải một trang / API: tôn trọng robots.txt, tự nhận là máy đọc của Xanh24, giữ cookie giữa các lần chuyển hướng,
+    lỗi mạng (hết thời gian, Errno 16) thì thử lại một lần qua IPv4. Trả (text, content_type)."""
+    import x24_events_auto as A
+    if not url.startswith(("https://", "http://")):
+        raise ValueError("link không hợp lệ")
     if not A._robots_ok(url):
         raise PermissionError("robots.txt không cho phép")
-    data = urllib.parse.urlencode(form or {}).encode()
-    h = {"User-Agent": A.UA, "Accept": "application/json, text/html;q=0.8", "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"}
+    h = {"User-Agent": A.UA, "Accept-Language": "vi,en;q=0.8",
+         "Accept": "application/json, text/html;q=0.9, */*;q=0.5"}
+    data = None
+    if form is not None or method == "POST":
+        data = urllib.parse.urlencode(form or {}).encode()
+        h["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
     h.update({str(k): str(v) for k, v in (headers or {}).items()})
     req = urllib.request.Request(url, data=data, headers=h, method=method)
-    with A._open(req, timeout) as r:
+    try:
+        r = _opener().open(req, timeout=timeout)
+    except urllib.error.HTTPError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        reason = getattr(e, "reason", e)
+        if not (isinstance(reason, (OSError, TimeoutError)) or "timed out" in str(e)):
+            raise
+        r = _opener(v4=True).open(req, timeout=timeout)
+    with r:
         raw = r.read(A.MAX_PAGE + 1)
         ctype = r.headers.get("Content-Type", "")
     if len(raw) > A.MAX_PAGE:
         raise ValueError("tệp quá lớn")
-    return raw.decode("utf-8", "replace"), ctype
+    cs = re.search(r"charset=([\w-]+)", ctype)
+    try:
+        return raw.decode(cs.group(1) if cs else "utf-8", "replace"), ctype
+    except LookupError:
+        return raw.decode("utf-8", "replace"), ctype
 
 
 def _maybe_json(text):
@@ -427,25 +490,41 @@ def _lotte(cfg, days):
     """Lotte Cinema: API LCWS công khai mà trang đặt vé của Lotte dùng. Lấy rạp ở Hà Nội rồi lịch từng rạp theo ngày."""
     api = cfg.get("api") or "https://www.lottecinemavn.com/LCWS/Ticketing/TicketingData.aspx"
     hdr = {"Referer": "https://www.lottecinemavn.com/"}
-    first, _ = http(api, "POST", hdr, {"paramList": json.dumps({"MethodName": "GetTicketingPageTOBE", "channelType": "HO", "osType": "W",
-                                                                "osVersion": "", "memberOnNo": "0"})})
-    j = _maybe_json(first) or {}
-    cins = []
+    methods = cfg.get("cinema_methods") or [(api, "GetTicketingPageTOBE"),
+                                            ("https://www.lottecinemavn.com/LCWS/Cinema/CinemaData.aspx", "GetCinemaItems")]
+    cins, seen_names, peek = [], [], []
 
     def walk(o):
         if isinstance(o, list):
             for x in o:
                 walk(x)
         elif isinstance(o, dict):
-            if "CinemaID" in o and (o.get("CinemaNameVN") or o.get("CinemaName")):
-                name = str(o.get("CinemaNameVN") or o.get("CinemaName"))
+            idk = next((k for k in o if isinstance(k, str) and re.fullmatch(r"cinema_?(id|code)", k, re.I)), None)
+            namek = next((k for k in o if isinstance(k, str) and re.search(r"cinema_?name", k, re.I) and isinstance(o[k], str) and o[k]), None)
+            if idk and namek:
+                name = str(o.get("CinemaNameVN") or o[namek])
+                seen_names.append(name)
                 blob = _norm(json.dumps(o, ensure_ascii=False))
                 if "ha noi" in blob or "hanoi" in blob or any(k in _norm(name) for k in cfg.get("hn_keys") or LOTTE_HN):
-                    cins.append((str(o.get("DivisionCode") or 1), str(o.get("DetailDivisionCode") or "0001"), str(o["CinemaID"]), name))
+                    cins.append((str(o.get("DivisionCode") or 1), str(o.get("DetailDivisionCode") or "0001"), str(o[idk]), name))
             for v in o.values():
                 if isinstance(v, (list, dict)):
                     walk(v)
-    walk(j)
+    for url, mname in methods:
+        try:
+            txt, ctype = http(url, "POST", hdr, {"paramList": json.dumps({"MethodName": mname, "channelType": "HO", "osType": "W",
+                                                                          "osVersion": "", "memberOnNo": "0", "multiLanguageID": "LL"})})
+        except Exception as e:  # noqa: BLE001
+            peek.append(f"{mname}: {type(e).__name__}: {str(e)[:80]}")
+            continue
+        j = _maybe_json(txt)
+        if j is None:
+            peek.append(f"{mname}: không phải JSON ({ctype}, {len(txt)} ký tự: {txt[:120]!r})")
+            continue
+        walk(j)
+        if cins:
+            break
+        peek.append(f"{mname}: khoá {_keys(j)}")
     rows, seen = [], set()
     for div, det, cid, name in cins[:12]:
         if cid in seen:
@@ -458,23 +537,61 @@ def _lotte(cfg, days):
             for r in json_rows(_maybe_json(txt) or {}):
                 rows.append(dict(r, cinema=r["cinema"] or name))
     if not cins:
-        raise ValueError("không tìm thấy rạp Lotte ở Hà Nội trong dữ liệu trả về")
+        raise ValueError("không tìm thấy rạp Lotte ở Hà Nội. Rạp thấy được: "
+                         + (", ".join(seen_names[:8]) or "không có") + ". " + " | ".join(peek))
     return rows
+
+
+def _keys(j, depth=0):
+    """Tóm tắt cấu trúc JSON (để ghi vào lỗi nguồn khi chưa đọc được)."""
+    if depth > 2:
+        return "…"
+    if isinstance(j, dict):
+        return "{" + ",".join(f"{k}:{_keys(v, depth + 1)}" if isinstance(v, (dict, list)) else str(k) for k in list(j)[:12] for v in [j[k]]) + "}"
+    if isinstance(j, list):
+        return f"[{len(j)}×" + (_keys(j[0], depth + 1) if j else "") + "]"
+    return type(j).__name__
 
 
 LOTTE_HN = ["west lake", "westlake", "tay ho", "kosmo", "thang long", "ha dong", "long bien", "landmark", "keangnam", "my dinh",
             "thanh xuan", "cau giay", "hai ba trung", "hoang mai", "nam tu liem"]
 
 
+FOLLOW_RX = r"/(phim|movie|movies|film|dat-ve|chi-tiet-phim)(/[^?#]{3,}|[.-][^?#]{2,})"
+
+
+def _read(u, rq, ts, notes):
+    """Đọc một trang / API → (rows có cấu trúc, phần cho AI, trang HTML đã phân tích hoặc None)."""
+    import x24_events_auto as A
+    form = {k: _fill(v, ts) for k, v in (rq.get("form") or {}).items()} or None
+    text, ctype = http(u, rq.get("method") or ("POST" if form else "GET"), rq.get("headers"), form)
+    j = _maybe_json(text)
+    got = json_rows(j) if j is not None else ld_rows(text)
+    if got:
+        return got, None, None
+    if j is not None:
+        return [], json.dumps(_compact(j), ensure_ascii=False, separators=(",", ":"))[:100000], None
+    p = A.parse_page(text)
+    vis = p.visible(30000)
+    if len(vis) < 200:
+        notes.append(f"{u}: trang gần như trống ({len(text)} ký tự HTML, có thể chỉ hiện bằng JavaScript)")
+        return [], None, p
+    return [], vis, p
+
+
 def collect(src, deadline=None, t=None):
-    """Đọc mọi trang / API của một nguồn rạp → danh sách dòng suất chiếu đã chuẩn hoá. Trả (rows, ghi chú)."""
+    """Đọc mọi trang / API của một nguồn rạp → danh sách dòng suất chiếu đã chuẩn hoá. Trả (rows, ghi chú).
+    Trang danh sách chỉ có tên phim (giờ chiếu nằm ở trang từng phim) → vào tối đa follow_max trang phim để lấy giờ."""
+    global _jar
+    _jar = None
     t = now() if t is None else t
     cfg = cfg_of(src)
     days = [day0(t) + 86400 * i for i in range(cfg.get("days") or 2)]
     if cfg.get("adapter") == "lotte":
         return _lotte(cfg, days), "lotte api"
     reqs = cfg.get("req") or [{"url": src["list_url"]}]
-    rows, ai_payload, notes = [], [], []
+    rows, ai_payload, notes, pages, errs = [], [], [], [], []
+    n_ok = 0
     for rq in reqs[:8]:
         url = rq.get("url") or ""
         per_day = any(k in url + json.dumps(rq.get("form") or {}) for k in ("{date}", "{ymd}", "{dmy}"))
@@ -482,32 +599,69 @@ def collect(src, deadline=None, t=None):
             if deadline and time.time() > deadline:
                 break
             u = _fill(url, ts)
-            form = {k: _fill(v, ts) for k, v in (rq.get("form") or {}).items()} or None
-            text, ctype = http(u, rq.get("method") or ("POST" if form else "GET"), rq.get("headers"), form)
-            j = _maybe_json(text)
-            got = json_rows(j) if j is not None else ld_rows(text)
+            try:
+                got, payload, p = _read(u, rq, ts, notes)
+                n_ok += 1
+            except Exception as e:  # noqa: BLE001  một link lỗi không bỏ cả nguồn
+                errs.append(f"{u}: {type(e).__name__}: {str(e)[:120]}")
+                continue
             if got:
                 rows += got
                 notes.append(f"{len(got)} suất (dữ liệu có cấu trúc)")
-                continue
-            if j is not None:
-                ai_payload.append(json.dumps(_compact(j), ensure_ascii=False, separators=(",", ":"))[:100000])
-            else:
-                import x24_events_auto as A
-                p = A.parse_page(text)
-                vis = p.visible(30000)
-                if len(vis) < 200:
-                    notes.append(f"{u}: trang gần như trống (có thể chỉ hiện bằng JavaScript)")
-                    continue
-                ai_payload.append(vis)
+            if payload:
+                ai_payload.append(payload)
+            if p is not None:
+                pages.append((u, p))
+    if not n_ok and errs:
+        raise RuntimeError(" | ".join(errs)[:400])
+    notes += errs
+    films_meta = []
     if not rows and ai_payload:
-        r, _films = ai_rows("\n\n----\n\n".join(ai_payload), cfg, t)
+        r, films_meta = ai_rows("\n\n----\n\n".join(ai_payload), cfg, t)
         rows += r
-        notes.append(f"AI đọc: {len(r)} suất, {len(_films)} phim")
-        if not r and _films:  # chỉ có danh sách phim (VD trang "phim đang chiếu"): vẫn lưu thẻ phim
-            for f in _films[:40]:
-                upsert_film(f.get("title"), f.get("poster"), f.get("minutes"), f.get("age"), f.get("genre"), t)
+        notes.append(f"AI đọc: {len(r)} suất, {len(films_meta)} phim")
+    if not rows and pages and cfg.get("follow", True) is not False:
+        rows += _follow(pages, cfg, t, deadline, notes)
+    if not rows:
+        for f in films_meta[:40]:  # chỉ có danh sách phim: vẫn lưu thẻ phim
+            upsert_film(f.get("title"), f.get("poster"), f.get("minutes"), f.get("age"), f.get("genre"), t)
     return rows, "; ".join(notes)
+
+
+def _follow(pages, cfg, t, deadline, notes):
+    """Vào trang từng phim (cùng tên miền, link khớp cfg.follow hoặc mẫu /phim/...) để lấy giờ chiếu."""
+    rx = re.compile(cfg["follow"] if isinstance(cfg.get("follow"), str) else FOLLOW_RX, re.I)
+    links = []
+    for base, p in pages:
+        host = urllib.parse.urlsplit(base).netloc.lower().removeprefix("www.")
+        for h, _ in p.links:
+            u = urllib.parse.urljoin(base, h).split("#")[0]
+            pu = urllib.parse.urlsplit(u)
+            if pu.netloc.lower().removeprefix("www.") == host and rx.search(pu.path) and u not in links and u.rstrip("/") != base.rstrip("/"):
+                links.append(u)
+    mx = int(cfg.get("follow_max") or 6)
+    if not links:
+        notes.append(f"không thấy link trang phim (mẫu {rx.pattern}); {sum(len(p.links) for _, p in pages)} link trên trang")
+        return []
+    rows, n_pages, payloads = [], 0, []
+    for u in links[:mx]:
+        if deadline and time.time() > deadline - 30:
+            break
+        try:
+            got, payload, _p = _read(u, {}, t, notes)
+        except Exception as e:  # noqa: BLE001
+            notes.append(f"{u}: {type(e).__name__}")
+            continue
+        n_pages += 1
+        if got:
+            rows += got
+        elif payload:
+            payloads.append(f"TRANG: {u}\n" + payload[:12000])
+    if not rows and payloads:
+        r, _f = ai_rows("\n\n----\n\n".join(payloads), cfg, t)
+        rows += r
+    notes.append(f"vào {n_pages}/{len(links)} trang phim: {len(rows)} suất")
+    return rows
 
 
 # ------------------------------------------------------------------ lưu
@@ -635,7 +789,7 @@ def crawl(src, deadline=None):
     try:
         rows, note = collect(src, deadline, t)
         st = store(src, rows, t)
-        err = "" if st["shows"] else ("Không đọc được suất chiếu nào. " + note)[:300]
+        err = "" if st["shows"] else ("Không đọc được suất chiếu nào. " + note)[:700]
         ex("UPDATE x24_event_sources SET last_run=?, last_ok=?, last_error=?, n_found=n_found+?, n_posted=? WHERE id=?",
            (t, t if st["shows"] else None, err, len(rows), st["shows"], src["id"]))
         return {"source": src["name"], "cinema": True, **st, "note": note}
