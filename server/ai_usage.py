@@ -58,6 +58,7 @@ FEATURES = {
     "cinema": "Lịch chiếu phim",
     "mai_cards_img": "Duyệt ảnh thẻ foodtour",
     "go_design": "Đọc thiết kế poster (Go!)",
+    "mai_voice": "Hỏi Mai bằng giọng nói (dự phòng Whisper)",
     "": "Khác",
 }
 
@@ -183,13 +184,14 @@ def blocked():
     return bool(enabled() and b.get("hard_stop") and lim > 0 and spent_month() >= lim)
 
 
-def record(feature, model, usage, ok=True, note=""):
-    """Ghi một lần gọi AI. Không bao giờ ném lỗi ra ngoài (AI vẫn chạy khi ghi lỗi)."""
+def record(feature, model, usage, ok=True, note="", usd=None):
+    """Ghi một lần gọi AI. Không bao giờ ném lỗi ra ngoài (AI vẫn chạy khi ghi lỗi).
+    [usd] cho dịch vụ không tính theo token (VD nhận dạng giọng nói tính theo giây âm thanh)."""
     if not enabled():
         return None
     try:
         u = usage or {}
-        usd = cost(model, u)
+        usd = cost(model, u) if usd is None else float(usd)
         web = int(((u.get("server_tool_use") or {}).get("web_search_requests")) or 0)
         ex("INSERT INTO ai_usage(at,feature,model,input_tokens,output_tokens,cache_read,cache_write,web_searches,usd,ok,note) "
            "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
