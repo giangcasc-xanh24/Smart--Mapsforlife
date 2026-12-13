@@ -197,7 +197,7 @@ def think(question, lang="vi", hist=None):
         (sb_mai._json_from("".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")) or {})
     kind = out.get("kind") if out.get("kind") in ("answer", "general", "unknown", "refuse") else "unknown"
     if card:  # lịch trình chi tiết: giữ xuống dòng giữa các điểm
-        text = re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t\r\f\v]+", " ", str(out.get("text") or ""))).strip()[:1400]
+        text = mai_cards.clean_text(out.get("text"))
     else:
         text = re.sub(r"\s+", " ", str(out.get("text") or "")).strip()[:800]
     if kind in ("answer", "general") and len(text) < 2:

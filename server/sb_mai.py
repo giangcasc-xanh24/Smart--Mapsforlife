@@ -618,8 +618,15 @@ def think(slug, question, lang="vi", hist=None, screen=None):
     bad = is_bad(question)
     if bad:
         return {"kind": "refused", "text": REFUSE if lang == "vi" else "Sorry, Mai can't answer this question as it isn't appropriate.", "reason": bad}
+    import mai_cards
+    off = mai_cards.offer(question, lang, kiosk=True)
+    if off:  # hỏi rõ về foodtour / ẩm thực Hà Nội → thẻ có ảnh để khách chọn (không gọi AI)
+        return dict(off, units=[], ids=[], ads=[], places=[], films=[])
+    card = mai_cards.picked(question, lang)
     o = outside(slug, screen)
     gstable, gdyn, _ = general_ctx(question, hist)
+    if card:
+        gdyn += mai_cards.tour_ctx(card)
     ctx = chat_context(slug) + _outside_text(o) + gstable
     films = {}
     if _film_q(question, hist):  # khách hỏi phim / rạp / giải trí: thêm lịch chiếu gần toà nhà (server/x24_cinema.py)
@@ -645,7 +652,7 @@ def think(slug, question, lang="vi", hist=None, screen=None):
     for h in hist:
         msgs += [{"role": "user", "content": str(h["q"])[:MAX_Q]}, {"role": "assistant", "content": str(h["a"])[:600]}]
     msgs.append({"role": "user", "content": f"(lang={lang}) {question}"})
-    body = {"_feature": "mai_kiosk", "model": _chat_model(), "max_tokens": 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
+    body = {"_feature": "mai_kiosk", "model": _chat_model(), "max_tokens": 2500 if card else 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
             "system": [{"type": "text", "text": CHAT_SYSTEM},
                        {"type": "text", "text": "DỮ LIỆU TOÀ NHÀ:\n" + ctx, "cache_control": {"type": "ephemeral"}}]
             + ([{"type": "text", "text": gdyn}] if gdyn else []),
@@ -656,7 +663,7 @@ def think(slug, question, lang="vi", hist=None, screen=None):
     else:
         out = _json_from("".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")) or {}
     kind = out.get("kind") if out.get("kind") in ("answer", "general", "unknown", "refuse") else "unknown"
-    text = re.sub(r"\s+", " ", str(out.get("text") or "")).strip()[:700]
+    text = mai_cards.clean_text(out.get("text")) if card else re.sub(r"\s+", " ", str(out.get("text") or "")).strip()[:700]
     if kind in ("answer", "general") and len(text) < 2:
         kind = "unknown"
     names = {norm(u["name"]): u["name"] for _, u in directory(slug)}
@@ -678,6 +685,8 @@ def think(slug, question, lang="vi", hist=None, screen=None):
         res.update(text=UNKNOWN if lang == "vi" else "Sorry, I don't have the information to answer that yet. Please feel free to ask something else!")
     else:
         res["text"] = text
+        if card:
+            res["tour"] = mai_cards.public(card, lang)
     if key:
         with _chat_lock:
             if len(_chat_cache) > 2000:
@@ -735,7 +744,7 @@ def ask_core(slug, question, lang="vi", hist=None, screen=None):
             log_question(slug, question, "warning", d.get("screen"), lang, res.get("reason") or "")
         elif res["kind"] == "unknown":
             log_question(slug, question, "unanswered", d.get("screen"), lang)
-        elif not res.get("cached"):
+        elif not res.get("cached") and not res.get("cards") and not res.get("tour"):
             log_ai(slug, question, res, d.get("screen"), lang)
     except Exception as e:
         print(f"  (mai ask log: {type(e).__name__}: {e})")
@@ -743,6 +752,9 @@ def ask_core(slug, question, lang="vi", hist=None, screen=None):
     out["ads"] = [{k: a[k] for k in ("id", "title", "kind", "url")} | {"place": _with_qr(a.get("place"))} for a in res.get("ads") or []]
     out["places"] = [_with_qr(p) for p in res.get("places") or []]
     out["films"] = res.get("films") or []
+    for k in ("cards", "tour"):  # thẻ foodtour / hành trình khách đã chọn (server/mai_cards.py)
+        if res.get(k):
+            out[k] = res[k]
     out["ok"] = True
     return out, 200
 
