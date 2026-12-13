@@ -328,7 +328,7 @@ def _subject(c):
     return f"\"{c.get('title')}\" ({c.get('title_en') or ''}). {c.get('tagline') or ''} Điểm dừng: {stops}. Từ khoá ảnh: {c.get('img_query') or ''}"
 
 
-def ai_fit(subject, items, k=8):
+def ai_fit(subject, items, k=8, rules=None):
     """Cho AI (có thị giác) xem ảnh thu nhỏ, trả về chỉ số các ảnh đúng chủ đề, ảnh hợp nhất trước.
     Trả None khi không gọi được AI (chưa có khoá, hết ngân sách, lỗi mạng)."""
     import base64
@@ -355,7 +355,7 @@ def ai_fit(subject, items, k=8):
         idx.append(i)
     if not idx:
         return []
-    content.append({"type": "text", "text": (
+    content.append({"type": "text", "text": rules or (
         "Bạn chọn ảnh minh hoạ cho một thẻ gợi ý foodtour Hà Nội: " + subject + "\n"
         "Ảnh đạt: nhìn thấy rõ món ăn / đồ uống đúng chủ đề, hoặc khung cảnh ăn uống, phố, hồ đúng nội dung thẻ; ảnh thật, đẹp, sáng. "
         "Loại: tượng, đền chùa, tranh vẽ, ảnh có chữ lớn, áp phích, bản đồ, logo, chân dung người, món ăn khác chủ đề, ảnh mờ tối. "

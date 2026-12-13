@@ -1087,7 +1087,13 @@ def cron():
     import sb_mai
     if not sb_mai.ai_key():
         return jsonify(ok=True, note="thiếu ANTHROPIC_API_KEY")
-    return jsonify(ok=True, **run_once())
+    out = run_once()
+    try:  # dùng chung lượt cron: gắn dần ảnh có giấy phép cho bài viết địa danh Hà Nội (server/hn_places.py)
+        import hn_places
+        out["hn_images"] = hn_places.fill_images(budget=25, limit=4)
+    except Exception as e:
+        print(f"  (events auto: gắn ảnh địa danh lỗi {type(e).__name__}: {e})")
+    return jsonify(ok=True, **out)
 
 
 # ------------------------------------------------------------------ dữ liệu thêm cho danh sách công khai

@@ -172,12 +172,37 @@ async function openPlace(id) {
     $('#placeDialog').showModal();
   } catch (error) { toast(error.message); }
 }
+// Bài viết địa danh: đoạn cách nhau một dòng trống, dòng "## " là tiêu đề mục, dòng "- " là gạch đầu dòng
+function article(text) {
+  return String(text || '').split(/\n{2,}/).map(block => {
+    const lines = block.split('\n');
+    let head = '';
+    if (/^##\s+/.test(lines[0])) head = `<h3>${esc(lines.shift().replace(/^##\s+/, ''))}</h3>`;
+    const items = lines.filter(line => /^-\s+/.test(line));
+    const body = items.length === lines.length && items.length
+      ? `<ul>${items.map(line => `<li>${esc(line.replace(/^-\s+/, ''))}</li>`).join('')}</ul>`
+      : lines.length ? `<p>${esc(lines.join('\n'))}</p>` : '';
+    return head + body;
+  }).join('');
+}
+function credit(place) {
+  const c = place.images?.[0]?.credit;
+  if (!c || !(c.author || c.license)) return '';
+  const page = safeLink(c.page);
+  const lic = safeLink(c.license_url);
+  return `<p class="photo-credit">Ảnh: ${page ? `<a href="${esc(page)}" target="_blank" rel="noopener noreferrer">${esc(c.author || 'Không rõ tác giả')}</a>` : esc(c.author || 'Không rõ tác giả')}${c.license ? ` · ${lic ? `<a href="${esc(lic)}" target="_blank" rel="noopener noreferrer">${esc(c.license)}</a>` : esc(c.license)}` : ''}${c.source ? ` · ${esc(c.source)}` : ''}</p>`;
+}
+function sources(place) {
+  const list = (place.extra?.sources || []).map(s => ({ title: s.title, url: safeLink(s.url) })).filter(s => s.url);
+  if (!list.length) return '';
+  return `<div class="detail-sources"><h3>Nguồn tham khảo</h3><ul>${list.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(s.title || s.url)}</a></li>`).join('')}</ul>${place.extra?.updated ? `<p>Thông tin cập nhật ${esc(place.extra.updated)}. Giờ mở cửa, giá vé có thể thay đổi, nên kiểm tra lại trước khi đi.</p>` : ''}</div>`;
+}
 function renderDetail() {
   const place = state.detail;
   if (!place) return;
   const website = safeLink(place.website);
   const phone = String(place.phone || '').replace(/[^+\d]/g, '');
-  $('#placeDialog').innerHTML = `${media(place, true)}<button type="button" class="detail-close" data-action="close-detail" aria-label="Đóng">${icon('close', 20)}</button><div class="detail-body"><div class="place-meta" style="--accent:${color(place.category)}"><span>${esc(category(place.category).name || 'Địa điểm')}</span><span>${esc(place.ward_name || wardName(place.ward_slug) || 'Hà Nội')}</span></div><h2>${esc(place.name)}</h2><p class="detail-address">${esc(place.address || '')}</p><div class="detail-facts">${place.hours ? `<div>${icon('clock', 18)}<span>${esc(place.hours)}</span></div>` : ''}${phone ? `<div>${icon('phone', 18)}<a href="tel:${esc(phone)}">${esc(place.phone)}</a></div>` : ''}${website ? `<div>${icon('globe', 18)}<a href="${esc(website)}" target="_blank" rel="noopener noreferrer">Website địa điểm</a></div>` : ''}${place.vr360 ? `<div>${icon('vr', 18)}<span>Có tham quan 360° trên bản đồ</span></div>` : ''}</div>${place.description ? `<p class="detail-description">${esc(place.description)}</p>` : ''}<div class="detail-actions"><a class="primary-btn" href="${mapUrl(place)}">${icon('map', 18)} Xem trên bản đồ</a><a class="outline-btn" href="${mapUrl(place, true)}">${icon('route', 18)} Chỉ đường</a><button type="button" class="save-button ${state.saved.has(place.id) ? 'saved' : ''}" data-action="save" data-id="${place.id}">${icon('star', 18)} ${state.saved.has(place.id) ? 'Đã lưu' : 'Lưu địa điểm'}</button></div></div>`;
+  $('#placeDialog').innerHTML = `${media(place, true)}${credit(place)}<button type="button" class="detail-close" data-action="close-detail" aria-label="Đóng">${icon('close', 20)}</button><div class="detail-body"><div class="place-meta" style="--accent:${color(place.category)}"><span>${esc(category(place.category).name || 'Địa điểm')}</span><span>${esc(place.ward_name || wardName(place.ward_slug) || 'Hà Nội')}</span></div><h2>${esc(place.name)}</h2><p class="detail-address">${esc(place.address || '')}</p><div class="detail-facts">${place.hours ? `<div>${icon('clock', 18)}<span>${esc(place.hours)}</span></div>` : ''}${phone ? `<div>${icon('phone', 18)}<a href="tel:${esc(phone)}">${esc(place.phone)}</a></div>` : ''}${website ? `<div>${icon('globe', 18)}<a href="${esc(website)}" target="_blank" rel="noopener noreferrer">Website địa điểm</a></div>` : ''}${place.extra?.price ? `<div>${icon('info', 18)}<span>${esc(place.extra.price)}</span></div>` : ''}${place.extra?.closed ? `<div>${icon('calendar', 18)}<span>Nghỉ: ${esc(place.extra.closed)}</span></div>` : ''}${place.vr360 ? `<div>${icon('vr', 18)}<span>Có tham quan 360° trên bản đồ</span></div>` : ''}</div>${place.extra?.hn ? `<div class="detail-article">${article(place.description)}</div>${sources(place)}` : place.description ? `<p class="detail-description">${esc(place.description)}</p>` : ''}<div class="detail-actions"><a class="primary-btn" href="${mapUrl(place)}">${icon('map', 18)} Xem trên bản đồ</a><a class="outline-btn" href="${mapUrl(place, true)}">${icon('route', 18)} Chỉ đường</a><button type="button" class="save-button ${state.saved.has(place.id) ? 'saved' : ''}" data-action="save" data-id="${place.id}">${icon('star', 18)} ${state.saved.has(place.id) ? 'Đã lưu' : 'Lưu địa điểm'}</button></div></div>`;
 }
 
 function updateDays() {
