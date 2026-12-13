@@ -122,7 +122,7 @@ au = c.post("/api/admin/mai/cards/autoimg", headers=H).json
 left = [x for x in au["items"] if not x.get("image")]
 check(au["ok"] and au["done"] >= 1 and not left, "tự tìm ảnh có giấy phép cho mọi thẻ chưa có ảnh")
 ib = img_calls[-1]
-check(ib["model"] == "claude-haiku-5-5" and any(x.get("type") == "image" and x["source"]["type"] == "base64" for x in ib["messages"][0]["content"]),
+check(ib["model"] == "claude-haiku-5-5" and ib["thinking"] == {"type": "disabled"} and ib["max_tokens"] >= 1000 and any(x.get("type") == "image" and x["source"]["type"] == "base64" for x in ib["messages"][0]["content"]),
       "AI (Haiku, rẻ) xem ảnh thu nhỏ trước khi gắn")
 pub = K.offer("tư vấn foodtour")["cards"][0]
 check(pub["image"] and pub["credit"]["license"], "thẻ cho khách có ảnh và ghi công")
@@ -202,14 +202,15 @@ check(done == 1 and cs[0]["credit"]["author"] == "Bun cha Hanoi", "AI chọn ả
 cs[1]["img_query"] = "bun cha"
 IMG_OK["v"] = []
 done, errs = K.autofill(cs[1:2])
-check(done == 0 and not cs[1].get("image") and "chưa thấy ảnh đúng chủ đề" in errs[0], "không có ảnh đạt → để trống, báo tự chọn")
+check(done == 0 and not cs[1].get("image") and "chưa ảnh nào đúng chủ đề" in errs[0], "không có ảnh đạt → để trống, báo tự chọn")
+check(len(img_calls) and K.queries(K.cards()[1])[:2] == ["bun cha", "bun cha Hanoi"], "có từ khoá dự phòng cho thẻ mẫu")
 IMG_OK["v"] = None
 cs[2]["img_query"] = "bun cha"
 done, errs = K.autofill(cs[2:3])
 check(done == 1 and cs[2]["credit"]["author"] == "Bun cha Hanoi", "không gọi được AI → chỉ nhận ảnh có tên khớp từ khoá")
 IMG_OK["v"] = [1, 0]
 sg = c.get(f"/api/admin/mai/cards/images?card={cs[0]['id']}&q=bun cha", headers=H).json
-check(sg["ai"] and sg["items"][0]["fit"] and sg["items"][0]["author"] == "Bun cha Hanoi" and "/400px-" in sg["items"][0]["thumb"],
+check(sg["ai"] and sg["items"][0]["fit"] and sg["items"][0]["author"] == "Bun cha Hanoi" and "/500px-" in sg["items"][0]["thumb"],
       "cửa sổ chọn ảnh: ảnh AI thấy hợp chủ đề đứng đầu, có nhãn")
 cid0 = K.cards()[0]["id"]
 rm = c.delete(f"/api/admin/mai/cards/{cid0}/image", headers=H).json
