@@ -248,6 +248,11 @@ def read(raw, mime, timeout=90, report=None):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             j = json.loads(r.read())
+        try:
+            import ai_usage
+            ai_usage.record("go_design", j.get("model") or body["model"], j.get("usage"))
+        except Exception:
+            pass
     except urllib.error.HTTPError as e:
         code = e.code
         if code in (401, 403):

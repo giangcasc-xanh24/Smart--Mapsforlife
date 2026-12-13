@@ -39,6 +39,7 @@ from m4l_demo import demo as m4l_demo  # noqa: E402
 from device_v1 import device_v1, download_page_items, init_device_v1, ad_sound  # noqa: E402
 from sb import init_sb, sb  # noqa: E402
 from sb_mai import init_mai, mai  # noqa: E402
+from ai_usage import aiu, init_usage  # noqa: E402
 from x24_events import init_events, xev  # noqa: E402
 from x24_events_auto import init_auto, xea  # noqa: E402
 from x24_cinema import init_cinema, xcin  # noqa: E402
@@ -90,6 +91,7 @@ app.register_blueprint(m4l_demo)
 app.register_blueprint(device_v1)
 app.register_blueprint(sb)
 app.register_blueprint(mai)
+app.register_blueprint(aiu)
 app.register_blueprint(xev)
 app.register_blueprint(xea)
 app.register_blueprint(xcin)
@@ -1744,6 +1746,7 @@ def create_app():
         init_device_v1(log=lambda m: print(m))  # chỉ tạo bảng dv_* khi XANH24_DEVICE_V1=1
         init_sb(log=lambda m: print(m))  # chỉ tạo bảng sb_* khi XANH24_SB=1
         init_mai(log=lambda m: print(m))  # chỉ tạo bảng sb_mai_* khi XANH24_MAI=1
+        init_usage(log=lambda m: print(m))  # bảng ai_usage (chi phí AI) chỉ khi XANH24_AI_USAGE=1
         init_events(log=lambda m: print(m))  # chỉ tạo bảng x24_events* khi XANH24_EVENTS=1
         init_auto(log=lambda m: print(m))  # bảng thu thập tự động chỉ khi thêm XANH24_EVENTS_AUTO=1
         init_cinema(log=lambda m: print(m))  # bảng lịch chiếu phim chỉ khi thêm XANH24_CINEMA=1
