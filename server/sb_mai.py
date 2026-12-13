@@ -247,10 +247,15 @@ def learned(slug):
              "a": r["answer"], "a_en": r["answer_en"] or "", "learned": True} for r in rows]
 
 
-# Dữ liệu chung: tài liệu / câu trả lời không gắn với toà nhà nào (VD cẩm nang ẩm thực Hà Nội). Mai trên web/app
-# (server/mai_general.py) và Mai ở MỌI toà nhà đều dùng. Trong /admin là mục "Dữ liệu chung" ở ô chọn toà nhà.
+# MỘT kho dữ liệu chung (Giang 13/12/2026). Mỗi câu trả lời / tài liệu có một "địa điểm gắn kèm" (cột building):
+# - GENERAL ("_chung") = không gắn địa điểm (VD cẩm nang ẩm thực Hà Nội): Mai ở mọi nơi đều dùng.
+# - slug toà nhà (VD "ocean-park") = nội dung riêng của địa điểm đó.
+# Kiosk đặt ở toà nhà X: ưu tiên nội dung của X (đứng trước, có trong phần dữ liệu toà nhà) + toàn bộ nội dung chung;
+# không dùng nội dung riêng của toà nhà khác (tránh trả lời "gửi xe ở tầng B1" của toà khác).
+# Web/app (server/mai_general.py): toàn diện, dùng cả kho; nội dung riêng của một toà nhà được ghi rõ tên toà nhà.
 GENERAL = "_chung"
-GENERAL_NAME = "Dữ liệu chung (web/app + mọi toà nhà)"
+GENERAL_NAME = "Chung (không gắn địa điểm)"
+ALL = "_all"  # bộ lọc "Tất cả" trong /admin
 
 
 def building_items(slug):
@@ -291,6 +296,52 @@ def general_ctx(question="", hist=None, full_max=None):
         topics[it.get("t") or "Khác"] = topics.get(it.get("t") or "Khác", 0) + 1
     stable = "\nCHỦ ĐỀ CÓ TRONG KIẾN THỨC CHUNG: " + ", ".join(f"{k} ({v})" for k, v in sorted(topics.items()))
     return stable, ("\n".join([head] + [line(it) for it in pick]) if pick else ""), {it["id"]: it for it in pick}
+
+
+def _loc_names():
+    try:
+        return {b["slug"]: b["name"] for b in _buildings()}
+    except Exception:
+        return {}
+
+
+def located_items():
+    """Nội dung gắn với từng địa điểm (câu đã duyệt + kiến thức gốc của mỗi toà nhà), kèm tên địa điểm ở khoá "loc"."""
+    names, out = _loc_names(), []
+    if enabled():
+        try:
+            rows = q("SELECT * FROM sb_mai_answers WHERE active=1 AND building<>? ORDER BY id", (GENERAL,))
+        except Exception as e:
+            print(f"  (mai: không đọc được sb_mai_answers: {type(e).__name__})")
+            rows = []
+        out += [{"id": f"L{r['id']}", "t": r["topic"] or "", "q": _jl(r["questions"], []), "k": _jl(r["keywords"], []),
+                 "a": r["answer"], "loc": names.get(r["building"], r["building"])} for r in rows]
+    for slug, name in names.items():
+        if slug != GENERAL:
+            out += [dict(x, loc=name) for x in kb_file(slug).get("items") or []]
+    return out
+
+
+def located_ctx(question, hist=None, limit=12):
+    """Mai web: các mục gắn địa điểm liên quan câu hỏi (phần thay đổi của prompt). Trả (văn bản, danh sách địa điểm)."""
+    text = " ".join([str(question or "")] + [str(h.get("q") or "") for h in (hist or [])[-1:] if isinstance(h, dict)])
+    words = set(tokens(mnorm(text)))
+    its = located_items()
+    locs = sorted({it["loc"] for it in its})
+    if not words or not its:
+        return "", locs
+    scored = []
+    for it in its:
+        strong = set(tokens(mnorm(" ".join((it.get("q") or []) + (it.get("k") or []) + [it.get("t") or "", it["loc"]]))))
+        sc = 3 * len(words & strong) + len(words & set(tokens(mnorm(it.get("a") or ""))))
+        if sc >= 3:
+            scored.append((sc, it))
+    scored.sort(key=lambda x: -x[0])
+    if not scored:
+        return "", locs
+    lines = ["\nNỘI DUNG GẮN VỚI ĐỊA ĐIỂM (id | địa điểm | chủ đề | câu trả lời) — chỉ đúng ở địa điểm đó, khi dùng phải nói rõ tên địa điểm:"]
+    lines += [f"[{it['id']}] {it['loc']} | {it.get('t') or ''} | {it.get('a')}" for _, it in scored[:limit]]
+    return "\n".join(lines), locs
 
 
 def kiosk_kb(slug):
@@ -932,6 +983,7 @@ def admin_questions():
     if err:
         return err
     slug = request.args.get("b") or ""
+    slug = "" if slug == ALL else slug
     done = request.args.get("status") == "done"
     sql = "SELECT * FROM sb_mai_questions WHERE kind=? AND status " + ("NOT IN ('new','drafted')" if done else "IN ('new','drafted')")
     args = [kind]
@@ -1007,7 +1059,8 @@ def admin_approve(qid):
     src = "; ".join(s.get("url", "") for s in meta.get("sources") or [] if isinstance(s, dict))[:600]
     if r["kind"] == "doc":
         src = (src + " " if src else "") + f"tài liệu #{r['doc_id']}"
-    aid = save_answer(r["building"], questions, keywords, text[:800], str(d.get("answer_en") or meta.get("answer_en") or "")[:800],
+    loc = d.get("loc") if d.get("loc") in {b["slug"] for b in _buildings()} else r["building"]  # địa điểm gắn kèm (mặc định: nơi hỏi)
+    aid = save_answer(loc, questions, keywords, text[:800], str(d.get("answer_en") or meta.get("answer_en") or "")[:800],
                       str(d.get("topic") or "")[:60], src, g.user["username"])
     ex("UPDATE sb_mai_questions SET status='approved', answer_id=?, draft=?, updated_at=?, updated_by=? WHERE id=?",
        (aid, text[:800], now(), g.user["username"], qid))
@@ -1046,12 +1099,15 @@ def admin_answers():
     err = _need("review")
     if err:
         return err
-    slug = request.args.get("b") or "ocean-park"
-    rows = q("SELECT * FROM sb_mai_answers WHERE building=? ORDER BY id DESC", (slug,))
+    slug = request.args.get("b") or ALL
+    rows = q("SELECT * FROM sb_mai_answers" + ("" if slug == ALL else " WHERE building=?") + " ORDER BY id DESC",
+             (() if slug == ALL else (slug,)))
+    names = _loc_names()
     learned_items = [{"id": r["id"], "questions": _jl(r["questions"], []), "keywords": _jl(r["keywords"], []), "answer": r["answer"],
                       "answer_en": r["answer_en"] or "", "topic": r["topic"] or "", "source": r["source"] or "", "active": r["active"],
+                      "building": r["building"], "loc": names.get(r["building"], r["building"]),
                       "updated_at": r["updated_at"], "updated_by": r["updated_by"]} for r in rows]
-    base = kb_file(slug)
+    base = kb_file(slug) if slug not in (ALL, GENERAL) else {}
     return jsonify(learned=learned_items, base=base.get("items") or [], suggested=base.get("suggested") or [], source=base.get("source", ""))
 
 
@@ -1062,7 +1118,8 @@ def admin_answer_new():
     if err:
         return err
     d = request.get_json(silent=True) or {}
-    slug = d.get("b") or "ocean-park"
+    slug = d.get("b") or GENERAL
+    slug = GENERAL if slug == ALL else slug
     qs = _clean_list(d.get("questions"))
     text = str(d.get("answer") or "").strip()
     if not qs or len(text) < 4:
@@ -1104,7 +1161,7 @@ def admin_test():
         return jsonify(error="Bạn chưa được phân quyền cho Kho dữ liệu trợ lý"), 403
     d = request.get_json(silent=True) or {}
     slug, question, lang = d.get("b") or "ocean-park", str(d.get("q") or "")[:MAX_Q], d.get("lang") or "vi"
-    if slug == GENERAL:  # thử Mai trên web/app (dữ liệu chung + sự kiện, phim, địa điểm)
+    if slug in (GENERAL, ALL):  # thử Mai trên web/app (toàn bộ kho + sự kiện, phim, địa điểm)
         import mai_general
         if chat_on() and d.get("ai", True):
             try:
@@ -1196,6 +1253,7 @@ def admin_docs():
         return err
     if request.method == "GET":
         slug = request.args.get("b") or ""
+        slug = "" if slug == ALL else slug
         rows = q("SELECT * FROM sb_mai_docs" + (" WHERE building=?" if slug else "") + " ORDER BY id DESC LIMIT 200", ((slug,) if slug else ()))
         items, seen = [], set()
         for r in rows:  # mới nhất trước: lần tải lỗi của tệp đã nạp thành công sau đó → ẩn (bấm thử lại nhiều lần khi AI lỗi)
@@ -1207,7 +1265,8 @@ def admin_docs():
             items.append({k2: r[k2] for k2 in ("id", "building", "name", "size", "items", "status", "error", "created_at", "created_by")})
         return jsonify(items=items[:100], hidden=len(rows) - len(items))
     f = request.files.get("file")
-    slug = request.form.get("b") or "ocean-park"
+    slug = request.form.get("b") or GENERAL  # địa điểm gắn kèm; mặc định: chung
+    slug = GENERAL if slug == ALL else slug
     auto = request.form.get("auto") == "1"
     if not f or not f.filename:
         return jsonify(error="Chọn tệp tài liệu"), 400
@@ -1221,7 +1280,7 @@ def admin_docs():
     dup = q("SELECT id, building, created_at FROM sb_mai_docs WHERE name=? AND size=? AND status<>'error' ORDER BY id DESC LIMIT 1",
             (name, len(raw)), one=True)
     if dup and request.form.get("replace") != "1":
-        where = GENERAL_NAME if dup["building"] == GENERAL else dup["building"]
+        where = _loc_names().get(dup["building"], dup["building"])
         return jsonify(error=f"Tài liệu «{name}» đã được nạp (#{dup['id']}, {where}). Xoá bản cũ hoặc chuyển phạm vi thay vì nạp lại.",
                        duplicate=dup["id"]), 409
     try:

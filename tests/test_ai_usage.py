@@ -191,4 +191,39 @@ x24_guest._ask_general("giá vé máy bay đi Đà Nẵng", "vi", [])
 qs_ = c.get("/api/admin/mai/questions?kind=unanswered&b=_chung", headers=H).json["items"]
 check(any("máy bay" in x["question"] for x in qs_), "câu Mai web chưa trả lời được vào hàng chờ của Dữ liệu chung")
 
+
+# ------------------------------------------------------------------ một kho chung: kiosk ưu tiên địa điểm, web toàn diện
+r = c.post("/api/admin/mai/answers", headers=H, json={"b": "ocean-park", "questions": ["Gửi xe ô tô ở đâu"], "keywords": ["gui xe o to"],
+                                                       "answer": "Ô tô gửi ở hầm B1–B2 toà Ocean Park."})
+r2 = c.post("/api/admin/mai/answers", headers=H, json={"b": "_all", "questions": ["Bánh mì ngon"], "answer": "Bánh Mì 25 ở 25 Hàng Cá."})
+allk = c.get("/api/admin/mai/answers?b=_all", headers=H).json["learned"]
+check({x["building"] for x in allk} >= {"ocean-park", "_chung"} and any(x["loc"] == "VIMC Tower" for x in allk),
+      "bộ lọc Tất cả: một kho, mỗi câu ghi địa điểm gắn kèm; thêm câu khi lọc Tất cả → Chung")
+check(any("Bánh Mì 25" in x["answer"] and x["building"] == "_chung" for x in allk), "câu thêm khi lọc Tất cả gắn vào Chung")
+web = []
+def fake_web2(body, timeout=110):
+    web.append(body)
+    return {"model": body["model"], "stop_reason": "end_turn", "content": [{"type": "text", "text": '{"kind":"answer","text":"Ở Ocean Park, ô tô gửi ở hầm B1–B2."}'}]}
+M._claude = fake_web2
+c.put("/api/admin/ai/budget", headers=H, json={"monthly_usd": 100, "kb_first": False})
+MG.think("Toà Ocean Park gửi xe ô tô ở đâu?")
+sysb = web[-1]["system"]
+check("hầm B1–B2 toà Ocean Park" in sysb[2]["text"] and "VIMC Tower |" in sysb[2]["text"] and "VIMC Tower" in sysb[1]["text"],
+      "Mai web toàn diện: thấy nội dung riêng của toà nhà, ghi rõ tên toà nhà")
+MG.think("Tư vấn món ăn hà nội")
+check("hầm B1" not in web[-1]["system"][2]["text"], "câu không liên quan thì không kéo nội dung toà nhà vào")
+M.think("ocean-park", "gửi xe ô tô ở đâu")
+k = web[-1]["system"][1]["text"]
+check(k.index("hầm B1–B2 toà Ocean Park") < k.index("Bánh Mì 25"), "kiosk Ocean Park: nội dung của toà nhà đứng trước, sau đó nội dung chung")
+db.ex("INSERT INTO sb_mai_answers(building,questions,keywords,answer,active,created_at) VALUES(?,?,?,?,1,?)",
+      ("toa-khac", '["Gửi xe ở đâu"]', '["gui xe"]', "Gửi xe ở hầm B3 toà khác.", int(time.time())))
+M.think("ocean-park", "gửi xe ở đâu")
+check("hầm B3 toà khác" not in json.dumps(web[-1]["system"], ensure_ascii=False) and not any("B3" in x["a"] for x in M.items_for("ocean-park")),
+      "kiosk không dùng nội dung riêng của toà nhà khác")
+qid = db.q("SELECT id FROM sb_mai_questions WHERE building='_chung' AND kind='unanswered' LIMIT 1", one=True)["id"]
+db.ex("UPDATE sb_mai_questions SET building='ocean-park' WHERE id=?", (qid,))
+r = c.post(f"/api/admin/mai/questions/{qid}/approve", headers=H, json={"answer": "Vé máy bay xem trên trang hãng bay.", "loc": "_chung"})
+check(db.q("SELECT building FROM sb_mai_answers WHERE id=?", (r.json["answer_id"],), one=True)["building"] == "_chung",
+      "duyệt câu hỏi từ kiosk nhưng gắn vào Chung để mọi nơi dùng")
+
 print(f"OK {ok} kiểm tra")

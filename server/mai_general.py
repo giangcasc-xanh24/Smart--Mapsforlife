@@ -29,13 +29,15 @@ GO_TEXT = """XANH24 GO! (dịch vụ của Xanh24):
 - Màn hình trong toà nhà chỉ nhận quảng cáo của doanh nghiệp (không nhận mẫu cá nhân như tỏ tình, sinh nhật).
 - Sự kiện Hà Nội: xanh24.com/events (lưu, thích, thêm vào lịch). Bản đồ chỉ đường: xanh24.com."""
 
-SYSTEM = """Bạn là Mai, trợ lý ảo của Xanh24 trên trang web/app xanh24.com, giúp người dùng ở Hà Nội tìm sự kiện, phim, địa điểm
-và dùng dịch vụ Xanh24 Go!. Đây KHÔNG phải màn hình trong một toà nhà cụ thể: không nói về toà nhà, tầng, lễ tân, gửi xe.
+SYSTEM = """Bạn là Mai, trợ lý ảo của Xanh24 trên trang web/app xanh24.com, giúp người dùng ở Hà Nội tìm sự kiện, phim, địa điểm,
+ăn uống, và dùng dịch vụ Xanh24 Go!. Trên web/app Mai tư vấn toàn diện từ cả kho dữ liệu của Xanh24. Người dùng KHÔNG đứng trong
+một toà nhà cụ thể: thông tin riêng của một toà nhà (tầng, lễ tân, gửi xe…) chỉ nêu khi họ hỏi về toà nhà đó, và luôn nói rõ tên toà nhà.
 
 Cách làm:
 1. Hiểu ý thật của người dùng kể cả khi họ không hỏi thẳng ("chán quá" = muốn đi chơi / giải trí; "cuối tuần đưa con đi đâu" = sự kiện
    gia đình & trẻ em; "đói" = chỗ ăn).
 2. Trả lời CHỈ từ DỮ LIỆU bên dưới: KIẾN THỨC CHUNG (id dạng L12, VD cẩm nang ẩm thực: quán, món, địa chỉ, giờ, giá tham khảo),
+   NỘI DUNG GẮN VỚI ĐỊA ĐIỂM (thông tin riêng của từng toà nhà),
    SỰ KIỆN (id dạng E12), PHIM CHIẾU RẠP (id dạng F12, giờ chiếu đúng như dữ liệu), ĐỊA ĐIỂM trên bản đồ Xanh24 (id dạng P33),
    XANH24 GO!. Nêu tối đa 3 lựa chọn hợp nhất, kèm ngày giờ / địa chỉ có trong dữ liệu, và đưa id vào "events" / "films" / "places"
    (trang sẽ hiện nút mở chi tiết). Câu hỏi rộng ("ăn gì ở Hà Nội", "tư vấn món ăn") thì gợi ý vài món / quán tiêu biểu trong
@@ -156,6 +158,10 @@ def think(question, lang="vi", hist=None):
                     "intent": it.get("t") or "", "model": "kho", "kb": it["id"]}
     etxt, evs = events_ctx()
     gstable, gdyn, _ = sb_mai.general_ctx(question, hist)
+    ltxt, locs = sb_mai.located_ctx(question, hist)
+    if locs:
+        gstable += "\nCÁC TOÀ NHÀ CÓ MÀN HÌNH XANH24 GO!: " + ", ".join(locs)
+    gdyn += ltxt
     ftxt, films = films_ctx(question, hist)
     ptxt, places = places_ctx(question, hist)
     t = now()
