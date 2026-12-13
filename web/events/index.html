@@ -107,6 +107,8 @@ a.tm:hover{border-color:var(--or);color:var(--or)}
 @keyframes maispin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.maifab::before{animation:none}}
 @media(max-width:560px){.maifab{width:64px;height:64px;right:12px}}
+/* Điện thoại: Mai nằm giữa thanh tab chân trang (x24-tabbar.js) */
+@media(max-width:760px){.has-x24tab .maifab{display:none}}
 footer{color:var(--mu);font-size:.82rem;text-align:center;padding:30px 0}
 </style>
 </head>
@@ -401,5 +403,6 @@ fetch("/api/public/x24-events?limit=1").then(r => r.json()).then(d => { AUTO = !
   .then(loadUser).then(loadMe).then(() => { acct(); route();
     if (P.get("login") === "1") { if (USER && NEXT) location.href = NEXT; else if (!USER) login("Đăng nhập tài khoản Xanh24 để dùng chung trên bản đồ, Sự kiện và Xanh24 Go!"); } });
 </script>
+<script src="/js/x24-tabbar.js" defer></script>
 </body>
 </html>

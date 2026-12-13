@@ -40,3 +40,5 @@
 .partner-account-actions .cms-confirm-account{white-space:normal;height:auto;min-height:40px;padding:10px 14px;line-height:1.35;text-align:center}
 @media(max-width:900px){.cms-summary{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:600px){.login-switch,.login-switch.hrm{grid-template-columns:1fr}.cms-summary{grid-template-columns:1fr}.partner-login-form{padding:20px 14px}.partner-hours{gap:6px}.partner-hours .in{padding:0 5px;font-size:.72rem}.partner-hours .field label{font-size:.7rem}}
+.go-logo{font-weight:800;color:#0F1E2E;white-space:nowrap;letter-spacing:-.015em}.go-logo i{font-style:normal;color:#FF6B2B}
+.login-art .logo.go-logo{display:inline-flex;align-items:center;height:auto;font-size:2rem;line-height:1;padding:16px 20px}

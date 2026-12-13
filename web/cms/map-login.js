@@ -8,7 +8,10 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const P = new URLSearchParams(location.search);
   if (P.get('src') === 'go') ss('x24_brand', 'go');
-  const GO = ss('x24_brand') === 'go';
+  // Logo Xanh24 Go! dùng chung cho toàn bộ bản đồ web (thay Maps for Life). Màn hình kiosk giữ nguyên giao diện kiosk.
+  const KIOSK = P.get('mode') !== 'web' && (P.get('mode') === 'kiosk' || !!P.get('device') || !!ls('x24_device') || ls('x24_kiosk') === '1');
+  const GO = !KIOSK;
+  const FROM_GO = ss('x24_brand') === 'go';
   const TOKEN = ls('x24_go_token') || ls('x24_cms_token');
   let user = null, asked = false;
   const here = () => location.pathname + location.search;
@@ -27,12 +30,12 @@
     if (!link) { link = document.createElement('a'); link.className = 'top-bar-login'; actions.append(link); }
     if (user) {
       const name = (user.full_name || user.username || '').trim().split(/\s+/).slice(-1)[0] || 'Tài khoản';
-      link.href = GO ? '/events/' : '/cms/login';
+      link.href = FROM_GO ? '/events/' : '/dashboard/user';
       link.classList.add('is-user');
       link.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>${esc(name)}</span>`;
       link.setAttribute('aria-label', 'Tài khoản ' + (user.full_name || user.username || ''));
     } else {
-      link.href = GO ? '/events/?login=1&next=' + encodeURIComponent(here()) : '/cms/login';
+      link.href = FROM_GO ? '/events/?login=1&next=' + encodeURIComponent(here()) : '/cms/login';
       link.innerHTML = '<span class="lbl-full">Đăng nhập/ Đăng ký</span><span class="lbl-short">Đăng nhập</span>';
       link.setAttribute('aria-label', 'Đăng nhập hoặc đăng ký');
     }
@@ -47,7 +50,7 @@
       b.setAttribute('aria-label', 'Xanh24 Go!');
       b.innerHTML = '<span class="go-logo">Xanh24 <i>Go!</i></span>';
       // Bấm logo: quay về trang Sự kiện của Xanh24 Go! thay vì về màn hình bản đồ mặc định.
-      b.addEventListener('click', ev => { ev.stopImmediatePropagation(); location.href = '/events/'; }, true);
+      if (FROM_GO) b.addEventListener('click', ev => { ev.stopImmediatePropagation(); location.href = '/events/'; }, true);
     }
     document.querySelectorAll('img.idle-logo:not([data-go])').forEach(img => {
       img.dataset.go = '1';
