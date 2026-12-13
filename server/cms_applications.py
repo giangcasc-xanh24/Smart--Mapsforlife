@@ -73,7 +73,7 @@ def deliver(row, password=None):
         lines += ["", f"Tên đăng nhập tài khoản kiosk: {row['username']}",
                   f"Mật khẩu: {password}", f"Trang đăng nhập: {base}",
                   "Chọn mục Tài khoản kiosk để đăng nhập. Sau khi đăng nhập, gửi nội dung ghim để kiểm duyệt và đăng kí gói hiển thị."]
-    lines += ["", "Xanh24 Maps for Life"]
+    lines += ["", "Xanh24 Go!"]
     message.set_content("\n".join(lines))
     if os.environ.get("CMS_MAIL_MODE") == "outbox":
         folder = Path(DATA_DIR) / "cms-mail-outbox"

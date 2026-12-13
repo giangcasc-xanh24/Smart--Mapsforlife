@@ -191,7 +191,7 @@ function homeView() {
     ? `<div class="mood-grid">${list.map(mood => `<a class="mood-card" href="${discoverUrl({ mood: mood.slug })}" data-link><span class="mood-icon">${moodIcon(mood.icon, 30)}</span><span class="mood-text"><strong>${esc(mood.name)}</strong><small>${esc(mood.description || '')}</small><em>${mood.poi_count ? `${mood.poi_count} địa điểm` : 'Chưa có địa điểm'}</em></span></a>`).join('')}</div>`
     : stateBlock('empty', 'Chưa có mood nào', 'Ban quản trị chưa cấu hình mood. Bạn vẫn có thể tìm địa điểm theo tên.', '<a class="btn primary" href="/m4l/discover" data-link>Tìm địa điểm</a>');
   const guestNote = user ? '' : `<p class="hero-note"><a href="${loginUrl()}">Đăng nhập</a> để nhận gợi ý mang tên bạn.</p>`;
-  return `<section class="hero"><p class="eyebrow">Maps for Life</p><h1><span class="greet">${greeting}</span> Hôm nay bạn thế nào?</h1><p>Chọn tâm trạng, chúng tôi gợi ý nơi phù hợp quanh bạn.</p>${guestNote}</section>
+  return `<section class="hero"><p class="eyebrow">Xanh24 Go!</p><h1><span class="greet">${greeting}</span> Hôm nay bạn thế nào?</h1><p>Chọn tâm trạng, chúng tôi gợi ý nơi phù hợp quanh bạn.</p>${guestNote}</section>
     ${state.home.features.random ? blindBox() : ''}
     ${state.home.features.exploration ? worldCard() : ''}
     <section class="section" aria-labelledby="moodHeading"><div class="section-head"><h2 id="moodHeading">Bạn đang cần gì?</h2><a class="text-link" href="/m4l/discover" data-link>Xem tất cả ${icon('chevron', 16)}</a></div>${moodCards}</section>
@@ -506,7 +506,7 @@ function render(fetchResults = false) {
   $('#view').innerHTML = ({ discover: discoverView, world: worldShell, vouchers: walletView, kiosk: kioskView })[page]?.() ?? homeView();
   $$('[data-nav]').forEach(link => { if (link.dataset.nav === page) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); });
   $('#searchInput').value = page === 'discover' ? state.filters.q : '';
-  document.title = `${({ discover: 'Khám phá', world: 'Bản đồ của bạn', vouchers: 'Ví voucher', kiosk: 'Check-in tại trạm' })[page] || 'Trang chủ'} · Maps for Life`;
+  document.title = `${({ discover: 'Khám phá', world: 'Bản đồ của bạn', vouchers: 'Ví voucher', kiosk: 'Check-in tại trạm' })[page] || 'Trang chủ'} · Xanh24 Go!`;
   paintAccount();
   if (page === 'vouchers' && state.home?.user && !state.wallet && !state.walletError) loadWallet();
   if (page === 'kiosk' && state.home?.user) checkIn();

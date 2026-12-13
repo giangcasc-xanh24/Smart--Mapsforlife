@@ -8,8 +8,8 @@ if (path === '/admin' || path === '/admin/' || path === '/download' || path === 
   robots.content = path.startsWith('/download') ? 'noindex, nofollow' : 'noindex';
   document.head.append(robots);
 }
-if (path === '/admin' || path === '/admin/') document.title = 'Quản trị · Xanh24 - Maps for Life';
+if (path === '/admin' || path === '/admin/') document.title = 'Quản trị · Xanh24 Go!';
 else if (path === '/download' || path === '/download/') document.title = 'Tải ứng dụng · Xanh24';
-else if (path.startsWith('/go/')) document.title = 'Đặt xe · Xanh24 Maps for Life';
+else if (path.startsWith('/go/')) document.title = 'Đặt xe · Xanh24 Go!';
 
 createRoot(document.getElementById('react-root')).render(<App />);

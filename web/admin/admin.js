@@ -50,7 +50,7 @@ function hydrate(root = document) { root.querySelectorAll('[data-icon]').forEach
 function logout() { A.token = null; A.user = null; store.del('x24_admin_token'); renderLogin(); }
 function renderLogin(msg = '') {
   $('#root').innerHTML = `<div class="login">
-    <div class="login-art"><img class="logo" src="/assets/logo.png" alt="Xanh24 - Maps for Life">
+    <div class="login-art"><img class="logo" src="/assets/logo.png" alt="Xanh24 Go!">
       <div><h1>Cổng quản trị dữ liệu bản đồ số địa phương</h1><p>Nhập liệu bằng Excel, phê duyệt nhiều cấp, quản lý màn hình tương tác, quảng cáo và kết nối VR360.</p>
       <ul><li>${icon('shield', 20)} Phân quyền Admin S0 · Admin S1 · Co-worker</li><li>${icon('upload', 20)} Nhập liệu hàng loạt kèm ảnh từ biểu mẫu Excel</li><li>${icon('device', 20)} Giám sát màn hình LCD tại các điểm công cộng</li></ul></div>
       <small style="opacity:.85">Bản quyền thuộc về Công ty TNHH Công nghệ và Truyền thông Xanh24</small></div>
@@ -59,7 +59,7 @@ function renderLogin(msg = '') {
       <div class="field"><label for="u">Tên đăng nhập</label><input class="in" id="u" autocomplete="username" required></div>
       <div class="field"><label for="p">Mật khẩu</label><input class="in" id="p" type="password" autocomplete="current-password" required></div>
       <button class="btn pri" style="width:100%;height:46px" id="loginBtn">Đăng nhập</button>
-      <p class="login-foot">Xanh24 - Maps for Life · <a href="/">Mở bản đồ công khai</a></p></form></div></div>`;
+      <p class="login-foot">Xanh24 Go! · <a href="/">Mở bản đồ công khai</a></p></form></div></div>`;
   $('#loginForm').onsubmit = async (e) => {
     e.preventDefault(); $('#loginBtn').disabled = true;
     try { const d = await api('/api/auth/login', { method: 'POST', body: { username: $('#u').value, password: $('#p').value } }); A.token = d.token; store.set('x24_admin_token', d.token); A.user = d.user; await start(); }
@@ -107,7 +107,7 @@ function renderShell() {
     <div class="me"><span class="av">${esc((u.full_name || u.username)[0].toUpperCase())}</span><span><b>${esc(u.full_name || u.username)}</b><small>${esc(u.role_label)}</small></span>
       <button title="Đổi mật khẩu" id="pwBtn">${icon('shield', 18)}</button><button title="Đăng xuất" id="outBtn">${icon('logout', 18)}</button></div></aside>
     <section class="main"><header class="top"><h1 id="pgTitle"></h1><span class="crumb" id="pgCrumb"></span><span class="sp"></span><span id="pgActions" style="display:flex;gap:8px"></span><span class="rolepill ${u.role}">${u.role}</span><a class="btn sec sm" href="/?mode=web" target="_blank">${icon('map', 16)} Xem bản đồ</a></header>
-    <div class="page" id="page"></div><div class="foot">Bản quyền thuộc về Công ty TNHH Công nghệ và Truyền thông Xanh24 · Xanh24 - Maps for Life v${esc(A.meta.version || '1.0')}</div></section></div>`;
+    <div class="page" id="page"></div><div class="foot">Bản quyền thuộc về Công ty TNHH Công nghệ và Truyền thông Xanh24 · Xanh24 Go! v${esc(A.meta.version || '1.0')}</div></section></div>`;
   $('#outBtn').onclick = logout; $('#pwBtn').onclick = () => passwordModal(false);
 }
 function setHead(title, crumb = '', actions = '') { $('#pgTitle').textContent = title; $('#pgCrumb').textContent = crumb; $('#pgActions').innerHTML = actions; hydrate($('#pgActions')); document.title = title + ' · Quản trị Xanh24'; }

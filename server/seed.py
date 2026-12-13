@@ -27,8 +27,8 @@ CATEGORIES = [
 ]
 
 DEFAULT_SETTINGS = {
-    "app_name": "Xanh24 - Maps for Life",
-    "app_short": "Maps for Life",
+    "app_name": "Xanh24 Go!",
+    "app_short": "Xanh24 Go!",
     "org_name": "Công ty TNHH Công nghệ và Truyền thông Xanh24",
     "copyright": "Bản quyền thuộc về Công ty TNHH Công nghệ và Truyền thông Xanh24",
     "region_name": "Thành phố Hà Nội",
@@ -126,7 +126,7 @@ METRO = [
 ]
 
 SAMPLE_ADS = [
-    {"title": "Xanh24 – Maps for Life", "duration_sec": 10, "priority": 10,
+    {"title": "Xanh24 Go!", "duration_sec": 10, "priority": 10,
      "html": "<div class='ad-hero ad-g1'><div class='ad-kicker'>Bản đồ số hành chính</div><h1>Tìm đường tới mọi<br>địa điểm công cộng</h1><p>Tra cứu cơ quan hành chính, y tế, giáo dục, di tích… và nhận lộ trình ngay trên điện thoại.</p></div>"},
     {"title": "Dịch vụ công trực tuyến", "duration_sec": 10, "priority": 5,
      "html": "<div class='ad-hero ad-g2'><div class='ad-kicker'>Chính quyền số</div><h1>Nộp hồ sơ trực tuyến,<br>không cần xếp hàng</h1><p>Chạm vào màn hình để xem vị trí Bộ phận Một cửa và Trung tâm Phục vụ hành chính công gần nhất.</p></div>"},

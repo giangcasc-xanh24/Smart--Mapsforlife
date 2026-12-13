@@ -109,7 +109,7 @@ async function boot() {
   S.wards = b.wards; S.wards.forEach(w => S.wardMap[w.slug] = w);
   $('#copyright').textContent = S.settings.copyright || 'Bản quyền thuộc về Công ty TNHH Công nghệ và Truyền thông Xanh24';
   $('#idleFoot').textContent = $('#copyright').textContent;
-  document.title = S.settings.app_name || 'Xanh24 - Maps for Life';
+  document.title = S.settings.app_name || 'Xanh24 Go!';
   const nat0 = nativeLoc(); if (nat0?.lat) S.live = { lat: nat0.lat, lng: nat0.lng, acc: nat0.acc || 0, src: nat0.src || 'android', at: Date.now() };
   S.origin = resolveOrigin();
   if (S.device?.ward_slug) { S.selWard = S.device.ward_slug; S.scope = 'ward'; }
@@ -1429,7 +1429,7 @@ function applyIdleText() {
 }
 async function loadAds() {
   try { S.ads = (await api('/api/public/ads' + (DEVICE ? `?device=${encodeURIComponent(DEVICE)}` : ''))).items; } catch { S.ads = S.ads || []; }
-  if (!S.ads.length) S.ads = [{ id: 0, media_type: 'html', html: `<div class='ad-hero ad-g1'><div class='ad-kicker'>Xanh24</div><h1>Maps for Life</h1><p>${esc(t('idleSub'))}</p></div>`, duration_sec: 10 }];
+  if (!S.ads.length) S.ads = [{ id: 0, media_type: 'html', html: `<div class='ad-hero ad-g1'><div class='ad-kicker'>Xanh24</div><h1>Go!</h1><p>${esc(t('idleSub'))}</p></div>`, duration_sec: 10 }];
   const stage = $('#idleStage');
   stage.innerHTML = S.ads.map((a, i) => {
     let inner = '';

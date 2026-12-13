@@ -2,8 +2,8 @@ export function MapShell() {
     return (<>
       <div id="app" className="app">
         <header className="topbar">
-          <button className="brand" id="brand" aria-label="Xanh24 - Maps for Life">
-            <img src="/assets/logo.png" alt="Xanh24 - Maps for Life"/>
+          <button className="brand" id="brand" aria-label="Xanh24 Go!">
+            <img src="/assets/logo.png" alt="Xanh24 Go!"/>
           </button>
           <div className="topbar-title" id="topTitle">
             <div className="tt-kicker" id="ttKicker">Bản đồ số</div>
@@ -52,7 +52,7 @@ export function MapShell() {
       <div className="idle" id="idle" hidden>
         <div className="idle-stage" id="idleStage"/>
         <div className="idle-top">
-          <img src="/assets/logo.png" alt="Xanh24 - Maps for Life" className="idle-logo"/>
+          <img src="/assets/logo.png" alt="Xanh24 Go!" className="idle-logo"/>
           <div className="idle-clock"><b id="idleTime">--:--</b><span id="idleDate"/></div>
         </div>
         <div className="idle-bottom">

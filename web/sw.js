@@ -5,7 +5,7 @@
  * - Ảnh tải lên (/uploads): lưu lâu dài.
  * Không lưu: trang & API quản trị, các lệnh POST.
  */
-const VERSION = 'x24-react-1.0.0';
+const VERSION = 'x24-react-1.0.1';  // 1.0.1: logo Xanh24 Go!
 const SHELL = `${VERSION}-shell`, DATA = `${VERSION}-data`, TILES = 'x24-tiles-v1', MEDIA = 'x24-media-v1';
 const SHELL_FILES = ['/', '/vendor/maplibre-gl.js', '/vendor/maplibre-gl.css',
   '/assets/logo.png', '/assets/favicon.png', '/manifest.webmanifest'];

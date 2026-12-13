@@ -98,7 +98,7 @@ function renderPartnerRegistration() {
   document.title = 'Đăng ký làm đối tác · Xanh24';
   const options = state.partnerOptions || { categories: [], wards: [] };
   const weekdays = [['mon', 'Thứ 2'], ['tue', 'Thứ 3'], ['wed', 'Thứ 4'], ['thu', 'Thứ 5'], ['fri', 'Thứ 6'], ['sat', 'Thứ 7'], ['sun', 'Chủ nhật']];
-  $('#root').innerHTML = `<div class="login"><div class="login-art"><span class="logo go-logo">Xanh24 <i>Go!</i></span>
+  $('#root').innerHTML = `<div class="login"><div class="login-art"><img class="logo" src="/assets/logo.png" alt="Xanh24 Go!">
     <div><h1>Đăng ký thương hiệu của bạn trên bản đồ</h1><p>Thông tin đăng ký sẽ được gửi đến quản lý khu vực phụ trách để xem xét.</p>
     <ul><li>${icon('doc', 20)} Gửi thông tin và giấy tờ liên quan</li><li>${icon('pin', 20)} Xác định vị trí ghim sau khi duyệt</li><li>${icon('check', 20)} Nhận kết quả qua email</li></ul></div>
     <small>Xanh24 Go!</small></div><div class="login-form partner-login-form"><div class="login-card partner-card">
@@ -154,7 +154,7 @@ function renderLogin(message = '') {
   const keep = message ? Object.fromEntries(['loginName', 'registerPhone', 'registerEmail'].map(id => [id, $(`#${id}`)?.value || ''])) : {};
   const registering = portal === 'cms' && state.registering;
   document.title = `${registering ? 'Đăng ký' : 'Đăng nhập'} · Xanh24`;
-  $('#root').innerHTML = `<div class="login"><div class="login-art"><span class="logo go-logo">Xanh24 <i>Go!</i></span>
+  $('#root').innerHTML = `<div class="login"><div class="login-art"><img class="logo" src="/assets/logo.png" alt="Xanh24 Go!">
     <div><h1>Quản lý ghim, nội dung và kiosk trên bản đồ</h1><p>Hệ thống CMS Xanh24 Go!</p>
     <ul><li>${icon('pin', 20)} Quản lý ghim theo khu vực</li><li>${icon('check', 20)} Duyệt nội dung trước khi hiển thị</li><li>${icon('device', 20)} Theo dõi kiosk và đơn hàng demo</li></ul></div>
     <small>Xanh24 Go!</small></div><div class="login-form"><form class="login-card" id="loginForm">

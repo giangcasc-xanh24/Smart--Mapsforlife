@@ -44,7 +44,7 @@ async function tick() {
         <p class="eyebrow">${esc(data.kiosk?.name || config.device)}</p><h1>Quét mã để nhận ưu đãi quanh trạm</h1>
         <div class="qr station-qr">${qrSVG(url, { size: 320 })}</div>
         <p>Mở camera điện thoại và quét. Mỗi mã chỉ dùng một lần và tự đổi sau mỗi lượt quét.</p>
-        <p class="muted small">Maps for Life · Xanh24</p>${demo ? `<p class="station-demo"><a href="${esc(url)}" target="_blank" rel="noopener">Không có điện thoại? Mô phỏng lượt quét trên máy này</a></p>` : ''}</div>`;
+        <p class="muted small">Xanh24 Go!</p>${demo ? `<p class="station-demo"><a href="${esc(url)}" target="_blank" rel="noopener">Không có điện thoại? Mô phỏng lượt quét trên máy này</a></p>` : ''}</div>`;
     }
   } catch (error) {
     $('#station').innerHTML = `<div class="station-card"><h1>Tạm thời chưa hiển thị được mã</h1><p class="station-error">${esc(error.message)}</p><p class="muted">Tự thử lại sau vài giây.</p></div>`;

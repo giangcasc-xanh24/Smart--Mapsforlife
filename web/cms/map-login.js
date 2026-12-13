@@ -8,10 +8,8 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const P = new URLSearchParams(location.search);
   if (P.get('src') === 'go') ss('x24_brand', 'go');
-  // Logo Xanh24 Go! dùng chung cho toàn bộ bản đồ web (thay Maps for Life). Màn hình kiosk giữ nguyên giao diện kiosk.
-  const KIOSK = P.get('mode') !== 'web' && (P.get('mode') === 'kiosk' || !!P.get('device') || !!ls('x24_device') || ls('x24_kiosk') === '1');
-  const GO = !KIOSK;
-  const FROM_GO = ss('x24_brand') === 'go';
+  const GO = ss('x24_brand') === 'go';
+  const FROM_GO = GO;
   const TOKEN = ls('x24_go_token') || ls('x24_cms_token');
   let user = null, asked = false;
   const here = () => location.pathname + location.search;
