@@ -85,7 +85,7 @@ const NAV = [
   ['Tổng quan', [['dashboard', 'Bảng điều khiển', 'chart', 'stats.read']]],
   ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read']]],
   ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['events', 'Sự kiện', 'calendar', 'events'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
-  ['Hệ thống', [['users', 'Người dùng', 'user', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
+  ['Hệ thống', [['users', 'Người dùng', 'user', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['aicost', 'Chi phí AI', 'chart', 'users.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
 ];
 async function start() {
   try {
@@ -1111,12 +1111,19 @@ PAGES.mai = async (arg) => {
     const d = await api('/api/admin/mai/docs?b=' + encodeURIComponent(MAI.b));
     P.innerHTML = tabs + `<div class="card"><div class="card-h"><h3>Tải tài liệu đào tạo</h3></div><div class="card-b">
       <p class="muted" style="margin-top:0">PDF, DOCX, TXT hoặc MD, tối đa 4 MB. Hệ thống đọc tài liệu, rút ra các cặp hỏi–đáp ngắn gọn cho Mai. Mặc định các cặp này chờ duyệt; chọn “Nạp ngay” nếu tài liệu đã được kiểm duyệt.</p>
+      <div class="note ${MAI.b === '_chung' ? '' : 'warn'}" style="margin-bottom:12px">${MAI.b === '_chung' ? 'Đang nạp vào <b>Dữ liệu chung</b>: Mai trên web/app xanh24.com và Mai ở mọi toà nhà đều dùng (VD cẩm nang ẩm thực, du lịch Hà Nội).' : `Đang nạp cho <b>${esc((st.buildings.find(b => b.slug === MAI.b) || {}).name || MAI.b)}</b>: chỉ Mai ở toà nhà này dùng. Tài liệu chung (ẩm thực, du lịch…) hãy chọn “Dữ liệu chung” ở ô phía trên.`}</div>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="docUp">${icon('upload', 16)} Chọn tài liệu</button>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="docAuto"> Nạp ngay cho Mai, không cần duyệt</label><span id="docSt" class="muted"></span></div></div></div>
       <div class="card" style="margin-top:16px"><div class="card-h"><h3>Tài liệu đã tải</h3></div>${d.items.length ? `<table class="tbl"><thead><tr><th>Tài liệu</th><th>Thời gian</th><th>Số câu</th><th>Trạng thái</th><th></th></tr></thead><tbody>
       ${d.items.map(x => `<tr><td class="name">${esc(x.name)}<div class="sub">${Math.round(x.size / 1024)} KB · ${esc(x.created_by)}</div></td><td class="sub">${fmtTime(x.created_at)}</td><td>${x.items}</td>
         <td>${x.status === 'error' ? `<span class="tag red" title="${esc(x.error)}">Lỗi</span><div class="sub">${esc(x.error)}</div>` : x.status === 'approved' ? '<span class="tag green">Đã nạp cho Mai</span>' : '<span class="tag amber">Chờ duyệt</span>'}</td>
-        <td style="text-align:right">${x.items ? `<a class="btn sec sm" href="#/mai/queue?doc=${x.id}${x.status === 'approved' ? '&status=done' : ''}">Xem các câu</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Chưa có tài liệu</div>'}</div>`;
+        <td style="text-align:right;white-space:nowrap">${x.items ? `<a class="btn sec sm" href="#/mai/queue?doc=${x.id}${x.status === 'approved' ? '&status=done' : ''}">Xem các câu</a> ` : ''}${x.status !== 'error' ? `<select class="in" data-dscope="${x.id}" style="max-width:150px;display:inline-block;padding:4px 6px" title="Chuyển tài liệu và các câu rút từ nó sang phạm vi khác">${opt('', 'Chuyển sang…', '')}${st.buildings.filter(b => b.slug !== MAI.b).map(b => opt(b.slug, b.name, '')).join('')}</select> ` : ''}<button class="btn no sm" data-ddel="${x.id}" data-dn="${esc(x.name)}" data-dok="${x.status === 'error' ? '' : '1'}" title="Xoá">${icon('trash', 14)}</button></td></tr>`).join('')}</tbody></table>${d.hidden ? `<div class="sub" style="padding:8px 14px">Đã ẩn ${d.hidden} lần tải lỗi của tài liệu đã nạp thành công sau đó.</div>` : ''}` : '<div class="empty">Chưa có tài liệu</div>'}</div>`;
+    $$('[data-dscope]').forEach(sel => sel.onchange = async () => { const to = sel.value; if (!to) return; const nm = (st.buildings.find(b => b.slug === to) || {}).name || to;
+      if (await confirmBox('Chuyển phạm vi tài liệu', `Chuyển tài liệu này và các câu hỏi–đáp rút từ nó sang <b>${esc(nm)}</b>?`, { okText: 'Chuyển' }) === null) { sel.value = ''; return; }
+      try { const r = await api(`/api/admin/mai/docs/${sel.dataset.dscope}/scope`, { method: 'POST', body: { b: to } }); toast(`Đã chuyển ${r.answers} câu sang ${nm}`, 'ok'); PAGES.mai('docs'); } catch (e) { fail(e); sel.value = ''; } });
+    $$('[data-ddel]').forEach(b => b.onclick = async () => { const hasAns = b.dataset.dok === '1';
+      const v = await confirmBox('Xoá tài liệu', hasAns ? `Xoá «${esc(b.dataset.dn)}» và <b>các câu hỏi–đáp rút từ tài liệu này</b> (Mai thôi dùng)?` : `Xoá dòng tải lỗi «${esc(b.dataset.dn)}»?`, { okText: 'Xoá', danger: true });
+      if (v === null) return; try { const r = await api(`/api/admin/mai/docs/${b.dataset.ddel}${hasAns ? '?answers=1' : ''}`, { method: 'DELETE' }); toast(hasAns ? `Đã xoá tài liệu và ${r.answers_deleted} câu trả lời` : 'Đã xoá', 'ok'); PAGES.mai('docs'); } catch (e) { fail(e); } });
     $('#docUp').onclick = async () => {
       const [f] = await pickFiles('.pdf,.docx,.txt,.md', false); if (!f) return;
       const fd = new FormData(); fd.append('file', f); fd.append('b', MAI.b); fd.append('auto', $('#docAuto').checked ? '1' : '0');
@@ -1371,3 +1378,59 @@ PAGES.audit = async () => {
 
 // ---------------------------------------------------------------- go
 (async () => { try { A.meta = await (await fetch('/api/health')).json(); } catch { } if (A.token) start(); else renderLogin(); })();
+
+// ---- Chi phí AI (Claude): theo dõi chi tiết + ngân sách + cảnh báo (server/ai_usage.py)
+const usd = (v, d = 2) => '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const ktok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n || 0);
+PAGES.aicost = async () => {
+  setHead('Chi phí AI', 'Claude · Anthropic: theo dõi chi tiết, ngân sách và cảnh báo');
+  const d = await api('/api/admin/ai/usage?days=30');
+  const P = $('#page'), b = d.budget || {}, F = d.features || {};
+  const setupNote = d.enabled ? '' : `<div class="note warn" style="margin-bottom:16px">Chưa bật ghi chi phí. Để bật: đặt biến <code>XANH24_AI_USAGE=1</code> trên Vercel rồi triển khai lại
+    (máy chủ tự tạo bảng <code>ai_usage</code>). Ngân sách và model bên dưới vẫn lưu được ngay.</div>`;
+  const lim = +b.monthly_usd || 0, spent = d.month?.usd || 0, pct = lim ? Math.min(100, spent / lim * 100) : 0;
+  const bar = lim ? `<div style="height:10px;border-radius:6px;background:#EEF2F7;overflow:hidden;margin-top:8px"><div style="height:100%;width:${pct}%;background:${pct >= 100 ? '#D64545' : pct >= 80 ? '#E39B2B' : '#1F9D6B'}"></div></div>` : '';
+  const kpis = d.enabled ? `<div class="grid g4" style="margin-bottom:16px">
+      <div class="card kpi"><span class="ki">${icon('chart')}</span><span><b>${usd(spent)}</b><small>Tháng này${lim ? ` / ngân sách ${usd(lim, 0)}` : ''}</small>${bar}</span></div>
+      <div class="card kpi"><span class="ki" style="background:#E9F8F1;color:var(--green)">${icon('clock')}</span><span><b>${usd(d.today.usd)}</b><small>Hôm nay · ${d.today.calls} lượt gọi</small></span></div>
+      <div class="card kpi"><span class="ki" style="background:#EFE9FF;color:var(--violet)">${icon('calendar')}</span><span><b>${usd(d.forecast)}</b><small>Dự báo cả tháng (theo tốc độ hiện tại)</small></span></div>
+      <div class="card kpi"><span class="ki" style="background:#FFF5E6;color:#A8640F">${icon('chat')}</span><span><b>${usd(d.per_answer, 4)}</b><small>Trung bình mỗi câu Mai trả lời</small></span></div></div>
+    ${d.blocked ? '<div class="note warn" style="margin-bottom:16px"><b>Đã hết ngân sách tháng:</b> AI đang tạm dừng. Mai trên kiosk trả lời bằng kho có sẵn; Mai web báo tạm nghỉ. Nâng ngân sách hoặc tắt “Dừng khi hết ngân sách” để mở lại.</div>' : ''}` : '';
+  const maxDay = Math.max(0.0001, ...(d.by_day || []).map(x => x.usd));
+  const days = d.enabled ? `<div class="card" style="margin-bottom:16px"><div class="card-b"><b>Chi phí 30 ngày gần nhất (ước tính theo bảng giá)</b>
+      <div style="display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:12px">${(d.by_day || []).map(x => `<div title="${esc(x.day)}: ${usd(x.usd, 3)} · ${x.calls} lượt" style="flex:1;min-width:4px;background:#2E6BE6;border-radius:3px 3px 0 0;height:${Math.max(2, x.usd / maxDay * 100)}%"></div>`).join('') || '<div class="empty" style="width:100%">Chưa có lượt gọi AI</div>'}</div>
+      <div class="sub" style="display:flex;justify-content:space-between;margin-top:4px"><span>${esc((d.by_day || [])[0]?.day || '')}</span><span>${esc((d.by_day || []).slice(-1)[0]?.day || '')}</span></div></div></div>` : '';
+  const tbl = (rows, label) => `<table class="tbl" style="margin-top:8px"><thead><tr><th>${label}</th><th>Lượt</th><th>Token vào / ra</th><th>Đọc cache</th><th>Chi phí</th></tr></thead><tbody>${rows.map(x => `<tr><td><div class="name">${esc(label === 'Chức năng' ? (F[x.key] || x.key || 'Khác') : x.key || '—')}</div>${x.errors ? `<div class="sub">${x.errors} lỗi</div>` : ''}${x.web ? `<div class="sub">${x.web} lượt tìm web</div>` : ''}</td><td>${x.calls}</td><td class="sub">${ktok(x.in)} / ${ktok(x.out)}</td><td class="sub">${ktok(x.cache_read)}</td><td><b>${usd(x.usd, 3)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Chưa có dữ liệu</td></tr>'}</tbody></table>`;
+  const groups = d.enabled ? `<div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px">
+      <div class="card"><div class="card-b"><b>Tháng này theo chức năng</b>${tbl(d.by_feature || [], 'Chức năng')}</div></div>
+      <div class="card"><div class="card-b"><b>Tháng này theo model</b>${tbl(d.by_model || [], 'Model')}</div></div></div>
+    <div class="card" style="margin-bottom:16px"><div class="card-b"><b>20 lượt gọi gần nhất</b><table class="tbl" style="margin-top:8px"><thead><tr><th>Lúc</th><th>Chức năng</th><th>Model</th><th>Vào / ra</th><th>Đọc cache</th><th>Chi phí</th></tr></thead><tbody>
+      ${(d.recent || []).slice(0, 20).map(x => `<tr><td class="sub">${fmtTime(x.at)}</td><td>${esc(F[x.feature] || x.feature || 'Khác')}</td><td class="sub">${esc(x.model)}</td><td class="sub">${ktok(x.in)} / ${ktok(x.out)}</td><td class="sub">${ktok(x.cache_read)}</td><td>${usd(x.usd, 4)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Chưa có</td></tr>'}</tbody></table></div></div>` : '';
+  const mods = Object.entries(d.model_keys || {}).map(([k, l]) => `<div class="field"><label>${esc(l)}</label><select class="in" data-mk="${k}">${opt('', 'Mặc định máy chủ (' + (d.defaults?.[k] || '') + ')', d.models?.[k] || '')}${(d.model_choices || []).map(([v, t]) => opt(v, t, d.models?.[k] || '')).join('')}</select></div>`).join('');
+  const form = `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Ngân sách & cảnh báo</h3></div><div class="card-b">
+      <div class="row2"><div class="field"><label>Ngân sách mỗi tháng (USD, 0 = không giới hạn)</label><input class="in" id="bLim" type="number" min="0" step="1" value="${esc(b.monthly_usd || 0)}"></div>
+      <div class="field"><label>Gửi cảnh báo khi đạt (% ngân sách, cách nhau dấu phẩy)</label><input class="in" id="bWarn" value="${esc((b.warn || [50, 80, 100]).join(', '))}"></div></div>
+      <div class="field"><label>Email nhận cảnh báo (tối đa 5, cách nhau dấu phẩy)</label><input class="in" id="bMail" value="${esc((b.emails || []).join(', '))}" placeholder="ban@xanh24.com"></div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0"><input type="checkbox" id="bStop"${b.hard_stop ? ' checked' : ''}> Dừng gọi AI khi hết ngân sách tháng (Mai dùng kho có sẵn đến đầu tháng sau)</label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0 14px"><input type="checkbox" id="bKb"${b.kb_first ? ' checked' : ''}> Mai web trả lời thẳng từ kho khi câu hỏi khớp chắc một câu đã duyệt (miễn phí, không gọi AI)</label>
+      <b>Model dùng cho từng việc</b><p class="muted" style="margin:4px 0 8px">Haiku rẻ hơn Opus khoảng 40 lần, hợp với hỏi–đáp ngắn dựa trên dữ liệu có sẵn. Đổi xong hãy thử vài câu ở Kho dữ liệu trợ lý → Kiến thức của Mai.</p>
+      <div class="row2">${mods}</div>
+      <button class="btn pri" id="bSave">${icon('check', 16)} Lưu</button>
+      <p class="sub" style="margin:10px 0 0">Ngoài ra nên đặt giới hạn chi tiêu và email cảnh báo ngay trên platform.claude.com → Settings → Limits (Anthropic tự chặn khi chạm hạn mức).</p></div></div>`;
+  const official = `<div class="card"><div class="card-h"><h3>Số liệu chính thức của Anthropic</h3></div><div class="card-b" id="offB">${d.admin_key ? '<div class="muted">Đang tải…</div>' :
+    'Đặt biến <code>ANTHROPIC_ADMIN_KEY</code> (khoá Admin dạng <code>sk-ant-admin…</code>, tạo ở platform.claude.com → Settings → Admin keys) trên Vercel để xem chi phí đúng theo hoá đơn, cập nhật trễ khoảng 4 giờ. Số ở trên là ước tính tức thời theo bảng giá.'}</div></div>`;
+  P.innerHTML = setupNote + kpis + days + groups + form + official;
+  $('#bSave').onclick = async () => {
+    const models = {}; $$('[data-mk]').forEach(el => { if (el.value) models[el.dataset.mk] = el.value; });
+    const body = { monthly_usd: +$('#bLim').value || 0, warn: $('#bWarn').value.split(/[,;\s]+/).filter(Boolean).map(Number), emails: $('#bMail').value.split(/[,;\s]+/).filter(Boolean),
+      hard_stop: $('#bStop').checked, kb_first: $('#bKb').checked, models };
+    try { await api('/api/admin/ai/budget', { method: 'PUT', body }); toast('Đã lưu', 'ok'); PAGES.aicost(); } catch (e) { fail(e); }
+  };
+  if (d.admin_key) {
+    try {
+      const o = await api('/api/admin/ai/official?days=31');
+      $('#offB').innerHTML = o.error ? `<div class="note warn">${esc(o.error)}</div>` : `<div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:8px"><div><b style="font-size:1.4rem">${usd(o.total)}</b><div class="sub">31 ngày gần nhất</div></div><div class="sub">Cập nhật đến ${esc(o.refreshed_at || '—')}</div></div>
+        <table class="tbl"><thead><tr><th>Model</th><th>Chi phí</th></tr></thead><tbody>${(o.by_model || []).map(x => `<tr><td>${esc(x.model)}</td><td><b>${usd(x.usd, 2)}</b></td></tr>`).join('') || '<tr><td colspan="2" class="empty">Chưa có</td></tr>'}</tbody></table>`;
+    } catch (e) { $('#offB').innerHTML = `<div class="note warn">${esc(e.message)}</div>`; }
+  }
+};

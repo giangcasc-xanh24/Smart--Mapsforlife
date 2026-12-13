@@ -247,9 +247,50 @@ def learned(slug):
              "a": r["answer"], "a_en": r["answer_en"] or "", "learned": True} for r in rows]
 
 
-def items_for(slug):
+# Dữ liệu chung: tài liệu / câu trả lời không gắn với toà nhà nào (VD cẩm nang ẩm thực Hà Nội). Mai trên web/app
+# (server/mai_general.py) và Mai ở MỌI toà nhà đều dùng. Trong /admin là mục "Dữ liệu chung" ở ô chọn toà nhà.
+GENERAL = "_chung"
+GENERAL_NAME = "Dữ liệu chung (web/app + mọi toà nhà)"
+
+
+def building_items(slug):
     # câu đã duyệt đứng trước: cùng điểm thì ưu tiên câu Ban quản lý đã sửa/duyệt
     return learned(slug) + [dict(x) for x in kb_file(slug).get("items") or []]
+
+
+def items_for(slug):
+    """Toàn bộ kiến thức Mai dùng để so khớp ở một toà nhà: của toà nhà + dữ liệu chung."""
+    return building_items(slug) + (learned(GENERAL) if slug != GENERAL else [])
+
+
+def general_ctx(question="", hist=None, full_max=None):
+    """Dữ liệu chung cho prompt AI. Kho nhỏ (<= MAI_GENERAL_FULL mục, mặc định 80) → đưa hết vào phần ỔN ĐỊNH (được cache,
+    rẻ ~5–10% giá gốc từ lần hỏi thứ hai). Kho lớn hơn → chỉ đưa các mục liên quan câu hỏi vào phần THAY ĐỔI.
+    Trả (văn bản ổn định, văn bản theo câu hỏi, {id: mục})."""
+    its = learned(GENERAL)
+    if not its:
+        return "", "", {}
+    full_max = int(os.environ.get("MAI_GENERAL_FULL", "80")) if full_max is None else full_max
+    head = "\nKIẾN THỨC CHUNG CỦA XANH24 (từ tài liệu đã duyệt; id | chủ đề | câu hỏi mẫu | câu trả lời):"
+    line = lambda it: f"[{it['id']}] {it.get('t') or ''} | {' / '.join((it.get('q') or [])[:2])} | {it.get('a')}"
+    if len(its) <= full_max:
+        return "\n".join([head] + [line(it) for it in its]), "", {it["id"]: it for it in its}
+    text = " ".join([str(question or "")] + [str(h.get("q") or "") for h in (hist or [])[-1:] if isinstance(h, dict)])
+    words = set(tokens(mnorm(text)))
+    scored = []
+    for it in its:
+        strong = set(tokens(mnorm(" ".join((it.get("q") or []) + (it.get("k") or []) + [it.get("t") or ""]))))
+        weak = set(tokens(mnorm(it.get("a") or "")))
+        sc = 3 * len(words & strong) + len(words & weak)
+        if sc:
+            scored.append((sc, it))
+    scored.sort(key=lambda x: -x[0])
+    pick = [it for _, it in scored[:25]]
+    topics = {}
+    for it in its:
+        topics[it.get("t") or "Khác"] = topics.get(it.get("t") or "Khác", 0) + 1
+    stable = "\nCHỦ ĐỀ CÓ TRONG KIẾN THỨC CHUNG: " + ", ".join(f"{k} ({v})" for k, v in sorted(topics.items()))
+    return stable, ("\n".join([head] + [line(it) for it in pick]) if pick else ""), {it["id"]: it for it in pick}
 
 
 def kiosk_kb(slug):
@@ -346,7 +387,8 @@ def chat_on():
 
 
 def _chat_model():
-    return os.environ.get("MAI_CHAT_MODEL") or _model()
+    import ai_usage
+    return ai_usage.model_for("chat", os.environ.get("MAI_CHAT_MODEL") or os.environ.get("MAI_AI_MODEL", "claude-opus-5-5"))
 
 
 def directory(slug):
@@ -378,7 +420,7 @@ def chat_context(slug):
         extra = " · ".join(x for x in (cats.get(u.get("cat"), u.get("cat") or ""), u.get("hours") or "", u.get("phone") or "", u.get("note") or "") if x)
         lines.append(f"- Tầng {fl}: {u['name']}" + (f" ({extra})" if extra else ""))
     lines.append("\nKHO KIẾN THỨC (id | chủ đề | câu hỏi mẫu | câu trả lời đã duyệt):")
-    for it in items_for(slug):
+    for it in building_items(slug):
         lines.append(f"[{it['id']}] {it.get('t') or ''} | {' / '.join((it.get('q') or [])[:2])} | {it.get('a')}")
     return "\n".join(lines)
 
@@ -526,7 +568,8 @@ def think(slug, question, lang="vi", hist=None, screen=None):
     if bad:
         return {"kind": "refused", "text": REFUSE if lang == "vi" else "Sorry, Mai can't answer this question as it isn't appropriate.", "reason": bad}
     o = outside(slug, screen)
-    ctx = chat_context(slug) + _outside_text(o)
+    gstable, gdyn, _ = general_ctx(question, hist)
+    ctx = chat_context(slug) + _outside_text(o) + gstable
     films = {}
     if _film_q(question, hist):  # khách hỏi phim / rạp / giải trí: thêm lịch chiếu gần toà nhà (server/x24_cinema.py)
         try:
@@ -551,9 +594,10 @@ def think(slug, question, lang="vi", hist=None, screen=None):
     for h in hist:
         msgs += [{"role": "user", "content": str(h["q"])[:MAX_Q]}, {"role": "assistant", "content": str(h["a"])[:600]}]
     msgs.append({"role": "user", "content": f"(lang={lang}) {question}"})
-    body = {"model": _chat_model(), "max_tokens": 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
+    body = {"_feature": "mai_kiosk", "model": _chat_model(), "max_tokens": 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
             "system": [{"type": "text", "text": CHAT_SYSTEM},
-                       {"type": "text", "text": "DỮ LIỆU TOÀ NHÀ:\n" + ctx, "cache_control": {"type": "ephemeral"}}],
+                       {"type": "text", "text": "DỮ LIỆU TOÀ NHÀ:\n" + ctx, "cache_control": {"type": "ephemeral"}}]
+            + ([{"type": "text", "text": gdyn}] if gdyn else []),
             "messages": msgs}
     j = _claude(body, timeout=float(os.environ.get("MAI_CHAT_TIMEOUT", "25")))
     if j.get("stop_reason") == "refusal":
@@ -689,8 +733,8 @@ def _need(p):
 
 def _buildings():
     import sb as sbm
-    return [{"slug": s, "name": (b.get("display_name") or b.get("name") or s)} for s, (b, _) in
-            ((s, sbm.building(s)) for s in sorted(sbm.buildings()))]
+    return [{"slug": GENERAL, "name": GENERAL_NAME}] + [{"slug": s, "name": (b.get("display_name") or b.get("name") or s)} for s, (b, _) in
+                                                       ((s, sbm.building(s)) for s in sorted(sbm.buildings()))]
 
 
 def _q_public(r):
@@ -710,9 +754,15 @@ class AIError(Exception):
 
 
 def _claude(body, timeout=110):
+    """Gọi Claude Messages API. body["_feature"] (tuỳ chọn) = tên chức năng để ghi chi phí (server/ai_usage.py)."""
+    import ai_usage
     key = ai_key()
     if not key:
         raise AIError("Chưa cấu hình ANTHROPIC_API_KEY trên máy chủ")
+    body = dict(body)
+    feature = body.pop("_feature", "")
+    if ai_usage.blocked():
+        raise AIError("Đã dùng hết ngân sách AI tháng này (cài trong /admin → Chi phí AI)")
     url = os.environ.get("GO_AI_URL", "https://api.anthropic.com/v1/messages")
     hdr = {"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
     use_fb = os.environ.get("MAI_AI_FALLBACKS", "1") != "0"
@@ -726,7 +776,9 @@ def _claude(body, timeout=110):
         req = urllib.request.Request(url, data=json.dumps(b).encode(), headers=h, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                return json.loads(r.read().decode())
+                j = json.loads(r.read().decode())
+            ai_usage.record(feature, j.get("model") or b.get("model"), j.get("usage"))
+            return j
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="replace")[:400]
             if e.code == 400 and use_fb and "fallback" in msg.lower() and attempt == 0:
@@ -741,7 +793,8 @@ def _claude(body, timeout=110):
 
 
 def _model():
-    return os.environ.get("MAI_AI_MODEL", "claude-opus-5-5")
+    import ai_usage
+    return ai_usage.model_for("doc", os.environ.get("MAI_AI_MODEL", "claude-opus-5-5"))
 
 
 def _json_from(text):
@@ -756,6 +809,9 @@ def _json_from(text):
 
 def _building_brief(slug):
     import sb as sbm
+    if slug == GENERAL:
+        return ("Phạm vi: dữ liệu chung của Xanh24 (không gắn với toà nhà nào), dùng cho trợ lý Mai trên web/app xanh24.com "
+                "và trên màn hình ở mọi toà nhà. Người hỏi là người dân, khách du lịch, nhân viên văn phòng ở Hà Nội.")
     b, _ = sbm.building(slug)
     b = b or {}
     return (f"Toà nhà: {b.get('name')} ({b.get('alt_name') or ''}), địa chỉ {b.get('address')}. Chủ đầu tư: {b.get('owner')}. "
@@ -778,7 +834,7 @@ Trả lời cuối cùng CHỈ là một đối tượng JSON:
 def draft(slug, question):
     """Tìm trên internet và soạn nháp. Trả về dict meta (answer, variants, keywords, sources, confidence, inappropriate, note)."""
     msgs = [{"role": "user", "content": f"{_building_brief(slug)}\n\nCâu hỏi của khách: «{question}»"}]
-    body = {"model": _model(), "max_tokens": 4000, "system": DRAFT_SYSTEM, "messages": msgs,
+    body = {"_feature": "mai_draft", "model": _model(), "max_tokens": 4000, "system": DRAFT_SYSTEM, "messages": msgs,
             "tools": [{"type": "web_search_20260318", "name": "web_search", "max_uses": 4,
                        "user_location": {"type": "approximate", "city": "Hanoi", "country": "VN", "timezone": "Asia/Ho_Chi_Minh"}}]}
     found, text, j = [], "", None
@@ -1048,6 +1104,14 @@ def admin_test():
         return jsonify(error="Bạn chưa được phân quyền cho Kho dữ liệu trợ lý"), 403
     d = request.get_json(silent=True) or {}
     slug, question, lang = d.get("b") or "ocean-park", str(d.get("q") or "")[:MAX_Q], d.get("lang") or "vi"
+    if slug == GENERAL:  # thử Mai trên web/app (dữ liệu chung + sự kiện, phim, địa điểm)
+        import mai_general
+        if chat_on() and d.get("ai", True):
+            try:
+                return jsonify(dict(mai_general.think(question, lang), ai=True))
+            except AIError as e:
+                return jsonify(dict(answer(slug, question, lang), ai=False, ai_error=str(e)))
+        return jsonify(dict(answer(slug, question, lang), ai=False))
     if chat_on() and d.get("ai", True):
         try:
             return jsonify(dict(think(slug, question, lang), ai=True))
@@ -1079,7 +1143,14 @@ Rút ra các cặp hỏi–đáp mà khách hoặc nhân viên trong toà nhà h
 lịch sử, giá tham khảo...). Chỉ dùng thông tin có trong tài liệu, không suy đoán. Bỏ qua phần không hữu ích cho khách.
 Câu trả lời tiếng Việt, ngắn gọn (tối đa 3 câu, dưới 60 từ), đọc to được, không markdown; số liệu dao động ghi là tham khảo.
 Trả lời CHỈ một đối tượng JSON: {"items": [{"question": "...", "answer": "...", "variants": ["2–4 cách hỏi khác"],
-"keywords": ["2–5 từ khoá ngắn"], "topic": "nhóm chủ đề ngắn"}]} — tối đa 40 mục."""
+"keywords": ["2–5 từ khoá ngắn"], "topic": "nhóm chủ đề ngắn"}]} — tối đa 60 mục."""
+DOC_SYSTEM_GENERAL = """Bạn đọc tài liệu đào tạo cho Mai, trợ lý ảo của Xanh24 trên web/app và màn hình công cộng ở Hà Nội.
+Rút ra càng nhiều càng tốt các cặp hỏi–đáp người dùng hay hỏi về nội dung tài liệu (VD với cẩm nang ẩm thực: từng quán / món,
+địa chỉ, giờ mở cửa, giá tham khảo, đặc điểm, gợi ý theo nhu cầu, so sánh, lưu ý). Mỗi địa điểm cụ thể nên có một cặp riêng,
+kèm vài cặp tổng hợp ("ăn gì ở Hà Nội", "quán nào gần Hồ Gươm"...). Chỉ dùng thông tin có trong tài liệu, không suy đoán.
+Câu trả lời tiếng Việt, ngắn gọn (tối đa 3 câu, dưới 70 từ), đọc to được, không markdown; số liệu dao động ghi là tham khảo.
+Trả lời CHỈ một đối tượng JSON: {"items": [{"question": "...", "answer": "...", "variants": ["2–4 cách hỏi khác"],
+"keywords": ["2–5 từ khoá ngắn"], "topic": "nhóm chủ đề ngắn"}]} — tối đa 60 mục."""
 DOC_TYPES = {"pdf": "application/pdf", "txt": "text/plain", "md": "text/markdown", "docx": "docx"}
 
 
@@ -1099,7 +1170,7 @@ def extract_qa(slug, name, raw):
     else:
         text = _docx_text(raw) if ext == "docx" else raw.decode("utf-8", "replace")
         part = {"type": "text", "text": f"<tai_lieu ten=\"{name}\">\n{text[:300000]}\n</tai_lieu>"}
-    body = {"model": _model(), "max_tokens": 16000, "system": DOC_SYSTEM,
+    body = {"_feature": "mai_doc", "model": _model(), "max_tokens": 20000, "system": DOC_SYSTEM_GENERAL if slug == GENERAL else DOC_SYSTEM,
             "messages": [{"role": "user", "content": [part, {"type": "text", "text": f"{_building_brief(slug)}\n\nHãy rút các cặp hỏi–đáp từ tài liệu \"{name}\"."}]}]}
     j = _claude(body, timeout=170)
     if j.get("stop_reason") == "refusal":
@@ -1114,7 +1185,7 @@ def extract_qa(slug, name, raw):
                           "keywords": _clean_list(it.get("keywords"), 8, 40), "topic": str(it.get("topic") or "")[:60]})
     if not items:
         raise AIError("Không rút được cặp hỏi–đáp nào từ tài liệu")
-    return items[:40]
+    return items[:60]
 
 
 @mai.route("/api/admin/mai/docs", methods=["GET", "POST"])
@@ -1125,8 +1196,16 @@ def admin_docs():
         return err
     if request.method == "GET":
         slug = request.args.get("b") or ""
-        rows = q("SELECT * FROM sb_mai_docs" + (" WHERE building=?" if slug else "") + " ORDER BY id DESC LIMIT 100", ((slug,) if slug else ()))
-        return jsonify(items=[{k: r[k] for k in ("id", "building", "name", "size", "items", "status", "error", "created_at", "created_by")} for r in rows])
+        rows = q("SELECT * FROM sb_mai_docs" + (" WHERE building=?" if slug else "") + " ORDER BY id DESC LIMIT 200", ((slug,) if slug else ()))
+        items, seen = [], set()
+        for r in rows:  # mới nhất trước: lần tải lỗi của tệp đã nạp thành công sau đó → ẩn (bấm thử lại nhiều lần khi AI lỗi)
+            k = (r["building"], r["name"], r["size"])
+            if r["status"] == "error" and k in seen:
+                continue
+            if r["status"] != "error":
+                seen.add(k)
+            items.append({k2: r[k2] for k2 in ("id", "building", "name", "size", "items", "status", "error", "created_at", "created_by")})
+        return jsonify(items=items[:100], hidden=len(rows) - len(items))
     f = request.files.get("file")
     slug = request.form.get("b") or "ocean-park"
     auto = request.form.get("auto") == "1"
@@ -1137,6 +1216,14 @@ def admin_docs():
         return jsonify(error="Tệp tối đa 4 MB"), 400
     name = os.path.basename(f.filename)[:160]
     t, u = now(), g.user["username"]
+    if slug != GENERAL and slug not in {b["slug"] for b in _buildings()}:
+        return jsonify(error="Toà nhà không hợp lệ"), 400
+    dup = q("SELECT id, building, created_at FROM sb_mai_docs WHERE name=? AND size=? AND status<>'error' ORDER BY id DESC LIMIT 1",
+            (name, len(raw)), one=True)
+    if dup and request.form.get("replace") != "1":
+        where = GENERAL_NAME if dup["building"] == GENERAL else dup["building"]
+        return jsonify(error=f"Tài liệu «{name}» đã được nạp (#{dup['id']}, {where}). Xoá bản cũ hoặc chuyển phạm vi thay vì nạp lại.",
+                       duplicate=dup["id"]), 409
     try:
         items = extract_qa(slug, name, raw)
     except AIError as e:
@@ -1175,3 +1262,56 @@ def admin_doc_approve_all(did):
     ex("UPDATE sb_mai_docs SET status='approved' WHERE id=?", (did,))
     audit("mai.doc.approve_all", "sb_mai_docs", did, {"items": n})
     return jsonify(ok=True, approved=n)
+
+
+def _doc_answer_ids(did, name):
+    ids = {r["answer_id"] for r in q("SELECT answer_id FROM sb_mai_questions WHERE doc_id=? AND answer_id IS NOT NULL", (did,))}
+    ids |= {r["id"] for r in q("SELECT id FROM sb_mai_answers WHERE source=? OR source=?", (f"tài liệu #{did}", f"tài liệu: {name}"))}
+    return sorted(i for i in ids if i)
+
+
+@mai.route("/api/admin/mai/docs/<int:did>", methods=["DELETE"])
+@require()
+def admin_doc_delete(did):
+    """Xoá tài liệu. ?answers=1: xoá luôn các câu hỏi–đáp rút từ tài liệu này (Mai thôi dùng)."""
+    err = _need("review")
+    if err:
+        return err
+    r = q("SELECT * FROM sb_mai_docs WHERE id=?", (did,), one=True)
+    if not r:
+        return jsonify(error="Không tìm thấy tài liệu"), 404
+    n = 0
+    if request.args.get("answers") == "1":
+        same = q("SELECT COUNT(*) AS n FROM sb_mai_docs WHERE name=? AND building=? AND status<>'error' AND id<>?",
+                 (r["name"], r["building"], did), one=True)["n"]
+        ids = _doc_answer_ids(did, r["name"]) if not same else \
+            [x["answer_id"] for x in q("SELECT answer_id FROM sb_mai_questions WHERE doc_id=? AND answer_id IS NOT NULL", (did,))]
+        for aid in ids:
+            ex("DELETE FROM sb_mai_answers WHERE id=?", (aid,))
+            n += 1
+    ex("DELETE FROM sb_mai_questions WHERE doc_id=? AND kind='doc'", (did,))
+    ex("DELETE FROM sb_mai_docs WHERE id=?", (did,))
+    audit("mai.doc.delete", "sb_mai_docs", did, {"name": r["name"], "building": r["building"], "answers_deleted": n})
+    return jsonify(ok=True, answers_deleted=n)
+
+
+@mai.route("/api/admin/mai/docs/<int:did>/scope", methods=["POST"])
+@require()
+def admin_doc_scope(did):
+    """Chuyển tài liệu (và các câu rút từ nó) sang toà nhà khác hoặc "Dữ liệu chung"."""
+    err = _need("review")
+    if err:
+        return err
+    r = q("SELECT * FROM sb_mai_docs WHERE id=?", (did,), one=True)
+    if not r:
+        return jsonify(error="Không tìm thấy tài liệu"), 404
+    to = str((request.get_json(silent=True) or {}).get("b") or "")
+    if to not in {b["slug"] for b in _buildings()}:
+        return jsonify(error="Phạm vi không hợp lệ"), 400
+    ids = _doc_answer_ids(did, r["name"])
+    for aid in ids:
+        ex("UPDATE sb_mai_answers SET building=?, updated_at=?, updated_by=? WHERE id=?", (to, now(), g.user["username"], aid))
+    ex("UPDATE sb_mai_questions SET building=? WHERE doc_id=?", (to, did))
+    ex("UPDATE sb_mai_docs SET building=? WHERE id=?", (to, did))
+    audit("mai.doc.scope", "sb_mai_docs", did, {"name": r["name"], "from": r["building"], "to": to, "answers": len(ids)})
+    return jsonify(ok=True, answers=len(ids))

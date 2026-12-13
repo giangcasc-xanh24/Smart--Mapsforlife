@@ -7,11 +7,13 @@ bản đồ xanh24.com, Xanh24 Go!), không gắn với một toà nhà (Ocean P
 import json
 import os
 import re
+import threading
 import time
 
 from db import q, now
 
 HANOI = (21.0278, 105.8342)
+_cache, _cache_lock = {}, threading.Lock()  # câu hỏi giống hệt (không có lịch sử) trong 30 phút → trả lại, không gọi AI
 _STOP = set(("toi minh ban cho hoi muon can biet nao gi la co khong o dau the nay nhe a oi va voi cua tai tren duoi "
              "di den mot nhung cac rat qua thi ma nay kia do nao hay xem tim goi y giup em anh chi ha noi hanoi").split())
 
@@ -33,9 +35,11 @@ và dùng dịch vụ Xanh24 Go!. Đây KHÔNG phải màn hình trong một to�
 Cách làm:
 1. Hiểu ý thật của người dùng kể cả khi họ không hỏi thẳng ("chán quá" = muốn đi chơi / giải trí; "cuối tuần đưa con đi đâu" = sự kiện
    gia đình & trẻ em; "đói" = chỗ ăn).
-2. Trả lời CHỈ từ DỮ LIỆU bên dưới: SỰ KIỆN (id dạng E12), PHIM CHIẾU RẠP (id dạng F12, giờ chiếu đúng như dữ liệu),
-   ĐỊA ĐIỂM trên bản đồ Xanh24 (id dạng P33), XANH24 GO!. Nêu tối đa 3 lựa chọn hợp nhất, kèm ngày giờ / địa điểm có trong dữ liệu,
-   và đưa id vào "events" / "films" / "places" (trang sẽ hiện nút mở chi tiết).
+2. Trả lời CHỈ từ DỮ LIỆU bên dưới: KIẾN THỨC CHUNG (id dạng L12, VD cẩm nang ẩm thực: quán, món, địa chỉ, giờ, giá tham khảo),
+   SỰ KIỆN (id dạng E12), PHIM CHIẾU RẠP (id dạng F12, giờ chiếu đúng như dữ liệu), ĐỊA ĐIỂM trên bản đồ Xanh24 (id dạng P33),
+   XANH24 GO!. Nêu tối đa 3 lựa chọn hợp nhất, kèm ngày giờ / địa chỉ có trong dữ liệu, và đưa id vào "events" / "films" / "places"
+   (trang sẽ hiện nút mở chi tiết). Câu hỏi rộng ("ăn gì ở Hà Nội", "tư vấn món ăn") thì gợi ý vài món / quán tiêu biểu trong
+   KIẾN THỨC CHUNG kèm địa chỉ, rồi hỏi lại khẩu vị / khu vực để gợi ý sát hơn.
 3. Tuyệt đối không bịa tên rạp, giờ chiếu, giá vé, địa chỉ, sự kiện. Dữ liệu không có thì nói thẳng là Xanh24 chưa có thông tin đó
    (kind = "unknown"), có thể gợi ý một câu hỏi khác mà dữ liệu trả lời được.
 4. Câu xã giao, tâm sự, chia sẻ cảm xúc: đáp ngắn, ấm áp, lắng nghe; có thể gợi ý nhẹ một hoạt động thư giãn có trong dữ liệu.
@@ -143,18 +147,37 @@ def think(question, lang="vi", hist=None):
     if sb_mai.is_bad(question):
         return {"kind": "refused", "text": refuse, "links": []}
     hist = [h for h in (hist or []) if isinstance(h, dict) and h.get("q") and h.get("a")][-3:]
+    import ai_usage
+    if not hist and ai_usage.budget().get("kb_first"):
+        # Miễn phí: câu khớp chắc một câu đã duyệt trong Dữ liệu chung → trả lời thẳng, không gọi AI
+        it = sb_mai.match(question, sb_mai.learned(sb_mai.GENERAL))
+        if it:
+            return {"kind": "answer", "text": (it.get("a_en") if lang == "en" and it.get("a_en") else it["a"]), "links": [],
+                    "intent": it.get("t") or "", "model": "kho", "kb": it["id"]}
     etxt, evs = events_ctx()
+    gstable, gdyn, _ = sb_mai.general_ctx(question, hist)
     ftxt, films = films_ctx(question, hist)
     ptxt, places = places_ctx(question, hist)
     t = now()
-    ctx = f"Bây giờ: {_dt(t)} (giờ Hà Nội).\n{GO_TEXT}{etxt}{ftxt}{ptxt}"
+    # Phần ỔN ĐỊNH (hướng dẫn + Xanh24 Go! + kiến thức chung + sự kiện) đặt trước và được cache: từ câu hỏi thứ hai trong
+    # 5 phút chỉ tính ~5–10% giá. Phần thay đổi theo câu hỏi (giờ hiện tại, phim, địa điểm khớp từ khoá) đặt sau.
+    stable = f"{GO_TEXT}{gstable}{etxt}"
+    dyn = f"Bây giờ: {_dt(t)} (giờ Hà Nội).{gdyn}{ftxt}{ptxt}"
+    key = ("web", lang, sb_mai.mnorm(question), hash(stable), hash(gdyn + ftxt + ptxt)) if not hist else None
+    if key:
+        with _cache_lock:
+            c = _cache.get(key)
+        if c and time.time() - c[0] < 1800:
+            return dict(c[1], cached=True)
     msgs = []
     for h in hist:
         msgs += [{"role": "user", "content": str(h["q"])[:sb_mai.MAX_Q]}, {"role": "assistant", "content": str(h["a"])[:600]}]
     msgs.append({"role": "user", "content": f"(lang={lang}) {question}"})
-    body = {"model": sb_mai._chat_model(), "max_tokens": 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
+    body = {"_feature": "mai_web", "model": sb_mai._chat_model(), "max_tokens": 1500,
+            "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
             "system": [{"type": "text", "text": SYSTEM},
-                       {"type": "text", "text": "DỮ LIỆU:\n" + ctx, "cache_control": {"type": "ephemeral"}}],
+                       {"type": "text", "text": "DỮ LIỆU:\n" + stable, "cache_control": {"type": "ephemeral"}},
+                       {"type": "text", "text": dyn}],
             "messages": msgs}
     j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_CHAT_TIMEOUT", "25")))
     out = {"kind": "refuse"} if j.get("stop_reason") == "refusal" else \
@@ -169,7 +192,7 @@ def think(question, lang="vi", hist=None):
         return {"kind": "unknown", "text": unknown, "links": [], "intent": str(out.get("intent") or "")[:80]}
     links = []
     base = _base()
-    pick = lambda key, src: [src[x] for x in (out.get(key) or []) if isinstance(x, str) and x in src][:3]
+    pick = lambda k, src: [src[x] for x in (out.get(k) or []) if isinstance(x, str) and x in src][:3]
     for e in pick("events", evs):
         links.append({"kind": "event", "label": _short(e["title"]), "url": f"/events/{e['id']}"})
     for f in pick("films", films):
@@ -181,4 +204,10 @@ def think(question, lang="vi", hist=None):
         links.append({"kind": "film", "label": _short(f["title"]), "url": url})
     for p in pick("places", places):
         links.append({"kind": "place", "label": _short(p["name"]), "url": f"/?poi={p['poi']}&src=go"})
-    return {"kind": kind, "text": text, "links": links, "intent": str(out.get("intent") or "")[:80], "model": j.get("model")}
+    res = {"kind": kind, "text": text, "links": links, "intent": str(out.get("intent") or "")[:80], "model": j.get("model")}
+    if key:
+        with _cache_lock:
+            if len(_cache) > 2000:
+                _cache.clear()
+            _cache[key] = (time.time(), res)
+    return res

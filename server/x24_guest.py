@@ -310,6 +310,13 @@ def _ask_general(question, lang, hist):
         print(f"  (mai web: {e})")
         return {"ok": True, "kind": "error", "text": "Mai chưa trả lời được lúc này, anh/chị thử lại sau ít phút nhé." if lang == "vi"
                 else "Mai can't answer right now, please try again in a few minutes.", "units": [], "links": []}
+    try:  # câu Mai web chưa trả lời được / từ chối → hàng chờ của "Dữ liệu chung" trong /admin để bổ sung kiến thức
+        if res["kind"] == "unknown":
+            sb_mai.log_question(sb_mai.GENERAL, question, "unanswered", "web", lang)
+        elif res["kind"] == "refused":
+            sb_mai.log_question(sb_mai.GENERAL, question, "warning", "web", lang, "AI đánh giá không phù hợp")
+    except Exception as e:
+        print(f"  (mai web log: {type(e).__name__}: {e})")
     return {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
 
 
