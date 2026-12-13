@@ -56,6 +56,7 @@ FEATURES = {
     "mai_doc": "Đọc tài liệu đào tạo",
     "events": "Thu thập sự kiện tự động",
     "cinema": "Lịch chiếu phim",
+    "mai_cards_img": "Duyệt ảnh thẻ foodtour",
     "go_design": "Đọc thiết kế poster (Go!)",
     "": "Khác",
 }
@@ -75,7 +76,7 @@ PRICES = {
 WEB_SEARCH_USD = 10.0 / 1000
 MODELS = [("claude-haiku-5-5", "Haiku 5.5 — rẻ nhất ($0.10 / $0.50)"), ("claude-sonnet-5-5", "Sonnet 5.5 — cân bằng ($2 / $10)"),
           ("claude-opus-5-5", "Opus 5.5 — mạnh nhất ($4 / $20)")]
-MODEL_KEYS = {"chat": "Mai trả lời (web + kiosk)", "doc": "Đọc tài liệu & soạn nháp", "events": "Thu thập sự kiện"}
+MODEL_KEYS = {"chat": "Mai trả lời (web + kiosk)", "doc": "Đọc tài liệu & soạn nháp", "events": "Thu thập sự kiện", "images": "Duyệt ảnh thẻ foodtour"}
 
 
 def enabled():
@@ -301,7 +302,8 @@ def admin_usage():
            "features": FEATURES, "admin_key": bool(admin_key()),
            "defaults": {"chat": os.environ.get("MAI_CHAT_MODEL") or os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
                         "doc": os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
-                        "events": os.environ.get("EVENTS_AI_MODEL") or os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5"}}
+                        "events": os.environ.get("EVENTS_AI_MODEL") or os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
+                        "images": os.environ.get("MAI_IMG_MODEL") or "claude-haiku-5-5"}}
     if not enabled():
         return jsonify(out)
     days = max(1, min(90, int(request.args.get("days") or 30)))

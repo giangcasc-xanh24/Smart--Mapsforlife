@@ -1152,7 +1152,7 @@ PAGES.mai = async (arg) => {
     const cr = (c) => c.credit && c.credit.author ? `Ảnh: ${c.credit.page ? `<a href="${esc(c.credit.page)}" target="_blank" rel="noopener">${esc(c.credit.author)}</a>` : esc(c.credit.author)} · ${esc(c.credit.license || '')}` : '<span style="color:#b42318">Chưa có ảnh</span>';
     const noImg = C.filter(c => c.active && !c.image).length;
     P.innerHTML = tabs + `<div class="note">Khi khách hỏi chung kiểu “tư vấn foodtour Hà Nội”, “nên ăn gì ở Hà Nội”, Mai trên web và kiosk hiện các thẻ dưới đây (không tốn phí AI). Khách bấm “Chọn hành trình này”, Mai mới lên lịch chi tiết theo thẻ đó.
-      Ảnh chỉ lấy từ ảnh bạn tự tải lên, hoặc ảnh có giấy phép tự do cho dùng thương mại (CC0, CC BY, CC BY-SA) từ Wikimedia Commons và Openverse. Ảnh được lưu vào kho của Xanh24 và luôn ghi tên tác giả, giấy phép.</div>
+      Ảnh chỉ lấy từ ảnh bạn tự tải lên, hoặc ảnh có giấy phép tự do cho dùng thương mại (CC0, CC BY, CC BY-SA) từ Wikimedia Commons và Openverse. Ảnh được lưu vào kho của Xanh24 và luôn ghi tên tác giả, giấy phép. Nút “Tự tìm ảnh” cho AI xem từng ảnh và chỉ gắn ảnh đúng món, đúng cảnh của thẻ; không thấy ảnh đạt thì để trống để bạn tự chọn. Từ khoá tìm ảnh nên là tên món bằng tiếng Anh hoặc không dấu (VD: pho bo, bun cha, egg coffee).</div>
       <div class="card" style="margin-top:16px"><div class="card-h"><h3>Thẻ foodtour (${C.length})${d.default ? ' · bộ mẫu, chưa lưu' : ''}</h3><span class="sp"></span>
         ${noImg ? `<button class="btn sec sm" id="cAuto">${icon('download', 16)} Tự tìm ảnh có giấy phép (${noImg} thẻ)</button>` : ''}<button class="btn pri sm" id="cNew">${icon('plus', 16)} Thêm thẻ</button></div>
       <div class="card-b" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px">${C.map((c, i) => `<div style="border:1px solid #DCE2EA;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;${c.active ? '' : 'opacity:.55'}">
@@ -1160,7 +1160,7 @@ PAGES.mai = async (arg) => {
         <div style="padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1"><b>${esc(c.emoji || '')} ${esc(c.title)}</b><div class="sub" style="font-size:.78rem">${cr(c)}</div>
           <div class="sub">${[c.time, c.area, c.price].filter(Boolean).map(esc).join(' · ')} · ${c.stops.length} điểm dừng${c.active ? '' : ' · <b>đang tắt</b>'}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto"><button class="btn sec sm" data-ced="${i}">${icon('edit', 14)} Sửa</button><button class="btn sec sm" data-cimg="${i}">${icon('search', 14)} Ảnh</button>
-          <button class="btn sec sm" data-cup="${i}">${icon('upload', 14)} Tải ảnh</button><button class="btn no sm" data-cdel="${i}" title="Xoá">${icon('trash', 14)}</button></div></div></div>`).join('')}</div></div>`;
+          <button class="btn sec sm" data-cup="${i}">${icon('upload', 14)} Tải ảnh</button>${c.image ? `<button class="btn sec sm" data-crm="${i}" title="Gỡ ảnh khỏi thẻ">${icon('close', 14)} Gỡ ảnh</button>` : ''}<button class="btn no sm" data-cdel="${i}" title="Xoá">${icon('trash', 14)}</button></div></div></div>`).join('')}</div></div>`;
     const reload = () => PAGES.mai('cards');
     const edit = (i) => {
       const c = i == null ? { id: '', topic: 'food', emoji: '🍽️', title: '', title_en: '', tagline: '', time: '', area: '', price: '', stops: [], img_query: '', active: true } : C[i];
@@ -1169,7 +1169,7 @@ PAGES.mai = async (arg) => {
         <div class="field"><label>Một câu giới thiệu</label><textarea class="in" rows="2" id="kG" maxlength="220">${esc(c.tagline || '')}</textarea></div>
         <div class="row3"><div class="field"><label>Giờ đi</label><input class="in" id="kH" value="${esc(c.time || '')}" placeholder="6:30–10:00"></div><div class="field"><label>Khu vực</label><input class="in" id="kA" value="${esc(c.area || '')}"></div><div class="field"><label>Chi phí</label><input class="in" id="kP" value="${esc(c.price || '')}" placeholder="~150.000đ/người"></div></div>
         <div class="field"><label>Điểm dừng (mỗi dòng: Tên quán | ghi chú)</label><textarea class="in" rows="4" id="kS">${esc(c.stops.map(s => s.name + (s.note ? ' | ' + s.note : '')).join('\n'))}</textarea><span class="hint">Mai chỉ dùng các điểm này để lên lịch chi tiết, không tự bịa quán mới.</span></div>
-        <div class="row2"><div class="field"><label>Tiêu đề tiếng Anh (không bắt buộc)</label><input class="in" id="kN" value="${esc(c.title_en || '')}"></div><div class="field"><label>Từ khoá tìm ảnh</label><input class="in" id="kQ" value="${esc(c.img_query || '')}" placeholder="VD: Phở bò Hà Nội"></div></div>
+        <div class="row2"><div class="field"><label>Tiêu đề tiếng Anh (không bắt buộc)</label><input class="in" id="kN" value="${esc(c.title_en || '')}"></div><div class="field"><label>Từ khoá tìm ảnh</label><input class="in" id="kQ" value="${esc(c.img_query || '')}" placeholder="VD: pho bo, bun cha, egg coffee"></div></div>
         <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="kOn" ${c.active ? 'checked' : ''}> Đang hiện cho khách</label></div>
         <div class="mf"><button class="btn sec" data-close>Huỷ</button><button class="btn pri" id="kSave">Lưu</button></div>`);
       $('#kSave').onclick = async () => {
@@ -1185,13 +1185,13 @@ PAGES.mai = async (arg) => {
       const c = C[i];
       modal(`<div class="mh"><h3>Ảnh có giấy phép cho “${esc(c.title)}”</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
         <form id="iF" style="display:flex;gap:8px"><input class="in" id="iQ" value="${esc(c.img_query || c.title)}"><button class="btn pri">${icon('search', 16)} Tìm</button></form>
-        <p class="sub" style="margin:8px 0">Nguồn: Wikimedia Commons và Openverse. Chỉ hiện ảnh CC0, phạm vi công cộng, CC BY, CC BY-SA. Bấm một ảnh để lưu vào kho Xanh24.</p>
+        <p class="sub" style="margin:8px 0">Nguồn: Wikimedia Commons và Openverse. Chỉ hiện ảnh CC0, phạm vi công cộng, CC BY, CC BY-SA. Ảnh AI thấy đúng chủ đề có nhãn “Hợp chủ đề” và đứng đầu. Bấm một ảnh để lưu vào kho Xanh24. Nên tìm bằng tên món tiếng Anh hoặc không dấu.</p>
         <div id="iR" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px"></div></div>`, { wide: true });
       const run = async () => {
         $('#iR').innerHTML = '<div class="empty" style="grid-column:1/-1">Đang tìm…</div>';
         try {
-          const r = await api('/api/admin/mai/cards/images?q=' + encodeURIComponent($('#iQ').value));
-          $('#iR').innerHTML = r.items.map((x, k) => `<button data-ik="${k}" style="text-align:left;border:1px solid #DCE2EA;border-radius:10px;overflow:hidden;background:#fff;padding:0"><img src="${esc(x.thumb)}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block"><div class="sub" style="padding:6px 8px;font-size:.72rem">${esc(x.author)} · ${esc(x.license)}${x.source ? ' · ' + esc(x.source) : ''}</div></button>`).join('') || '<div class="empty" style="grid-column:1/-1">Không có ảnh có giấy phép phù hợp. Thử từ khoá khác, hoặc tự tải ảnh lên.</div>';
+          const r = await api('/api/admin/mai/cards/images?card=' + encodeURIComponent(c.id) + '&q=' + encodeURIComponent($('#iQ').value));
+          $('#iR').innerHTML = r.items.map((x, k) => `<button data-ik="${k}" style="text-align:left;border:1px solid #DCE2EA;border-radius:10px;overflow:hidden;background:#fff;padding:0"><img src="${esc(x.thumb)}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block;${x.fit === false && r.ai ? 'opacity:.45' : ''}"><div class="sub" style="padding:6px 8px;font-size:.72rem">${x.fit ? '<span class="tag green">Hợp chủ đề</span> ' : ''}${esc(x.author)} · ${esc(x.license)}${x.source ? ' · ' + esc(x.source) : ''}</div></button>`).join('') || '<div class="empty" style="grid-column:1/-1">Không có ảnh có giấy phép phù hợp. Thử từ khoá khác, hoặc tự tải ảnh lên.</div>';
           $$('[data-ik]').forEach(b => b.onclick = async () => { const x = r.items[+b.dataset.ik]; b.disabled = true; b.style.opacity = .5;
             try { await api(`/api/admin/mai/cards/${encodeURIComponent(c.id)}/image`, { method: 'POST', body: x }); closeModal(); toast('Đã lưu ảnh vào kho', 'ok'); reload(); } catch (e) { fail(e); b.disabled = false; b.style.opacity = 1; } });
         } catch (e) { $('#iR').innerHTML = `<div class="empty" style="grid-column:1/-1">${esc(e.message)}</div>`; }
@@ -1206,6 +1206,8 @@ PAGES.mai = async (arg) => {
     $$('[data-cimg]').forEach(b => b.onclick = async () => { try { await needSaved(); pickImg(+b.dataset.cimg); } catch (e) { fail(e); } });
     $$('[data-cup]').forEach(b => b.onclick = async () => { const [f] = await pickFiles('image/*', false); if (!f) return; const c = C[+b.dataset.cup];
       try { await needSaved(); const fd = new FormData(); fd.append('file', f); await api(`/api/admin/mai/cards/${encodeURIComponent(c.id)}/image`, { method: 'POST', body: fd }); toast('Đã tải ảnh lên', 'ok'); reload(); } catch (e) { fail(e); } });
+    $$('[data-crm]').forEach(b => b.onclick = async () => { const c = C[+b.dataset.crm];
+      try { await api(`/api/admin/mai/cards/${encodeURIComponent(c.id)}/image`, { method: 'DELETE' }); toast('Đã gỡ ảnh', 'ok'); reload(); } catch (e) { fail(e); } });
     $$('[data-cdel]').forEach(b => b.onclick = async () => { const i = +b.dataset.cdel; if (await confirmBox('Xoá thẻ', `Xoá thẻ “${esc(C[i].title)}”?`, { okText: 'Xoá', danger: true }) === null) return; C.splice(i, 1); try { await save('Đã xoá'); reload(); } catch (e) { fail(e); } });
     return;
   }

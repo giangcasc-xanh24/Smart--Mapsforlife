@@ -27,8 +27,12 @@ KEY = "mai_cards"
 UA = "Xanh24Bot/1.0 (https://xanh24.com; licensed images for Mai assistant)"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
 OPENVERSE = "https://api.openverse.org/v1/images/"
-# Máy chủ chỉ tải ảnh từ các nguồn này (chống tải URL tuỳ ý)
+# Máy chủ chỉ tải ảnh từ các nguồn này (chống tải URL tuỳ ý). Openverse trả ảnh Flickr ở nhiều máy chủ con
+# (live.staticflickr.com, farm4.staticflickr.com…) và đôi khi dùng http:// → chuẩn hoá về https trước khi kiểm tra.
 IMG_HOSTS = ("upload.wikimedia.org", "live.staticflickr.com", "api.openverse.org")
+IMG_HOST_SUFFIX = (".staticflickr.com",)
+# Model duyệt ảnh có đúng chủ đề không (rẻ, có thị giác). Đổi được trong /admin → Chi phí AI.
+IMG_MODEL = "claude-haiku-5-5"
 PICK = "Chọn hành trình: "
 PICK_EN = "Choose tour: "
 # Giấy phép cho phép dùng lại kể cả thương mại, chỉ cần ghi công (BY) hoặc chia sẻ tương tự (SA)
@@ -52,7 +56,7 @@ DEFAULT_CARDS = [
      "stops": [{"name": "Phở Gia Truyền Bát Đàn", "note": "49 Bát Đàn · Bib Gourmand · đi trước 8h, chỉ nhận tiền mặt"},
                {"name": "Xôi Yến", "note": "35B Nguyễn Hữu Huân · xôi xéo thập cẩm"},
                {"name": "Café Giảng", "note": "39 Nguyễn Hữu Huân · cà phê trứng từ 1946"}],
-     "img_query": "Phở bò Hà Nội", "active": True},
+     "img_query": "pho bo", "active": True},
     {"id": "trua-bun-cha-cha-ca", "topic": "food", "emoji": "🥢", "title": "Trưa bún chả & chả cá di sản",
      "title_en": "Heritage bun cha & cha ca lunch",
      "tagline": "Bún chả than hoa kiểu Hà Nội rồi chả cá Thăng Long chính gốc, kết thúc bằng cà phê nhìn Hồ Gươm.",
@@ -60,7 +64,7 @@ DEFAULT_CARDS = [
      "stops": [{"name": "Bún Chả Đắc Kim", "note": "1 Hàng Mành · Michelin Selected · suất đầy đặn"},
                {"name": "Chả Cá Thăng Long", "note": "6B Đường Thành · bản chính gốc, mở 10h–14h30"},
                {"name": "Cafe Đinh", "note": "13 Đinh Tiên Hoàng · cà phê trứng ngắm Hồ Gươm"}],
-     "img_query": "Bún chả Hà Nội", "active": True},
+     "img_query": "bun cha", "active": True},
     {"id": "chieu-an-vat", "topic": "food", "emoji": "🥗", "title": "Chiều ăn vặt quanh Nhà Thờ Lớn",
      "title_en": "Afternoon street snacks by St Joseph's",
      "tagline": "Nộm bò khô 80 năm, nem chua nướng trong ngõ nhỏ và bánh mì Hàng Cá. Đi bộ là tới.",
@@ -68,14 +72,14 @@ DEFAULT_CARDS = [
      "stops": [{"name": "Nộm Bò Khô Long Vi Dung", "note": "23 Hồ Hoàn Kiếm · ghế nhựa vỉa hè"},
                {"name": "Nem Chua Nướng Cô Phượng", "note": "10 Ấu Triệu · mở từ 13h30"},
                {"name": "Bánh Mì 25", "note": "25 Hàng Cá · có thực đơn chay"}],
-     "img_query": "Bánh mì Việt Nam", "active": True},
+     "img_query": "banh mi", "active": True},
     {"id": "toi-sen-tay-ho", "topic": "food", "emoji": "🌅", "title": "Tối buffet ven Hồ Tây",
      "title_en": "West Lake buffet evening",
      "tagline": "Hơn 200 món Việt trong quần thể 12.000 m² bên Hồ Tây. Hợp đi gia đình, đi nhóm.",
      "time": "18:00–22:00", "area": "Tây Hồ", "price": "390–510.000đ/người",
      "stops": [{"name": "Dạo Hồ Tây lúc hoàng hôn", "note": "đường Thanh Niên, Lạc Long Quân"},
                {"name": "Khu Văn Hóa Ẩm Thực Sen Tây Hồ", "note": "614 Lạc Long Quân · 18h–22h · nên đặt bàn trước"}],
-     "img_query": "Hồ Tây Hà Nội hoàng hôn", "active": True},
+     "img_query": "West Lake Hanoi sunset", "active": True},
     {"id": "dem-pho-co", "topic": "food", "emoji": "🌙", "title": "Đêm phố cổ & ăn khuya",
      "title_en": "Old Quarter night & late eats",
      "tagline": "Phố bia Tạ Hiện cuối tuần, xôi Yến mở tới nửa đêm, phở đêm bên đường tàu.",
@@ -83,8 +87,12 @@ DEFAULT_CARDS = [
      "stops": [{"name": "Phố bia Tạ Hiện, Lương Ngọc Quyến", "note": "sôi động nhất tối thứ Sáu đến Chủ nhật"},
                {"name": "Xôi Yến", "note": "35B Nguyễn Hữu Huân · mở đến 12h đêm"},
                {"name": "Phở Đường Tàu", "note": "03 Trần Phú · 18h–4h sáng · 35–45.000đ"}],
-     "img_query": "Tạ Hiện Hà Nội ban đêm", "active": True},
+     "img_query": "Hanoi street food night", "active": True},
 ]
+
+
+# Từ khoá tìm ảnh cũ (tiếng Việt) của bộ thẻ mẫu cho ra ảnh lạc đề (vd tượng thờ) → tự đổi sang từ khoá tiếng Anh theo tên món
+OLD_QUERIES = {'sang-pho-co': 'Phở bò Hà Nội', 'trua-bun-cha-cha-ca': 'Bún chả Hà Nội', 'chieu-an-vat': 'Bánh mì Việt Nam', 'toi-sen-tay-ho': 'Hồ Tây Hà Nội hoàng hôn', 'dem-pho-co': 'Tạ Hiện Hà Nội ban đêm'}
 
 
 def cards(active_only=False, topic=None):
@@ -95,6 +103,10 @@ def cards(active_only=False, topic=None):
     if not isinstance(cs, list):
         cs = [dict(c) for c in DEFAULT_CARDS]
     out = [c for c in cs if isinstance(c, dict) and c.get("id") and c.get("title")]
+    dq = {c["id"]: c["img_query"] for c in DEFAULT_CARDS}
+    for c in out:
+        if c["id"] in OLD_QUERIES and c.get("img_query") == OLD_QUERIES[c["id"]]:
+            c["img_query"] = dq[c["id"]]
     if active_only:
         out = [c for c in out if c.get("active", True)]
     if topic:
@@ -176,6 +188,17 @@ def _get_json(url, timeout=12):
         return json.loads(r.read().decode("utf-8"))
 
 
+def _https(url):
+    url = str(url or "").strip()
+    return "https://" + url[7:] if url.lower().startswith("http://") else url
+
+
+def url_ok(url):
+    u = urllib.parse.urlparse(url)
+    host = (u.hostname or "").lower()
+    return u.scheme == "https" and (host in IMG_HOSTS or host.endswith(IMG_HOST_SUFFIX))
+
+
 def license_ok(name):
     name = (name or "").strip()
     return bool(name) and not LIC_BAD.search(name) and bool(LIC_OK.match(name))
@@ -214,18 +237,25 @@ def _search_openverse(query, limit=12):
     out = []
     for r in j.get("results") or []:
         lic = _ov_license(r.get("license"), r.get("license_version"))
-        url = r.get("url") or ""
-        if not license_ok(lic) or (urllib.parse.urlparse(url).hostname or "") not in IMG_HOSTS:
+        url, thumb = _https(r.get("url")), _https(r.get("thumbnail"))
+        if not url_ok(url):
+            url = thumb  # ảnh gốc ở máy chủ lạ → dùng ảnh thu nhỏ do Openverse phục vụ
+        if not license_ok(lic) or not url_ok(url):
             continue
         if (r.get("width") or 0) and r["width"] < 640:
             continue
-        out.append({"title": _strip(r.get("title"))[:120], "thumb": r.get("thumbnail") or url, "url": url,
+        out.append({"title": _strip(r.get("title"))[:120], "thumb": thumb if url_ok(thumb) else url, "url": url,
                     "author": _strip(r.get("creator"))[:120] or "Không rõ tác giả", "license": lic,
                     "license_url": r.get("license_url") or "", "page": r.get("foreign_landing_url") or "",
                     "source": "Openverse"})
         if len(out) >= limit:
             break
     return out
+
+
+def _small(url):
+    """Ảnh thu nhỏ 400px của Commons để xem trước và cho AI duyệt (nhẹ hơn ảnh 1200px sẽ lưu)."""
+    return re.sub(r"/1200px-", "/400px-", _https(url))
 
 
 def _search_commons(query, limit=12):
@@ -244,7 +274,7 @@ def _search_commons(query, limit=12):
         if (ii.get("width") or 0) < 640:
             continue
         out.append({"title": _strip((md.get("ObjectName") or {}).get("value")) or pg.get("title", "").replace("File:", ""),
-                    "thumb": ii.get("thumburl") or ii.get("url"), "url": ii.get("thumburl") or ii.get("url"),
+                    "thumb": _small(ii.get("thumburl") or ii.get("url")), "url": _https(ii.get("thumburl") or ii.get("url")),
                     "author": _strip((md.get("Artist") or {}).get("value"))[:120] or "Không rõ tác giả",
                     "license": lic, "license_url": (md.get("LicenseUrl") or {}).get("value") or "",
                     "page": ii.get("descriptionurl") or "", "source": "Wikimedia Commons"})
@@ -254,9 +284,9 @@ def _search_commons(query, limit=12):
 
 
 def _fetch_image(url):
-    host = urllib.parse.urlparse(url).hostname or ""
-    if urllib.parse.urlparse(url).scheme != "https" or host not in IMG_HOSTS:
-        raise ValueError("Chỉ nhận ảnh từ Wikimedia Commons / Openverse")
+    url = _https(url)
+    if not url_ok(url):
+        raise ValueError(f"Chỉ nhận ảnh từ Wikimedia Commons / Openverse ({(urllib.parse.urlparse(url).hostname or url)[:60]})")
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=20) as r:
         data = r.read(12 * 1024 * 1024 + 1)
@@ -278,21 +308,112 @@ def _put_image(cs, cid, saved, credit):
     return None
 
 
+def _mime(b):
+    if b[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if b[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        return "image/webp"
+    if b[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    return ""
+
+
+def _subject(c):
+    stops = ", ".join(x.get("name") or "" for x in (c.get("stops") or [])[:4])
+    return f"\"{c.get('title')}\" ({c.get('title_en') or ''}). {c.get('tagline') or ''} Điểm dừng: {stops}. Từ khoá ảnh: {c.get('img_query') or ''}"
+
+
+def ai_fit(subject, items, k=8):
+    """Cho AI (có thị giác) xem ảnh thu nhỏ, trả về chỉ số các ảnh đúng chủ đề, ảnh hợp nhất trước.
+    Trả None khi không gọi được AI (chưa có khoá, hết ngân sách, lỗi mạng)."""
+    import base64
+    import os
+    import ai_usage
+    import sb_mai
+    content, idx = [], []
+    for i, x in enumerate(items[:k]):
+        try:
+            b = _fetch_image(x.get("thumb") or x["url"])
+        except Exception:
+            continue
+        mt = _mime(b)
+        if not mt or len(b) > 3 * 1024 * 1024:
+            continue
+        content += [{"type": "text", "text": f"Ảnh {i}:"},
+                    {"type": "image", "source": {"type": "base64", "media_type": mt, "data": base64.b64encode(b).decode()}}]
+        idx.append(i)
+    if not idx:
+        return []
+    content.append({"type": "text", "text": (
+        "Bạn chọn ảnh minh hoạ cho một thẻ gợi ý foodtour Hà Nội: " + subject + "\n"
+        "Ảnh đạt: nhìn thấy rõ món ăn / đồ uống đúng chủ đề, hoặc khung cảnh ăn uống, phố, hồ đúng nội dung thẻ; ảnh thật, đẹp, sáng. "
+        "Loại: tượng, đền chùa, tranh vẽ, ảnh có chữ lớn, áp phích, bản đồ, logo, chân dung người, món ăn khác chủ đề, ảnh mờ tối. "
+        'Chỉ trả lời JSON, không giải thích: {"ok":[chỉ số ảnh đạt, ảnh hợp nhất đứng đầu]}. Không có ảnh nào đạt thì {"ok":[]}.')})
+    body = {"_feature": "mai_cards_img", "model": ai_usage.model_for("images", os.environ.get("MAI_IMG_MODEL", IMG_MODEL)),
+            "max_tokens": 400, "output_config": {"effort": "low"}, "messages": [{"role": "user", "content": content}]}
+    try:
+        j = sb_mai._claude(body, timeout=60)
+    except Exception as e:
+        print(f"  (mai cards: AI duyệt ảnh lỗi: {type(e).__name__}: {e})")
+        return None
+    text = "".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")
+    d = sb_mai._json_from(text) or {}
+    return [i for i in d.get("ok") or [] if isinstance(i, int) and i in idx]
+
+
+def _fold(s):
+    import unicodedata
+    s = unicodedata.normalize("NFD", str(s or "").lower().replace("đ", "d"))
+    return "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+
+
+def _kw_fit(query, items):
+    """Dự phòng khi không có AI: chỉ giữ ảnh có tên chứa đủ các từ của từ khoá (bỏ dấu)."""
+    words = [w for w in re.findall(r"[a-z0-9]+", _fold(query)) if len(w) > 1 and w not in ("ha", "noi", "hanoi", "viet", "nam", "vietnam")]
+    return [i for i, x in enumerate(items) if words and all(w in _fold(x.get("title")) for w in words)]
+
+
+def suggest(c, limit=12):
+    """Ảnh gợi ý cho một thẻ, đã cho AI duyệt: ảnh đúng chủ đề (fit=True) đứng trước. ai=False khi không duyệt được bằng AI."""
+    found = search_images(c.get("img_query") or c.get("title_en") or c["title"], limit=limit)
+    fit = ai_fit(_subject(c), found)
+    ai = fit is not None
+    if fit is None:
+        fit = _kw_fit(c.get("img_query") or "", found)
+    for i, x in enumerate(found):
+        x["fit"] = i in fit
+    order = fit + [i for i in range(len(found)) if i not in fit]
+    return [found[i] for i in order], ai
+
+
 def autofill(cs):
-    """Thẻ chưa có ảnh → lấy ảnh Commons hợp lệ đầu tiên theo img_query (hoặc tên thẻ)."""
+    """Thẻ chưa có ảnh → tìm ảnh có giấy phép theo img_query, cho AI duyệt đúng chủ đề rồi mới gắn ảnh hợp nhất.
+    Không có ảnh nào đạt thì để trống và báo, để người quản trị tự chọn hoặc tải ảnh lên."""
     done, errs = 0, []
     for c in cs:
         if c.get("image"):
             continue
         try:
-            found = search_images(c.get("img_query") or c["title"], limit=1)
-            if not found:
-                errs.append(f"{c['title']}: không tìm thấy ảnh có giấy phép phù hợp")
+            found, ai = suggest(c, limit=8)
+            good = [x for x in found if x.get("fit")]
+            if not good:
+                errs.append(f"{c['title']}: chưa thấy ảnh đúng chủ đề" + ("" if ai else " (chưa duyệt được bằng AI)")
+                            + ", bấm \"Ảnh\" để tự chọn hoặc đổi từ khoá")
                 continue
-            f = found[0]
-            saved = _save_img(_fetch_image(f["url"]))
-            _put_image(cs, c["id"], saved, {k: f[k] for k in ("author", "license", "license_url", "page")})
-            done += 1
+            last = None
+            for f in good[:3]:
+                try:
+                    saved = _save_img(_fetch_image(f["url"]))
+                except Exception as e:
+                    last = e
+                    continue
+                _put_image(cs, c["id"], saved, {k: f[k] for k in ("author", "license", "license_url", "page")})
+                done += 1
+                break
+            else:
+                raise last or RuntimeError("không tải được ảnh")
         except Exception as e:
             errs.append(f"{c['title']}: {type(e).__name__}: {e}"[:200])
     return done, errs
@@ -372,7 +493,11 @@ def admin_images():
     qy = (request.args.get("q") or "").strip()[:100]
     if not qy:
         return jsonify(items=[])
+    c = next((x for x in cards() if x["id"] == request.args.get("card")), None)
     try:
+        if c:
+            items, ai = suggest(dict(c, img_query=qy))
+            return jsonify(items=items, ai=ai)
         return jsonify(items=search_images(qy))
     except Exception as e:
         return jsonify(error=f"Không tìm được ảnh: {type(e).__name__}"), 502
@@ -410,6 +535,24 @@ def admin_image(cid):
     c = _put_image(cs, cid, saved, credit)
     set_setting(KEY, cs)
     audit("mai.cards.image", "settings", KEY, {"id": cid, "license": credit.get("license")})
+    return jsonify(ok=True, card=c)
+
+
+@mc.route("/api/admin/mai/cards/<cid>/image", methods=["DELETE"])
+@require()
+def admin_image_del(cid):
+    """Gỡ ảnh khỏi thẻ (vd ảnh tự gắn không đúng chủ đề)."""
+    err = _need()
+    if err:
+        return err
+    cs = cards()
+    c = next((x for x in cs if x["id"] == cid), None)
+    if not c:
+        return jsonify(error="Không tìm thấy thẻ"), 404
+    c["image"] = c["thumb"] = ""
+    c.pop("credit", None)
+    set_setting(KEY, cs)
+    audit("mai.cards.image_del", "settings", KEY, {"id": cid})
     return jsonify(ok=True, card=c)
 
 
