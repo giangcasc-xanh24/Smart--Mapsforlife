@@ -11,3 +11,11 @@
 .x24-go #brand{background:none;border:0;padding:0 4px;cursor:pointer;display:inline-flex;align-items:center}
 .idle-go{font-size:2.4rem}
 @media(max-width:699px){.go-logo{font-size:1.02rem}}
+/* Thanh tab chân trang (x24-tabbar.js) trên bản đồ web điện thoại: thu khung bản đồ lên trên thanh tab, bỏ dòng bản quyền */
+@media(max-width:760px){
+  .has-x24tab .app{bottom:var(--x24tabb,0px);--foot-h:0px}
+  .has-x24tab .footer{display:none}
+  .has-x24tab .panel-body{padding-bottom:28px}
+  .has-x24tab .toast{bottom:calc(var(--x24tabb,0px) + 16px)}
+  .has-x24tab .modal{bottom:var(--x24tabb,0px)}
+}
