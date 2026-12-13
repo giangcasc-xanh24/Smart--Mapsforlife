@@ -95,8 +95,6 @@ check(c.get("/api/public/mai/stt").json["server"] is False and post(ip="6.6.6.6"
 js = c.get("/js/mai-voice.js")
 check(js.status_code == 200 and b"MaiVoice" in js.data, "/js/mai-voice.js phục vụ được")
 g = open(os.path.join(ROOT, "web", "guest", "index.html"), encoding="utf-8").read()
-k = open(os.path.join(ROOT, "web", "sb", "kiosk.html"), encoding="utf-8").read()
 check('src="/js/mai-voice.js"' in g and 'id="qM"' in g and "MaiVoice.attach" in g, "xanh24.com/guest có nút micro")
-check('src="/js/mai-voice.js"' in k and 'id="askM"' in k and "MaiVoice.attach" in k and "MaiVoice.cancel" in k, "kiosk toà nhà có nút micro, hết phiên thì dừng nghe")
 
 print(f"OK {ok} kiểm tra")

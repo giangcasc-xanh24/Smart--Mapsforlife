@@ -65,15 +65,6 @@ header .clk span{font-size:calc(var(--u)*1.7);color:var(--mu)}
 .search .ic{font-size:calc(var(--u)*3);color:var(--mu)}
 .search input{flex:1;background:none;border:0;outline:0;font-size:calc(var(--u)*2.5);min-width:0}
 .search:focus-within{border-color:var(--cy)}
-.kmic{--lv:0;position:relative;flex:none;width:calc(var(--u)*6.4);height:calc(var(--u)*6.4);border-radius:50%;border:2px solid var(--li);background:#fff;color:var(--cy);display:flex;align-items:center;justify-content:center;padding:0}
-.kmic[hidden]{display:none}
-.kmic .ic{font-size:calc(var(--u)*3.2);color:inherit}
-.kmic.on{background:#E5484D;border-color:#E5484D;color:#fff;box-shadow:0 0 0 calc(var(--u)*(.6 + var(--lv) * 1.4)) rgba(229,72,77,.22)}
-.kmic.on:after{content:"";position:absolute;inset:calc(var(--u)*-.8);border-radius:50%;border:2px solid rgba(229,72,77,.45);animation:kmp 1.2s ease-out infinite}
-.kmic.wait{opacity:.6}
-@keyframes kmp{from{transform:scale(.85);opacity:1}to{transform:scale(1.25);opacity:0}}
-.vhint{font-size:calc(var(--u)*1.9);color:var(--mu);text-align:center;padding-top:calc(var(--u)*.6)}
-.vhint:empty{display:none}
 .dir>.search,.dir>.chips{flex:none}
 .chips{display:flex;gap:calc(var(--u)*1.1);overflow-x:auto;scrollbar-width:none;padding:calc(var(--u)*.4) 0 calc(var(--u)*1)}
 .chips::-webkit-scrollbar{display:none}
@@ -411,7 +402,6 @@ body.mobile #app{position:static;min-height:100%}
 <div id="emg"><div class="k" id="emgK"></div><h1 id="emgT"></h1><p id="emgB"></p>
   <div class="ex"><div id="emgX" style="font-size:calc(var(--u)*3)"></div><div>Không dùng thang máy · Do not use lifts</div></div></div>
 <div id="off"></div>
-<script src="/js/mai-voice.js"></script>
 <script>
 "use strict";
 // ---------------------------------------------------------------- tham số
@@ -473,7 +463,6 @@ const ICP = {
   directory: "M4 21V5a2 2 0 012-2h7a2 2 0 012 2v16M15 9h3a2 2 0 012 2v10M2 21h20M8 7h3M8 11h3M8 15h3",
   events: "M4 6a2 2 0 012-2h12a2 2 0 012 2v13a2 2 0 01-2 2H6a2 2 0 01-2-2zM4 10h16M8 2v4M16 2v4M8 14h3",
   notices: "M4 10v4a1 1 0 001 1h2l7 4V5L7 9H5a1 1 0 00-1 1zM18 8.5a5 5 0 010 7M7 15l1 5h3",
-  mic: "M12 3a3 3 0 013 3v5a3 3 0 01-6 0V6a3 3 0 013-3zM5 11a7 7 0 0014 0M12 18v3",
   assistant: "M21 12a8 8 0 01-11.6 7.1L4 20l1.1-4.6A8 8 0 1121 12zM8.5 12h.01M12 12h.01M15.5 12h.01",
   home: "M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6", phone: "M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z",
   back: "M15 18l-6-6 6-6", chev: "M9 6l6 6-6 6", search: "M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4", close: "M6 6l12 12M18 6L6 18",
@@ -1010,7 +999,7 @@ function assistant() {
     <div class="chat" id="chat"></div>
     <div class="mu" style="font-size:calc(var(--u)*1.8);font-weight:700;margin-top:calc(var(--u)*.6)">${t("sugT")}</div>
     <div class="chips" style="flex-wrap:wrap">${sug.map(([s, id]) => `<button class="chip" data-ask="${esc(s)}"${id ? ` data-kid="${esc(id)}"` : ""}>${esc(s)}</button>`).join("")}</div>
-    <form class="search" id="askF" style="margin-top:calc(var(--u)*1)"><input id="ask" placeholder="${esc(t("ask"))}" autocomplete="off"><button class="kmic" id="askM" hidden>${ic("mic")}</button><button class="btn p" style="min-height:0;padding:calc(var(--u)*1.2) calc(var(--u)*2.6)">${ic("send")}${t("send")}</button></form><div class="vhint" id="askH" role="status" aria-live="polite"></div>`;
+    <form class="search" id="askF" style="margin-top:calc(var(--u)*1)"><input id="ask" placeholder="${esc(t("ask"))}" autocomplete="off"><button class="btn p" style="min-height:0;padding:calc(var(--u)*1.2) calc(var(--u)*2.6)">${ic("send")}${t("send")}</button></form>`;
 }
 // Video Mai: video chào phát 1 lần mỗi phiên (có tiếng), xong nối video lặp (tắt tiếng) trong khung cho tới khi khách rời Lễ tân ảo.
 // Chưa có video lặp thì giữ khung hình cuối. Tải sẵn vào RAM để bấm là phát ngay và vẫn phát khi mất mạng.
@@ -1062,11 +1051,6 @@ function chatInit() {
   if (!CHAT.length) CHAT.push({bot: true, html: esc(t("hello"))});
   drawChat();
   $("#askF").onsubmit = e => { e.preventDefault(); const v = $("#ask").value.trim(); if (v) { askBot(v); $("#ask").value = ""; } };
-  // Hỏi bằng giọng nói (/js/mai-voice.js): app kiosk dùng bộ nhận dạng của Android; nói xong tự gửi.
-  // Đang nghe: tắt tiếng video Mai để micro không thu lại, và giữ phiên không hết giờ.
-  if (window.MaiVoice) MaiVoice.attach({btn: $("#askM"), input: $("#ask"), lang: () => LANG,
-    onText: v => { lastTouch = Date.now(); if (inSession && $("#chat")) askBot(v); },
-    onState: (st, note) => { lastTouch = Date.now(); const h = $("#askH"); if (h) h.textContent = note || ""; const v = $("#maiV"); if (v && st === "listen") v.muted = true; }});
 }
 function drawChat() { const c = $("#chat"); if (!c) return; c.innerHTML = CHAT.map(m => `<div class="msg ${m.bot ? "bot" : "me"}">${m.html}</div>`).join(""); $("#main").scrollTop = 1e6; }
 // Có mạng + máy chủ bật AI: Mai phân tích ý câu hỏi (VD "không biết ăn gì" → chỗ ăn uống trong toà nhà) và trả lời từ dữ liệu toà nhà.
@@ -1584,7 +1568,6 @@ function flushQueue() {
 // ---------------------------------------------------------------- phiên: 30 giây không chạm → cảnh báo 5 giây → xoá dữ liệu → màn chờ
 function goIdle() {
   guestSync(true); GUEST = null;
-  if (window.MaiVoice) MaiVoice.cancel();
   inSession = false; CHAT = []; MAI_SEEN = false; maiStop(); VIEW = ["home"]; WHEEL = false; FS = {fl: "", unit: "", route: false, q: ""}; dReset(); closeModal();
   if (LANG !== "vi") setLang("vi");
   $("#main").innerHTML = ""; $("#warn").classList.remove("on"); clearInterval(warnT); clearTimeout(bTimer); $("#spon").innerHTML = "";

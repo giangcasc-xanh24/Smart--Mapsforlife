@@ -1,9 +1,8 @@
 """Hỏi Mai bằng giọng nói: dự phòng chuyển giọng nói → chữ trên máy chủ.
 
-Trang chat Mai (xanh24.com/guest, kiosk toà nhà /sb/kiosk) chọn cách nghe theo thứ tự rẻ nhất trước:
-  1. Kiosk app Android: bộ nhận dạng giọng nói của Android (X24Go.listen) — miễn phí, không qua máy chủ Xanh24.
-  2. Trình duyệt có Web Speech API (Chrome, Edge, Safari) — miễn phí, trình duyệt tự gửi âm thanh tới Google/Apple.
-  3. Còn lại (WebView trong Zalo/Facebook, Firefox, kiosk không có dịch vụ nhận dạng): ghi âm ngắn (≤ 20 giây) rồi gửi
+Trang chat Mai xanh24.com/guest (web/app; kiosk chưa dùng vì màn không có micro) chọn cách nghe rẻ nhất trước:
+  1. Trình duyệt có Web Speech API (Chrome, Edge, Safari) — miễn phí, trình duyệt tự gửi âm thanh tới Google/Apple.
+  2. Còn lại (WebView trong Zalo/Facebook, Firefox): ghi âm ngắn (≤ 20 giây) rồi gửi
      lên POST /api/public/mai/stt → máy chủ chuyển tiếp tới dịch vụ Whisper, trả về chữ. Âm thanh không lưu lại.
 
 Dịch vụ dự phòng (bước 3) chỉ bật khi có khoá:

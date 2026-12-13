@@ -1,10 +1,10 @@
-/* Hỏi Mai bằng giọng nói — dùng chung cho xanh24.com/guest và kiosk toà nhà (/sb/kiosk).
+/* Hỏi Mai bằng giọng nói trên xanh24.com/guest (web/app). Kiosk chưa dùng vì màn kiosk không có micro.
  *
  * MaiVoice.attach({btn, input, lang, onText, onState}) gắn chức năng cho nút micro [btn]:
  *  bấm → nghe → chữ hiện dần trong ô [input] → nói xong (im lặng ~1,5 giây) tự gửi qua onText(text).
  *  Bấm lần nữa khi đang nghe = dừng và gửi phần đã nghe.
  * Chọn cách nghe theo thứ tự rẻ nhất trước (không có cách nào dùng được thì nút bị ẩn):
- *  1. native  — app kiosk Android (X24Go.sttAvailable/listen): bộ nhận dạng của Android, miễn phí.
+ *  1. native  — dành sẵn cho app Android có cầu nối X24Go.sttAvailable/listen (chưa app nào có).
  *  2. browser — Web Speech API của trình duyệt (Chrome, Edge, Safari): miễn phí.
  *  3. record  — ghi âm ngắn rồi gửi /api/public/mai/stt (Whisper trên máy chủ, vài phần nghìn USD mỗi phút).
  */
