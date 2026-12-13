@@ -85,7 +85,7 @@ function empty(title, message, action = '') {
 }
 function placesInCategory(categoryId) {
   return state.pois.filter(place => place.category === categoryId)
-    .sort((a, b) => Number(b.featured) - Number(a.featured) || a.name.localeCompare(b.name, 'vi'));
+    .sort((a, b) => Number(!!imageUrl(b)) - Number(!!imageUrl(a)) || Number(b.featured) - Number(a.featured) || a.name.localeCompare(b.name, 'vi'));
 }
 function savedPlaces() { return [...state.saved].map(id => state.pois.find(place => place.id === id)).filter(Boolean); }
 
