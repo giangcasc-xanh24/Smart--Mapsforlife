@@ -36,7 +36,14 @@ check(not K.license_ok("CC BY-NC-SA 4.0") and not K.license_ok("CC BY-ND 3.0") a
 
 # --- khách web hỏi foodtour → thẻ, không gọi AI
 calls = []
+img_calls = []
+IMG_OK = {"v": [0]}
 def fake(body, timeout=110):
+    if body.get("_feature") == "mai_cards_img":
+        img_calls.append(body)
+        if IMG_OK["v"] is None:
+            raise M.AIError("Chưa cấu hình ANTHROPIC_API_KEY trên máy chủ")
+        return {"model": "claude-haiku-5-5", "content": [{"type": "text", "text": json.dumps({"ok": IMG_OK["v"]})}]}
     calls.append(body)
     out = {"kind": "answer", "intent": "lịch trình", "text": "7:00 · Phở Bát Đàn: gọi tái lăn\n8:30 · Xôi Yến\n9:15 · Café Giảng",
            "events": [], "films": [], "places": []}
@@ -114,6 +121,9 @@ check(c.post(f"/api/admin/mai/cards/{cid2}/image", json=dict(res[0], license="CC
 au = c.post("/api/admin/mai/cards/autoimg", headers=H).json
 left = [x for x in au["items"] if not x.get("image")]
 check(au["ok"] and au["done"] >= 1 and not left, "tự tìm ảnh có giấy phép cho mọi thẻ chưa có ảnh")
+ib = img_calls[-1]
+check(ib["model"] == "claude-haiku-5-5" and any(x.get("type") == "image" and x["source"]["type"] == "base64" for x in ib["messages"][0]["content"]),
+      "AI (Haiku, rẻ) xem ảnh thu nhỏ trước khi gắn")
 pub = K.offer("tư vấn foodtour")["cards"][0]
 check(pub["image"] and pub["credit"]["license"], "thẻ cho khách có ảnh và ghi công")
 
@@ -144,6 +154,75 @@ res2 = K.search_images("phở")
 check(len(res2) == 1 and res2[0]["license"] == "CC BY 2.0" and res2[0]["source"] == "Openverse", "Commons lỗi → vẫn tìm được ảnh Openverse; loại NC và host lạ")
 sv2 = c.post(f"/api/admin/mai/cards/{cid2}/image", json=res2[0], headers=H).json
 check(sv2["ok"] and sv2["card"]["credit"]["author"] == "Lan", "lưu ảnh Openverse vào kho, ghi công tác giả")
+
+# --- lỗi thật 13/12 (2): Openverse trả http:// hoặc máy chủ Flickr khác → ValueError "Chỉ nhận ảnh từ…"
+check(K.url_ok(K._https("http://live.staticflickr.com/1/a.jpg")) and K.url_ok("https://farm4.staticflickr.com/1/a.jpg")
+      and not K.url_ok("https://evil.example/a.jpg") and not K.url_ok("https://staticflickr.com.evil.example/a.jpg"),
+      "chuẩn hoá http→https, nhận mọi máy chủ con *.staticflickr.com, vẫn chặn máy chủ lạ")
+def ov_http(req, timeout=0):
+    url = req.full_url
+    if "commons.wikimedia.org" in url:
+        return R(json.dumps({"query": {"pages": {}}}).encode())
+    if "api.openverse.org/v1/images/?" in url:
+        res = [{"title": "Pho", "url": "http://farm4.staticflickr.com/1/pho.jpg", "thumbnail": "https://api.openverse.org/v1/images/y/thumb/",
+                "creator": "Mai", "license": "by-sa", "license_version": "2.0", "width": 1600},
+               {"title": "Bun", "url": "https://img.example.org/bun.jpg", "thumbnail": "https://api.openverse.org/v1/images/z/thumb/",
+                "creator": "Hoa", "license": "cc0", "width": 1600}]
+        return R(json.dumps({"results": res}).encode())
+    if "staticflickr.com" in url or "api.openverse.org/v1/images/" in url:
+        check(url.startswith("https://"), "tải ảnh luôn qua https")
+        return R(jpg)
+    raise AssertionError("không được tải từ " + url)
+K.urllib.request.urlopen = ov_http
+res3 = K.search_images("pho bo")
+check(len(res3) == 2 and res3[0]["url"].startswith("https://farm4.") and res3[1]["url"].endswith("/z/thumb/"),
+      "ảnh Openverse http:// được dùng qua https; ảnh ở máy chủ lạ dùng ảnh thu nhỏ của Openverse")
+
+# --- ảnh lạc đề (tượng thờ cho thẻ ăn khuya): AI loại, chỉ gắn ảnh đúng món
+def commons2(req, timeout=0):
+    url = req.full_url
+    if "commons.wikimedia.org" in url:
+        mk = lambda n, t: {"index": n, "title": f"File:{t}.jpg", "imageinfo": [{"mime": "image/jpeg", "width": 2000, "url": f"https://upload.wikimedia.org/{n}.jpg",
+                           "thumburl": f"https://upload.wikimedia.org/thumb/{n}/1200px-{n}.jpg", "descriptionurl": f"https://commons.wikimedia.org/wiki/File:{t}",
+                           "extmetadata": {"LicenseShortName": {"value": "CC BY-SA 4.0"}, "Artist": {"value": t}}}]}
+        return R(json.dumps({"query": {"pages": {"1": mk(1, "Phu Cam statue"), "2": mk(2, "Bun cha Hanoi")}}}).encode())
+    if "api.openverse.org" in url:
+        return R(json.dumps({"results": []}).encode())
+    if "upload.wikimedia.org" in url:
+        return R(jpg)
+    raise AssertionError("không được tải từ " + url)
+K.urllib.request.urlopen = commons2
+cs = K.cards()
+for x in cs:
+    x["image"] = ""; x.pop("credit", None)
+cs[0]["img_query"] = "bun cha"
+IMG_OK["v"] = [1]
+done, errs = K.autofill(cs[:1])
+check(done == 1 and cs[0]["credit"]["author"] == "Bun cha Hanoi", "AI chọn ảnh đúng món, bỏ ảnh tượng đứng đầu kết quả")
+cs[1]["img_query"] = "bun cha"
+IMG_OK["v"] = []
+done, errs = K.autofill(cs[1:2])
+check(done == 0 and not cs[1].get("image") and "chưa thấy ảnh đúng chủ đề" in errs[0], "không có ảnh đạt → để trống, báo tự chọn")
+IMG_OK["v"] = None
+cs[2]["img_query"] = "bun cha"
+done, errs = K.autofill(cs[2:3])
+check(done == 1 and cs[2]["credit"]["author"] == "Bun cha Hanoi", "không gọi được AI → chỉ nhận ảnh có tên khớp từ khoá")
+IMG_OK["v"] = [1, 0]
+sg = c.get(f"/api/admin/mai/cards/images?card={cs[0]['id']}&q=bun cha", headers=H).json
+check(sg["ai"] and sg["items"][0]["fit"] and sg["items"][0]["author"] == "Bun cha Hanoi" and "/400px-" in sg["items"][0]["thumb"],
+      "cửa sổ chọn ảnh: ảnh AI thấy hợp chủ đề đứng đầu, có nhãn")
+cid0 = K.cards()[0]["id"]
+rm = c.delete(f"/api/admin/mai/cards/{cid0}/image", headers=H).json
+check(rm["ok"] and not rm["card"]["image"] and not K.cards()[0].get("image"), "gỡ ảnh lạc đề khỏi thẻ")
+IMG_OK["v"] = [0]
+
+# --- từ khoá tiếng Việt cũ của bộ thẻ mẫu → tự đổi sang tên món tiếng Anh
+cur = K.cards()
+cur[-1]["img_query"] = "Tạ Hiện Hà Nội ban đêm"; cur[0]["img_query"] = "my own"
+K.set_setting(K.KEY, cur)
+nq = {x["id"]: x["img_query"] for x in K.cards()}
+check(nq.get("dem-pho-co", "Hanoi street food night") == "Hanoi street food night" and nq[cur[0]["id"]] == "my own",
+      "từ khoá mẫu cũ được thay, từ khoá người quản trị tự đặt giữ nguyên")
 
 # --- kiosk toà nhà: thẻ cũng hiện trên kiosk; "quán ăn ở đâu" trên kiosk vẫn là hỏi chỗ ăn quanh toà nhà
 check(K.wants_cards("Tư vấn foodtour Hà Nội", kiosk=True) and not K.wants_cards("Quán ăn ở đâu?", kiosk=True) and K.wants_cards("Quán ăn ở đâu?"),
