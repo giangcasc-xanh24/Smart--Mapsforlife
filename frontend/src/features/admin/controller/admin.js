@@ -1041,16 +1041,19 @@ PAGES.partner = async (tab) => {
 
 // ---- Kho dữ liệu trợ lý (lễ tân ảo Mai trên kiosk toà nhà)
 const MAI_TABS = [['queue', 'Chưa có câu trả lời', 'inbox', 'review'], ['ai', 'Mai đã tự trả lời', 'chat', 'review'], ['warn', 'Cảnh báo', 'flag', 'warn'], ['docs', 'Tài liệu đào tạo', 'upload', 'review'], ['kb', 'Kiến thức của Mai', 'list', 'review'], ['perms', 'Phân quyền', 'shield', 's0']];
-const MAI = { b: store.get('x24_mai_b') || 'ocean-park', drafting: new Set() };
+const MAI = { b: store.get('x24_mai_loc') || '_all', drafting: new Set() };
+const maiLocs = (st) => [{ slug: '_all', name: 'Tất cả địa điểm' }, ...st.buildings];
+const maiLocName = (st, slug) => (st.buildings.find(b => b.slug === slug) || {}).name || slug;
 const maiConf = { high: '<span class="tag green">Tin cậy cao</span>', medium: '<span class="tag amber">Tin cậy vừa</span>', low: '<span class="tag red">Tin cậy thấp</span>' };
 PAGES.mai = async (arg) => {
   const [tab0, qstr] = (arg || 'queue').split('?'); const qs = new URLSearchParams(qstr || '');
   const st = await api('/api/admin/mai/state');
   const allowed = MAI_TABS.filter(t => t[3] === 's0' ? can('users.manage') : st.perms.includes(t[3]));
   const tab = allowed.find(t => t[0] === tab0) ? tab0 : (allowed[0] || [])[0];
-  const bsel = `<select class="in" id="maiB" style="max-width:240px">${st.buildings.map(b => opt(b.slug, b.name, MAI.b)).join('')}</select>`;
-  setHead('Kho dữ liệu trợ lý', 'Lễ tân ảo Mai · câu hỏi chưa trả lời, cảnh báo, tài liệu đào tạo', bsel);
-  $('#maiB').onchange = (e) => { MAI.b = e.target.value; store.set('x24_mai_b', MAI.b); PAGES.mai(tab); };
+  if (!maiLocs(st).some(b => b.slug === MAI.b)) MAI.b = '_all';
+  const bsel = `<label class="muted" style="font-size:.85rem;align-self:center">Lọc theo địa điểm</label><select class="in" id="maiB" style="max-width:240px">${maiLocs(st).map(b => opt(b.slug, b.name, MAI.b)).join('')}</select>`;
+  setHead('Kho dữ liệu trợ lý', 'Một kho dữ liệu chung cho Mai · kiosk ưu tiên nội dung của địa điểm đặt màn, web/app dùng toàn bộ', bsel);
+  $('#maiB').onchange = (e) => { MAI.b = e.target.value; store.set('x24_mai_loc', MAI.b); PAGES.mai(tab); };
   const cnt = st.counts || {};
   const tabs = `<div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">${allowed.map(([k, l, ic]) => `<a class="btn ${k === tab ? 'pri' : 'sec'} sm" href="#/mai/${k}">${icon(ic, 16)} ${l}${k === 'queue' && cnt.unanswered ? ` (${cnt.unanswered})` : ''}${k === 'ai' && cnt.ai ? ` (${cnt.ai})` : ''}${k === 'warn' && cnt.warning ? ` (${cnt.warning})` : ''}${k === 'docs' && cnt.doc ? ` (${cnt.doc})` : ''}</a>`).join('')}</div>`;
   if (!allowed.length) { $('#page').innerHTML = '<div class="empty">Bạn chưa được phân quyền cho Kho dữ liệu trợ lý. Liên hệ admin S0.</div>'; return; }
@@ -1086,7 +1089,8 @@ PAGES.mai = async (arg) => {
         <details><summary class="muted" style="cursor:pointer;font-size:.85rem">Cách hỏi khác & từ khoá (giúp Mai nhận ra câu tương tự)</summary>
           <div class="row2" style="margin-top:8px"><div class="field"><label>Cách hỏi khác (mỗi dòng một câu)</label><textarea class="in" rows="3" id="mv${x.id}">${esc((m.variants || []).join('\n'))}</textarea></div>
           <div class="field"><label>Từ khoá (mỗi dòng một từ)</label><textarea class="in" rows="3" id="mk${x.id}">${esc((m.keywords || []).join('\n'))}</textarea></div></div></details>
-        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn pri sm" data-mapp="${x.id}">${icon('check', 14)} Duyệt & nạp cho Mai</button>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="btn pri sm" data-mapp="${x.id}">${icon('check', 14)} Duyệt & nạp cho Mai</button>
+          <select class="in" id="ml${x.id}" style="max-width:220px;padding:4px 6px" title="Địa điểm gắn kèm câu trả lời">${st.buildings.map(b => opt(b.slug, b.slug === '_chung' ? 'Gắn với: Chung (mọi nơi)' : 'Gắn với: ' + b.name, x.building)).join('')}</select>
           ${st.ai ? `<button class="btn sec sm" data-mdraft="${x.id}" ${busy ? 'disabled' : ''}>${icon('search', 14)} ${x.draft ? 'Tìm lại trên internet' : 'Tìm trên internet'}</button>` : ''}
           <button class="btn sec sm" data-mact="dismiss" data-id="${x.id}">Bỏ qua</button></div></div>`;
     };
@@ -1094,7 +1098,7 @@ PAGES.mai = async (arg) => {
     $$('[data-mact]').forEach(b => b.onclick = async () => { try { await api(`/api/admin/mai/questions/${b.dataset.id}`, { method: 'POST', body: { action: b.dataset.mact } }); toast('Đã cập nhật', 'ok'); PAGES.mai(arg); } catch (e) { fail(e); } });
     $$('[data-mapp]').forEach(b => b.onclick = async () => {
       const id = b.dataset.mapp, lines = (sel) => $(sel).value.split('\n').map(x => x.trim()).filter(Boolean);
-      try { await api(`/api/admin/mai/questions/${id}/approve`, { method: 'POST', body: { answer: $('#ma' + id).value, variants: lines('#mv' + id), keywords: lines('#mk' + id) } }); toast('Đã duyệt. Mai sẽ trả lời câu này trên kiosk trong vòng 1 phút.', 'ok'); PAGES.mai(arg); } catch (e) { fail(e); }
+      try { await api(`/api/admin/mai/questions/${id}/approve`, { method: 'POST', body: { answer: $('#ma' + id).value, variants: lines('#mv' + id), keywords: lines('#mk' + id), loc: $('#ml' + id)?.value } }); toast('Đã duyệt. Mai sẽ trả lời câu này trên kiosk trong vòng 1 phút.', 'ok'); PAGES.mai(arg); } catch (e) { fail(e); }
     });
     const runDraft = async (id) => { MAI.drafting.add(id); try { await api(`/api/admin/mai/questions/${id}/draft`, { method: 'POST' }); } catch (e) { fail(e); } finally { MAI.drafting.delete(id); } };
     $$('[data-mdraft]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'Đang tìm…'; await runDraft(+b.dataset.mdraft); PAGES.mai(arg); });
@@ -1111,22 +1115,23 @@ PAGES.mai = async (arg) => {
     const d = await api('/api/admin/mai/docs?b=' + encodeURIComponent(MAI.b));
     P.innerHTML = tabs + `<div class="card"><div class="card-h"><h3>Tải tài liệu đào tạo</h3></div><div class="card-b">
       <p class="muted" style="margin-top:0">PDF, DOCX, TXT hoặc MD, tối đa 4 MB. Hệ thống đọc tài liệu, rút ra các cặp hỏi–đáp ngắn gọn cho Mai. Mặc định các cặp này chờ duyệt; chọn “Nạp ngay” nếu tài liệu đã được kiểm duyệt.</p>
-      <div class="note ${MAI.b === '_chung' ? '' : 'warn'}" style="margin-bottom:12px">${MAI.b === '_chung' ? 'Đang nạp vào <b>Dữ liệu chung</b>: Mai trên web/app xanh24.com và Mai ở mọi toà nhà đều dùng (VD cẩm nang ẩm thực, du lịch Hà Nội).' : `Đang nạp cho <b>${esc((st.buildings.find(b => b.slug === MAI.b) || {}).name || MAI.b)}</b>: chỉ Mai ở toà nhà này dùng. Tài liệu chung (ẩm thực, du lịch…) hãy chọn “Dữ liệu chung” ở ô phía trên.`}</div>
+      <div class="field" style="max-width:420px"><label>Địa điểm gắn kèm</label><select class="in" id="docLoc">${st.buildings.map(b => opt(b.slug, b.slug === '_chung' ? 'Chung, không gắn địa điểm (VD ẩm thực, du lịch Hà Nội)' : b.name + ' (thông tin riêng của toà nhà)', MAI.b === '_all' ? '_chung' : MAI.b)).join('')}</select>
+        <span class="hint">Tất cả nằm trong một kho. Kiosk ở toà nhà nào thì ưu tiên nội dung của toà nhà đó cộng nội dung chung; Mai trên web/app dùng toàn bộ kho.</span></div>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="docUp">${icon('upload', 16)} Chọn tài liệu</button>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="docAuto"> Nạp ngay cho Mai, không cần duyệt</label><span id="docSt" class="muted"></span></div></div></div>
       <div class="card" style="margin-top:16px"><div class="card-h"><h3>Tài liệu đã tải</h3></div>${d.items.length ? `<table class="tbl"><thead><tr><th>Tài liệu</th><th>Thời gian</th><th>Số câu</th><th>Trạng thái</th><th></th></tr></thead><tbody>
-      ${d.items.map(x => `<tr><td class="name">${esc(x.name)}<div class="sub">${Math.round(x.size / 1024)} KB · ${esc(x.created_by)}</div></td><td class="sub">${fmtTime(x.created_at)}</td><td>${x.items}</td>
+      ${d.items.map(x => `<tr><td class="name">${esc(x.name)}<div class="sub">${Math.round(x.size / 1024)} KB · ${esc(x.created_by)} · <span class="tag">${esc(x.building === '_chung' ? 'Chung' : maiLocName(st, x.building))}</span></div></td><td class="sub">${fmtTime(x.created_at)}</td><td>${x.items}</td>
         <td>${x.status === 'error' ? `<span class="tag red" title="${esc(x.error)}">Lỗi</span><div class="sub">${esc(x.error)}</div>` : x.status === 'approved' ? '<span class="tag green">Đã nạp cho Mai</span>' : '<span class="tag amber">Chờ duyệt</span>'}</td>
-        <td style="text-align:right;white-space:nowrap">${x.items ? `<a class="btn sec sm" href="#/mai/queue?doc=${x.id}${x.status === 'approved' ? '&status=done' : ''}">Xem các câu</a> ` : ''}${x.status !== 'error' ? `<select class="in" data-dscope="${x.id}" style="max-width:150px;display:inline-block;padding:4px 6px" title="Chuyển tài liệu và các câu rút từ nó sang phạm vi khác">${opt('', 'Chuyển sang…', '')}${st.buildings.filter(b => b.slug !== MAI.b).map(b => opt(b.slug, b.name, '')).join('')}</select> ` : ''}<button class="btn no sm" data-ddel="${x.id}" data-dn="${esc(x.name)}" data-dok="${x.status === 'error' ? '' : '1'}" title="Xoá">${icon('trash', 14)}</button></td></tr>`).join('')}</tbody></table>${d.hidden ? `<div class="sub" style="padding:8px 14px">Đã ẩn ${d.hidden} lần tải lỗi của tài liệu đã nạp thành công sau đó.</div>` : ''}` : '<div class="empty">Chưa có tài liệu</div>'}</div>`;
+        <td style="text-align:right;white-space:nowrap">${x.items ? `<a class="btn sec sm" href="#/mai/queue?doc=${x.id}${x.status === 'approved' ? '&status=done' : ''}">Xem các câu</a> ` : ''}${x.status !== 'error' ? `<select class="in" data-dscope="${x.id}" style="max-width:150px;display:inline-block;padding:4px 6px" title="Chuyển tài liệu và các câu rút từ nó sang phạm vi khác">${opt('', 'Đổi địa điểm…', '')}${st.buildings.filter(b => b.slug !== x.building).map(b => opt(b.slug, b.slug === '_chung' ? 'Chung (mọi nơi)' : b.name, '')).join('')}</select> ` : ''}<button class="btn no sm" data-ddel="${x.id}" data-dn="${esc(x.name)}" data-dok="${x.status === 'error' ? '' : '1'}" title="Xoá">${icon('trash', 14)}</button></td></tr>`).join('')}</tbody></table>${d.hidden ? `<div class="sub" style="padding:8px 14px">Đã ẩn ${d.hidden} lần tải lỗi của tài liệu đã nạp thành công sau đó.</div>` : ''}` : '<div class="empty">Chưa có tài liệu</div>'}</div>`;
     $$('[data-dscope]').forEach(sel => sel.onchange = async () => { const to = sel.value; if (!to) return; const nm = (st.buildings.find(b => b.slug === to) || {}).name || to;
-      if (await confirmBox('Chuyển phạm vi tài liệu', `Chuyển tài liệu này và các câu hỏi–đáp rút từ nó sang <b>${esc(nm)}</b>?`, { okText: 'Chuyển' }) === null) { sel.value = ''; return; }
-      try { const r = await api(`/api/admin/mai/docs/${sel.dataset.dscope}/scope`, { method: 'POST', body: { b: to } }); toast(`Đã chuyển ${r.answers} câu sang ${nm}`, 'ok'); PAGES.mai('docs'); } catch (e) { fail(e); sel.value = ''; } });
+      if (await confirmBox('Đổi địa điểm gắn kèm', `Gắn tài liệu này và các câu hỏi–đáp rút từ nó với <b>${esc(nm)}</b>?`, { okText: 'Đổi' }) === null) { sel.value = ''; return; }
+      try { const r = await api(`/api/admin/mai/docs/${sel.dataset.dscope}/scope`, { method: 'POST', body: { b: to } }); toast(`Đã gắn ${r.answers} câu với ${nm}`, 'ok'); PAGES.mai('docs'); } catch (e) { fail(e); sel.value = ''; } });
     $$('[data-ddel]').forEach(b => b.onclick = async () => { const hasAns = b.dataset.dok === '1';
       const v = await confirmBox('Xoá tài liệu', hasAns ? `Xoá «${esc(b.dataset.dn)}» và <b>các câu hỏi–đáp rút từ tài liệu này</b> (Mai thôi dùng)?` : `Xoá dòng tải lỗi «${esc(b.dataset.dn)}»?`, { okText: 'Xoá', danger: true });
       if (v === null) return; try { const r = await api(`/api/admin/mai/docs/${b.dataset.ddel}${hasAns ? '?answers=1' : ''}`, { method: 'DELETE' }); toast(hasAns ? `Đã xoá tài liệu và ${r.answers_deleted} câu trả lời` : 'Đã xoá', 'ok'); PAGES.mai('docs'); } catch (e) { fail(e); } });
     $('#docUp').onclick = async () => {
       const [f] = await pickFiles('.pdf,.docx,.txt,.md', false); if (!f) return;
-      const fd = new FormData(); fd.append('file', f); fd.append('b', MAI.b); fd.append('auto', $('#docAuto').checked ? '1' : '0');
+      const fd = new FormData(); fd.append('file', f); fd.append('b', $('#docLoc').value); fd.append('auto', $('#docAuto').checked ? '1' : '0');
       $('#docSt').textContent = 'Đang đọc tài liệu, có thể mất 1–2 phút…'; $('#docUp').disabled = true;
       try { const r = await api('/api/admin/mai/docs', { method: 'POST', body: fd }); toast(r.auto ? `Đã nạp ${r.items} câu cho Mai` : `Đã rút ${r.items} câu, chờ duyệt`, 'ok'); location.hash = r.auto ? '#/mai/docs' : `#/mai/queue?doc=${r.id}`; PAGES.mai(r.auto ? 'docs' : `queue?doc=${r.id}`); }
       catch (e) { fail(e); $('#docSt').textContent = ''; $('#docUp').disabled = false; }
@@ -1138,7 +1143,7 @@ PAGES.mai = async (arg) => {
     const d = await api('/api/admin/mai/answers?b=' + encodeURIComponent(MAI.b));
     P.innerHTML = tabs + `<div class="card"><div class="card-h"><h3>Thử hỏi Mai</h3></div><div class="card-b"><form id="tF" style="display:flex;gap:8px"><input class="in" id="tQ" placeholder="VD: Gửi xe ở đâu?"><button class="btn pri">${icon('send', 16)} Hỏi</button></form><div id="tA" style="margin-top:10px"></div></div></div>
       <div class="card" style="margin-top:16px"><div class="card-h"><h3>Câu trả lời đã duyệt (${d.learned.length})</h3><span class="sp"></span><button class="btn pri sm" id="aNew">${icon('plus', 16)} Thêm câu hỏi–trả lời</button></div>
-      ${d.learned.length ? `<table class="tbl"><thead><tr><th>Câu hỏi</th><th>Câu trả lời</th><th>Trạng thái</th><th></th></tr></thead><tbody>${d.learned.map(x => `<tr><td class="name" style="max-width:280px">${esc(x.questions[0] || '')}<div class="sub">${x.questions.length > 1 ? `+${x.questions.length - 1} cách hỏi · ` : ''}${esc(x.source || '')}</div></td><td style="max-width:420px">${esc(x.answer)}</td>
+      ${d.learned.length ? `<table class="tbl"><thead><tr><th>Câu hỏi</th><th>Câu trả lời</th><th>Trạng thái</th><th></th></tr></thead><tbody>${d.learned.map(x => `<tr><td class="name" style="max-width:280px">${esc(x.questions[0] || '')}<div class="sub"><span class="tag">${esc(x.building === '_chung' ? 'Chung' : x.loc || x.building)}</span> ${x.questions.length > 1 ? `+${x.questions.length - 1} cách hỏi · ` : ''}${esc(x.source || '')}</div></td><td style="max-width:420px">${esc(x.answer)}</td>
         <td>${x.active ? '<span class="tag green">Đang dùng</span>' : '<span class="tag">Tắt</span>'}</td><td style="text-align:right;white-space:nowrap"><button class="btn sec sm" data-aed="${x.id}">${icon('edit', 14)} Sửa</button> <button class="btn no sm" data-adel="${x.id}">${icon('trash', 14)}</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Chưa có câu nào được duyệt</div>'}</div>
       <div class="card" style="margin-top:16px"><div class="card-h"><h3>Kiến thức gốc của toà nhà (${d.base.length})</h3></div><div class="card-b"><p class="muted" style="margin-top:0;font-size:.85rem">${esc(d.source)}. Muốn sửa một câu, thêm câu hỏi–trả lời mới cùng ý: câu đã duyệt được ưu tiên.</p>
       <table class="tbl"><thead><tr><th>Nhóm</th><th>Câu hỏi mẫu</th><th>Câu trả lời</th></tr></thead><tbody>${d.base.map(x => `<tr><td class="sub">${esc(x.t || '')}</td><td style="max-width:260px">${esc(x.q[0])}${d.suggested.some(s => s.id === x.id) ? ' <span class="tag green">Gợi ý</span>' : ''}</td><td style="max-width:460px">${esc(x.a)}</td></tr>`).join('')}</tbody></table></div></div>`;
