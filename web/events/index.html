@@ -159,9 +159,9 @@ function acct() {
   const b = $("#acct");
   b.innerHTML = USER ? `${IC.user}<span>${esc((USER.full_name || USER.username).split(" ").slice(-1)[0])}</span>` : `${IC.user}<span>Đăng nhập</span>`;
   b.onclick = ev => { ev.stopPropagation(); if (!USER) return login("Đăng nhập tài khoản Xanh24 để lưu sự kiện, nhận gợi ý và đăng sự kiện lên màn hình Xanh24 Go!");
-    const m = document.createElement("div"); m.className = "menu"; m.innerHTML = `<button data-go="saved">Sự kiện đã lưu (${ME.saved.size})</button><button data-go="liked">Sự kiện đã thích (${ME.liked.size})</button><button data-go="go">Đăng quảng cáo Xanh24 Go!</button><button data-go="out">Đăng xuất</button>`;
+    const m = document.createElement("div"); m.className = "menu"; m.innerHTML = `<button data-go="saved">Sự kiện đã lưu (${ME.saved.size})</button><button data-go="liked">Sự kiện đã thích (${ME.liked.size})</button><button data-go="go">Đăng quảng cáo Xanh24 Go!</button><button data-go="me">Cài đặt cá nhân</button><button data-go="out">Đăng xuất</button>`;
     document.body.appendChild(m); const close = () => m.remove(); setTimeout(() => document.addEventListener("click", close, {once: true}));
-    m.onclick = e2 => { const k = e2.target.dataset.go; if (k === "out") logout(); else if (k === "go") location.href = GO_URL; else { history.pushState(null, "", "/events/" + sq()); TAB = k; route(); } }; };
+    m.onclick = e2 => { const k = e2.target.dataset.go; if (k === "out") logout(); else if (k === "go") location.href = GO_URL; else if (k === "me") location.href = "/dashboard/user#profile"; else { history.pushState(null, "", "/events/" + sq()); TAB = k; route(); } }; };
 }
 
 function act(id, kind, btn) {
@@ -188,9 +188,10 @@ function login(why, tab) {
     <h3 style="margin:0 0 4px">Tài khoản Xanh24</h3><p class="sub" style="margin:0 0 10px;font-size:.9rem">${esc(why || "")}</p>
     <div class="tabs2"><button data-tb="in" class="${tab === "in" ? "on" : ""}">Đăng nhập</button><button data-tb="up" class="${tab === "up" ? "on" : ""}">Đăng ký</button></div>
     <form id="fL">${tab === "in" ? `<label>Tên đăng nhập</label><input name="username" required autocomplete="username"><label>Mật khẩu</label><input name="password" type="password" required autocomplete="current-password">`
-      : `<label>Họ và tên</label><input name="full_name" required maxlength="150" autocomplete="name"><div class="two"><div><label>Email</label><input name="email" type="email" required autocomplete="email"></div><div><label>Điện thoại</label><input name="phone" required inputmode="tel" autocomplete="tel"></div></div>
-         <div class="two"><div><label>Ngày sinh</label><input name="birth_date" type="date" required></div><div><label>Giới tính</label><select name="gender"><option value="undisclosed">Không nêu</option><option value="female">Nữ</option><option value="male">Nam</option></select></div></div>
-         <label>Tên đăng nhập</label><input name="username" required pattern="[a-z0-9._-]{3,40}" title="3–40 ký tự a-z, 0-9, . _ -" autocomplete="username"><label>Mật khẩu</label><input name="password" type="password" required minlength="8" autocomplete="new-password">`}
+      : `<label>Tên đăng nhập</label><input name="username" required pattern="[a-zA-Z0-9._-]{3,40}" title="3–40 ký tự a-z, 0-9, . _ -" autocomplete="username" autocapitalize="none">
+         <div class="two"><div><label>Điện thoại</label><input name="phone" type="tel" required inputmode="tel" autocomplete="tel"></div><div><label>Email</label><input name="email" type="email" required autocomplete="email"></div></div>
+         <label>Mật khẩu</label><input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="Từ 8 ký tự: chữ hoa, chữ thường, số">
+         <p class="sub" style="font-size:.78rem;margin:6px 0 0;opacity:.8">Họ tên, ngày sinh, giới tính có thể bổ sung sau trong mục Cá nhân.</p>`}
       <div class="err" id="fE"></div><button class="btn" style="width:100%;justify-content:center">${tab === "in" ? "Đăng nhập" : "Tạo tài khoản"}</button></form>
     <p class="sub" style="font-size:.82rem;margin:12px 0 0">Một tài khoản dùng chung cho xanh24.com, Sự kiện và Xanh24 Go! (đăng quảng cáo trên màn hình).</p></div></div>`;
   $("#mX").onclick = () => { $("#mod").innerHTML = ""; };
@@ -232,7 +233,7 @@ function recRow(where, title, items) {
 }
 
 /* ---------- danh sách ---------- */
-let ALL = [], TAB = "all", CAT = "", AREA = "";
+let ALL = [], TAB = ["saved", "liked"].includes(P.get("tab")) ? P.get("tab") : "all", CAT = "", AREA = "";
 /* Bộ lọc khu vực: đủ 126 phường/xã của Hà Nội (từ 01/7/2025), nhóm Phường / Xã, kèm số sự kiện đang có */
 let WARDS = [];
 function areaOpts() {

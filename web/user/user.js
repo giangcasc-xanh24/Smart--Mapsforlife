@@ -5,7 +5,7 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const norm = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 const state = {
-  token: localStorage.getItem('x24_cms_token'), user: null, categories: [], wards: [], pois: [],
+  token: localStorage.getItem('x24_cms_token') || localStorage.getItem('x24_go_token'), user: null, categories: [], wards: [], pois: [],
   saved: new Set(), geo: null, query: '', category: '', ward: '', detail: null,
 };
 let toastTimer;
@@ -89,12 +89,30 @@ function placesInCategory(categoryId) {
 }
 function savedPlaces() { return [...state.saved].map(id => state.pois.find(place => place.id === id)).filter(Boolean); }
 
+// Lối tắt tới các tính năng chung của Xanh24 cho mọi tài khoản người dùng
+const SHORTCUTS = [
+  ['/events/', 'calendar', 'Sự kiện Hà Nội', 'Lịch diễn, triển lãm, hội chợ, phim', '#d9480f'],
+  ['/guest/', 'chat', 'Hỏi trợ lý Mai', 'Hỏi đường, ăn gì, chơi đâu', '#7048e8'],
+  ['/partner', 'ad', 'Đăng quảng cáo', 'Lên màn hình Xanh24 Go!', '#0c8599'],
+  ['#saved', 'star', 'Địa điểm đã lưu', 'Những nơi bạn muốn ghé', '#b37800'],
+];
+function shortcuts() {
+  return `<section class="section shortcut-section" aria-label="Tiện ích"><div class="shortcut-grid">${SHORTCUTS.map(([href, ic, title, text, tint]) =>
+    `<a class="shortcut" href="${href}" style="--tint:${tint}"><span class="shortcut-icon">${icon(ic, 22)}</span><span><b>${title}</b><small>${text}</small></span></a>`).join('')}</div></section>`;
+}
+function missingProfile() {
+  const user = state.user;
+  return !user.full_name || !user.birth_date || !user.gender;
+}
+
 function discover() {
   const firstName = (state.user.full_name || state.user.username).trim().split(/\s+/).pop();
   const tourism = placesInCategory('du-lich').slice(0, 4);
   const heritage = placesInCategory('di-tich').slice(0, 4);
   const nearby = state.geo ? [...state.pois].filter(place => distance(place) !== null).sort((a, b) => distance(a) - distance(b)).slice(0, 4) : [];
   return `<div class="hero"><div class="hero-copy"><div class="eyebrow">Xanh24 · Khám phá Hà Nội</div><h1>Chào ${esc(firstName)}, hôm nay bạn muốn đi đâu?</h1><p>Khám phá những nơi thú vị, tìm địa điểm phù hợp với bạn và lưu lại hành trình của riêng mình.</p><div class="hero-actions"><a class="light-btn" href="#browse">${icon('search', 18)} Khám phá địa điểm</a><a class="outline-btn" href="/?mode=web">${icon('map', 18)} Mở bản đồ</a></div></div><div class="hero-visual"><div class="hero-orbit">${icon('pin', 92)}</div><div class="hero-badge">${state.pois.length} địa điểm để khám phá</div></div></div>
+    ${shortcuts()}
+    ${missingProfile() ? `<div class="notice-panel profile-nudge"><div><h3>Hoàn thiện hồ sơ của bạn</h3><p>Thêm họ tên, ngày sinh, giới tính để Xanh24 gợi ý địa điểm và sự kiện hợp với bạn hơn.</p></div><a class="primary-btn" href="#profile">Bổ sung ngay</a></div>` : ''}
     ${section('Địa điểm du lịch nổi bật', 'Những điểm du lịch đáng khám phá tại Hà Nội', tourism, '<button type="button" class="text-link" data-action="browse-category" data-category="du-lich">Xem tất cả →</button>', tourism.length === 3 ? 'three' : '')}
     ${section('Di tích lịch sử', 'Tìm hiểu lịch sử và văn hóa qua những địa danh', heritage, '<button type="button" class="text-link" data-action="browse-category" data-category="di-tich">Xem tất cả →</button>')}
     <section class="section"><div class="section-heading"><div><h2>${state.geo ? 'Gần bạn' : 'Khám phá gần bạn'}</h2><p>${state.geo ? 'Các địa điểm gần vị trí hiện tại của bạn' : 'Chỉ cần bật vị trí khi bạn muốn tìm quanh mình'}</p></div>${!state.geo ? '<button type="button" class="text-link" data-action="use-location">Dùng vị trí hiện tại →</button>' : ''}</div>${nearby.length ? cards(nearby) : `<div class="notice-panel near-panel"><div><h3>Tìm địa điểm quanh bạn</h3><p>Bạn có thể cho phép sử dụng vị trí hoặc lọc theo khu vực trong mục Khám phá.</p></div><button type="button" class="primary-btn" data-action="use-location">${icon('locate', 18)} Dùng vị trí</button></div>`}</section>
@@ -131,8 +149,8 @@ function profile() {
   const user = state.user;
   const [year, month, day] = birthParts();
   return `<div class="page-title"><div class="eyebrow">Tài khoản cá nhân</div><h1>Góc của ${esc((user.full_name || user.username).split(/\s+/).pop())}</h1><p>Quản lý thông tin cá nhân của bạn.</p></div><div class="profile-layout">
-    <section class="panel"><h2>Thông tin cá nhân</h2><p class="panel-intro">Tên đăng nhập: <b>${esc(user.username)}</b></p><form id="profileForm"><div class="form-field"><label for="profileName">Họ tên</label><input id="profileName" value="${esc(user.full_name)}" required></div><span class="form-label">Ngày sinh</span><div class="birth-row"><div class="form-field"><label for="birthYear">Năm</label><select id="birthYear" required>${numberOptions(1900, new Date().getFullYear(), year, 'Năm', true)}</select></div><div class="form-field"><label for="birthMonth">Tháng</label><select id="birthMonth" required>${numberOptions(1, 12, month, 'Tháng')}</select></div><div class="form-field"><label for="birthDay">Ngày</label><select id="birthDay" required ${month ? '' : 'disabled'}>${numberOptions(1, daysIn(year, month), day, 'Ngày')}</select></div></div><div class="form-field"><label for="profileGender">Giới tính</label><select id="profileGender" required><option value="">Chọn giới tính</option><option value="male" ${user.gender === 'male' ? 'selected' : ''}>Nam</option><option value="female" ${user.gender === 'female' ? 'selected' : ''}>Nữ</option><option value="undisclosed" ${user.gender === 'undisclosed' ? 'selected' : ''}>Không tiết lộ</option></select></div><div class="form-field"><label for="profileEmail">Email</label><input id="profileEmail" type="email" value="${esc(user.email)}" required></div><div class="form-field"><label for="profilePhone">Số điện thoại</label><input id="profilePhone" type="tel" value="${esc(user.phone || '')}" required></div><div class="form-separator"></div><div class="form-field"><label for="currentPassword">Mật khẩu hiện tại</label><input id="currentPassword" type="password" autocomplete="current-password" placeholder="Chỉ nhập khi đổi mật khẩu"></div><div class="form-field"><label for="newPassword">Mật khẩu mới</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="Để trống nếu không đổi"></div><button type="submit" class="primary-btn">Lưu hồ sơ</button></form></section>
-    </div><section class="section"><div class="inline-actions"><a class="outline-btn" href="/cms/login?partner=1">Đăng ký làm đối tác</a><button type="button" class="outline-btn" data-action="logout">Đăng xuất</button></div></section>`;
+    <section class="panel"><h2>Thông tin cá nhân</h2><p class="panel-intro">Tên đăng nhập: <b>${esc(user.username)}</b>${missingProfile() ? '<br>Họ tên, ngày sinh, giới tính không bắt buộc. Bổ sung khi bạn muốn để nhận gợi ý phù hợp hơn.' : ''}</p><form id="profileForm"><div class="form-field"><label for="profileName">Họ tên</label><input id="profileName" value="${esc(user.full_name)}" autocomplete="name" placeholder="Chưa nhập"></div><span class="form-label">Ngày sinh</span><div class="birth-row"><div class="form-field"><label for="birthYear">Năm</label><select id="birthYear">${numberOptions(1900, new Date().getFullYear(), year, 'Năm', true)}</select></div><div class="form-field"><label for="birthMonth">Tháng</label><select id="birthMonth">${numberOptions(1, 12, month, 'Tháng')}</select></div><div class="form-field"><label for="birthDay">Ngày</label><select id="birthDay" ${month ? '' : 'disabled'}>${numberOptions(1, daysIn(year, month), day, 'Ngày')}</select></div></div><div class="form-field"><label for="profileGender">Giới tính</label><select id="profileGender"><option value="">Chọn giới tính</option><option value="male" ${user.gender === 'male' ? 'selected' : ''}>Nam</option><option value="female" ${user.gender === 'female' ? 'selected' : ''}>Nữ</option><option value="undisclosed" ${user.gender === 'undisclosed' ? 'selected' : ''}>Không tiết lộ</option></select></div><div class="form-field"><label for="profileEmail">Email</label><input id="profileEmail" type="email" value="${esc(user.email)}" required></div><div class="form-field"><label for="profilePhone">Số điện thoại</label><input id="profilePhone" type="tel" value="${esc(user.phone || '')}" required></div><div class="form-separator"></div><div class="form-field"><label for="currentPassword">Mật khẩu hiện tại</label><input id="currentPassword" type="password" autocomplete="current-password" placeholder="Chỉ nhập khi đổi mật khẩu"></div><div class="form-field"><label for="newPassword">Mật khẩu mới</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="Để trống nếu không đổi"></div><button type="submit" class="primary-btn">Lưu hồ sơ</button></form></section>
+    </div><section class="section"><div class="inline-actions"><a class="outline-btn" href="#saved">Địa điểm đã lưu</a><a class="outline-btn" href="/events/?tab=saved">Sự kiện đã lưu</a><a class="primary-btn" href="/partner">Đăng quảng cáo Xanh24 Go!</a><a class="outline-btn" href="/cms/login?partner=1">Đăng ký ghim đối tác</a><button type="button" class="outline-btn" data-action="logout">Đăng xuất</button></div></section>`;
 }
 
 function render() {
@@ -206,7 +224,7 @@ document.addEventListener('click', event => {
   if (action === 'use-location') useLocation();
   if (action === 'reset-filters') { state.category = ''; state.ward = ''; state.query = ''; render(); }
   if (action === 'close-detail') $('#placeDialog').close();
-  if (action === 'logout') { localStorage.removeItem('x24_cms_token'); location.assign('/cms/login'); }
+  if (action === 'logout') { localStorage.removeItem('x24_cms_token'); localStorage.removeItem('x24_go_token'); location.assign('/cms/login'); }
 });
 $('#placeDialog').addEventListener('click', event => { if (event.target === $('#placeDialog')) $('#placeDialog').close(); });
 $('#searchForm').addEventListener('submit', event => {
@@ -226,11 +244,11 @@ document.addEventListener('submit', async event => {
   if (event.target.id === 'profileForm') {
     event.preventDefault();
     const year = $('#birthYear').value, month = $('#birthMonth').value, day = $('#birthDay').value;
-    if (!year || !month || !day) { toast('Cần chọn đầy đủ năm, tháng và ngày sinh'); return; }
+    if ((year || month || day) && !(year && month && day)) { toast('Cần chọn đủ năm, tháng và ngày sinh, hoặc để trống cả ba'); return; }
     try {
       const result = await api('/api/cms/profile', { method: 'PUT', body: {
         full_name: $('#profileName').value,
-        birth_date: `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`,
+        birth_date: year ? `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : '',
         gender: $('#profileGender').value, email: $('#profileEmail').value, phone: $('#profilePhone').value,
         current_password: $('#currentPassword').value, new_password: $('#newPassword').value,
       } });
@@ -261,7 +279,7 @@ async function start() {
     state.saved = new Set(saved.items || []);
     render();
   } catch (error) {
-    if (error.status === 401) { localStorage.removeItem('x24_cms_token'); location.replace('/cms/login'); return; }
+    if (error.status === 401) { localStorage.removeItem('x24_cms_token'); localStorage.removeItem('x24_go_token'); location.replace('/cms/login'); return; }
     $('#view').innerHTML = empty('Chưa tải được dữ liệu', error.message, '<button type="button" class="primary-btn" data-action="retry">Thử lại</button>');
   }
 }

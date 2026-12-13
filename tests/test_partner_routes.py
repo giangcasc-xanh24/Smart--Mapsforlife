@@ -49,6 +49,15 @@ r = c.get("/api/partner/me", headers={"Authorization": "Bearer " + tok})
 check(r.status_code == 503, "có đăng nhập nhưng Postgres hỏng → 503, không lộ chi tiết")
 check("127.0.0.1" not in r.get_data(as_text=True), "phản hồi không lộ thông tin kết nối")
 
+# Bật đăng quảng cáo cho tài khoản USER có sẵn (không tạo tài khoản mới)
+check(c.post("/api/partner/activate", json=good).status_code == 401, "bật đăng quảng cáo cần đăng nhập")
+UH = {"Authorization": "Bearer " + tok}
+r = c.post("/api/partner/activate", json={**good, "company_name": ""}, headers=UH)
+check(r.status_code == 400 and "doanh nghiệp" in r.get_json()["error"], "bật đăng quảng cáo: thiếu tên cửa hàng bị từ chối")
+r = c.post("/api/partner/activate", json={**good, "username": "khac"}, headers=UH)
+check(r.status_code == 503, "bật đăng quảng cáo hợp lệ (bỏ qua username gửi lên) → chạm Postgres (503 khi hỏng)")
+check(db.q("SELECT 1 FROM cms_accounts WHERE username='khac'", one=True) is None, "bật đăng quảng cáo không tạo tài khoản mới")
+
 
 # API quản lý gói (Admin S0): kiểm tra đầu vào chạy trước khi chạm Postgres
 al = c.post("/api/auth/login", json={"username": "admin", "password": "Admin@2026x"})

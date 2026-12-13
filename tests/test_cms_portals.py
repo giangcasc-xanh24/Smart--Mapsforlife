@@ -52,6 +52,17 @@ try:
     assert client.post("/api/cms/register", json={**payload, "birth_date": "2001-02-29"}).status_code == 400
     assert client.post("/api/cms/register", json={**payload, "gender": "other"}).status_code == 400
     assert client.post("/api/cms/register", json={**payload, "password": "weak"}).status_code == 400
+    # Đăng ký tối giản: chỉ tên đăng nhập, số điện thoại, email, mật khẩu
+    minimal = client.post("/api/cms/register", json={"username": "quick", "password": "Quick@2026",
+                                                    "email": "quick@example.com", "phone": "0987654321"})
+    assert minimal.status_code == 201, minimal.json
+    assert minimal.json["user"]["full_name"] == "" and minimal.json["user"]["birth_date"] == ""
+    assert client.post("/api/cms/register", json={"username": "noemail", "password": "Quick@2026", "phone": "0987654321"}).status_code == 400
+    assert client.post("/api/cms/register", json={"username": "nophone", "password": "Quick@2026", "email": "a@b.vn"}).status_code == 400
+    quick_headers = {"Authorization": "Bearer " + minimal.json["token"]}
+    later = client.put("/api/cms/profile", headers=quick_headers, json={"email": "quick@example.com", "phone": "0987654321",
+                                                                        "full_name": "Khách Nhanh", "birth_date": "", "gender": ""})
+    assert later.status_code == 200 and later.json["user"]["full_name"] == "Khách Nhanh", later.json
     registered = client.post("/api/cms/register", json=payload)
     assert registered.status_code == 201, registered.json
     assert registered.json["user"]["role"] == "USER"
