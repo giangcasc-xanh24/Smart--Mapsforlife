@@ -520,6 +520,13 @@ def public_poi(pid):
             stops.append(dict(id=s["id"], kind=s["kind"], name=s["name"], lat=s["lat"], lng=s["lng"],
                               lines=json.loads(s["lines"] or "[]"), distance=round(dist)))
     d["nearby_stops"] = sorted(stops, key=lambda x: x["distance"])[:6]
+    try:  # sự kiện, lễ hội sắp diễn ra tại địa điểm (server/x24_places.py)
+        import x24_events, x24_places
+        d["events"] = [{k: e[k] for k in ("id", "title", "starts_at", "ends_at", "image_url", "link")}
+                       for e in x24_places.events_at(pid, 6)] if x24_events.enabled() else []
+    except Exception as e:
+        print(f"  (poi events: {type(e).__name__})")
+        d["events"] = []
     return jsonify(d)
 
 

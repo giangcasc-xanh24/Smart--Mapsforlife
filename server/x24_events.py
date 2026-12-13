@@ -231,6 +231,9 @@ def api_list():
     b = request.args.get("b")
     items = upcoming(b if b else None, limit=min(int(request.args.get("limit") or 60), 200))
     items = _attach(items)
+    if request.args.get("poi", "").isdigit():  # sự kiện tại một địa điểm du lịch / di tích
+        pid = int(request.args["poi"])
+        items = [e for e in items if (e.get("poi") or {}).get("id") == pid]
     import hn_wards
     return jsonify(items=items, enabled=enabled(), auto=_auto_on(), areas=hn_wards.UNITS)
 

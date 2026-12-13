@@ -215,7 +215,7 @@ DISABLE_V4 = [
 
 def _migrate_sources_v4(conn):
     if conn.execute("SELECT 1 FROM settings WHERE key='events_src_v4'").fetchone():
-        return
+        return _migrate_sources_v5(conn)
     rows = conn.execute("SELECT id, list_url FROM x24_event_sources").fetchall()
     by = {(r[1] or "").rstrip("/").lower(): r[0] for r in rows}
 
@@ -238,6 +238,21 @@ def _migrate_sources_v4(conn):
                          ("Ticketgo – Văn hoá nghệ thuật", "html", "https://ticketgo.vn/event/category/van-hoa-nghe-thuat",
                           TICKETGO_RE, SCAN_MIN, now()))
     conn.execute("INSERT INTO settings(key,value) VALUES('events_src_v4','true')")
+    conn.commit()
+    _migrate_sources_v5(conn)
+
+
+def _migrate_sources_v5(conn):
+    """Giang 13/12/2026: sự kiện, lễ hội tại địa điểm du lịch & di tích (server/x24_places.py) – thêm 2 nguồn một lần."""
+    if conn.execute("SELECT 1 FROM settings WHERE key='events_src_v5'").fetchone():
+        return
+    import x24_places
+    have = {r[0] for r in conn.execute("SELECT kind FROM x24_event_sources").fetchall()}
+    for (name, kind, url, rx), iv in ((x24_places.PLACES_SOURCE, SCAN_MIN), (x24_places.CALENDAR_SOURCE, 12 * 60)):
+        if kind not in have:
+            conn.execute("INSERT INTO x24_event_sources(name,kind,list_url,link_re,enabled,interval_min,created_at) VALUES(?,?,?,?,1,?,?)",
+                         (name, kind, url, rx, iv, now()))
+    conn.execute("INSERT INTO settings(key,value) VALUES('events_src_v5','true')")
     conn.commit()
 
 
@@ -663,6 +678,9 @@ thể thao, hội chợ, triển lãm tại HÀ NỘI. Bạn nhận dữ liệu 
 Quy tắc:
 - Chỉ nhận sự kiện diễn ra tại Hà Nội, có ngày cụ thể, chưa kết thúc tại thời điểm NOW. Không phải sự kiện (tin tức, quảng cáo
   sản phẩm, khuyến mãi, tuyển dụng, bài tổng kết sự kiện đã qua, chính trị, tôn giáo nhạy cảm) → "relevant": false.
+- Bài báo thông báo TRƯỚC một lễ hội / sự kiện sắp diễn ra (có ngày cụ thể, kể cả lễ hội truyền thống tại di tích, chương trình
+  Noel, đón năm mới, Tết, Trung thu) vẫn là sự kiện; bài tường thuật sự kiện đã diễn ra → false. place_hint (nếu có) là địa điểm
+  du lịch / di tích dùng để tìm bài: chỉ dùng làm venue/address khi bài nói sự kiện diễn ra đúng tại đó.
 - Chỉ dùng thông tin có trong dữ liệu. Không bịa giờ, giá, địa điểm, nghệ sĩ. Thiếu thì để chuỗi rỗng / null.
 - Viết lại bằng lời của bạn, tiếng Việt tự nhiên, không chép nguyên câu dài từ nguồn.
 - title: hấp dẫn, rõ ràng, có tên sự kiện + địa điểm/khu vực, tối đa 110 ký tự, không viết hoa toàn bộ, không emoji.
@@ -696,6 +714,8 @@ def ai_edit(raw, t=None):
     nowiso = time.strftime("%Y-%m-%dT%H:%M:%S+07:00", time.gmtime(t + 7 * 3600))
     data = {"url": raw.get("url"), "page_title": raw.get("title"), "meta": raw.get("meta"), "schema_org_event": raw.get("jsonld"),
             "IMAGES": raw.get("images"), "visible_text": (raw.get("text") or "")[:6000]}
+    if raw.get("place_hint"):  # bài tìm theo địa điểm du lịch / di tích (server/x24_places.py)
+        data["place_hint"] = raw["place_hint"]
     body = {"_feature": "events", "model": _ai_model(), "max_tokens": 3000,
             "output_config": {"effort": "low"},
             "system": [{"type": "text", "text": AI_SYSTEM.replace("CATS", ", ".join(CATEGORIES)).replace("danh sách WARDS", "danh sách: " + ", ".join(AREAS)), "cache_control": {"type": "ephemeral"}}],
@@ -902,6 +922,14 @@ def crawl_source(src, deadline, per_source=8):
     if src["kind"] == "cinema":
         import x24_cinema
         return x24_cinema.crawl(src, deadline)
+    if src["kind"] in ("places", "calendar"):  # sự kiện tại địa điểm du lịch & di tích, lịch lễ hội (server/x24_places.py)
+        import x24_places
+        try:
+            return x24_places.crawl_places(src, deadline, per_source) if src["kind"] == "places" else x24_places.run_calendar(src)
+        except Exception as e:
+            msg = f"{type(e).__name__}: {str(e)[:200]}"
+            ex("UPDATE x24_event_sources SET last_run=?, last_error=? WHERE id=?", (now(), msg, src["id"]))
+            return {"source": src["name"], "error": msg}
     t = now()
     found = 0
     try:
@@ -961,6 +989,15 @@ def process_raw(r, auto_publish=None):
             return dup_id, "trùng"
         img = pick_image(image_cands(raw, r["source_id"], r["id"], e["image"]))
         lat, lng = geocode_addr(e["address"], e["place"])
+        hint = raw.get("place_hint") or {}
+        if hint:
+            import x24_places
+            p = x24_places.poi_for(e) if lat is None or not img else None
+            if p and p["id"] == hint.get("poi"):
+                if lat is None and p["lat"] is not None:
+                    lat, lng = p["lat"], p["lng"]
+                if not img and p["images"]:
+                    img = pick_image(p["images"][:4])
         e["area"] = hn_wards.from_point(lat, lng) or e["area"]
         src = q("SELECT * FROM x24_event_sources WHERE id=?", (r["source_id"],), one=True)
         if auto_publish is None:
@@ -1047,7 +1084,9 @@ def fix_images(limit=40, deadline=None):
                 old = {}
             tpl = template_imgs(raw["source_id"], raw["id"])
             need = not r["image_url"] or bool((old.get("images") or [None])[0] in tpl)
-            if need:
+            if need and not str(raw["url"] or "").startswith("http"):  # lịch lễ hội: không có trang gốc, dùng ảnh địa điểm
+                img = pick_image((old.get("images") or [])[:4])
+            elif need:
                 try:
                     page, _c, fu = fetch(raw["url"])
                     new = page_raw(fu, page)
@@ -1056,6 +1095,14 @@ def fix_images(limit=40, deadline=None):
                     print(f"  (events auto: không đọc lại được {raw['url'][:80]}: {type(e).__name__})")
                     new = old
                 img = pick_image(image_cands(new, raw["source_id"], raw["id"]))
+        if not img and not r["image_url"]:  # vẫn không có: dùng ảnh của địa điểm du lịch / di tích nơi diễn ra (nếu có)
+            try:
+                import x24_places
+                ev = q("SELECT title, place, address, lat, lng FROM x24_events WHERE id=?", (r["id"],), one=True)
+                p = x24_places.poi_for(dict(ev)) if ev else None
+                img = pick_image(p["images"][:4]) if p and p["images"] else ""
+            except Exception as e:
+                print(f"  (events auto: ảnh địa điểm lỗi {type(e).__name__})")
         if img:
             ex("UPDATE x24_events SET image_url=?, updated_at=? WHERE id=?", (img, now(), r["id"]))
             out.append(r["id"])
@@ -1116,6 +1163,13 @@ def attach(items):
                 tags = []
             e.update(category=r["category"], tags=tags, area=r["area"], price_text=r["price_text"], price_min=r["price_min"],
                      is_free=bool(r["is_free"]), source_name=r["source_name"], source_url=r["source_url"])
+        try:
+            import x24_places
+            p = x24_places.poi_for(e)
+        except Exception:
+            p = None
+        if p:
+            e["poi"] = {"id": p["id"], "name": p["name"], "link": f"/?poi={p['id']}&src=go"}
         e["n_save"] = c.get(e["id"], {}).get("save", 0)
         e["n_like"] = c.get(e["id"], {}).get("like", 0)
     return items
@@ -1405,7 +1459,7 @@ def admin_source(sid=None):
     d = request.get_json(silent=True) or {}
     name = str(d.get("name") or "").strip()[:80]
     url = str(d.get("list_url") or "").strip()[:400]
-    kind = d.get("kind") if d.get("kind") in ("html", "rss", "cinema") else "html"
+    kind = d.get("kind") if d.get("kind") in ("html", "rss", "cinema", "places", "calendar") else "html"
     rx = str(d.get("link_re") or "").strip()[:200 if kind != "cinema" else 4000]
     if len(name) < 2 or not url.startswith(("https://", "http://")):
         return jsonify(error="Cần tên nguồn và link trang danh sách"), 400

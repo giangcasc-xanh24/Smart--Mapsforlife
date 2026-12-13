@@ -27,8 +27,10 @@ iso = lambda ts: time.strftime("%Y-%m-%dT%H:%M:00+07:00", time.gmtime(ts + 7 * 3
 
 # --- nguồn mặc định
 srcs = c.get("/api/admin/x24-events/auto", headers=H).json["sources"]
-check(len(srcs) == len(A.DEFAULT_SOURCES) and any(s["name"] == "Ticketbox" for s in srcs), "tạo sẵn các nguồn mặc định (Ticketbox, Saigoneer, cổng Sở...)")
-check(all(x["interval_min"] == 120 for x in srcs) and not any("hanoigrapevine.com/events" in x["list_url"] or "elleman" in x["list_url"] for x in srcs),
+check(len(srcs) == len(A.DEFAULT_SOURCES) + 2 and any(s["name"] == "Ticketbox" for s in srcs)
+      and {x["kind"] for x in srcs} >= {"places", "calendar"}, "tạo sẵn các nguồn mặc định (Ticketbox, Saigoneer, cổng Sở..., tin theo địa điểm, lịch lễ hội)")
+db.ex("UPDATE x24_event_sources SET enabled=0 WHERE kind IN ('places','calendar')")  # thử riêng ở cuối
+check(all(x["interval_min"] == 120 for x in srcs if x["kind"] != "calendar") and not any("hanoigrapevine.com/events" in x["list_url"] or "elleman" in x["list_url"] for x in srcs),
       "nguồn mặc định quét mỗi 2 giờ, bỏ link chết (Grapevine, Elle Man)")
 # nguồn cũ (5 giờ, link chết) được sửa một lần khi khởi động
 _cn = db.connect()
@@ -362,6 +364,51 @@ check(eid in _fx and (db.q("SELECT image_url FROM x24_events WHERE id=?", (eid,)
       and _rw["url"] in fetched, "chạy bù ảnh: đọc lại trang gốc, lấy poster cho tin chưa có ảnh")
 check("img4" in db.q("SELECT ai_note FROM x24_event_meta WHERE event_id=?", (eid,), one=True)["ai_note"] and eid not in A.fix_images(),
       "tin đã chạy bù không bị xử lý lại")
+# --- sự kiện, lễ hội tại địa điểm du lịch & di tích (x24_places)
+import amlich, calendar as _cal, x24_places as PL
+check([str(amlich.tet(y)) for y in (2026, 2027, 2028)] == ["2026-02-17", "2027-02-06", "2028-01-26"]
+      and str(amlich.to_solar(15, 8, 2026)) == "2026-09-25", "đổi âm lịch → dương lịch (Tết 2026–2028, rằm Trung thu 2026)")
+_t = _cal.timegm((2027, 1, 20, 3, 0, 0))
+_occ = {f["key"]: PL.occurrences(f, _t) for f in PL.FESTIVALS}
+_d = lambda ts: time.strftime("%Y-%m-%d", time.gmtime(ts + 7 * 3600))
+check(_d(_occ["le-hoi-go-dong-da"][0][0]) == "2027-02-10" and _d(_occ["khai-hoi-chua-huong"][0][0]) == "2027-02-11"
+      and _d(_occ["khai-hoi-chua-huong"][0][1]) == "2027-05-05" and _d(_occ["cho-hoa-hang-luoc"][0][1]) == "2027-02-05"
+      and not _occ["giang-sinh-nha-tho-lon"] and not _occ["pho-trung-thu-hang-ma"], "lịch lễ hội: Gò Đống Đa mùng 5, chùa Hương mùng 6 tới hết tháng Ba, chợ hoa tới 30 Tết")
+check(_d(PL.occurrences(PL.FESTIVALS[-1], _cal.timegm((2026, 12, 13, 3, 0, 0)))[0][0]) == "2026-12-24", "đêm Giáng sinh Nhà thờ Lớn 24/12")
+_pois = PL.places()
+_nt = PL.find_poi(["Nhà thờ Lớn"], _pois)
+check(_nt and "Nhà thờ Lớn" in _nt["name"] and PL.poi_for({"title": "Hội xuân ở Đền Ngọc Sơn", "place": ""}, _pois)["name"] == "Đền Ngọc Sơn"
+      and PL.poi_for({"title": "Hoà nhạc", "place": "Nhà hát", "lat": _nt["lat"] + 0.0005, "lng": _nt["lng"]}, _pois)["id"] == _nt["id"]
+      and PL.poi_for({"title": "Hoà nhạc Mỹ Đình", "place": "", "lat": 21.0, "lng": 105.7}, _pois) is None,
+      "gắn sự kiện với di tích theo tên hoặc toạ độ ≤ 150 m")
+_cs = db.q("SELECT * FROM x24_event_sources WHERE kind='calendar'", one=True)
+_r1 = PL.run_calendar(dict(_cs), _t); _r2 = PL.run_calendar(dict(_cs), _t)
+_ev = db.q("SELECT e.*, m.category, m.area FROM x24_events e JOIN x24_event_meta m ON m.event_id=e.id WHERE e.id IN (%s)" % ",".join("?" * len(_r1["events"])), tuple(_r1["events"]))
+check(_r1["new"] == 5 and _r2["new"] == 0 and all(e["status"] == "published" and e["category"] in ("Lễ hội", "Hội chợ") and len(e["body"].split()) > 80 for e in _ev),
+      "lịch lễ hội tự đăng 5 lễ hội đầu xuân (60 ngày tới), bài viết sẵn, không đăng lại")
+_noel = PL.run_calendar(dict(_cs), _cal.timegm((2026, 12, 13, 3, 0, 0)))
+_ne = c.get(f"/api/public/x24-events/{_noel['events'][0]}").json
+check(_ne.get("poi", {}).get("id") == _nt["id"] and not _ne.get("source_url"),
+      "Noel Nhà thờ Lớn gắn đúng địa điểm")
+_lst = c.get(f"/api/public/x24-events?poi={_nt['id']}").json["items"]
+check(_lst and all(e["poi"]["id"] == _nt["id"] for e in _lst), "/events?poi= lọc sự kiện tại một địa điểm")
+check(any(e["id"] == _noel["events"][0] for e in c.get(f"/api/public/pois/{_nt['id']}").json.get("events", [])), "trang địa điểm có mục sự kiện sắp diễn ra")
+_rss = """<rss><channel><item><title>Đền Ngọc Sơn mở hội xuân</title><link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=1&amp;url=https%3a%2f%2fnews.test%2fhoi-xuan-den-ngoc-son-2027&amp;c=1</link></item>
+<item><link>https://www.facebook.com/x/posts/1</link></item><item><link>https://news.test/le-hoi-khac</link></item></channel></rss>"""
+check(PL.news_links(_rss) == ["https://news.test/hoi-xuan-den-ngoc-son-2027", "https://news.test/le-hoi-khac"], "đọc link bài báo gốc trong RSS tin tức (bỏ Facebook)")
+PAGES["https://www.bing.com/news/search"] = (_rss, "application/rss+xml")
+PAGES["https://news.test/hoi-xuan-den-ngoc-son-2027"] = (detail("Hội xuân Đền Ngọc Sơn", iso(t0 + 20 * 86400), ""), "text/html")
+PAGES["https://news.test/le-hoi-khac"] = (detail("Lễ hội khác", iso(t0 + 21 * 86400), ""), "text/html")
+_ps = dict(db.q("SELECT * FROM x24_event_sources WHERE kind='places'", one=True))
+db.set_setting("events_places_scan", {str(p["id"]): (0 if p["name"] == "Đền Ngọc Sơn" else 9e9) for p in _pois})
+fetched.clear()
+_cr = A.crawl_source(_ps, time.time() + 60)
+_raw = db.q("SELECT raw FROM x24_event_raw WHERE url='https://news.test/hoi-xuan-den-ngoc-son-2027'", one=True)
+check("Đền Ngọc Sơn" in _cr["places"] and _raw and json.loads(_raw["raw"])["place_hint"]["name"] == "Đền Ngọc Sơn"
+      and any("bing.com/news/search" in u and "Ng%E1%BB%8Dc" in u for u in fetched),
+      "tin theo địa điểm: tìm tin lễ hội của địa điểm lâu chưa quét, lưu bài kèm địa điểm cho AI")
+check(len(PL.season_queries(__import__("datetime").date(2026, 12, 13))) >= 3 and any("Noel" in x for x in PL.season_queries(__import__("datetime").date(2026, 12, 13)))
+      and any("Tết" in x for x in PL.season_queries(__import__("datetime").date(2027, 1, 20))), "truy vấn theo mùa: Noel tháng 12, Tết đầu năm")
 os.environ["XANH24_EVENTS_AUTO"] = "0"
 check(c.post(f"/api/public/x24-events/{eid}/act", json={"kind": "save", "anon": anon}).status_code == 404 and
       c.get("/api/public/x24-events/recommend").json["items"] == [], "XANH24_EVENTS_AUTO tắt → API lưu/gợi ý tắt, danh sách vẫn chạy")
