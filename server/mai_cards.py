@@ -92,6 +92,8 @@ DEFAULT_CARDS = [
 
 
 # Từ khoá tìm ảnh cũ (tiếng Việt) của bộ thẻ mẫu cho ra ảnh lạc đề (vd tượng thờ) → tự đổi sang từ khoá tiếng Anh theo tên món
+# Từ khoá dự phòng khi từ khoá chính không ra ảnh đạt (thẻ mẫu). Thẻ tự tạo dùng tiêu đề tiếng Anh làm dự phòng.
+ALT_QUERIES = {'sang-pho-co': ['pho Hanoi', 'Vietnamese pho', 'egg coffee Hanoi'], 'trua-bun-cha-cha-ca': ['bun cha Hanoi', 'cha ca Hanoi', 'Vietnamese grilled pork noodles'], 'chieu-an-vat': ['banh mi Hanoi', 'Vietnamese street food'], 'toi-sen-tay-ho': ['West Lake Hanoi', 'Ho Tay Hanoi', 'Vietnamese food buffet'], 'dem-pho-co': ['Ta Hien street Hanoi', 'Hanoi Old Quarter night', 'Hanoi night market food']}
 OLD_QUERIES = {'sang-pho-co': 'Phở bò Hà Nội', 'trua-bun-cha-cha-ca': 'Bún chả Hà Nội', 'chieu-an-vat': 'Bánh mì Việt Nam', 'toi-sen-tay-ho': 'Hồ Tây Hà Nội hoàng hôn', 'dem-pho-co': 'Tạ Hiện Hà Nội ban đêm'}
 
 
@@ -254,14 +256,15 @@ def _search_openverse(query, limit=12):
 
 
 def _small(url):
-    """Ảnh thu nhỏ 400px của Commons để xem trước và cho AI duyệt (nhẹ hơn ảnh 1200px sẽ lưu)."""
-    return re.sub(r"/1200px-", "/400px-", _https(url))
+    """Ảnh thu nhỏ 500px của Commons để xem trước và cho AI duyệt. Wikimedia chỉ phục vụ ổn định các cỡ ảnh chuẩn
+    (120, 250, 330, 500, 960, 1280…); cỡ lạ như 400px hay 1200px dễ bị từ chối hoặc giới hạn tốc độ."""
+    return re.sub(r"/\d+px-", "/500px-", _https(url), count=1)
 
 
 def _search_commons(query, limit=12):
     p = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": "6", "gsrlimit": "30",
          "gsrsearch": f"{query} filetype:bitmap", "prop": "imageinfo", "iiprop": "url|extmetadata|mime|size",
-         "iiurlwidth": "1200", "iiextmetadatafilter": "LicenseShortName|Artist|LicenseUrl|Credit|ObjectName"}
+         "iiurlwidth": "1280", "iiextmetadatafilter": "LicenseShortName|Artist|LicenseUrl|Credit|ObjectName"}
     j = _get_json(COMMONS + "?" + urllib.parse.urlencode(p))
     pages = sorted(((j.get("query") or {}).get("pages") or {}).values(), key=lambda x: x.get("index", 0))
     out = []
@@ -334,9 +337,15 @@ def ai_fit(subject, items, k=8):
     import sb_mai
     content, idx = [], []
     for i, x in enumerate(items[:k]):
-        try:
-            b = _fetch_image(x.get("thumb") or x["url"])
-        except Exception:
+        b = None
+        for u in dict.fromkeys([x.get("thumb"), x.get("url")]):
+            try:
+                b = _fetch_image(u) if u else None
+            except Exception as e:
+                print(f"  (mai cards: không tải được ảnh xem trước {str(u)[:90]}: {type(e).__name__}: {e})")
+            if b:
+                break
+        if not b:
             continue
         mt = _mime(b)
         if not mt or len(b) > 3 * 1024 * 1024:
@@ -352,7 +361,7 @@ def ai_fit(subject, items, k=8):
         "Loại: tượng, đền chùa, tranh vẽ, ảnh có chữ lớn, áp phích, bản đồ, logo, chân dung người, món ăn khác chủ đề, ảnh mờ tối. "
         'Chỉ trả lời JSON, không giải thích: {"ok":[chỉ số ảnh đạt, ảnh hợp nhất đứng đầu]}. Không có ảnh nào đạt thì {"ok":[]}.')})
     body = {"_feature": "mai_cards_img", "model": ai_usage.model_for("images", os.environ.get("MAI_IMG_MODEL", IMG_MODEL)),
-            "max_tokens": 400, "output_config": {"effort": "low"}, "messages": [{"role": "user", "content": content}]}
+            "max_tokens": 1200, "thinking": {"type": "disabled"}, "output_config": {"effort": "low"}, "messages": [{"role": "user", "content": content}]}
     try:
         j = sb_mai._claude(body, timeout=60)
     except Exception as e:
@@ -360,6 +369,7 @@ def ai_fit(subject, items, k=8):
         return None
     text = "".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")
     d = sb_mai._json_from(text) or {}
+    print(f"  (mai cards: AI duyệt {len(idx)} ảnh, stop={j.get('stop_reason')}, trả lời: {text[:120]!r})")
     return [i for i in d.get("ok") or [] if isinstance(i, int) and i in idx]
 
 
@@ -375,45 +385,55 @@ def _kw_fit(query, items):
     return [i for i, x in enumerate(items) if words and all(w in _fold(x.get("title")) for w in words)]
 
 
-def suggest(c, limit=12):
+def suggest(c, limit=12, query=None):
     """Ảnh gợi ý cho một thẻ, đã cho AI duyệt: ảnh đúng chủ đề (fit=True) đứng trước. ai=False khi không duyệt được bằng AI."""
-    found = search_images(c.get("img_query") or c.get("title_en") or c["title"], limit=limit)
+    qy = query or c.get("img_query") or c.get("title_en") or c["title"]
+    found = search_images(qy, limit=limit)
     fit = ai_fit(_subject(c), found)
     ai = fit is not None
     if fit is None:
-        fit = _kw_fit(c.get("img_query") or "", found)
+        fit = _kw_fit(qy, found)
     for i, x in enumerate(found):
         x["fit"] = i in fit
     order = fit + [i for i in range(len(found)) if i not in fit]
+    print(f"  (mai cards: thẻ {c.get('id')} từ khoá {qy!r}: {len(found)} ảnh, {len(fit)} ảnh đạt, ai={ai})")
     return [found[i] for i in order], ai
 
 
+def queries(c):
+    qs = [c.get("img_query")] + ALT_QUERIES.get(c.get("id"), []) + [c.get("title_en")]
+    return [q for q in dict.fromkeys(q.strip() for q in qs if q and q.strip())][:4] or [c["title"]]
+
+
 def autofill(cs):
-    """Thẻ chưa có ảnh → tìm ảnh có giấy phép theo img_query, cho AI duyệt đúng chủ đề rồi mới gắn ảnh hợp nhất.
-    Không có ảnh nào đạt thì để trống và báo, để người quản trị tự chọn hoặc tải ảnh lên."""
+    """Thẻ chưa có ảnh → tìm ảnh có giấy phép theo từ khoá chính rồi các từ khoá dự phòng, cho AI duyệt đúng chủ đề
+    rồi mới gắn ảnh hợp nhất. Không có ảnh nào đạt thì để trống và báo, để người quản trị tự chọn hoặc tải ảnh lên."""
     done, errs = 0, []
     for c in cs:
         if c.get("image"):
             continue
+        seen, ai_any, last = 0, False, None
         try:
-            found, ai = suggest(c, limit=8)
-            good = [x for x in found if x.get("fit")]
-            if not good:
-                errs.append(f"{c['title']}: chưa thấy ảnh đúng chủ đề" + ("" if ai else " (chưa duyệt được bằng AI)")
+            for qy in queries(c):
+                found, ai = suggest(c, limit=8, query=qy)
+                seen += len(found)
+                ai_any = ai_any or ai
+                for f in [x for x in found if x.get("fit")][:3]:
+                    try:
+                        saved = _save_img(_fetch_image(f["url"]))
+                    except Exception as e:
+                        last = e
+                        continue
+                    _put_image(cs, c["id"], saved, {k: f[k] for k in ("author", "license", "license_url", "page")})
+                    done += 1
+                    break
+                if c.get("image"):
+                    break
+            if not c.get("image"):
+                why = ("không tìm thấy ảnh có giấy phép" if not seen else
+                       f"đã xem {seen} ảnh nhưng chưa ảnh nào đúng chủ đề" if not last else f"không tải được ảnh ({type(last).__name__})")
+                errs.append(f"{c['title']}: {why}" + ("" if ai_any or not seen else " (chưa duyệt được bằng AI)")
                             + ", bấm \"Ảnh\" để tự chọn hoặc đổi từ khoá")
-                continue
-            last = None
-            for f in good[:3]:
-                try:
-                    saved = _save_img(_fetch_image(f["url"]))
-                except Exception as e:
-                    last = e
-                    continue
-                _put_image(cs, c["id"], saved, {k: f[k] for k in ("author", "license", "license_url", "page")})
-                done += 1
-                break
-            else:
-                raise last or RuntimeError("không tải được ảnh")
         except Exception as e:
             errs.append(f"{c['title']}: {type(e).__name__}: {e}"[:200])
     return done, errs
