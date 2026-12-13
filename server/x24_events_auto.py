@@ -996,8 +996,8 @@ def process_raw(r, auto_publish=None):
             if p and p["id"] == hint.get("poi"):
                 if lat is None and p["lat"] is not None:
                     lat, lng = p["lat"], p["lng"]
-                if not img and p["images"]:
-                    img = pick_image(p["images"][:4])
+                if not img:
+                    img = x24_places.poi_image(p)
         e["area"] = hn_wards.from_point(lat, lng) or e["area"]
         src = q("SELECT * FROM x24_event_sources WHERE id=?", (r["source_id"],), one=True)
         if auto_publish is None:
@@ -1085,7 +1085,8 @@ def fix_images(limit=40, deadline=None):
             tpl = template_imgs(raw["source_id"], raw["id"])
             need = not r["image_url"] or bool((old.get("images") or [None])[0] in tpl)
             if need and not str(raw["url"] or "").startswith("http"):  # lịch lễ hội: không có trang gốc, dùng ảnh địa điểm
-                img = pick_image((old.get("images") or [])[:4])
+                import x24_places
+                img = x24_places.poi_image({"images": [u for u in old.get("images") or [] if isinstance(u, str)]})
             elif need:
                 try:
                     page, _c, fu = fetch(raw["url"])
@@ -1100,7 +1101,7 @@ def fix_images(limit=40, deadline=None):
                 import x24_places
                 ev = q("SELECT title, place, address, lat, lng FROM x24_events WHERE id=?", (r["id"],), one=True)
                 p = x24_places.poi_for(dict(ev)) if ev else None
-                img = pick_image(p["images"][:4]) if p and p["images"] else ""
+                img = x24_places.poi_image(p) if p else ""
             except Exception as e:
                 print(f"  (events auto: ảnh địa điểm lỗi {type(e).__name__})")
         if img:

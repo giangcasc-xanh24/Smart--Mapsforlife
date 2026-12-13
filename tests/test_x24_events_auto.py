@@ -391,6 +391,11 @@ _ne = c.get(f"/api/public/x24-events/{_noel['events'][0]}").json
 check(_ne.get("poi", {}).get("id") == _nt["id"] and not _ne.get("source_url"),
       "Noel Nhà thờ Lớn gắn đúng địa điểm")
 _lst = c.get(f"/api/public/x24-events?poi={_nt['id']}").json["items"]
+_mc = db.q("SELECT id FROM pois WHERE name LIKE 'Chùa Một Cột%'", one=True)["id"]
+db.ex("UPDATE pois SET name='Chùa Một Cột (Diên Hựu Tự)', images=? WHERE id=?", (json.dumps([{"url": "/uploads/places/mot-cot.jpg", "thumb": "/uploads/places/mot-cot_t.jpg", "credit": {"author": "x"}}]), _mc))
+PL._cache["t"] = 0
+_mp = PL.poi_for({"title": "Lễ dâng hương chùa Diên Hựu", "place": "Chùa Một Cột"})
+check(_mp and _mp["id"] == _mc and PL.poi_image(_mp) == "/uploads/places/mot-cot.jpg", "tên có phần trong ngoặc vẫn khớp; ảnh địa điểm trong kho dùng luôn")
 check(_lst and all(e["poi"]["id"] == _nt["id"] for e in _lst), "/events?poi= lọc sự kiện tại một địa điểm")
 check(any(e["id"] == _noel["events"][0] for e in c.get(f"/api/public/pois/{_nt['id']}").json.get("events", [])), "trang địa điểm có mục sự kiện sắp diễn ra")
 _rss = """<rss><channel><item><title>Đền Ngọc Sơn mở hội xuân</title><link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=1&amp;url=https%3a%2f%2fnews.test%2fhoi-xuan-den-ngoc-son-2027&amp;c=1</link></item>

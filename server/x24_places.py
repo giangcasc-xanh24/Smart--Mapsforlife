@@ -20,7 +20,7 @@ import urllib.parse
 import amlich
 from db import ex, get_setting, now, q, set_setting
 
-PLACE_CATS = ("di-tich", "du-lich")
+PLACE_CATS = ("di-tich", "du-lich", "cong-vien")
 NEWS_RSS = "https://www.bing.com/news/search?format=rss&mkt=vi-VN&setlang=vi&q="
 PLACES_PER_RUN = 3
 LINKS_PER_QUERY = 3
@@ -131,9 +131,19 @@ def _poi_images(r):
     out = []
     for x in imgs if isinstance(imgs, list) else []:
         u = x.get("url") or x.get("src") if isinstance(x, dict) else x
-        if isinstance(u, str) and u.startswith("http"):
+        if isinstance(u, str) and (u.startswith("http") or u.startswith("/")):
             out.append(u)
     return out
+
+
+def poi_image(p):
+    """Ảnh đại diện từ ảnh của địa điểm: ảnh đã nằm trong kho của hệ thống (/uploads/...) dùng luôn, ảnh ngoài thì tải + nén."""
+    for u in p["images"]:
+        if u.startswith("/") and not u.startswith("//"):
+            return u
+    import x24_events_auto as A
+    ext = [u for u in p["images"] if u.startswith("http")]
+    return A.pick_image(ext[:4]) if ext else ""
 
 
 def places(cats=None):
@@ -360,7 +370,7 @@ def run_calendar(src, t=None):
             p = find_poi(f["poi"], plist)
             lat, lng = (p["lat"], p["lng"]) if p and p["lat"] is not None else A.geocode_addr(f["address"], f["place"])
             area = hn_wards.from_point(lat, lng) or hn_wards.from_address(f["address"]) or ""
-            img = A.pick_image(p["images"][:4]) if p and p["images"] else ""
+            img = poi_image(p) if p else ""
             dk = A.dedup_key(f["title"], st)
             dup = A.find_dup({"title": f["title"], "starts_at": st, "place": f["place"]})
             link = f"/?poi={p['id']}&src=go" if p else ""
