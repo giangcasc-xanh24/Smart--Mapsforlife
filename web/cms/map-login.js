@@ -57,6 +57,12 @@
     });
   }
 
+  // Thanh tab chân trang chung (điện thoại) cho bản đồ web; màn hình kiosk không dùng.
+  const KIOSK = P.get('mode') !== 'web' && (P.get('mode') === 'kiosk' || !!P.get('device') || !!ls('x24_device') || ls('x24_kiosk') === '1');
+  if (!KIOSK && !window.X24Android && !document.querySelector('script[src="/js/x24-tabbar.js"]')) {
+    const s = document.createElement('script'); s.src = '/js/x24-tabbar.js'; s.defer = true; document.head.appendChild(s);
+  }
+
   function tick() { paint(false); brand(); loadUser(); }
   tick();
   const mo = new MutationObserver(tick);
