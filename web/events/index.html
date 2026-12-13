@@ -31,6 +31,13 @@ h2{font-size:1.25rem;margin:26px 0 12px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .chips button{border:1px solid var(--li);background:#fff;border-radius:999px;padding:6px 13px;font-weight:700;color:var(--mu);font-size:.9rem}
 .chips button.on{background:var(--tx);color:#fff;border-color:var(--tx)}
+/* Giang 13/12/2026: vùng lọc gọn, vào trang là thấy ngay sự kiện */
+.lhead{display:flex;align-items:baseline;gap:10px;margin:16px 0 10px}.lhead h1{font-size:1.35rem;margin:0}.lhead span{color:var(--mu);font-size:.88rem;white-space:nowrap}
+.ftabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 8px;padding:0 16px;-webkit-overflow-scrolling:touch}.ftabs::-webkit-scrollbar{display:none}
+.ftabs button{flex:none;border:1px solid var(--li);background:#fff;border-radius:999px;padding:5px 12px;font-weight:700;color:var(--mu);font-size:.85rem;white-space:nowrap}
+.ftabs button.on{background:var(--tx);color:#fff;border-color:var(--tx)}
+.fsel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.fsel select{width:100%;padding:7px 10px;border-radius:10px;font-size:.88rem;font-weight:600;color:var(--tx);background:#fff;border:1px solid var(--li)}
+.fsel select.on{border-color:var(--tx);box-shadow:inset 0 0 0 1px var(--tx)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
 .card{background:#fff;border-radius:var(--r);box-shadow:0 1px 3px rgba(15,30,46,.07);overflow:hidden;display:flex;flex-direction:column;position:relative}
 .card:hover{box-shadow:0 6px 18px rgba(15,30,46,.12)}
@@ -258,17 +265,16 @@ function list() {
   const shown = locked ? items.slice(0, FREE_LIMIT) : items, rest = locked ? items.slice(FREE_LIMIT, FREE_LIMIT + 6) : [];
   const cells = []; shown.forEach((e, i) => { cells.push(card(e)); if (i === 5 && shown.length > 6) cells.push(goCard(true)); }); // chỉ chèn giữa danh sách; nếu là cuối danh sách thì trùng với khối bên cạnh (trên điện thoại nằm ngay dưới)
   const tabs = [["all", "Tất cả"], ...(FILMS && FILMS.enabled ? [["phim", "Phim chiếu rạp"]] : []), ...(ALL.some(isDi) ? [["di", "Lễ hội & di tích"]] : []), ["free", "Miễn phí vé"], ...(AUTO ? [["saved", `Đã lưu${ME.saved.size ? " · " + ME.saved.size : ""}`], ["liked", "Đã thích"]] : []), ["ci", "Có check-in"], ["b", "Tại toà nhà"]];
-  $("#app").innerHTML = `<h1>Sự kiện Hà Nội sắp diễn ra</h1><p class="sub">Âm nhạc, triển lãm, hội chợ, thể thao, lễ hội… tổng hợp mỗi ngày, có chỉ đường trên bản đồ Xanh24.</p>
-    <div class="chips">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === TAB ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
-    ${cats.length > 1 || areas ? `<div class="chips">${cats.length > 1 ? `<button data-c="" class="${!CAT ? "on" : ""}">Mọi thể loại</button>${cats.map(c => `<button data-c="${esc(c)}" class="${c === CAT ? "on" : ""}">${esc(c)}</button>`).join("")}` : ""}${areas ? `<select id="ar" style="width:auto;max-width:100%;padding:5px 10px;border-radius:999px"><option value="">Mọi khu vực</option>${areas}</select>` : ""}</div>` : ""}
+  $("#app").innerHTML = `<div class="lhead"><h1>Sự kiện Hà Nội</h1><span>${items.length} sự kiện</span></div>
+    <div class="ftabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === TAB ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
+    ${cats.length > 1 || areas ? `<div class="fsel">${cats.length > 1 ? `<select id="ct" class="${CAT ? "on" : ""}" aria-label="Thể loại"><option value="">Mọi thể loại</option>${cats.map(c => `<option value="${esc(c)}" ${c === CAT ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>` : ""}${areas ? `<select id="ar" class="${AREA ? "on" : ""}" aria-label="Khu vực"><option value="">Mọi khu vực</option>${areas}</select>` : ""}</div>` : ""}
     ${POI ? (() => { const p = (ALL.find(e => e.poi && e.poi.id === POI) || {}).poi; return `<div class="chips"><button id="nopoi" class="on">${esc(p ? "Tại " + p.name : "Theo địa điểm")} ×</button></div>`; })() : ""}
-    <div id="frow"></div><div id="rec"></div>
-    ${TAB === "all" && !CAT && !AREA && !POI ? "<h2>Tất cả sự kiện</h2>" : ""}
     ${shown.length ? `<div class="grid" id="grid">${cells.join("")}</div>` : `<div class="empty">${TAB === "saved" ? "Bạn chưa lưu sự kiện nào. Bấm biểu tượng lưu trên thẻ sự kiện để xem lại sau." : TAB === "liked" ? "Bạn chưa thích sự kiện nào." : "Chưa có sự kiện phù hợp."}</div>`}
-    ${locked ? `<div class="lock"><div class="grid">${rest.map(card).join("")}</div><div class="ov"><b style="font-size:1.1rem">Còn ${items.length - FREE_LIMIT} sự kiện nữa</b><span class="sub" style="margin:0">Đăng nhập miễn phí để xem toàn bộ danh sách, lưu tin và nhận gợi ý.</span><button class="btn" id="unl">Đăng nhập để xem tất cả</button></div></div>` : ""}`;
+    ${locked ? `<div class="lock"><div class="grid">${rest.map(card).join("")}</div><div class="ov"><b style="font-size:1.1rem">Còn ${items.length - FREE_LIMIT} sự kiện nữa</b><span class="sub" style="margin:0">Đăng nhập miễn phí để xem toàn bộ danh sách, lưu tin và nhận gợi ý.</span><button class="btn" id="unl">Đăng nhập để xem tất cả</button></div></div>` : ""}
+    <div id="rec"></div><div id="frow"></div>`;
   document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { if (b.dataset.t === "phim") { history.pushState(null, "", "/events/phim" + sq()); return route(); } TAB = b.dataset.t; list(); });
   if (TAB === "all" && !CAT && !AREA) filmRow("#frow");
-  document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { CAT = b.dataset.c; list(); });
+  const ct = $("#ct"); if (ct) ct.onchange = () => { CAT = ct.value; list(); };
   const np = $("#nopoi"); if (np) np.onclick = () => { POI = 0; history.replaceState(null, "", "/events/" + sq()); list(); };
   const ar = $("#ar"); if (ar) ar.onchange = () => { AREA = ar.value; list(); };
   const u = $("#unl"); if (u) u.onclick = () => login("Đăng nhập để xem toàn bộ sự kiện và lưu những sự kiện bạn thích.");
