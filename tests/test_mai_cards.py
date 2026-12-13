@@ -117,6 +117,46 @@ check(au["ok"] and au["done"] >= 1 and not left, "tự tìm ảnh có giấy ph�
 pub = K.offer("tư vấn foodtour")["cards"][0]
 check(pub["image"] and pub["credit"]["license"], "thẻ cho khách có ảnh và ghi công")
 
+# --- lỗi thật 13/12: User-Agent có chữ có dấu → http.client không gửi được (latin-1)
+K.UA.encode("latin-1")
+check(all(ord(ch) < 128 for ch in K.UA), "User-Agent chỉ có ký tự ASCII (lỗi UnicodeEncodeError trên bản thật)")
+import urllib.request as _ur
+_req = _ur.Request(K.COMMONS + "?" + K.urllib.parse.urlencode({"gsrsearch": "Phở bò Hà Nội"}), headers={"User-Agent": K.UA})
+check(_req.full_url.isascii(), "từ khoá tiếng Việt được mã hoá trong URL")
+
+# --- Openverse: nguồn thứ hai, dùng khi Commons lỗi / thiếu ảnh
+def ov_open(req, timeout=0):
+    url = req.full_url
+    if "commons.wikimedia.org" in url:
+        raise OSError("commons down")
+    if "api.openverse.org" in url:
+        res = [{"title": "Pho", "url": "https://live.staticflickr.com/1/pho.jpg", "thumbnail": "https://api.openverse.org/v1/images/x/thumb/",
+                "creator": "Lan", "license": "by", "license_version": "2.0", "license_url": "https://creativecommons.org/licenses/by/2.0/",
+                "foreign_landing_url": "https://www.flickr.com/photos/x/1", "width": 1600},
+               {"title": "NC", "url": "https://live.staticflickr.com/1/nc.jpg", "creator": "B", "license": "by-nc", "license_version": "2.0", "width": 1600},
+               {"title": "Lạ", "url": "https://evil.example/a.jpg", "creator": "C", "license": "cc0", "width": 1600}]
+        return R(json.dumps({"results": res}).encode())
+    if "staticflickr.com" in url:
+        return R(jpg)
+    raise AssertionError("không được tải từ " + url)
+K.urllib.request.urlopen = ov_open
+res2 = K.search_images("phở")
+check(len(res2) == 1 and res2[0]["license"] == "CC BY 2.0" and res2[0]["source"] == "Openverse", "Commons lỗi → vẫn tìm được ảnh Openverse; loại NC và host lạ")
+sv2 = c.post(f"/api/admin/mai/cards/{cid2}/image", json=res2[0], headers=H).json
+check(sv2["ok"] and sv2["card"]["credit"]["author"] == "Lan", "lưu ảnh Openverse vào kho, ghi công tác giả")
+
+# --- kiosk toà nhà: thẻ cũng hiện trên kiosk; "quán ăn ở đâu" trên kiosk vẫn là hỏi chỗ ăn quanh toà nhà
+check(K.wants_cards("Tư vấn foodtour Hà Nội", kiosk=True) and not K.wants_cards("Quán ăn ở đâu?", kiosk=True) and K.wants_cards("Quán ăn ở đâu?"),
+      "kiosk chỉ hiện thẻ khi hỏi rõ về foodtour / ẩm thực Hà Nội")
+M._chat_cache.clear(); n0 = len(calls)
+kr = c.post("/api/public/sb/ocean-park/mai/ask", json={"q": "Tư vấn foodtour Hà Nội"}).json
+check(kr["ok"] and len(kr["cards"]) >= 3 and len(calls) == n0, "kiosk hỏi foodtour → thẻ, không gọi AI")
+kr2 = c.post("/api/public/sb/ocean-park/mai/ask", json={"q": kr["cards"][0]["pick"]}).json
+check(kr2["ok"] and kr2["tour"]["id"] == kr["cards"][0]["id"] and "KHÁCH VỪA CHỌN" in json.dumps(calls[-1]["system"], ensure_ascii=False) and "\n" in kr2["text"],
+      "kiosk chọn thẻ → AI lên lịch theo thẻ, kèm ảnh hành trình")
+kh = open(os.path.join(ROOT, "web/sb/kiosk.html"), encoding="utf-8").read()
+check("function tourCards" in kh and "data-ask=\"${esc(c.pick)}\"" in kh and "tourHero(r.tour)" in kh, "kiosk vẽ thẻ, nút chọn và ảnh hành trình")
+
 # --- khách / người không có quyền
 check(c.get("/api/admin/mai/cards").status_code == 401, "API quản trị thẻ cần đăng nhập")
 html = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()

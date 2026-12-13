@@ -24,9 +24,11 @@ from db import get_setting, set_setting
 mc = Blueprint("mai_cards", __name__)
 
 KEY = "mai_cards"
-UA = "Xanh24Bot/1.0 (https://xanh24.com; ảnh có giấy phép cho trợ lý Mai)"
+UA = "Xanh24Bot/1.0 (https://xanh24.com; licensed images for Mai assistant)"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
-IMG_HOSTS = ("upload.wikimedia.org",)
+OPENVERSE = "https://api.openverse.org/v1/images/"
+# Máy chủ chỉ tải ảnh từ các nguồn này (chống tải URL tuỳ ý)
+IMG_HOSTS = ("upload.wikimedia.org", "live.staticflickr.com", "api.openverse.org")
 PICK = "Chọn hành trình: "
 PICK_EN = "Choose tour: "
 # Giấy phép cho phép dùng lại kể cả thương mại, chỉ cần ghi công (BY) hoặc chia sẻ tương tự (SA)
@@ -37,6 +39,9 @@ LIC_BAD = re.compile(r"\b(nc|nd)\b|noncommercial|noderiv|fair use", re.I)
 ASK = ["food tour", "foodtour", "tour am thuc", "hanh trinh am thuc", "am thuc ha noi", "an gi", "nen an", "mon ngon",
        "goi y an", "di an o dau", "an uong o ha noi", "an o dau", "dac san ha noi", "kham pha am thuc", "tu van an",
        "what to eat", "food in hanoi", "hanoi food", "street food", "food tours"]
+# Trên kiosk toà nhà, "quán ăn ở đâu", "ăn gì" thường là hỏi chỗ ăn quanh toà nhà → chỉ hiện thẻ khi hỏi rõ về foodtour / ẩm thực Hà Nội
+ASK_KIOSK = ["food tour", "foodtour", "tour am thuc", "hanh trinh am thuc", "am thuc ha noi", "mon ngon ha noi", "dac san ha noi",
+             "kham pha am thuc", "an gi o ha noi", "nen an gi o ha noi", "hanoi food", "food in hanoi", "street food", "food tours"]
 NEAR = ["gan day", "gan toa nha", "quanh day", "quanh toa nha", "trong toa nha", "near here", "nearby"]
 
 DEFAULT_CARDS = [
@@ -109,13 +114,13 @@ def public(c, lang="vi"):
             "pick": (PICK_EN if lang == "en" else PICK) + title}
 
 
-def wants_cards(question):
+def wants_cards(question, kiosk=False):
     """Câu hỏi chung chung về ăn uống / foodtour?"""
     import sb_mai
     n = " " + sb_mai.norm(question) + " "
     if any((" " + k + " ") in n for k in NEAR):
         return False  # "ăn gì gần đây" → Mai trả lời theo vị trí, không đưa foodtour
-    return any((" " + k + " ") in n for k in ASK)
+    return any((" " + k + " ") in n for k in (ASK_KIOSK if kiosk else ASK))
 
 
 def picked(question, lang="vi"):
@@ -132,9 +137,9 @@ def picked(question, lang="vi"):
     return None
 
 
-def offer(question, lang="vi"):
+def offer(question, lang="vi", kiosk=False):
     """Hiện thẻ thay cho câu trả lời chữ. Trả None nếu không phải câu hỏi chung về ẩm thực hoặc chưa có thẻ."""
-    if not wants_cards(question):
+    if not wants_cards(question, kiosk):
         return None
     cs = cards(active_only=True, topic="food")
     if len(cs) < 2:
@@ -142,6 +147,11 @@ def offer(question, lang="vi"):
     text = ("Mai có vài hành trình ăn uống ở Hà Nội cho bạn. Bạn chọn một thẻ, Mai sẽ lên lịch chi tiết từng điểm nhé:"
             if lang != "en" else "Here are a few Hanoi food tours. Pick one and Mai will plan it stop by stop:")
     return {"kind": "answer", "text": text, "links": [], "intent": "foodtour", "model": "the", "cards": [public(c, lang) for c in cs]}
+
+
+def clean_text(raw, limit=1400):
+    """Lịch trình chi tiết: giữ xuống dòng giữa các điểm, gọn khoảng trắng."""
+    return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t\r\f\v]+", " ", str(raw or ""))).strip()[:limit]
 
 
 def tour_ctx(c):
@@ -172,7 +182,53 @@ def license_ok(name):
 
 
 def search_images(query, limit=12):
-    """Tìm ảnh trên Wikimedia Commons, chỉ giữ ảnh có giấy phép tự do cho phép dùng thương mại."""
+    """Tìm ảnh có giấy phép tự do cho phép dùng thương mại: Wikimedia Commons trước, thiếu thì thêm Openverse
+    (kho ảnh Creative Commons gồm Flickr, Wikimedia…). Một nguồn lỗi vẫn dùng nguồn còn lại."""
+    out, errs = [], []
+    for fn in (_search_commons, _search_openverse):
+        if len(out) >= limit:
+            break
+        try:
+            seen = {x["url"] for x in out}
+            out += [x for x in fn(query, limit - len(out)) if x["url"] not in seen]
+        except Exception as e:
+            errs.append(f"{fn.__name__}: {type(e).__name__}")
+            print(f"  (mai cards: {fn.__name__} lỗi: {type(e).__name__}: {e})")
+    if not out and errs:
+        raise RuntimeError("Không kết nối được nguồn ảnh (" + ", ".join(errs) + ")")
+    return out[:limit]
+
+
+def _ov_license(code, ver):
+    code = (code or "").lower()
+    if code == "cc0":
+        return "CC0"
+    if code == "pdm":
+        return "Public domain"
+    return ("CC " + code.upper() + (" " + ver if ver else "")).strip()
+
+
+def _search_openverse(query, limit=12):
+    p = {"q": query, "license_type": "commercial", "page_size": "20", "mature": "false"}
+    j = _get_json(OPENVERSE + "?" + urllib.parse.urlencode(p))
+    out = []
+    for r in j.get("results") or []:
+        lic = _ov_license(r.get("license"), r.get("license_version"))
+        url = r.get("url") or ""
+        if not license_ok(lic) or (urllib.parse.urlparse(url).hostname or "") not in IMG_HOSTS:
+            continue
+        if (r.get("width") or 0) and r["width"] < 640:
+            continue
+        out.append({"title": _strip(r.get("title"))[:120], "thumb": r.get("thumbnail") or url, "url": url,
+                    "author": _strip(r.get("creator"))[:120] or "Không rõ tác giả", "license": lic,
+                    "license_url": r.get("license_url") or "", "page": r.get("foreign_landing_url") or "",
+                    "source": "Openverse"})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _search_commons(query, limit=12):
     p = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": "6", "gsrlimit": "30",
          "gsrsearch": f"{query} filetype:bitmap", "prop": "imageinfo", "iiprop": "url|extmetadata|mime|size",
          "iiurlwidth": "1200", "iiextmetadatafilter": "LicenseShortName|Artist|LicenseUrl|Credit|ObjectName"}
@@ -191,7 +247,7 @@ def search_images(query, limit=12):
                     "thumb": ii.get("thumburl") or ii.get("url"), "url": ii.get("thumburl") or ii.get("url"),
                     "author": _strip((md.get("Artist") or {}).get("value"))[:120] or "Không rõ tác giả",
                     "license": lic, "license_url": (md.get("LicenseUrl") or {}).get("value") or "",
-                    "page": ii.get("descriptionurl") or ""})
+                    "page": ii.get("descriptionurl") or "", "source": "Wikimedia Commons"})
         if len(out) >= limit:
             break
     return out
@@ -200,7 +256,7 @@ def search_images(query, limit=12):
 def _fetch_image(url):
     host = urllib.parse.urlparse(url).hostname or ""
     if urllib.parse.urlparse(url).scheme != "https" or host not in IMG_HOSTS:
-        raise ValueError("Chỉ nhận ảnh từ Wikimedia Commons")
+        raise ValueError("Chỉ nhận ảnh từ Wikimedia Commons / Openverse")
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=20) as r:
         data = r.read(12 * 1024 * 1024 + 1)

@@ -190,6 +190,23 @@ body:not(.land):not(.mobile) .side>.search,body:not(.land):not(.mobile) .side>.r
 .msg button{color:var(--or);font-weight:800;margin-top:calc(var(--u)*1);display:flex;align-items:center;gap:calc(var(--u)*.6)}
 .maic{display:flex;gap:calc(var(--u)*1.4);align-items:center;margin-top:calc(var(--u)*1.2);padding:calc(var(--u)*1);border:1px solid #E3E8EE;border-radius:calc(var(--u)*1.6);background:#F7F9FB}
 .maic img,.maic video{width:calc(var(--u)*16);height:calc(var(--u)*16);object-fit:cover;border-radius:calc(var(--u)*1.2);flex:none;background:#0F1E2E}
+/* thẻ foodtour: khách chạm "Chọn hành trình này" → Mai lên lịch chi tiết (server/mai_cards.py) */
+.tcs{display:flex;gap:calc(var(--u)*1.4);overflow-x:auto;margin-top:calc(var(--u)*1.2);padding-bottom:calc(var(--u)*.6);scroll-snap-type:x mandatory}
+.tcd{flex:0 0 calc(var(--u)*34);scroll-snap-align:start;border:1px solid #E3E8EE;border-radius:calc(var(--u)*1.8);background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.tcd .im{position:relative;height:calc(var(--u)*19);background:linear-gradient(135deg,#FFE3D6,#DDF6F3);display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*7)}
+.tcd .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tcd .im i{position:absolute;left:calc(var(--u)*1);top:calc(var(--u)*1);font-style:normal;background:rgba(15,30,46,.75);color:#fff;border-radius:99px;padding:calc(var(--u)*.3) calc(var(--u)*1.1);font-size:calc(var(--u)*1.6);font-weight:700}
+.tcd .cr{font-size:calc(var(--u)*1.25);color:#5B6B7C;padding:calc(var(--u)*.4) calc(var(--u)*1.2) 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcd .bd{padding:calc(var(--u)*1) calc(var(--u)*1.4) calc(var(--u)*1.4);display:flex;flex-direction:column;gap:calc(var(--u)*.7);flex:1}
+.tcd b{font-size:calc(var(--u)*2.2);line-height:1.25}
+.tcd .mu{font-size:calc(var(--u)*1.6)}
+.tcd ol{margin:0;padding-left:calc(var(--u)*2.6);font-size:calc(var(--u)*1.7);line-height:1.35}
+.tcd ol small{display:block;color:#5B6B7C;font-size:calc(var(--u)*1.4)}
+.tcd button{margin-top:auto;justify-content:center}
+.thero{position:relative;height:calc(var(--u)*20);border-radius:calc(var(--u)*1.4);overflow:hidden;margin-bottom:calc(var(--u)*1);background:linear-gradient(135deg,#FFE3D6,#DDF6F3);display:flex;align-items:flex-end}
+.thero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.thero div{position:relative;width:100%;padding:calc(var(--u)*3) calc(var(--u)*1.4) calc(var(--u)*1);background:linear-gradient(transparent,rgba(15,30,46,.82));color:#fff;font-size:calc(var(--u)*1.6)}
+.thero div b{display:block;font-size:calc(var(--u)*2.3)}
 .maic .tg{font-size:calc(var(--u)*1.5);font-weight:800;color:var(--or);text-transform:uppercase;letter-spacing:.04em}
 .maic b{display:block;font-size:calc(var(--u)*2.1)}
 .maic .mu{font-size:calc(var(--u)*1.8)}
@@ -1046,13 +1063,27 @@ function askBot(qs, kid) {
   const m = {bot: true, html: `<span class="mu">${esc(t("thinking"))}</span>`}; CHAT.push(m); drawChat();
   const hist = CHAT.filter(x => x.q && x.a).slice(-3).map(x => ({q: x.q, a: x.a}));
   maiAsk(qs, hist).then(r => {
-    m.html = esc(r.text) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
+    m.html = tourHero(r.tour) + esc(r.text).replace(/\n/g, "<br>") + tourCards(r.cards) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
       + maiCards(r) + (r.kind === "unknown" ? `<button data-call="1">${ic("phone")}${t("callB")}</button>` : "");
     if (r.kind === "answer" || r.kind === "general") { m.q = qs; m.a = r.text; }
     (r.films || []).forEach(f => { if (!(D.films || []).some(x => x.id == f.id)) (D.films = D.films || []).push(f); });
     m.gq = qs; m.ga = r.text; m.units = r.units || []; m.t = Math.floor(Date.now() / 1000); guestSync();
     if (CHAT.includes(m) && $("#chat")) maiSay(r.text);
   }).catch(() => { m.html = botAnswer(qs); m.gq = qs; m.ga = htmlText(m.html); guestSync(); }).finally(drawChat);
+}
+// Thẻ foodtour có ảnh (ảnh có giấy phép, luôn ghi công) và ảnh đầu hành trình khách đã chọn
+function tourCredit(c) { const r = c && c.credit; return r && r.author ? `Ảnh: ${esc(r.author)}${r.license ? " · " + esc(r.license) : ""}` : ""; }
+function tourCards(cs) {
+  if (!cs || !cs.length) return "";
+  return `<div class="tcs">${cs.map(c => `<div class="tcd"><div class="im">${c.image ? `<img src="${esc(c.image)}" alt="">` : esc(c.emoji || "🍽️")}${c.time ? `<i>${esc(c.time)}</i>` : ""}</div>
+    ${tourCredit(c) ? `<div class="cr">${tourCredit(c)}</div>` : ""}<div class="bd"><b>${esc(c.title)}</b>${c.tagline ? `<div class="mu">${esc(c.tagline)}</div>` : ""}
+    <div class="mu">${[c.area && "📍 " + c.area, c.price && "💰 " + c.price].filter(Boolean).map(esc).join(" · ")}</div>
+    ${(c.stops || []).length ? `<ol>${c.stops.map(x => `<li>${esc(x.name)}${x.note ? `<small>${esc(x.note)}</small>` : ""}</li>`).join("")}</ol>` : ""}
+    <button data-ask="${esc(c.pick)}">${ic("find")}${LANG === "en" ? "Choose this tour" : "Chọn hành trình này"}</button></div></div>`).join("")}</div>`;
+}
+function tourHero(c) {
+  if (!c) return "";
+  return `<div class="thero">${c.image ? `<img src="${esc(c.image)}" alt="">` : ""}<div><b>${esc(c.emoji || "")} ${esc(c.title)}</b>${[c.time, c.area, c.price].filter(Boolean).map(esc).join(" · ")}${tourCredit(c) ? `<br><small>${tourCredit(c)}</small>` : ""}</div></div>`;
 }
 function htmlText(h) { const d = document.createElement("div"); d.innerHTML = h; d.querySelectorAll("button").forEach(b => b.remove()); return (d.textContent || "").trim(); }
 // Quảng cáo liên quan (ảnh/video đang phát trên màn) + địa điểm ngoài toà nhà (bản đồ xanh24.com): thẻ nhỏ trong khung chat
