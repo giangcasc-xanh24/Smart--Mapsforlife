@@ -1138,7 +1138,7 @@ def cron():
     out = run_once()
     try:  # dùng chung lượt cron: gắn dần ảnh có giấy phép cho bài viết địa danh Hà Nội (server/hn_places.py)
         import hn_places
-        out["hn_images"] = hn_places.fill_images(budget=25, limit=4)
+        out["hn_images"] = hn_places.fill_images(budget=120, limit=12)
     except Exception as e:
         print(f"  (events auto: gắn ảnh địa danh lỗi {type(e).__name__}: {e})")
     return jsonify(ok=True, **out)

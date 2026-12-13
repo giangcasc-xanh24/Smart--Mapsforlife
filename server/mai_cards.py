@@ -29,7 +29,7 @@ COMMONS = "https://commons.wikimedia.org/w/api.php"
 OPENVERSE = "https://api.openverse.org/v1/images/"
 # Máy chủ chỉ tải ảnh từ các nguồn này (chống tải URL tuỳ ý). Openverse trả ảnh Flickr ở nhiều máy chủ con
 # (live.staticflickr.com, farm4.staticflickr.com…) và đôi khi dùng http:// → chuẩn hoá về https trước khi kiểm tra.
-IMG_HOSTS = ("upload.wikimedia.org", "live.staticflickr.com", "api.openverse.org")
+IMG_HOSTS = ("upload.wikimedia.org", "thumb.wikimedia.org", "live.staticflickr.com", "api.openverse.org")
 IMG_HOST_SUFFIX = (".staticflickr.com",)
 # Model duyệt ảnh có đúng chủ đề không (rẻ, có thị giác). Đổi được trong /admin → Chi phí AI.
 IMG_MODEL = "claude-haiku-5-5"
