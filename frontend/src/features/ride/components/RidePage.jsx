@@ -87,7 +87,7 @@ export function RidePage() {
         window.setTimeout(() => setCopied(false), 1600);
     }
     return (<>
-      <header><img src="/assets/logo.png" alt="Xanh24 - Maps for Life"/></header>
+      <header><img src="/assets/logo.png" alt="Xanh24 Go!"/></header>
       <main>
         <div className="card"><div className="kick">Đặt xe {label} tới</div><h1>{name || 'Điểm đến'}</h1><div className="addr">{address}</div>
           <div className="coords">{Number.isFinite(lat) && Number.isFinite(lng) ? `${lat.toFixed(6)}, ${lng.toFixed(6)}` : ''}</div></div>

@@ -161,7 +161,7 @@ function render() {
   $('#accountName').textContent = state.user.full_name || state.user.username;
   $('#avatar').textContent = (state.user.full_name || state.user.username).trim().charAt(0).toUpperCase();
   $('#searchInput').value = state.query;
-  document.title = `${current === 'saved' ? 'Đã lưu' : current === 'profile' ? 'Cá nhân' : 'Khám phá'} · Xanh24 Maps for Life`;
+  document.title = `${current === 'saved' ? 'Đã lưu' : current === 'profile' ? 'Cá nhân' : 'Khám phá'} · Xanh24 Go!`;
 }
 
 async function openPlace(id) {

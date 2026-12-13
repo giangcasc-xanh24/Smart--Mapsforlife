@@ -84,7 +84,7 @@ export function DownloadPage() {
     }
     return (<main className="page">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Về Xanh24 Maps for Life"><img src="/assets/logo.png" alt="Xanh24 Maps for Life"/></a>
+        <a className="brand" href="/" aria-label="Về Xanh24 Go!"><img src="/assets/logo.png" alt="Xanh24 Go!"/></a>
         <a className="back-link" href="/">Về bản đồ <span aria-hidden="true">↗</span></a>
       </header>
       <section className="intro">
@@ -110,6 +110,6 @@ export function DownloadPage() {
           </form>
           {catalog.status === 'locked' && catalog.error && <p id="login-error" className="error-message" role="alert">{catalog.error}</p>}
         </section>)}
-      <footer className="footer"><span>© Xanh24 · Maps for Life</span><span>Chỉ cài đặt ứng dụng từ nguồn bạn tin cậy.</span></footer>
+      <footer className="footer"><span>© Xanh24 Go!</span><span>Chỉ cài đặt ứng dụng từ nguồn bạn tin cậy.</span></footer>
     </main>);
 }

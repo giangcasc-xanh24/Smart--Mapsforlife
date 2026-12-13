@@ -98,10 +98,10 @@ function renderPartnerRegistration() {
   document.title = 'Đăng ký làm đối tác · Xanh24';
   const options = state.partnerOptions || { categories: [], wards: [] };
   const weekdays = [['mon', 'Thứ 2'], ['tue', 'Thứ 3'], ['wed', 'Thứ 4'], ['thu', 'Thứ 5'], ['fri', 'Thứ 6'], ['sat', 'Thứ 7'], ['sun', 'Chủ nhật']];
-  $('#root').innerHTML = `<div class="login"><div class="login-art"><img class="logo" src="/assets/logo.png" alt="Xanh24">
+  $('#root').innerHTML = `<div class="login"><div class="login-art"><img class="logo" src="/assets/logo.png" alt="Xanh24 Go!">
     <div><h1>Đăng ký thương hiệu của bạn trên bản đồ</h1><p>Thông tin đăng ký sẽ được gửi đến quản lý khu vực phụ trách để xem xét.</p>
     <ul><li>${icon('doc', 20)} Gửi thông tin và giấy tờ liên quan</li><li>${icon('pin', 20)} Xác định vị trí ghim sau khi duyệt</li><li>${icon('check', 20)} Nhận kết quả qua email</li></ul></div>
-    <small>Xanh24 · Maps for Life</small></div><div class="login-form partner-login-form"><div class="login-card partner-card">
+    <small>Xanh24 Go!</small></div><div class="login-form partner-login-form"><div class="login-card partner-card">
     <h2>Đăng ký làm đối tác</h2>
     ${state.partnerSubmittedId ? `<div class="note info cms-section"><b>Đã gửi hồ sơ #${state.partnerSubmittedId}.</b><p>Quản lý khu vực sẽ tiếp nhận và xem xét thông tin đăng ký của bạn.</p></div>` : `
     <p class="cms-login-note">Điền thông tin thương hiệu và chọn khu vực có người quản lý phụ trách.</p>
@@ -154,10 +154,10 @@ function renderLogin(message = '') {
   const keep = message ? Object.fromEntries(['loginName', 'registerPhone', 'registerEmail'].map(id => [id, $(`#${id}`)?.value || ''])) : {};
   const registering = portal === 'cms' && state.registering;
   document.title = `${registering ? 'Đăng ký' : 'Đăng nhập'} · Xanh24`;
-  $('#root').innerHTML = `<div class="login"><div class="login-art"><img class="logo" src="/assets/logo.png" alt="Xanh24">
-    <div><h1>Quản lý ghim, nội dung và kiosk trên bản đồ</h1><p>Hệ thống CMS Xanh24 Maps for Life.</p>
+  $('#root').innerHTML = `<div class="login"><div class="login-art"><img class="logo" src="/assets/logo.png" alt="Xanh24 Go!">
+    <div><h1>Quản lý ghim, nội dung và kiosk trên bản đồ</h1><p>Hệ thống CMS Xanh24 Go!</p>
     <ul><li>${icon('pin', 20)} Quản lý ghim theo khu vực</li><li>${icon('check', 20)} Duyệt nội dung trước khi hiển thị</li><li>${icon('device', 20)} Theo dõi kiosk và đơn hàng demo</li></ul></div>
-    <small>Xanh24 · Maps for Life</small></div><div class="login-form"><form class="login-card" id="loginForm">
+    <small>Xanh24 Go!</small></div><div class="login-form"><form class="login-card" id="loginForm">
     <h2>${registering ? 'Đăng ký người dùng' : portal === 'hrm' ? 'Đăng nhập nhân sự' : 'Đăng nhập CMS'}</h2>
     ${registering ? '<p class="cms-login-note">Tạo tài khoản cá nhân chưa gắn ghim.</p>' : `<div class="login-switch ${portal}">${portalSections.map(([key, label]) => `<button type="button" data-section="${key}" class="${state.section === key ? 'on' : ''}">${label}</button>`).join('')}</div>
     <p class="cms-login-note">${state.section === 'user' ? 'Dành cho người dùng cá nhân, chưa gắn ghim.' : state.section === 'kiosk' ? 'Dành cho người mua ghim để quản lý nội dung ghim của mình.' : state.section === 'manager' ? 'Dành cho người quản lý khu vực được phân công.' : state.section === 'review' ? 'Dành cho nhân viên kiểm duyệt hồ sơ đăng kí theo phường.' : 'Hệ thống tự xác định quản trị hệ thống hoặc quản trị nội dung.'}</p>`}
@@ -207,7 +207,7 @@ function renderShell() {
     <nav class="nav"><h6>Quản lý</h6>${navigation().map(([key, label, glyph]) => `<a href="#/${key}" data-page="${key}">${icon(glyph, 19)} ${label}</a>`).join('')}</nav>
     <div class="me"><span class="av">${esc((user.full_name || user.username)[0].toUpperCase())}</span><span><b>${esc(user.full_name || user.username)}</b><small>${esc(roleName[user.role])}</small></span><button id="logout" title="Đăng xuất">${icon('logout', 18)}</button></div></aside>
     <section class="main"><header class="top"><h1 id="pgTitle"></h1><span class="sp"></span><span id="pgActions"></span><span class="rolepill">${esc(roleName[user.role])}</span></header>
-    <div class="page" id="page"></div><div class="foot">Xanh24 · Maps for Life</div></section></div>`;
+    <div class="page" id="page"></div><div class="foot">Xanh24 Go!</div></section></div>`;
   $('#logout').onclick = () => { const target = loginPathForRole(user.role); state.token = null; state.user = null; localStorage.removeItem('x24_cms_token'); location.assign(target); };
 }
 async function start() {
