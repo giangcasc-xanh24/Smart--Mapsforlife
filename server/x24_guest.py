@@ -291,8 +291,12 @@ def ask(token):
             out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     else:
         out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
-    msgs.append({"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
-                 "t": now(), "src": "web"})
+    m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
+         "t": now(), "src": "web"}
+    for k in ("cards", "tour"):
+        if out.get(k):
+            m[k] = out[k]
+    msgs.append(m)
     ex("UPDATE x24_guest_chats SET msgs=?, account_id=COALESCE(account_id, ?), updated_at=? WHERE id=?",
        (json.dumps(msgs[-MAX_MSGS:], ensure_ascii=False), uid, now(), r["id"]))
     return jsonify(**out)
@@ -317,7 +321,11 @@ def _ask_general(question, lang, hist):
             sb_mai.log_question(sb_mai.GENERAL, question, "warning", "web", lang, "AI đánh giá không phù hợp")
     except Exception as e:
         print(f"  (mai web log: {type(e).__name__}: {e})")
-    return {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
+    out = {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
+    for k in ("cards", "tour"):  # thẻ foodtour có ảnh / hành trình khách đã chọn
+        if res.get(k):
+            out[k] = res[k]
+    return out
 
 
 @xg.route("/api/public/guest/<token>/claim", methods=["POST"])

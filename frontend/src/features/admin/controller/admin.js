@@ -1045,7 +1045,7 @@ PAGES.partner = async (tab) => {
 };
 
 // ---- Kho dữ liệu trợ lý (lễ tân ảo Mai trên kiosk toà nhà)
-const MAI_TABS = [['queue', 'Chưa có câu trả lời', 'inbox', 'review'], ['ai', 'Mai đã tự trả lời', 'chat', 'review'], ['warn', 'Cảnh báo', 'flag', 'warn'], ['docs', 'Tài liệu đào tạo', 'upload', 'review'], ['kb', 'Kiến thức của Mai', 'list', 'review'], ['perms', 'Phân quyền', 'shield', 's0']];
+const MAI_TABS = [['queue', 'Chưa có câu trả lời', 'inbox', 'review'], ['ai', 'Mai đã tự trả lời', 'chat', 'review'], ['warn', 'Cảnh báo', 'flag', 'warn'], ['docs', 'Tài liệu đào tạo', 'upload', 'review'], ['kb', 'Kiến thức của Mai', 'list', 'review'], ['cards', 'Thẻ foodtour', 'food', 'review'], ['perms', 'Phân quyền', 'shield', 's0']];
 const MAI = { b: store.get('x24_mai_loc') || '_all', drafting: new Set() };
 const maiLocs = (st) => [{ slug: '_all', name: 'Tất cả địa điểm' }, ...st.buildings];
 const maiLocName = (st, slug) => (st.buildings.find(b => b.slug === slug) || {}).name || slug;
@@ -1144,6 +1144,71 @@ PAGES.mai = async (arg) => {
     return;
   }
   // ---------- kiến thức của Mai: thử hỏi, câu đã duyệt, kiến thức gốc
+  // ---------- thẻ foodtour: infographic có ảnh, khách chọn trước rồi Mai mới lên lịch chi tiết
+  if (tab === 'cards') {
+    const d = await api('/api/admin/mai/cards');
+    const C = d.items;
+    const save = async (msg = 'Đã lưu') => { const r = await api('/api/admin/mai/cards', { method: 'PUT', body: { items: C } }); toast(msg, 'ok'); return r; };
+    const cr = (c) => c.credit && c.credit.author ? `Ảnh: ${c.credit.page ? `<a href="${esc(c.credit.page)}" target="_blank" rel="noopener">${esc(c.credit.author)}</a>` : esc(c.credit.author)} · ${esc(c.credit.license || '')}` : '<span style="color:#b42318">Chưa có ảnh</span>';
+    const noImg = C.filter(c => c.active && !c.image).length;
+    P.innerHTML = tabs + `<div class="note">Khi khách hỏi chung kiểu “tư vấn foodtour Hà Nội”, “nên ăn gì ở Hà Nội”, Mai trên web hiện các thẻ dưới đây (không tốn phí AI). Khách bấm “Chọn hành trình này”, Mai mới lên lịch chi tiết theo thẻ đó.
+      Ảnh chỉ lấy từ ảnh bạn tự tải lên, hoặc ảnh Wikimedia Commons có giấy phép tự do (CC0, CC BY, CC BY-SA). Ảnh được lưu vào kho của Xanh24 và luôn ghi tên tác giả, giấy phép.</div>
+      <div class="card" style="margin-top:16px"><div class="card-h"><h3>Thẻ foodtour (${C.length})${d.default ? ' · bộ mẫu, chưa lưu' : ''}</h3><span class="sp"></span>
+        ${noImg ? `<button class="btn sec sm" id="cAuto">${icon('download', 16)} Tự tìm ảnh có giấy phép (${noImg} thẻ)</button>` : ''}<button class="btn pri sm" id="cNew">${icon('plus', 16)} Thêm thẻ</button></div>
+      <div class="card-b" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px">${C.map((c, i) => `<div style="border:1px solid #DCE2EA;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;${c.active ? '' : 'opacity:.55'}">
+        <div style="aspect-ratio:16/10;background:linear-gradient(135deg,#FFE3D6,#DDF6F3);display:flex;align-items:center;justify-content:center;font-size:2.6rem;position:relative">${c.image ? `<img src="${esc(c.image)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : esc(c.emoji || '🍽️')}</div>
+        <div style="padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1"><b>${esc(c.emoji || '')} ${esc(c.title)}</b><div class="sub" style="font-size:.78rem">${cr(c)}</div>
+          <div class="sub">${[c.time, c.area, c.price].filter(Boolean).map(esc).join(' · ')} · ${c.stops.length} điểm dừng${c.active ? '' : ' · <b>đang tắt</b>'}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto"><button class="btn sec sm" data-ced="${i}">${icon('edit', 14)} Sửa</button><button class="btn sec sm" data-cimg="${i}">${icon('search', 14)} Ảnh</button>
+          <button class="btn sec sm" data-cup="${i}">${icon('upload', 14)} Tải ảnh</button><button class="btn no sm" data-cdel="${i}" title="Xoá">${icon('trash', 14)}</button></div></div></div>`).join('')}</div></div>`;
+    const reload = () => PAGES.mai('cards');
+    const edit = (i) => {
+      const c = i == null ? { id: '', topic: 'food', emoji: '🍽️', title: '', title_en: '', tagline: '', time: '', area: '', price: '', stops: [], img_query: '', active: true } : C[i];
+      modal(`<div class="mh"><h3>${i == null ? 'Thêm thẻ foodtour' : 'Sửa thẻ'}</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
+        <div class="row2"><div class="field"><label>Tiêu đề</label><input class="in" id="kT" value="${esc(c.title)}" maxlength="80"></div><div class="field"><label>Biểu tượng</label><input class="in" id="kE" value="${esc(c.emoji || '')}" maxlength="8"></div></div>
+        <div class="field"><label>Một câu giới thiệu</label><textarea class="in" rows="2" id="kG" maxlength="220">${esc(c.tagline || '')}</textarea></div>
+        <div class="row3"><div class="field"><label>Giờ đi</label><input class="in" id="kH" value="${esc(c.time || '')}" placeholder="6:30–10:00"></div><div class="field"><label>Khu vực</label><input class="in" id="kA" value="${esc(c.area || '')}"></div><div class="field"><label>Chi phí</label><input class="in" id="kP" value="${esc(c.price || '')}" placeholder="~150.000đ/người"></div></div>
+        <div class="field"><label>Điểm dừng (mỗi dòng: Tên quán | ghi chú)</label><textarea class="in" rows="4" id="kS">${esc(c.stops.map(s => s.name + (s.note ? ' | ' + s.note : '')).join('\n'))}</textarea><span class="hint">Mai chỉ dùng các điểm này để lên lịch chi tiết, không tự bịa quán mới.</span></div>
+        <div class="row2"><div class="field"><label>Tiêu đề tiếng Anh (không bắt buộc)</label><input class="in" id="kN" value="${esc(c.title_en || '')}"></div><div class="field"><label>Từ khoá tìm ảnh</label><input class="in" id="kQ" value="${esc(c.img_query || '')}" placeholder="VD: Phở bò Hà Nội"></div></div>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="kOn" ${c.active ? 'checked' : ''}> Đang hiện cho khách</label></div>
+        <div class="mf"><button class="btn sec" data-close>Huỷ</button><button class="btn pri" id="kSave">Lưu</button></div>`);
+      $('#kSave').onclick = async () => {
+        const n = { ...c, title: $('#kT').value.trim(), emoji: $('#kE').value.trim(), tagline: $('#kG').value.trim(), time: $('#kH').value.trim(), area: $('#kA').value.trim(), price: $('#kP').value.trim(),
+          title_en: $('#kN').value.trim(), img_query: $('#kQ').value.trim(), active: $('#kOn').checked,
+          stops: $('#kS').value.split('\n').map(l => l.split('|')).filter(p => p[0].trim()).map(p => ({ name: p[0].trim(), note: (p.slice(1).join('|') || '').trim() })) };
+        if (!n.title) return toast('Thẻ cần tiêu đề', 'err');
+        if (i == null) C.push(n); else C[i] = n;
+        try { await save(); closeModal(); reload(); } catch (e) { fail(e); }
+      };
+    };
+    const pickImg = (i) => {
+      const c = C[i];
+      modal(`<div class="mh"><h3>Ảnh có giấy phép cho “${esc(c.title)}”</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
+        <form id="iF" style="display:flex;gap:8px"><input class="in" id="iQ" value="${esc(c.img_query || c.title)}"><button class="btn pri">${icon('search', 16)} Tìm</button></form>
+        <p class="sub" style="margin:8px 0">Nguồn: Wikimedia Commons. Chỉ hiện ảnh CC0, phạm vi công cộng, CC BY, CC BY-SA. Bấm một ảnh để lưu vào kho Xanh24.</p>
+        <div id="iR" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px"></div></div>`, { wide: true });
+      const run = async () => {
+        $('#iR').innerHTML = '<div class="empty" style="grid-column:1/-1">Đang tìm…</div>';
+        try {
+          const r = await api('/api/admin/mai/cards/images?q=' + encodeURIComponent($('#iQ').value));
+          $('#iR').innerHTML = r.items.map((x, k) => `<button data-ik="${k}" style="text-align:left;border:1px solid #DCE2EA;border-radius:10px;overflow:hidden;background:#fff;padding:0"><img src="${esc(x.thumb)}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block"><div class="sub" style="padding:6px 8px;font-size:.72rem">${esc(x.author)} · ${esc(x.license)}</div></button>`).join('') || '<div class="empty" style="grid-column:1/-1">Không có ảnh có giấy phép phù hợp. Thử từ khoá khác, hoặc tự tải ảnh lên.</div>';
+          $$('[data-ik]').forEach(b => b.onclick = async () => { const x = r.items[+b.dataset.ik]; b.disabled = true; b.style.opacity = .5;
+            try { await api(`/api/admin/mai/cards/${encodeURIComponent(c.id)}/image`, { method: 'POST', body: x }); closeModal(); toast('Đã lưu ảnh vào kho', 'ok'); reload(); } catch (e) { fail(e); b.disabled = false; b.style.opacity = 1; } });
+        } catch (e) { $('#iR').innerHTML = `<div class="empty" style="grid-column:1/-1">${esc(e.message)}</div>`; }
+      };
+      $('#iF').onsubmit = (e) => { e.preventDefault(); run(); }; run();
+    };
+    const needSaved = async () => { if (d.default) { await save('Đã lưu bộ thẻ mẫu'); d.default = false; } };
+    $('#cNew').onclick = () => edit(null);
+    if ($('#cAuto')) $('#cAuto').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Đang tìm và lưu ảnh…';
+      try { await needSaved(); const r = await api('/api/admin/mai/cards/autoimg', { method: 'POST' }); toast(`Đã gắn ảnh cho ${r.done} thẻ` + (r.errors.length ? `, ${r.errors.length} thẻ chưa có: ${r.errors.join('; ')}` : ''), r.errors.length ? 'err' : 'ok'); reload(); } catch (er) { fail(er); reload(); } };
+    $$('[data-ced]').forEach(b => b.onclick = () => edit(+b.dataset.ced));
+    $$('[data-cimg]').forEach(b => b.onclick = async () => { try { await needSaved(); pickImg(+b.dataset.cimg); } catch (e) { fail(e); } });
+    $$('[data-cup]').forEach(b => b.onclick = async () => { const [f] = await pickFiles('image/*', false); if (!f) return; const c = C[+b.dataset.cup];
+      try { await needSaved(); const fd = new FormData(); fd.append('file', f); await api(`/api/admin/mai/cards/${encodeURIComponent(c.id)}/image`, { method: 'POST', body: fd }); toast('Đã tải ảnh lên', 'ok'); reload(); } catch (e) { fail(e); } });
+    $$('[data-cdel]').forEach(b => b.onclick = async () => { const i = +b.dataset.cdel; if (await confirmBox('Xoá thẻ', `Xoá thẻ “${esc(C[i].title)}”?`, { okText: 'Xoá', danger: true }) === null) return; C.splice(i, 1); try { await save('Đã xoá'); reload(); } catch (e) { fail(e); } });
+    return;
+  }
   if (tab === 'kb') {
     const d = await api('/api/admin/mai/answers?b=' + encodeURIComponent(MAI.b));
     P.innerHTML = tabs + `<div class="card"><div class="card-h"><h3>Thử hỏi Mai</h3></div><div class="card-b"><form id="tF" style="display:flex;gap:8px"><input class="in" id="tQ" placeholder="VD: Gửi xe ở đâu?"><button class="btn pri">${icon('send', 16)} Hỏi</button></form><div id="tA" style="margin-top:10px"></div></div></div>

@@ -40,6 +40,7 @@ from device_v1 import device_v1, download_page_items, init_device_v1, ad_sound  
 from sb import init_sb, sb  # noqa: E402
 from sb_mai import init_mai, mai  # noqa: E402
 from ai_usage import aiu, init_usage  # noqa: E402
+from mai_cards import mc as mai_cards_bp  # noqa: E402
 from x24_events import init_events, xev  # noqa: E402
 from x24_events_auto import init_auto, xea  # noqa: E402
 from x24_cinema import init_cinema, xcin  # noqa: E402
@@ -92,6 +93,7 @@ app.register_blueprint(device_v1)
 app.register_blueprint(sb)
 app.register_blueprint(mai)
 app.register_blueprint(aiu)
+app.register_blueprint(mai_cards_bp)
 app.register_blueprint(xev)
 app.register_blueprint(xea)
 app.register_blueprint(xcin)

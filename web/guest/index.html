@@ -37,6 +37,30 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .a .u{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .a .u span,.a .u a{font-size:.8rem;background:#E8F8F6;color:#007A70;border-radius:999px;padding:2px 10px;text-decoration:none}
 .a .u a{background:#FFF1EA;color:#C2410C;border:1px solid #FFD9C6;padding:4px 10px}
+/* thẻ foodtour: infographic ngắn gọn có ảnh, khách chọn trước rồi Mai mới lên lịch chi tiết */
+.tcs{flex:none;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;margin:-2px -2px 0;scrollbar-width:thin}
+.tc{flex:0 0 78%;max-width:300px;scroll-snap-align:start;background:#fff;border:1px solid var(--li);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 6px 20px rgba(15,30,46,.07)}
+.tc .im{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#FFE3D6,#DDF6F3);display:flex;align-items:center;justify-content:center;font-size:3rem}
+.tc .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tc .im b{position:absolute;left:10px;top:10px;background:rgba(15,30,46,.72);color:#fff;border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:600}
+.tc .cr{font-size:.68rem;color:var(--mu);padding:4px 12px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc .cr a{color:var(--mu)}
+.tc .bd{padding:8px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.tc h3{margin:0;font-size:1.02rem;line-height:1.3}
+.tc p{margin:0;color:var(--mu);font-size:.86rem;line-height:1.4}
+.tc .mt{display:flex;flex-wrap:wrap;gap:6px}
+.tc .mt span{font-size:.76rem;background:#F1F5F9;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.tc ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;counter-reset:s}
+.tc li{display:flex;gap:8px;font-size:.84rem;line-height:1.35;counter-increment:s}
+.tc li:before{content:counter(s);flex:none;width:20px;height:20px;border-radius:50%;background:var(--cy);color:#fff;font-size:.72rem;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.tc li small{display:block;color:var(--mu);font-size:.76rem}
+.tc .go{margin-top:auto;justify-content:center}
+.tour{margin:-10px -14px 10px;border-radius:17px 17px 0 0;overflow:hidden;position:relative;aspect-ratio:16/8;background:linear-gradient(135deg,#FFE3D6,#DDF6F3);display:flex;align-items:flex-end}
+.tour img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tour div{position:relative;width:100%;padding:28px 14px 10px;background:linear-gradient(transparent,rgba(15,30,46,.82));color:#fff;white-space:normal}
+.tour b{display:block;font-size:1.02rem}.tour small{font-size:.78rem;opacity:.9}
+.a .cr2{display:block;font-size:.68rem;color:var(--mu);margin-top:8px;white-space:normal}
+.a.wide{max-width:96%}
 .src{align-self:center;font-size:.78rem;color:var(--mu);display:flex;align-items:center;gap:8px}
 .src:before,.src:after{content:"";width:40px;height:1px;background:var(--li)}
 .typing{align-self:flex-start;color:var(--mu);font-size:.9rem;padding:4px 6px}
@@ -206,8 +230,26 @@ function bubble(m, prevSrc) {
   h.push(`<div class="msg q">${esc(m.q)}</div>`);
   const chips = (m.units || []).map(u => `<span>${esc(u)}</span>`).concat((m.links || []).filter(l => /^\/(?!\/)/.test(l.url || ""))
     .map(l => `<a href="${esc(l.url)}">${esc(l.label)}</a>`)).join("");
-  h.push(`<div class="msg a">${esc(m.a)}${chips ? `<div class="u">${chips}</div>` : ""}</div>`);
+  const t = m.tour;
+  const hero = t ? `<div class="tour">${t.image ? `<img src="${esc(t.image)}" alt="" loading="lazy">` : ""}<div><b>${esc(t.emoji || "")} ${esc(t.title)}</b><small>${[t.time, t.area, t.price].filter(Boolean).map(esc).join(" · ")}</small></div></div>` : "";
+  const more = t ? `<div class="u"><a href="#" data-pick="Gợi ý foodtour Hà Nội">Xem hành trình khác</a></div>${credit(t, "cr2")}` : "";
+  h.push(`<div class="msg a${t ? " wide" : ""}">${hero}${esc(m.a)}${chips ? `<div class="u">${chips}</div>` : ""}${more}</div>`);
+  if (m.cards && m.cards.length) h.push(`<div class="tcs">${m.cards.map(tcard).join("")}</div>`);
   return h.join("");
+}
+function credit(c, cls) {
+  const cr = c && c.credit;
+  if (!cr || !cr.author) return "";
+  const lic = cr.license_url ? `<a href="${esc(cr.license_url)}" target="_blank" rel="noopener nofollow">${esc(cr.license)}</a>` : esc(cr.license || "");
+  return `<span class="${cls}">Ảnh: ${cr.page ? `<a href="${esc(cr.page)}" target="_blank" rel="noopener nofollow">${esc(cr.author)}</a>` : esc(cr.author)}${lic ? " · " + lic : ""}</span>`;
+}
+function tcard(c) {
+  return `<div class="tc"><div class="im">${c.image ? `<img src="${esc(c.image)}" alt="${esc(c.title)}" loading="lazy">` : esc(c.emoji || "🍽️")}${c.time ? `<b>${esc(c.time)}</b>` : ""}</div>
+    ${credit(c, "cr") ? `<div class="cr">${credit(c, "")}</div>` : ""}
+    <div class="bd"><h3>${esc(c.emoji || "")} ${esc(c.title)}</h3>${c.tagline ? `<p>${esc(c.tagline)}</p>` : ""}
+    <div class="mt">${c.area ? `<span>📍 ${esc(c.area)}</span>` : ""}${c.price ? `<span>💰 ${esc(c.price)}</span>` : ""}${c.stops && c.stops.length ? `<span>🚶 ${c.stops.length} điểm dừng</span>` : ""}</div>
+    ${c.stops && c.stops.length ? `<ol>${c.stops.map(x => `<li><span>${esc(x.name)}${x.note ? `<small>${esc(x.note)}</small>` : ""}</span></li>`).join("")}</ol>` : ""}
+    <button class="btn go" data-pick="${esc(c.pick)}">Chọn hành trình này</button></div></div>`;
 }
 function chatView() {
   const msgs = (CHAT && CHAT.msgs) || [], sug = (CHAT && CHAT.suggested && CHAT.suggested.length ? CHAT.suggested : DEFAULT_SUG);
@@ -217,6 +259,7 @@ function chatView() {
     <div class="bar"><div class="chips">${sug.map(s => `<button data-s="${esc(s)}">${esc(s)}</button>`).join("")}</div>
     <form class="inp" id="fQ"><input id="qI" maxlength="300" placeholder="Nhập câu hỏi cho Mai…" autocomplete="off" enterkeyhint="send"><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form></div>`;
   document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => ask(b.dataset.s));
+  $("#log").onclick = ev => { const b = ev.target.closest("[data-pick]"); if (b) { ev.preventDefault(); ask(b.dataset.pick); } };
   $("#fQ").onsubmit = ev => { ev.preventDefault(); ask($("#qI").value); };
   const lg = $("#log"); lg.scrollTop = lg.scrollHeight;
 }
@@ -234,7 +277,7 @@ function ask(text) {
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang trả lời</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qB").disabled = true;
   ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], t: Date.now() / 1000 | 0, src: "web"}]); ASKED++; })
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, t: Date.now() / 1000 | 0, src: "web"}]); ASKED++; })
     .catch(e => { CHAT && (CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: e.message || "Mai chưa trả lời được, bạn thử lại nhé.", units: [], src: "web"}])); })
     .finally(() => { BUSY = false; chatView();
       if (!USER && (ASKED === 2 || ASKED === 6)) nudge("Đăng ký tài khoản Xanh24 để Mai nhớ cuộc trò chuyện này, hỏi tiếp bất cứ lúc nào và nhận gợi ý sự kiện hợp với bạn.", true); });

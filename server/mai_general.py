@@ -17,9 +17,9 @@ _cache, _cache_lock = {}, threading.Lock()  # câu hỏi giống hệt (không c
 _STOP = set(("toi minh ban cho hoi muon can biet nao gi la co khong o dau the nay nhe a oi va voi cua tai tren duoi "
              "di den mot nhung cac rat qua thi ma nay kia do nao hay xem tim goi y giup em anh chi ha noi hanoi").split())
 
-SUGGESTED = ["Cuối tuần này Hà Nội có sự kiện gì?", "Tối nay xem phim gì, rạp nào chiếu?", "Có sự kiện miễn phí nào sắp tới?",
+SUGGESTED = ["Cuối tuần này Hà Nội có sự kiện gì?", "Tư vấn foodtour Hà Nội", "Tối nay xem phim gì, rạp nào chiếu?", "Có sự kiện miễn phí nào sắp tới?",
              "Gợi ý chỗ cà phê yên tĩnh", "Làm sao đưa quảng cáo lên màn hình Xanh24 Go!?"]
-SUGGESTED_EN = ["What's on in Hanoi this weekend?", "Which films are showing tonight?", "Any free events coming up?",
+SUGGESTED_EN = ["What's on in Hanoi this weekend?", "Hanoi food tour ideas", "Which films are showing tonight?", "Any free events coming up?",
                 "Suggest a quiet café", "How do I advertise on Xanh24 Go! screens?"]
 
 GO_TEXT = """XANH24 GO! (dịch vụ của Xanh24):
@@ -149,8 +149,13 @@ def think(question, lang="vi", hist=None):
     if sb_mai.is_bad(question):
         return {"kind": "refused", "text": refuse, "links": []}
     hist = [h for h in (hist or []) if isinstance(h, dict) and h.get("q") and h.get("a")][-3:]
+    import mai_cards
+    off = mai_cards.offer(question, lang)
+    if off:  # hỏi chung về ăn uống / foodtour → hiện thẻ có ảnh để khách chọn trước (không gọi AI)
+        return off
+    card = mai_cards.picked(question, lang)
     import ai_usage
-    if not hist and ai_usage.budget().get("kb_first"):
+    if not hist and not card and ai_usage.budget().get("kb_first"):
         # Miễn phí: câu khớp chắc một câu đã duyệt trong Dữ liệu chung → trả lời thẳng, không gọi AI
         it = sb_mai.match(question, sb_mai.learned(sb_mai.GENERAL))
         if it:
@@ -162,6 +167,8 @@ def think(question, lang="vi", hist=None):
     if locs:
         gstable += "\nCÁC TOÀ NHÀ CÓ MÀN HÌNH XANH24 GO!: " + ", ".join(locs)
     gdyn += ltxt
+    if card:
+        gdyn += mai_cards.tour_ctx(card)
     ftxt, films = films_ctx(question, hist)
     ptxt, places = places_ctx(question, hist)
     t = now()
@@ -179,7 +186,7 @@ def think(question, lang="vi", hist=None):
     for h in hist:
         msgs += [{"role": "user", "content": str(h["q"])[:sb_mai.MAX_Q]}, {"role": "assistant", "content": str(h["a"])[:600]}]
     msgs.append({"role": "user", "content": f"(lang={lang}) {question}"})
-    body = {"_feature": "mai_web", "model": sb_mai._chat_model(), "max_tokens": 1500,
+    body = {"_feature": "mai_web", "model": sb_mai._chat_model(), "max_tokens": 2500 if card else 1500,
             "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
             "system": [{"type": "text", "text": SYSTEM},
                        {"type": "text", "text": "DỮ LIỆU:\n" + stable, "cache_control": {"type": "ephemeral"}},
@@ -189,7 +196,10 @@ def think(question, lang="vi", hist=None):
     out = {"kind": "refuse"} if j.get("stop_reason") == "refusal" else \
         (sb_mai._json_from("".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")) or {})
     kind = out.get("kind") if out.get("kind") in ("answer", "general", "unknown", "refuse") else "unknown"
-    text = re.sub(r"\s+", " ", str(out.get("text") or "")).strip()[:800]
+    if card:  # lịch trình chi tiết: giữ xuống dòng giữa các điểm
+        text = re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t\r\f\v]+", " ", str(out.get("text") or ""))).strip()[:1400]
+    else:
+        text = re.sub(r"\s+", " ", str(out.get("text") or "")).strip()[:800]
     if kind in ("answer", "general") and len(text) < 2:
         kind = "unknown"
     if kind == "refuse":
@@ -211,6 +221,8 @@ def think(question, lang="vi", hist=None):
     for p in pick("places", places):
         links.append({"kind": "place", "label": _short(p["name"]), "url": f"/?poi={p['poi']}&src=go"})
     res = {"kind": kind, "text": text, "links": links, "intent": str(out.get("intent") or "")[:80], "model": j.get("model")}
+    if card:
+        res["tour"] = mai_cards.public(card, lang)
     if key:
         with _cache_lock:
             if len(_cache) > 2000:
