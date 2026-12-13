@@ -35,23 +35,29 @@ def data():
 
 
 def user_details(values):
+    """Thông tin cá nhân của người dùng. Bắt buộc: email + số điện thoại.
+    Họ tên, ngày sinh, giới tính để trống được (khách bổ sung sau ở Cài đặt cá nhân),
+    nhưng nếu đã nhập thì phải hợp lệ."""
     full_name = str(values.get("full_name") or "").strip()
     email = str(values.get("email") or "").strip().lower()
     phone = str(values.get("phone") or "").strip()
     birth_date = str(values.get("birth_date") or "").strip()
     gender = str(values.get("gender") or "").strip()
-    if not full_name or len(full_name) > 150 or len(email) > 200 or not EMAIL_PATTERN.fullmatch(email):
-        raise ValueError("Cần họ tên và email hợp lệ")
+    if len(full_name) > 150:
+        raise ValueError("Họ tên quá dài")
+    if len(email) > 200 or not EMAIL_PATTERN.fullmatch(email):
+        raise ValueError("Cần email hợp lệ")
     if not PHONE_PATTERN.fullmatch(phone) or not 9 <= len(re.sub(r"\D", "", phone)) <= 15:
         raise ValueError("Cần số điện thoại hợp lệ")
-    try:
-        born = date.fromisoformat(birth_date)
-    except ValueError as exc:
-        raise ValueError("Ngày sinh không hợp lệ") from exc
-    if born.isoformat() != birth_date or born.year < 1900 or born > date.today():
-        raise ValueError("Ngày sinh không hợp lệ")
-    if gender not in GENDERS:
-        raise ValueError("Cần chọn giới tính")
+    if birth_date:
+        try:
+            born = date.fromisoformat(birth_date)
+        except ValueError as exc:
+            raise ValueError("Ngày sinh không hợp lệ") from exc
+        if born.isoformat() != birth_date or born.year < 1900 or born > date.today():
+            raise ValueError("Ngày sinh không hợp lệ")
+    if gender and gender not in GENDERS:
+        raise ValueError("Giới tính không hợp lệ")
     return full_name, email, phone, birth_date, gender
 
 

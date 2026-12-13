@@ -215,6 +215,38 @@ def register(app, ctx):
             return fn(*a, **kw)
         return wrapped
 
+    @app.route("/api/partner/activate", methods=["POST"], endpoint=f"mod_{KEY}_activate")
+    @cms_mod.authenticate
+    def activate_partner():
+        """Tài khoản người dùng Xanh24 đã có (đăng ký ở xanh24.com, Sự kiện, Mai) bật tính năng đăng quảng cáo:
+        chỉ thêm hồ sơ đối tác, không tạo tài khoản mới."""
+        if request.content_length and request.content_length > 4096:
+            return err("Thông tin quá dài", 413)
+        if g.cms_user.get("role") != "USER":
+            return err("Chỉ tài khoản người dùng mới bật được đăng quảng cáo", 403)
+        d = dict(body() or {})
+        d["username"] = "tai-khoan-co-san"  # tài khoản đã có: chỉ kiểm tra phần thông tin cửa hàng
+        v, problem = pl.clean_registration(d)
+        if problem:
+            return err(problem)
+        v["username"] = g.cms_user["username"]
+        try:
+            with tx() as cur:
+                cur.execute("SELECT 1 FROM partner.profiles WHERE account_id=%s", (g.cms_user["id"],))
+                if cur.fetchone():
+                    return jsonify(ok=True, already=True)
+                cur.execute("INSERT INTO partner.profiles(account_id, company_name, tax_id, contact_name, phone, email, source) "
+                            "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                            (g.cms_user["id"], v["company_name"], v["tax_id"], v["contact_name"], v["phone"], v["email"], v["source"]))
+                go_notify.welcome(cur, g.cms_user["id"], v["email"], v["contact_name"], v["username"])
+        except Exception as e:
+            return db_failure("activate", e)
+        try:
+            go_mail.flush(tx, 5)
+        except Exception:
+            pass
+        return jsonify(ok=True), 201
+
     @app.route("/api/partner/me", endpoint=f"mod_{KEY}_me")
     @partner_required
     def partner_me():

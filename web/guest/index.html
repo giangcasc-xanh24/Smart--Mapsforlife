@@ -167,9 +167,10 @@ function login(why, tab) {
     <h3 style="margin:0 0 4px">Tài khoản Xanh24</h3><p style="margin:0 0 6px;color:var(--mu);font-size:.9rem">${esc(why || "")}</p>
     <div class="tabs2"><button data-tb="up" class="${tab === "up" ? "on" : ""}">Đăng ký</button><button data-tb="in" class="${tab === "in" ? "on" : ""}">Đăng nhập</button></div>
     <form id="fL">${tab === "in" ? `<label>Tên đăng nhập</label><input name="username" required autocomplete="username"><label>Mật khẩu</label><input name="password" type="password" required autocomplete="current-password">`
-      : `<label>Họ và tên</label><input name="full_name" required maxlength="150" autocomplete="name"><div class="two"><div><label>Email</label><input name="email" type="email" required autocomplete="email"></div><div><label>Điện thoại</label><input name="phone" required inputmode="tel" autocomplete="tel"></div></div>
-         <div class="two"><div><label>Ngày sinh</label><input name="birth_date" type="date" required></div><div><label>Giới tính</label><select name="gender"><option value="undisclosed">Không nêu</option><option value="female">Nữ</option><option value="male">Nam</option></select></div></div>
-         <label>Tên đăng nhập</label><input name="username" required pattern="[a-z0-9._-]{3,40}" title="3–40 ký tự a-z, 0-9, . _ -" autocomplete="username"><label>Mật khẩu</label><input name="password" type="password" required minlength="8" autocomplete="new-password">`}
+      : `<label>Tên đăng nhập</label><input name="username" required pattern="[a-zA-Z0-9._-]{3,40}" title="3–40 ký tự a-z, 0-9, . _ -" autocomplete="username" autocapitalize="none">
+         <div class="two"><div><label>Điện thoại</label><input name="phone" type="tel" required inputmode="tel" autocomplete="tel"></div><div><label>Email</label><input name="email" type="email" required autocomplete="email"></div></div>
+         <label>Mật khẩu</label><input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="Từ 8 ký tự: chữ hoa, chữ thường, số">
+         <p class="sub" style="font-size:.78rem;margin:6px 0 0;opacity:.8">Họ tên, ngày sinh, giới tính có thể bổ sung sau trong mục Cá nhân.</p>`}
       <div class="err" id="fE"></div><button class="btn" style="width:100%;justify-content:center">${tab === "in" ? "Đăng nhập" : "Tạo tài khoản"}</button></form>
     <p style="font-size:.8rem;margin:12px 0 0;color:var(--mu)">Một tài khoản dùng chung cho trò chuyện với Mai, Sự kiện và Xanh24 Go!.</p></div></div>`;
   $("#mX").onclick = () => { $("#mod").innerHTML = ""; };

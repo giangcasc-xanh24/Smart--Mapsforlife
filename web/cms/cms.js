@@ -56,9 +56,9 @@ function birthDateFields(prefix, birthDate = '') {
   const years = Array.from({ length: currentYear - 1899 }, (_, index) => currentYear - index);
   const dayCount = month ? new Date(Number(year) || 2000, Number(month), 0).getDate() : 0;
   return `<fieldset class="cms-birth-date"><legend>Ngày sinh</legend><div class="row3">
-    <div class="field"><label for="${prefix}Year">Năm</label><select class="in" id="${prefix}Year" required><option value="">Chọn năm</option>${years.map(value => option(value, value, year)).join('')}</select></div>
-    <div class="field"><label for="${prefix}Month">Tháng</label><select class="in" id="${prefix}Month" required><option value="">Chọn tháng</option>${Array.from({ length: 12 }, (_, index) => option(index + 1, index + 1, Number(month))).join('')}</select></div>
-    <div class="field"><label for="${prefix}Day">Ngày</label><select class="in" id="${prefix}Day" required ${month ? '' : 'disabled'}><option value="">Chọn ngày</option>${Array.from({ length: dayCount }, (_, index) => option(index + 1, index + 1, Number(day))).join('')}</select></div>
+    <div class="field"><label for="${prefix}Year">Năm</label><select class="in" id="${prefix}Year"><option value="">Chọn năm</option>${years.map(value => option(value, value, year)).join('')}</select></div>
+    <div class="field"><label for="${prefix}Month">Tháng</label><select class="in" id="${prefix}Month"><option value="">Chọn tháng</option>${Array.from({ length: 12 }, (_, index) => option(index + 1, index + 1, Number(month))).join('')}</select></div>
+    <div class="field"><label for="${prefix}Day">Ngày</label><select class="in" id="${prefix}Day" ${month ? '' : 'disabled'}><option value="">Chọn ngày</option>${Array.from({ length: dayCount }, (_, index) => option(index + 1, index + 1, Number(day))).join('')}</select></div>
   </div></fieldset>`;
 }
 function bindBirthDate(prefix) {
@@ -74,7 +74,8 @@ function bindBirthDate(prefix) {
 }
 function birthDateValue(prefix) {
   const year = $(`#${prefix}Year`).value, month = $(`#${prefix}Month`).value, day = $(`#${prefix}Day`).value;
-  if (!year || !month || !day) throw new Error('Cần chọn đầy đủ năm, tháng và ngày sinh');
+  if (!year && !month && !day) return '';
+  if (!year || !month || !day) throw new Error('Cần chọn đầy đủ năm, tháng và ngày sinh (hoặc để trống cả ba)');
   return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 }
 function wardOptions(selected = '', all = false) { return (all ? '<option value="">Tất cả khu vực</option>' : '') + state.wards.map(w => option(w.slug, w.name, selected)).join(''); }
@@ -149,6 +150,8 @@ function renderPartnerRegistration() {
 
 function renderLogin(message = '') {
   if (state.partnerRegistering) { renderPartnerRegistration(); return; }
+  // Giữ lại những gì khách đã gõ khi form vẽ lại để báo lỗi
+  const keep = message ? Object.fromEntries(['loginName', 'registerPhone', 'registerEmail'].map(id => [id, $(`#${id}`)?.value || ''])) : {};
   const registering = portal === 'cms' && state.registering;
   document.title = `${registering ? 'Đăng ký' : 'Đăng nhập'} · Xanh24`;
   $('#root').innerHTML = `<div class="login"><div class="login-art"><img class="logo" src="/assets/logo.png" alt="Xanh24">
@@ -159,12 +162,10 @@ function renderLogin(message = '') {
     ${registering ? '<p class="cms-login-note">Tạo tài khoản cá nhân chưa gắn ghim.</p>' : `<div class="login-switch ${portal}">${portalSections.map(([key, label]) => `<button type="button" data-section="${key}" class="${state.section === key ? 'on' : ''}">${label}</button>`).join('')}</div>
     <p class="cms-login-note">${state.section === 'user' ? 'Dành cho người dùng cá nhân, chưa gắn ghim.' : state.section === 'kiosk' ? 'Dành cho người mua ghim để quản lý nội dung ghim của mình.' : state.section === 'manager' ? 'Dành cho người quản lý khu vực được phân công.' : state.section === 'review' ? 'Dành cho nhân viên kiểm duyệt hồ sơ đăng kí theo phường.' : 'Hệ thống tự xác định quản trị hệ thống hoặc quản trị nội dung.'}</p>`}
     ${message ? `<div class="note warn">${esc(message)}</div>` : ''}
-    ${registering ? `${field('Họ tên', 'registerName', '', 'text', true)}
-      ${birthDateFields('register')}
-      <div class="field"><label for="registerGender">Giới tính</label><select class="in" id="registerGender" required>${genderOptions()}</select></div>
-      ${field('Email', 'registerEmail', '', 'email', true)}${field('Số điện thoại', 'registerPhone', '', 'tel', true)}` : ''}
-    ${field('Tên đăng nhập', 'loginName', '', 'text', true)}${field('Mật khẩu', 'loginPassword', '', 'password', true)}
-    ${registering ? field('Nhập lại mật khẩu', 'registerConfirm', '', 'password', true) : ''}
+    ${field('Tên đăng nhập', 'loginName', keep.loginName || '', 'text', true)}
+    ${registering ? `${field('Số điện thoại', 'registerPhone', keep.registerPhone || '', 'tel', true)}${field('Email', 'registerEmail', keep.registerEmail || '', 'email', true)}` : ''}
+    ${field('Mật khẩu', 'loginPassword', '', 'password', true)}
+    ${registering ? `${field('Nhập lại mật khẩu', 'registerConfirm', '', 'password', true)}<p class="cms-login-note">Họ tên, ngày sinh, giới tính… bạn có thể bổ sung sau trong mục Cá nhân.</p>` : ''}
     <button class="btn pri" style="width:100%">${registering ? 'Tạo tài khoản' : 'Đăng nhập'}</button>
     ${portal === 'cms' && state.section === 'user' ? `<p class="cms-register-link"><button type="button" class="cms-auth-link" id="toggleRegister">${registering ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng ký'}</button></p>` : ''}
     ${!registering && state.section === 'kiosk' ? '<p class="cms-register-link"><button type="button" class="cms-auth-link" id="openPartnerRegister">Đăng ký làm đối tác</button></p>' : ''}
@@ -172,15 +173,13 @@ function renderLogin(message = '') {
   $$('[data-section]').forEach(button => button.onclick = () => { state.section = button.dataset.section; state.registering = false; sessionStorage.setItem(sectionKey, state.section); renderLogin(); });
   $('#toggleRegister')?.addEventListener('click', () => { state.registering = !state.registering; renderLogin(); });
   $('#openPartnerRegister')?.addEventListener('click', openPartnerRegistration);
-  if (registering) bindBirthDate('register');
   $('#loginForm').onsubmit = async event => {
     event.preventDefault();
     try {
       let result;
       if (registering) {
         if ($('#loginPassword').value !== $('#registerConfirm').value) throw new Error('Mật khẩu nhập lại chưa khớp');
-        result = await api('/api/cms/register', { method: 'POST', body: { full_name: $('#registerName').value,
-          birth_date: birthDateValue('register'), gender: $('#registerGender').value, email: $('#registerEmail').value,
+        result = await api('/api/cms/register', { method: 'POST', body: { email: $('#registerEmail').value,
           phone: $('#registerPhone').value, username: $('#loginName').value, password: $('#loginPassword').value } });
       } else {
         result = await api('/api/cms/login', { method: 'POST', body: { section: state.section, username: $('#loginName').value, password: $('#loginPassword').value } });
@@ -267,9 +266,9 @@ async function profile() {
   $('#page').innerHTML = `<div class="card card-b cms-profile"><h3>Thông tin tài khoản</h3>
     ${cell('Tên đăng nhập', user.username)}${cell('Vai trò', roleName[user.role])}
     <form id="profileForm" class="cms-form cms-section">
-      ${field('Họ tên', 'profileName', user.full_name, 'text', true)}
+      ${field('Họ tên', 'profileName', user.full_name)}
       ${birthDateFields('profile', user.birth_date || '')}
-      <div class="field"><label for="profileGender">Giới tính</label><select class="in" id="profileGender" required>${genderOptions(user.gender)}</select></div>
+      <div class="field"><label for="profileGender">Giới tính</label><select class="in" id="profileGender">${genderOptions(user.gender)}</select></div>
       ${field('Email', 'profileEmail', user.email, 'email', true)}
       ${field('Số điện thoại', 'profilePhone', user.phone || '', 'tel', true)}
       <h3>Đổi mật khẩu</h3><p class="cms-help">Để trống nếu bạn chưa muốn đổi mật khẩu.</p>

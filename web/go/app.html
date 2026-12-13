@@ -1479,7 +1479,10 @@ function whenInfo(c){const st=stOf(c),t=nowMs();
 
 /* ---------- đăng nhập / đăng ký ---------- */
 function authGate(){return new Promise(res=>{
- const go=()=>API("/api/partner/me",{quiet:true}).then(j=>{PROFILE=j;showUser();const g=$("authg");if(g)g.remove();res()}).catch(e=>{if(TOKEN){setTok("")}draw(e.status===403&&e.data&&e.data.need_register?"Tài khoản này chưa đăng ký làm đối tác. Hãy dùng tab Đăng ký với tên đăng nhập mới.":"")});
+ const go=()=>API("/api/partner/me",{quiet:true}).then(j=>{PROFILE=j;showUser();const g=$("authg");if(g)g.remove();res()}).catch(e=>{
+  // Tài khoản Xanh24 thường (đăng ký ở xanh24.com / Sự kiện / Mai) chưa có hồ sơ quảng cáo: giữ đăng nhập, chỉ hỏi thêm thông tin cửa hàng
+  if(TOKEN&&e.status===403&&e.data&&e.data.need_register){tab="act";draw();return}
+  if(TOKEN){setTok("")}draw("")});
  let tab=/^#\/reset\?token=/.test(location.hash)?"reset":"reg";
  const alt=(g,msg)=>{const rs=tab==="reset",tk=(location.hash.match(/token=([^&]+)/)||[])[1]||"";
   g.innerHTML=`<div class="ag"><h1>Xanh24 Go!</h1><p class="mu">${rs?"Đặt mật khẩu mới cho tài khoản của bạn.":"Nhập tên đăng nhập hoặc email đã đăng ký. Chúng tôi gửi link đặt lại mật khẩu qua email."}</p><form id="agf">${rs?`<label class="lb" for="n_pass">Mật khẩu mới</label><input id="n_pass" type="password" required autocomplete="new-password"><label class="lb" for="n_pass2">Nhập lại mật khẩu</label><input id="n_pass2" type="password" required autocomplete="new-password"><p class="mu sm">Tối thiểu 8 ký tự, có chữ hoa, chữ thường và chữ số.</p>`:`<label class="lb" for="f_id">Tên đăng nhập hoặc email</label><input id="f_id" required autocomplete="username" autocapitalize="none">`}<div id="agm" class="sm" role="alert" style="min-height:20px;margin-top:8px;color:${msg&&msg.ok?"#7be0b0":"#ff9aa8"}">${esc(msg&&msg.t||"")}</div><button class="btn p" style="width:100%;margin-top:6px" id="agb">${rs?"Đổi mật khẩu":"Gửi link đặt lại"}</button><button type="button" class="btn g s" id="bk" style="width:100%;margin-top:10px">Quay lại đăng nhập</button></form></div>`;
@@ -1488,8 +1491,24 @@ function authGate(){return new Promise(res=>{
    if(rs){if($("n_pass").value!==$("n_pass2").value){alt(g,{t:"Hai mật khẩu chưa khớp"});return}
     API("/api/public/go/reset",{method:"POST",quiet:true,body:{token:tk,password:$("n_pass").value}}).then(()=>{tab="log";location.hash="#/home";draw("Đã đổi mật khẩu. Hãy đăng nhập lại.")}).catch(e=>alt(g,{t:e.message}))}
    else API("/api/public/go/forgot",{method:"POST",quiet:true,body:{identifier:$("f_id").value}}).then(j=>alt(g,{ok:1,t:j.message})).catch(e=>alt(g,{t:e.message}))}};
+ const act=(g,msg)=>{
+  g.innerHTML=`<div class="ag"><h1>Xanh24 Go!</h1><p class="mu">Bạn đã đăng nhập tài khoản Xanh24. Thêm vài thông tin để bắt đầu đăng quảng cáo trên màn hình.</p>
+  <form id="agf" autocomplete="on"><label class="lb" for="r_company">Tên cửa hàng hoặc tên bạn</label><input id="r_company" maxlength="200" required autocomplete="organization">
+  <label class="lb" for="r_name">Người liên hệ</label><input id="r_name" maxlength="150" required autocomplete="name">
+  <label class="lb" for="r_phone">Số điện thoại</label><input id="r_phone" inputmode="tel" required autocomplete="tel">
+  <label class="lb" for="r_email">Email</label><input id="r_email" type="email" required autocomplete="email">
+  <label class="lb" for="r_tax">Mã số thuế (nếu có)</label><input id="r_tax" inputmode="numeric" maxlength="14" autocomplete="off">
+  <div id="agm" class="sm" role="alert" style="color:#ff9aa8;min-height:20px;margin-top:8px">${esc(msg||"")}</div>
+  <button class="btn p" style="width:100%;margin-top:6px" id="agb">Bắt đầu đăng quảng cáo</button><button type="button" class="btn g s" id="other" style="margin-top:10px;width:100%">Dùng tài khoản khác</button></form></div>`;
+  API("/api/cms/me",{quiet:true}).then(j=>{const u=j.user||{},put=(id,v)=>{const x=$(id);if(x&&!x.value&&v)x.value=v};
+   put("r_company",u.full_name);put("r_name",u.full_name);put("r_phone",u.phone);put("r_email",u.email)}).catch(()=>{});
+  $("other").onclick=()=>{setTok("");try{localStorage.removeItem("x24_cms_token")}catch(e){}tab="log";draw()};
+  $("agf").onsubmit=ev=>{ev.preventDefault();const b=$("agb");b.disabled=true;$("agm").textContent="";
+   API("/api/partner/activate",{method:"POST",quiet:true,body:{company_name:$("r_company").value,tax_id:$("r_tax").value,contact_name:$("r_name").value,phone:$("r_phone").value,email:$("r_email").value,source:"go"}})
+    .then(()=>go()).catch(e=>{$("agm").textContent=e.message;b.disabled=false})}};
  const draw=msg=>{let g=$("authg");if(!g){g=el('<div id="authg" role="dialog" aria-modal="true" aria-label="Đăng nhập"></div>');document.body.appendChild(g)}
   if(tab==="forgot"||tab==="reset")return alt(g,msg);
+  if(tab==="act")return act(g,msg);
   g.innerHTML=`<div class="ag"><h1>Xanh24 Go!</h1><p class="mu">Đặt lời chúc và quảng cáo trên màn hình Công viên Cầu Giấy. Tạo tài khoản để theo dõi chiến dịch của bạn.</p>
   <div class="rw2" style="margin:14px 0"><button class="chp2${tab==="reg"?" on":""}" data-t="reg">Đăng ký</button><button class="chp2${tab==="log"?" on":""}" data-t="log">Đăng nhập</button></div>
   <form id="agf" autocomplete="on">${tab==="reg"?`<label class="lb" for="r_company">Tên cửa hàng hoặc tên bạn</label><input id="r_company" maxlength="200" required autocomplete="organization">
