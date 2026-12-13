@@ -103,12 +103,15 @@ async function refreshPending() { try { const d = await api('/api/admin/revision
 function renderShell() {
   const u = A.user;
   $('#root').innerHTML = `<div class="shell"><aside class="side"><a class="side-logo" href="#/dashboard"><img src="/assets/logo.png" alt="Xanh24"><span>Cổng<br>quản trị</span></a>
+    <button class="navbtn" id="navBtn" aria-label="Mở menu" aria-expanded="false"><span></span><span></span><span></span></button>
     <nav class="nav">${NAV.map(([g, items]) => { const vis = items.filter(i => can(i[3])); return vis.length ? `<h6>${g}</h6>` + vis.map(([k, l, ic]) => `<a href="#/${k}" data-k="${k}">${icon(ic, 19)} ${l}${k === 'approvals' ? '<span class="badge" id="navBadge" hidden>0</span>' : ''}</a>`).join('') : ''; }).join('')}</nav>
     <div class="me"><span class="av">${esc((u.full_name || u.username)[0].toUpperCase())}</span><span><b>${esc(u.full_name || u.username)}</b><small>${esc(u.role_label)}</small></span>
       <button title="Đổi mật khẩu" id="pwBtn">${icon('shield', 18)}</button><button title="Đăng xuất" id="outBtn">${icon('logout', 18)}</button></div></aside>
     <section class="main"><header class="top"><h1 id="pgTitle"></h1><span class="crumb" id="pgCrumb"></span><span class="sp"></span><span id="pgActions" style="display:flex;gap:8px"></span><span class="rolepill ${u.role}">${u.role}</span><a class="btn sec sm" href="/?mode=web" target="_blank">${icon('map', 16)} Xem bản đồ</a></header>
     <div class="page" id="page"></div><div class="foot">Bản quyền thuộc về Công ty TNHH Công nghệ và Truyền thông Xanh24 · Xanh24 - Maps for Life v${esc(A.meta.version || '1.0')}</div></section></div>`;
   $('#outBtn').onclick = logout; $('#pwBtn').onclick = () => passwordModal(false);
+  // Điện thoại: menu chính thu gọn thành nút ☰, chỉ mở khi bấm
+  $('#navBtn').onclick = () => { const o = $('.shell').classList.toggle('navopen'); $('#navBtn').setAttribute('aria-expanded', o); };
 }
 function setHead(title, crumb = '', actions = '') { $('#pgTitle').textContent = title; $('#pgCrumb').textContent = crumb; $('#pgActions').innerHTML = actions; hydrate($('#pgActions')); document.title = title + ' · Quản trị Xanh24'; }
 let mapsToClean = [];
@@ -117,6 +120,8 @@ function route() {
   const h = location.hash.replace(/^#\/?/, '') || (can('stats.read') ? 'dashboard' : 'pois');
   const [page, arg] = h.split('/');
   $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.k === page));
+  const sh = $('.shell'); if (sh && sh.classList.contains('navopen')) { sh.classList.remove('navopen'); $('#navBtn')?.setAttribute('aria-expanded', 'false'); }
+  if (page !== A.lastPage) { A.lastPage = page; window.scrollTo(0, 0); }
   const fn = PAGES[page] || PAGES.dashboard;
   $('#page').innerHTML = '<div class="empty">Đang tải…</div>';
   Promise.resolve(fn(arg)).catch(fail);
@@ -1119,10 +1124,10 @@ PAGES.mai = async (arg) => {
         <span class="hint">Tất cả nằm trong một kho. Kiosk ở toà nhà nào thì ưu tiên nội dung của toà nhà đó cộng nội dung chung; Mai trên web/app dùng toàn bộ kho.</span></div>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="docUp">${icon('upload', 16)} Chọn tài liệu</button>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="docAuto"> Nạp ngay cho Mai, không cần duyệt</label><span id="docSt" class="muted"></span></div></div></div>
-      <div class="card" style="margin-top:16px"><div class="card-h"><h3>Tài liệu đã tải</h3></div>${d.items.length ? `<table class="tbl"><thead><tr><th>Tài liệu</th><th>Thời gian</th><th>Số câu</th><th>Trạng thái</th><th></th></tr></thead><tbody>
-      ${d.items.map(x => `<tr><td class="name">${esc(x.name)}<div class="sub">${Math.round(x.size / 1024)} KB · ${esc(x.created_by)} · <span class="tag">${esc(x.building === '_chung' ? 'Chung' : maiLocName(st, x.building))}</span></div></td><td class="sub">${fmtTime(x.created_at)}</td><td>${x.items}</td>
-        <td>${x.status === 'error' ? `<span class="tag red" title="${esc(x.error)}">Lỗi</span><div class="sub">${esc(x.error)}</div>` : x.status === 'approved' ? '<span class="tag green">Đã nạp cho Mai</span>' : '<span class="tag amber">Chờ duyệt</span>'}</td>
-        <td style="text-align:right;white-space:nowrap">${x.items ? `<a class="btn sec sm" href="#/mai/queue?doc=${x.id}${x.status === 'approved' ? '&status=done' : ''}">Xem các câu</a> ` : ''}${x.status !== 'error' ? `<select class="in" data-dscope="${x.id}" style="max-width:150px;display:inline-block;padding:4px 6px" title="Chuyển tài liệu và các câu rút từ nó sang phạm vi khác">${opt('', 'Đổi địa điểm…', '')}${st.buildings.filter(b => b.slug !== x.building).map(b => opt(b.slug, b.slug === '_chung' ? 'Chung (mọi nơi)' : b.name, '')).join('')}</select> ` : ''}<button class="btn no sm" data-ddel="${x.id}" data-dn="${esc(x.name)}" data-dok="${x.status === 'error' ? '' : '1'}" title="Xoá">${icon('trash', 14)}</button></td></tr>`).join('')}</tbody></table>${d.hidden ? `<div class="sub" style="padding:8px 14px">Đã ẩn ${d.hidden} lần tải lỗi của tài liệu đã nạp thành công sau đó.</div>` : ''}` : '<div class="empty">Chưa có tài liệu</div>'}</div>`;
+      <div class="card" style="margin-top:16px"><div class="card-h"><h3>Tài liệu đã tải</h3></div>${d.items.length ? `<table class="tbl mai-docs"><thead><tr><th>Tài liệu</th><th>Số câu</th><th>Trạng thái</th></tr></thead><tbody>
+      ${d.items.map(x => `<tr><td><div class="name" style="word-break:break-word">${esc(x.name)}</div><div class="sub">${Math.round(x.size / 1024)} KB · ${esc(x.created_by)} · ${fmtTime(x.created_at)} · <span class="tag">${esc(x.building === '_chung' ? 'Chung' : maiLocName(st, x.building))}</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">${x.items ? `<a class="btn sec sm" href="#/mai/queue?doc=${x.id}${x.status === 'approved' ? '&status=done' : ''}">Xem các câu</a> ` : ''}${x.status !== 'error' ? `<select class="in" data-dscope="${x.id}" style="width:auto;max-width:220px;display:inline-block;padding:4px 6px" title="Chuyển tài liệu và các câu rút từ nó sang phạm vi khác">${opt('', 'Đổi địa điểm…', '')}${st.buildings.filter(b => b.slug !== x.building).map(b => opt(b.slug, b.slug === '_chung' ? 'Chung (mọi nơi)' : b.name, '')).join('')}</select> ` : ''}<button class="btn no sm" data-ddel="${x.id}" data-dn="${esc(x.name)}" data-dok="${x.status === 'error' ? '' : '1'}" title="Xoá">${icon('trash', 14)} Xoá</button></div></td><td>${x.items}</td>
+        <td>${x.status === 'error' ? `<span class="tag red" title="${esc(x.error)}">Lỗi</span><div class="sub">${esc(x.error)}</div>` : x.status === 'approved' ? '<span class="tag green">Đã nạp cho Mai</span>' : '<span class="tag amber">Chờ duyệt</span>'}</td></tr>`).join('')}</tbody></table>${d.hidden ? `<div class="sub" style="padding:8px 14px">Đã ẩn ${d.hidden} lần tải lỗi của tài liệu đã nạp thành công sau đó.</div>` : ''}` : '<div class="empty">Chưa có tài liệu</div>'}</div>`;
     $$('[data-dscope]').forEach(sel => sel.onchange = async () => { const to = sel.value; if (!to) return; const nm = (st.buildings.find(b => b.slug === to) || {}).name || to;
       if (await confirmBox('Đổi địa điểm gắn kèm', `Gắn tài liệu này và các câu hỏi–đáp rút từ nó với <b>${esc(nm)}</b>?`, { okText: 'Đổi' }) === null) { sel.value = ''; return; }
       try { const r = await api(`/api/admin/mai/docs/${sel.dataset.dscope}/scope`, { method: 'POST', body: { b: to } }); toast(`Đã gắn ${r.answers} câu với ${nm}`, 'ok'); PAGES.mai('docs'); } catch (e) { fail(e); sel.value = ''; } });

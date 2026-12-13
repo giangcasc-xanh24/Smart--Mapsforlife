@@ -36,6 +36,7 @@ a{color:var(--blue)}
 .side{background:var(--navy);color:#C9D6EE;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
 .side-logo{background:#fff;margin:16px;border-radius:16px;padding:10px 14px;display:flex;align-items:center;gap:10px}
 .side-logo img{height:44px}
+.navbtn{display:none}
 .side-logo span{font-size:.7rem;font-weight:800;letter-spacing:.08em;color:var(--green);text-transform:uppercase;line-height:1.2}
 .nav{flex:1;overflow:auto;padding:4px 10px}
 .nav h6{margin:14px 12px 6px;font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:#7F93BA}
@@ -197,3 +198,22 @@ code{background:var(--surface-2);border:1px solid var(--line);padding:1px 6px;bo
 @media (max-width:800px){.shell{grid-template-columns:1fr}.side{position:relative;height:auto}.nav{display:flex;flex-wrap:wrap}.nav h6{display:none}.login{grid-template-columns:1fr}.login-art{display:none}.g2,.g3,.row2,.row3{grid-template-columns:1fr}.page{padding:16px}.top{padding:0 16px}}
 a.btn,.side-logo,a.card{text-decoration:none}
 .note .ic{display:inline-block;vertical-align:-3px;margin-right:4px}
+
+/* điện thoại: menu chính thu gọn thành nút mở menu; tiêu đề trang xuống dòng thay vì bị bóp */
+@media (max-width:800px){
+.side{position:sticky;top:0;z-index:30;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}
+.side-logo{margin:8px 12px;padding:6px 10px;border-radius:12px}.side-logo img{height:30px}
+.navbtn{display:flex;flex-direction:column;justify-content:center;gap:5px;margin:0 12px 0 auto;width:44px;height:44px;padding:10px;border-radius:12px;background:rgba(255,255,255,.1)}
+.navbtn span{display:block;height:2px;border-radius:2px;background:#fff}
+.side .nav,.side .me{display:none!important;width:100%}
+.shell.navopen .side .nav{display:flex!important;flex:1 1 100%;flex-wrap:wrap;align-content:flex-start;max-height:calc(100vh - 150px);overflow:auto;padding-bottom:6px}
+.shell.navopen .side .nav a{flex:1 1 45%}
+.shell.navopen .side .me{display:flex!important;flex:1 1 100%}
+.top{position:static;height:auto;flex-wrap:wrap;padding:12px 16px;gap:8px 10px}
+.top h1{flex:1 1 100%;font-size:1.15rem}
+.top .crumb{flex:1 1 100%;font-size:.8rem}
+.top .sp{display:none}
+#pgActions{flex:1 1 100%;flex-wrap:wrap}
+#pgActions .in{flex:1 1 180px;max-width:none!important;min-width:0}
+.card>.tbl{display:block;overflow-x:auto}
+}
