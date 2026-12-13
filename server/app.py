@@ -96,6 +96,8 @@ app.register_blueprint(sb)
 app.register_blueprint(mai)
 app.register_blueprint(aiu)
 app.register_blueprint(mai_cards_bp)
+from hn_places import hnp as hn_places_bp  # noqa: E402
+app.register_blueprint(hn_places_bp)
 app.register_blueprint(xev)
 app.register_blueprint(xea)
 app.register_blueprint(xcin)
@@ -1768,6 +1770,8 @@ def create_app():
             seed_all(log=lambda m: print(m))
             seed_plans()
             init_m4l(log=lambda m: print(m))  # after seeding: the pilot area needs ward boundaries
+            import hn_places
+            hn_places.init(log=lambda m: print(m))  # bài viết địa danh 126 phường/xã + dữ liệu Mai từ tài liệu đào tạo
             from modules import load_plugins
             load_plugins(app)
     finally:
