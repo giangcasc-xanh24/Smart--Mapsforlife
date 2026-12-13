@@ -233,7 +233,8 @@ function recRow(where, title, items) {
 }
 
 /* ---------- danh sách ---------- */
-let ALL = [], TAB = ["saved", "liked"].includes(P.get("tab")) ? P.get("tab") : "all", CAT = "", AREA = "";
+let ALL = [], TAB = ["saved", "liked", "di"].includes(P.get("tab")) ? P.get("tab") : "all", CAT = "", AREA = "", POI = /^\d+$/.test(P.get("poi") || "") ? +P.get("poi") : 0;
+const isDi = e => !!e.poi || e.category === "Lễ hội";  // lễ hội & sự kiện tại địa điểm du lịch, di tích
 /* Bộ lọc khu vực: đủ 126 phường/xã của Hà Nội (từ 01/7/2025), nhóm Phường / Xã, kèm số sự kiện đang có */
 let WARDS = [];
 function areaOpts() {
@@ -247,23 +248,26 @@ function areaOpts() {
 function list() {
   document.title = "Sự kiện Hà Nội · Xanh24";
   const cats = [...new Set(ALL.map(e => e.category).filter(Boolean))], areas = areaOpts();
-  let items = ALL.filter(e => TAB === "all" || (TAB === "saved" ? ME.saved.has(e.id) : TAB === "liked" ? ME.liked.has(e.id) : TAB === "free" ? e.is_free : TAB === "ci" ? e.checkin : TAB === "b" ? e.building : true));
+  let items = ALL.filter(e => TAB === "all" || (TAB === "saved" ? ME.saved.has(e.id) : TAB === "liked" ? ME.liked.has(e.id) : TAB === "free" ? e.is_free : TAB === "ci" ? e.checkin : TAB === "b" ? e.building : TAB === "di" ? isDi(e) : true));
+  if (POI) items = items.filter(e => e.poi && e.poi.id === POI);
   if (CAT) items = items.filter(e => e.category === CAT);
   if (AREA) items = items.filter(e => e.area === AREA);
-  const locked = !USER && AUTO && TAB === "all" && !CAT && !AREA && items.length > FREE_LIMIT;
+  const locked = !USER && AUTO && TAB === "all" && !CAT && !AREA && !POI && items.length > FREE_LIMIT;
   const shown = locked ? items.slice(0, FREE_LIMIT) : items, rest = locked ? items.slice(FREE_LIMIT, FREE_LIMIT + 6) : [];
   const cells = []; shown.forEach((e, i) => { cells.push(card(e)); if (i === 5 && shown.length > 6) cells.push(goCard(true)); }); // chỉ chèn giữa danh sách; nếu là cuối danh sách thì trùng với khối bên cạnh (trên điện thoại nằm ngay dưới)
-  const tabs = [["all", "Tất cả"], ...(FILMS && FILMS.enabled ? [["phim", "Phim chiếu rạp"]] : []), ["free", "Miễn phí vé"], ...(AUTO ? [["saved", `Đã lưu${ME.saved.size ? " · " + ME.saved.size : ""}`], ["liked", "Đã thích"]] : []), ["ci", "Có check-in"], ["b", "Tại toà nhà"]];
+  const tabs = [["all", "Tất cả"], ...(FILMS && FILMS.enabled ? [["phim", "Phim chiếu rạp"]] : []), ...(ALL.some(isDi) ? [["di", "Lễ hội & di tích"]] : []), ["free", "Miễn phí vé"], ...(AUTO ? [["saved", `Đã lưu${ME.saved.size ? " · " + ME.saved.size : ""}`], ["liked", "Đã thích"]] : []), ["ci", "Có check-in"], ["b", "Tại toà nhà"]];
   $("#app").innerHTML = `<h1>Sự kiện Hà Nội sắp diễn ra</h1><p class="sub">Âm nhạc, triển lãm, hội chợ, thể thao, lễ hội… tổng hợp mỗi ngày, có chỉ đường trên bản đồ Xanh24.</p>
     <div class="chips">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === TAB ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
     ${cats.length > 1 || areas ? `<div class="chips">${cats.length > 1 ? `<button data-c="" class="${!CAT ? "on" : ""}">Mọi thể loại</button>${cats.map(c => `<button data-c="${esc(c)}" class="${c === CAT ? "on" : ""}">${esc(c)}</button>`).join("")}` : ""}${areas ? `<select id="ar" style="width:auto;max-width:100%;padding:5px 10px;border-radius:999px"><option value="">Mọi khu vực</option>${areas}</select>` : ""}</div>` : ""}
+    ${POI ? (() => { const p = (ALL.find(e => e.poi && e.poi.id === POI) || {}).poi; return `<div class="chips"><button id="nopoi" class="on">${esc(p ? "Tại " + p.name : "Theo địa điểm")} ×</button></div>`; })() : ""}
     <div id="frow"></div><div id="rec"></div>
-    ${TAB === "all" && !CAT && !AREA ? "<h2>Tất cả sự kiện</h2>" : ""}
+    ${TAB === "all" && !CAT && !AREA && !POI ? "<h2>Tất cả sự kiện</h2>" : ""}
     ${shown.length ? `<div class="grid" id="grid">${cells.join("")}</div>` : `<div class="empty">${TAB === "saved" ? "Bạn chưa lưu sự kiện nào. Bấm biểu tượng lưu trên thẻ sự kiện để xem lại sau." : TAB === "liked" ? "Bạn chưa thích sự kiện nào." : "Chưa có sự kiện phù hợp."}</div>`}
     ${locked ? `<div class="lock"><div class="grid">${rest.map(card).join("")}</div><div class="ov"><b style="font-size:1.1rem">Còn ${items.length - FREE_LIMIT} sự kiện nữa</b><span class="sub" style="margin:0">Đăng nhập miễn phí để xem toàn bộ danh sách, lưu tin và nhận gợi ý.</span><button class="btn" id="unl">Đăng nhập để xem tất cả</button></div></div>` : ""}`;
   document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { if (b.dataset.t === "phim") { history.pushState(null, "", "/events/phim" + sq()); return route(); } TAB = b.dataset.t; list(); });
   if (TAB === "all" && !CAT && !AREA) filmRow("#frow");
   document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { CAT = b.dataset.c; list(); });
+  const np = $("#nopoi"); if (np) np.onclick = () => { POI = 0; history.replaceState(null, "", "/events/" + sq()); list(); };
   const ar = $("#ar"); if (ar) ar.onchange = () => { AREA = ar.value; list(); };
   const u = $("#unl"); if (u) u.onclick = () => login("Đăng nhập để xem toàn bộ sự kiện và lưu những sự kiện bạn thích.");
   bindActs();
@@ -347,7 +351,7 @@ function detail(e) {
     <h1>${esc(e.title)}</h1>
     ${e.summary ? `<p class="sub" style="font-size:1.05rem">${esc(e.summary)}</p>` : ""}
     <div class="box"><dl class="info"><dt>${IC.cal}Thời gian</dt><dd>${esc(when(e))}</dd>
-      ${e.place || e.address ? `<dt>${IC.pin}Địa điểm</dt><dd>${esc(e.place)}${e.address ? `<div class="sub" style="margin:0;font-weight:400">${esc(e.address)}${e.area ? " · " + esc(e.area) : ""}</div>` : ""}</dd>` : ""}
+      ${e.place || e.address ? `<dt>${IC.pin}Địa điểm</dt><dd>${esc(e.place)}${e.address ? `<div class="sub" style="margin:0;font-weight:400">${esc(e.address)}${e.area ? " · " + esc(e.area) : ""}</div>` : ""}${e.poi ? `<div class="sub" style="margin:4px 0 0;font-weight:400"><a href="${esc(e.poi.link)}">Giới thiệu ${esc(e.poi.name)} ↗</a> · <a href="/events/?poi=${e.poi.id}">Sự kiện khác tại đây</a></div>` : ""}</dd>` : ""}
       ${e.price_text || e.is_free ? `<dt>${IC.tic}Giá vé</dt><dd>${esc(e.price_text || "Miễn phí")}</dd>` : ""}
       ${e.organizer ? `<dt>${IC.org}Tổ chức</dt><dd>${esc(e.organizer)}</dd>` : ""}</dl>
       <p style="display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 0">${map ? `<a class="btn" href="${map}">${IC.pin}Chỉ đường</a>` : ""}<a class="btn ghost" href="/api/public/x24-events/${e.id}.ics">${IC.cal}Thêm vào lịch</a>
