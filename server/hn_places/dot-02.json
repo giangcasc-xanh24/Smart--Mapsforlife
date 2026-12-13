@@ -1,0 +1,1001 @@
+{
+ "dot": 2,
+ "note": "Đợt 2 – các phường/xã chưa có bài ở đợt 1. Giờ/giá ghi 'tham khảo' cần kiểm tra lại.",
+ "places": [
+  {
+   "id": "den-hai-ba-trung-dong-nhan",
+   "name": "Đền Hai Bà Trưng (Đồng Nhân)",
+   "name_en": "Hai Ba Trung Temple (Dong Nhan)",
+   "cat": "di-tich",
+   "unit": "Phường Hai Bà Trưng",
+   "old": "phường Đồng Nhân, quận Hai Bà Trưng (cũ)",
+   "lat": 21.0122,
+   "lng": 105.8573,
+   "address": "12 phố Đồng Nhân, Phường Hai Bà Trưng, Hà Nội",
+   "hours": "Khoảng 7:00–17:00 hằng ngày; mùng 1, Rằm và dịp lễ hội mở sớm hơn (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí vào cửa (công đức tuỳ tâm)",
+   "featured": 1,
+   "tags": [
+    "Hai Bà Trưng",
+    "Trưng Trắc",
+    "Trưng Nhị",
+    "đền",
+    "lễ hội tháng Hai",
+    "nội thành"
+   ],
+   "summary": "Ngôi đền trong lòng phố cổ phía Nam thờ hai vị nữ anh hùng Trưng Trắc, Trưng Nhị, gắn với truyền thuyết tượng đá trôi trên sông Hồng.",
+   "body": "## Lịch sử\nTheo truyền thuyết, vào thời Lý (năm 1142, đời vua Lý Anh Tông) dân làng Đồng Nhân thấy hai pho tượng đá trôi dạt vào bãi sông Hồng, cho là hiển linh của Hai Bà nên lập đền thờ ngay trên bãi. Do bãi sông bị lở, năm 1819 dân làng rước tượng về địa điểm hiện nay ở phố Đồng Nhân. Đền là nơi thờ chính của Hai Bà ở nội thành, cùng với đền Hát Môn (Phúc Thọ) và đền Hạ Lôi (Mê Linh) tạo thành ba điểm thờ Hai Bà quan trọng nhất của Hà Nội.\n\n## Kiến trúc\nĐền theo bố cục \"nội công ngoại quốc\", gồm nghi môn, sân, tiền tế, trung từ và hậu cung. Trong hậu cung có tượng Hai Bà ngồi trên ngai trong tư thế giơ tay như đang hô hào quân sĩ; hai bên là tượng các nữ tướng. Đền còn lưu giữ nhiều hoành phi, câu đối và bia đá thời Nguyễn ghi lại việc dời đền và trùng tu.\n\n## Lễ hội và trải nghiệm\nHội đền Đồng Nhân diễn ra hằng năm vào đầu tháng Hai âm lịch (chính hội mùng 6), với lễ rước nước từ sông Hồng về tắm tượng, rước kiệu và tế lễ. Ngoài mùa hội, đền là điểm dừng chân yên tĩnh để tìm hiểu cuộc khởi nghĩa năm 40 sau Công nguyên – cuộc khởi nghĩa đầu tiên giành độc lập của người Việt.",
+   "tips": [
+    "Đền nằm sát chợ Hôm – Đức Viên, có thể ghép với dạo phố Huế, Bà Triệu.",
+    "Mặc trang phục lịch sự, không chụp ảnh trong hậu cung khi chưa được phép.",
+    "Đến dịp đầu tháng Hai âm lịch để xem lễ rước nước."
+   ],
+   "img": [
+    "Hai Ba Trung Temple Dong Nhan",
+    "Đền Hai Bà Trưng Đồng Nhân",
+    "Hai Ba Trung Temple Hanoi"
+   ],
+   "sources": [
+    [
+     "Wikipedia – Hai Bà Trưng Temple (Đồng Nhân)",
+     "https://en.wikipedia.com/wiki/Hai_B%C3%A0_Tr%C6%B0ng_Temple_(%C4%90%E1%BB%93ng_Nh%C3%A2n)"
+    ],
+    [
+     "VinWonders – Khám phá 2 ngôi đền Hai Bà Trưng",
+     "https://vinwonders.com/vi/bai-viet-du-lich/kham-pha-2-ngoi-den-hai-ba-trung/"
+    ],
+    [
+     "Thăng Long – Đồng Nhân Village Festival",
+     "https://thanglong.chinhphu.vn/english/dong-nhan-village-festival-110205.htm"
+    ]
+   ]
+  },
+  {
+   "id": "cong-vien-thong-nhat",
+   "match": [
+    "Công viên Thống Nhất"
+   ],
+   "name": "Công viên Thống Nhất",
+   "name_en": "Thong Nhat Park",
+   "cat": "cong-vien",
+   "unit": "Phường Hai Bà Trưng",
+   "old": "phường Lê Đại Hành / Nguyễn Du, quận Hai Bà Trưng (cũ)",
+   "lat": 21.0155,
+   "lng": 105.8435,
+   "address": "Đường Trần Nhân Tông – Lê Duẩn, Phường Hai Bà Trưng, Hà Nội",
+   "hours": "Mở cửa tự do cả ngày",
+   "price": "Miễn phí",
+   "featured": 0,
+   "tags": [
+    "công viên",
+    "hồ Bảy Mẫu",
+    "đi bộ",
+    "thể dục",
+    "nội thành"
+   ],
+   "summary": "Lá phổi xanh lớn nhất nội thành cũ với hồ Bảy Mẫu, đảo Hoà Bình và nhiều cây cổ thụ, nay đã bỏ hàng rào và mở cửa tự do.",
+   "body": "## Lịch sử\nCông viên được xây dựng từ cuối những năm 1950 trên vùng trũng hồ Bảy Mẫu, phần lớn bằng sức lao động tình nguyện của người dân Thủ đô. Tên \"Thống Nhất\" thể hiện khát vọng thống nhất đất nước; có giai đoạn công viên mang tên Lê-nin trước khi trở lại tên cũ. Năm 2023 công viên được cải tạo, dỡ bỏ hàng rào bao quanh để trở thành không gian công cộng mở.\n\n## Không gian\nTrung tâm công viên là hồ Bảy Mẫu rộng với đảo Hoà Bình, cầu đá và nhiều lối dạo dưới tán cây lâu năm. Công viên có khu vui chơi trẻ em, sân tập thể dục, vườn hoa và các bãi cỏ rộng, là nơi người dân quanh khu Lê Duẩn – Trần Nhân Tông – Đại Cồ Việt đi bộ, tập luyện mỗi sáng và chiều.\n\n## Trải nghiệm\nBuổi sáng sớm có thể xem cảnh người Hà Nội tập dưỡng sinh, khiêu vũ; cuối tuần là chỗ dã ngoại nhẹ cho gia đình. Từ công viên đi bộ vài phút là tới phố Lê Duẩn, ga Hà Nội và hồ Thiền Quang.",
+   "tips": [
+    "Cổng thuận tiện: phố Trần Nhân Tông và đường Lê Duẩn.",
+    "Đi buổi sáng sớm hoặc chiều muộn để tránh nắng."
+   ],
+   "img": [
+    "Thong Nhat Park Hanoi",
+    "Công viên Thống Nhất",
+    "Bay Mau Lake Hanoi"
+   ],
+   "sources": [
+    [
+     "Vinpearl – Công viên Yên Sở và các công viên Hà Nội",
+     "https://vinpearl.com/vi/cong-vien-yen-so-ha-noi"
+    ]
+   ]
+  },
+  {
+   "id": "go-dong-da",
+   "match": [
+    "Gò Đống Đa",
+    "Công viên văn hoá Đống Đa",
+    "Công viên văn hóa Đống Đa"
+   ],
+   "name": "Gò Đống Đa (Công viên văn hoá Đống Đa)",
+   "name_en": "Dong Da Mound – Quang Trung Statue",
+   "cat": "di-tich",
+   "unit": "Phường Đống Đa",
+   "old": "phường Quang Trung, quận Đống Đa (cũ)",
+   "lat": 21.0128,
+   "lng": 105.8235,
+   "address": "Phố Tây Sơn, Phường Đống Đa, Hà Nội",
+   "hours": "Mở cửa tự do ban ngày",
+   "price": "Miễn phí",
+   "featured": 1,
+   "tags": [
+    "Quang Trung",
+    "Tây Sơn",
+    "chiến thắng Ngọc Hồi – Đống Đa",
+    "lễ hội mùng 5 Tết",
+    "di tích"
+   ],
+   "summary": "Di tích ghi dấu chiến thắng Ngọc Hồi – Đống Đa mùa xuân 1789 của vua Quang Trung, nơi diễn ra lễ hội Gò Đống Đa mỗi mùng 5 Tết.",
+   "body": "## Lịch sử\nĐêm mùng 4 rạng sáng mùng 5 tháng Giêng năm Kỷ Dậu (1789), nghĩa quân Tây Sơn do vua Quang Trung chỉ huy tiến công thần tốc, đại phá quân Thanh ở Ngọc Hồi và Đống Đa, giải phóng Thăng Long. Theo sử sách, xác quân giặc được chôn chất thành nhiều gò lớn, trong đó gò Đống Đa còn lại đến nay và trở thành chứng tích của chiến thắng.\n\n## Không gian di tích\nKhu di tích nay là Công viên văn hoá Đống Đa, nằm trên phố Tây Sơn. Năm 1989, nhân kỷ niệm 200 năm chiến thắng, thành phố quyết định xây dựng lại công viên. Điểm nhấn là tượng đài vua Quang Trung bằng đồng đứng trên bệ cao, tay cầm gươm, cùng nhà bia và các phù điêu kể lại trận đánh. Phía sau là gò đất cổ với cây xanh bao quanh.\n\n## Lễ hội\nLễ hội Gò Đống Đa tổ chức hằng năm vào mùng 5 tháng Giêng âm lịch với lễ dâng hương, rước kiệu, trình diễn võ Tây Sơn, múa rồng lửa và trống trận, thu hút đông người dân Thủ đô dịp đầu xuân.",
+   "tips": [
+    "Dịp mùng 5 Tết đường Tây Sơn bị phân luồng, nên đi xe buýt hoặc gửi xe từ xa.",
+    "Ngày thường đây là công viên yên tĩnh để đi bộ và tìm hiểu lịch sử."
+   ],
+   "img": [
+    "Quang Trung statue Dong Da",
+    "Gò Đống Đa",
+    "Dong Da Mound Hanoi"
+   ],
+   "sources": [
+    [
+     "Vinpearl – Gò Đống Đa Hà Nội",
+     "https://vinpearl.com/vi/go-dong-da-ha-noi-di-tich-lich-su-ghi-nho-chien-cong-hien-hach-cua-dan-toc"
+    ],
+    [
+     "VnExpress – Khai hội Gò Đống Đa 2025",
+     "https://vnexpress.net/khai-hoi-go-dong-da-2025-4844955.html"
+    ],
+    [
+     "Báo Văn hoá – Lễ hội Đống Đa 2026",
+     "https://baovanhoa.vn/van-hoa/tinh-than-than-toc-trong-ky-nguyen-moi-tai-le-hoi-dong-da-2026-205899.html"
+    ]
+   ]
+  },
+  {
+   "id": "chua-lang",
+   "match": [
+    "Chùa Láng"
+   ],
+   "name": "Chùa Láng (Chiêu Thiền Tự)",
+   "name_en": "Lang Pagoda (Chieu Thien Pagoda)",
+   "cat": "di-tich",
+   "unit": "Phường Láng",
+   "old": "phường Láng Thượng, quận Đống Đa (cũ)",
+   "lat": 21.0232,
+   "lng": 105.8063,
+   "address": "Phố Chùa Láng, Phường Láng, Hà Nội",
+   "hours": "Khoảng 7:00–18:00 hằng ngày (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí vào cửa (công đức tuỳ tâm)",
+   "featured": 1,
+   "tags": [
+    "Từ Đạo Hạnh",
+    "Lý Thần Tông",
+    "chùa cổ",
+    "hội chùa Láng",
+    "tháng Ba"
+   ],
+   "summary": "Cổ tự gần 900 năm thờ Phật và Thiền sư Từ Đạo Hạnh, được người xưa xếp là \"đệ nhất tùng lâm\" chốn kinh kỳ.",
+   "body": "## Lịch sử\nChùa Láng có tên chữ Chiêu Thiền Tự, được dựng dưới thời vua Lý Anh Tông (thế kỷ XII) trên nền nhà cũ của Thiền sư Từ Đạo Hạnh – vị cao tăng thời Lý, theo truyền thuyết đã đầu thai làm vua Lý Thần Tông. Vì vậy chùa vừa thờ Phật vừa thờ Từ Đạo Hạnh và vua Lý Thần Tông, mang đậm nét \"tiền Phật hậu Thánh\". Câu ca \"Dù ai buôn đâu bán đâu, mồng bảy hội Láng trở về\" cho thấy vị thế của chùa với người Thăng Long.\n\n## Kiến trúc\nChùa có quy mô lớn trên khuôn viên khoảng 18.000 m², bố cục chạy dài theo trục thần đạo: tam quan, sân lát gạch, đường thập đạo, nhà tiền đường, thiêu hương, thượng điện và hậu cung thờ Từ Đạo Hạnh. Hai bên là hành lang dài, vườn cây cổ thụ và hồ nước. Trong chùa còn nhiều tượng cổ, kiệu sơn son thếp vàng và bia đá.\n\n## Lễ hội\nHội chùa Láng diễn ra vào đầu tháng Ba âm lịch, chính hội ngày mùng 7, với lễ rước kiệu Thánh từ chùa sang các nơi liên quan đến cuộc đời Từ Đạo Hạnh, các trò chơi dân gian và nghi thức truyền thống được phục dựng.",
+   "tips": [
+    "Đi vào buổi sáng ngày thường để cảm nhận không gian tĩnh lặng.",
+    "Ăn mặc kín đáo, không đội mũ, không nói to trong chính điện."
+   ],
+   "img": [
+    "Lang Pagoda Hanoi",
+    "Chùa Láng",
+    "Chieu Thien Pagoda"
+   ],
+   "sources": [
+    [
+     "Wikipedia – Láng Temple",
+     "https://en.wikipedia.com/wiki/L%C3%A1ng_Temple"
+    ],
+    [
+     "Vinpearl – Chùa Láng",
+     "https://vinpearl.com/vi/chua-lang-dia-diem-tam-linh-ha-noi"
+    ],
+    [
+     "Nhân Dân – Lễ hội Chùa Láng",
+     "https://nhandan.vn/anh-phuc-dung-cac-nghi-thuc-truyen-thong-cua-le-hoi-chua-lang-post749943.html"
+    ]
+   ]
+  },
+  {
+   "id": "chua-ha",
+   "match": [
+    "Chùa Hà"
+   ],
+   "name": "Chùa Hà (Thánh Chúa Tự)",
+   "name_en": "Ha Pagoda",
+   "cat": "di-tich",
+   "unit": "Phường Cầu Giấy",
+   "old": "phường Dịch Vọng Hậu, quận Cầu Giấy (cũ)",
+   "lat": 21.0369,
+   "lng": 105.7958,
+   "address": "86 phố Chùa Hà, Phường Cầu Giấy, Hà Nội",
+   "hours": "Khoảng 6:00–18:00 hằng ngày; mùng 1, Rằm mở muộn hơn (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí vào cửa (công đức tuỳ tâm)",
+   "featured": 0,
+   "tags": [
+    "cầu duyên",
+    "chùa cổ",
+    "Dịch Vọng",
+    "Valentine"
+   ],
+   "summary": "Ngôi chùa cổ của làng Dịch Vọng, nổi tiếng là nơi các bạn trẻ đến cầu duyên với câu \"vào lẻ bóng, ra có đôi\".",
+   "body": "## Lịch sử\nChùa Hà có tên chữ Thánh Chúa Tự, là ngôi chùa cổ của làng Dịch Vọng xưa, theo nhiều nguồn có từ hàng trăm năm trước và được trùng tu nhiều lần, kiến trúc hiện nay mang dấu ấn thời Nguyễn. Chùa vừa thờ Phật vừa có điện thờ Mẫu theo lối \"tiền Phật hậu Mẫu\" phổ biến ở đồng bằng Bắc Bộ.\n\n## Kiến trúc\nKhông gian chùa khá nhỏ gọn giữa phố đông: cổng tam quan, sân trong, chính điện thờ Phật, điện Mẫu, nhà Tổ và gác chuông. Cây cối, bể nước và hương án được bày biện gọn gàng, tạo khoảng lặng giữa khu dân cư Cầu Giấy sầm uất.\n\n## Trải nghiệm\nChùa Hà nổi tiếng là nơi cầu duyên linh thiêng; vào ngày Rằm, mùng 1, dịp Valentine 14/2 và Thất tịch, nhiều bạn trẻ đến dâng hương. Du khách có thể kết hợp tham quan Bảo tàng Dân tộc học và khu phố ẩm thực Cầu Giấy gần đó.",
+   "tips": [
+    "Ngày Rằm, mùng 1 và 14/2 rất đông, nên đi sớm.",
+    "Giữ trật tự, không chen lấn trong khu điện thờ chật."
+   ],
+   "img": [
+    "Ha Pagoda Hanoi",
+    "Chùa Hà Cầu Giấy"
+   ],
+   "sources": [
+    [
+     "Vinpearl – Chùa Hà cầu duyên",
+     "https://vinpearl.com/vi/chua-ha-cau-duyen"
+    ],
+    [
+     "Mia.vn – Chùa Thánh Chúa (Chùa Hà)",
+     "https://mia.vn/cam-nang-du-lich/chua-thanh-chua-ha-noi-19557"
+    ]
+   ]
+  },
+  {
+   "id": "lang-lua-van-phuc",
+   "match": [
+    "Làng lụa Vạn Phúc"
+   ],
+   "name": "Làng lụa Vạn Phúc",
+   "name_en": "Van Phuc Silk Village",
+   "cat": "du-lich",
+   "unit": "Phường Hà Đông",
+   "old": "phường Vạn Phúc, quận Hà Đông (cũ)",
+   "lat": 20.9802,
+   "lng": 105.7745,
+   "address": "Khu vực Vạn Phúc, Phường Hà Đông, Hà Nội",
+   "hours": "Các cửa hàng mở khoảng 8:00–19:00 hằng ngày (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Vào làng miễn phí",
+   "featured": 1,
+   "tags": [
+    "làng nghề",
+    "lụa tơ tằm",
+    "Hà Đông",
+    "mua sắm",
+    "check-in phố ô"
+   ],
+   "summary": "Làng dệt lụa có lịch sử hơn nghìn năm, nổi tiếng với lụa Vạn Phúc mềm mịn và con phố treo ô rực rỡ.",
+   "body": "## Lịch sử\nLàng Vạn Phúc (xưa là Vạn Bảo) nằm bên bờ sông Nhuệ, được xem là một trong những làng dệt lụa lâu đời nhất Việt Nam. Dân làng thờ bà A Lã Thị Nương là bà tổ nghề dệt, người theo truyền thuyết đã truyền dạy nghề trồng dâu, nuôi tằm, dệt lụa cho dân làng từ khoảng thế kỷ IX. Lụa Vạn Phúc từng được dùng may trang phục cho triều đình và được giới thiệu tại các hội chợ ở Pháp đầu thế kỷ XX.\n\n## Làng nghề hôm nay\nDọc trục đường chính là hàng trăm cửa hàng lụa, khăn, áo dài, cà vạt và quà lưu niệm. Một số xưởng vẫn còn khung dệt để du khách xem quá trình dệt, nhuộm và hoa văn truyền thống như \"băng\", \"sa\", \"the\", \"vân\". Đình làng và miếu thờ tổ nghề nằm ở trung tâm, cạnh giếng và cây đa cổ.\n\n## Trải nghiệm\nĐi bộ dạo con phố treo ô nhiều màu, ghé xưởng dệt, chọn mua lụa tơ tằm và đặt may áo dài trong ngày. Làng cách trung tâm Hà Nội khoảng 10 km, dễ đi bằng xe buýt hoặc tuyến đường sắt trên cao Cát Linh – Hà Đông (ga Văn Khê / Yên Nghĩa rồi taxi ngắn).",
+   "tips": [
+    "Hỏi rõ lụa tơ tằm thật hay pha; người bán có thể đốt thử sợi để phân biệt.",
+    "Mặc cả nhẹ nhàng, so giá vài cửa hàng trước khi mua.",
+    "Phố treo ô đẹp nhất buổi sáng, ánh sáng dịu."
+   ],
+   "img": [
+    "Van Phuc silk village",
+    "Làng lụa Vạn Phúc",
+    "Van Phuc Ha Dong silk"
+   ],
+   "sources": [
+    [
+     "Mia.vn – Làng lụa Vạn Phúc",
+     "https://mia.vn/cam-nang-du-lich/lang-lua-van-phuc-kham-pha-net-dep-truyen-thong-lua-gam-viet-nam-2787"
+    ],
+    [
+     "Nhân Dân – Bảo tồn và nâng tầm giá trị làng lụa Vạn Phúc",
+     "https://nhandan.vn/ocop/bao-ton-va-nang-tam-gia-tri-lang-lua-van-phuc-post766183.html"
+    ],
+    [
+     "Vietnam Airlines – Van Phuc silk village",
+     "https://www.vietnamairlines.com/ca/vi/plan-book/travel/travel-guide/van-phuc-silk-village"
+    ]
+   ]
+  },
+  {
+   "id": "dinh-chem",
+   "match": [
+    "Đình Chèm"
+   ],
+   "name": "Đình Chèm",
+   "name_en": "Chem Communal House",
+   "cat": "di-tich",
+   "unit": "Phường Đông Ngạc",
+   "old": "phường Thụy Phương, quận Bắc Từ Liêm (cũ)",
+   "lat": 21.0866,
+   "lng": 105.7778,
+   "address": "Làng Chèm (tổ dân phố Đình), Phường Đông Ngạc, Hà Nội",
+   "hours": "Ban ngày, khoảng 8:00–17:00 (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí vào cửa (công đức tuỳ tâm)",
+   "featured": 1,
+   "tags": [
+    "Lý Ông Trọng",
+    "di tích quốc gia đặc biệt",
+    "đình cổ",
+    "hội Chèm",
+    "sông Hồng"
+   ],
+   "summary": "Ngôi đình được cho là hơn 2.000 năm tuổi thờ Đức Thánh Chèm Lý Ông Trọng, di tích quốc gia đặc biệt bên bờ sông Hồng.",
+   "body": "## Lịch sử\nĐình Chèm thờ Đức Thánh Chèm – Hy Khang Thiên Vương Lý Ông Trọng, người làng Chèm (Thụy Phương), theo truyền thuyết sống vào thời Hùng Vương thứ 18 và An Dương Vương, từng sang giúp nhà Tần đánh Hung Nô nên được tôn là \"lưỡng quốc tướng quân\". Đình được dân gian cho là có lịch sử hơn 2.000 năm, trùng tu nhiều lần qua các triều đại. Năm 1990 đình được xếp hạng di tích lịch sử – văn hoá quốc gia và năm 2018 được công nhận di tích quốc gia đặc biệt.\n\n## Kiến trúc\nĐình bố cục kiểu \"nội công ngoại quốc\", hiếm hoi quay mặt về hướng Bắc nhìn ra sông Hồng. Nghi môn ngoại có bốn trụ cao trang trí tứ linh và câu đối chữ Hán; nghi môn nội là nếp nhà bốn mái ba gian hai chái. Các mảng chạm tứ linh, rồng cuốn thuỷ, cá chép vượt vũ môn rất tinh xảo; trên đình còn khắc bài thơ \"Tứ linh thi\".\n\n## Lễ hội\nHội Chèm diễn ra từ 14 đến 16 tháng Năm âm lịch với tục rửa tượng (lấy nước sông Hồng), rước kiệu và tế lễ; ca dao Hà Nội xếp hội Chèm ngay sau hội Cổ Loa và hội Gióng. Hội đã được đưa vào danh mục di sản văn hoá phi vật thể quốc gia.",
+   "tips": [
+    "Có thể ghép tuyến với làng cổ Đông Ngạc (làng Vẽ) cách vài km.",
+    "Đi trong tháng Năm âm lịch để xem hội Chèm."
+   ],
+   "img": [
+    "Chem communal house",
+    "Đình Chèm",
+    "Dinh Chem Hanoi"
+   ],
+   "sources": [
+    [
+     "Dân Việt – Làng Chèm và ngôi đình hơn 2.000 năm",
+     "https://danviet.vn/sap-nhap-thon-to-dan-pho-tam-tu-dan-lang-noi-co-dinh-co-2000-nam-hiem-hoi-o-viet-nam-ten-lang-von-ven-mot-chu-la-tai-d1422727.html"
+    ]
+   ]
+  },
+  {
+   "id": "lang-co-dong-ngac",
+   "match": [
+    "Làng cổ Đông Ngạc",
+    "Làng Đông Ngạc"
+   ],
+   "name": "Làng cổ Đông Ngạc (làng Vẽ)",
+   "name_en": "Dong Ngac Ancient Village",
+   "cat": "du-lich",
+   "unit": "Phường Đông Ngạc",
+   "old": "phường Đông Ngạc, quận Bắc Từ Liêm (cũ)",
+   "lat": 21.0868,
+   "lng": 105.7862,
+   "address": "Làng Đông Ngạc, Phường Đông Ngạc, Hà Nội",
+   "hours": "Mở tự do; các đình, nhà thờ họ mở ban ngày (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí",
+   "featured": 0,
+   "tags": [
+    "làng tiến sĩ",
+    "làng cổ",
+    "đình Đông Ngạc",
+    "nhà thờ họ",
+    "kiến trúc cổ"
+   ],
+   "summary": "Ngôi \"làng tiến sĩ\" ven sông Hồng với cổng làng, đình, nhà thờ họ và những ngôi nhà cổ hàng trăm năm tuổi.",
+   "body": "## Giới thiệu\nĐông Ngạc, tên nôm là làng Vẽ, là làng khoa bảng nổi tiếng của đất Thăng Long xưa với nhiều người đỗ đại khoa thời Lê – Nguyễn, nên được gọi là \"làng tiến sĩ\". Nhiều dòng họ như Phan, Hoàng, Đỗ, Nguyễn có nhiều đời đỗ đạt, tên tuổi được khắc trên bia ở Văn Miếu – Quốc Tử Giám.\n\n## Điểm tham quan\nLàng còn cổng làng, đình Đông Ngạc với kiến trúc gỗ chạm khắc tinh xảo, văn chỉ (nơi thờ các bậc khoa bảng), chùa Tư Khánh và các nhà thờ họ lâu đời. Ngõ xóm lát gạch, nhiều ngôi nhà cổ tường gạch mái ngói được giữ lại, tạo cảm giác \"thời gian như ngủ quên\" giữa đô thị mới.\n\n## Trải nghiệm\nĐi bộ hoặc đạp xe dạo quanh làng, nghe người cao tuổi kể chuyện dòng họ hiếu học, thưởng thức đặc sản nem chua làng Vẽ. Kết hợp với đình Chèm gần đó để có một nửa ngày tìm hiểu văn hoá làng ven đô.",
+   "tips": [
+    "Nhà thờ họ là nơi sinh hoạt của gia đình, xin phép trước khi vào.",
+    "Thử nem chua làng Vẽ, mua làm quà."
+   ],
+   "img": [
+    "Dong Ngac village",
+    "Làng Đông Ngạc",
+    "Dong Ngac communal house"
+   ],
+   "sources": [
+    [
+     "Vinpearl – Làng Đông Ngạc",
+     "https://vinpearl.com/vi/lang-dong-ngac-ha-noi"
+    ],
+    [
+     "Mia.vn – Làng tiến sĩ Đông Ngạc",
+     "https://mia.vn/cam-nang-du-lich/kham-pha-lang-dong-ngac-lang-tien-si-ha-noi-hon-400-nam-tuoi-doi-5106"
+    ],
+    [
+     "VietNamNet – Ngôi làng cổ nơi thời gian như ngủ quên",
+     "https://vietnamnet.vn/xuyen-khong-o-ngoi-lang-co-ha-noi-noi-thoi-gian-nhu-ngu-quen-2488378.html"
+    ]
+   ]
+  },
+  {
+   "id": "den-phu-dong",
+   "match": [
+    "Đền Phù Đổng",
+    "Đền Gióng Phù Đổng"
+   ],
+   "name": "Đền Phù Đổng (Đền Gióng)",
+   "name_en": "Phu Dong Temple (Giong Temple)",
+   "cat": "di-tich",
+   "unit": "Xã Phù Đổng",
+   "old": "xã Phù Đổng, huyện Gia Lâm (cũ)",
+   "lat": 21.0545,
+   "lng": 105.9563,
+   "address": "Làng Phù Đổng, Xã Phù Đổng, Hà Nội (cách trung tâm khoảng 20 km)",
+   "hours": "Ban ngày, khoảng 7:00–17:00 (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí vào cửa (công đức tuỳ tâm)",
+   "featured": 1,
+   "tags": [
+    "Thánh Gióng",
+    "Hội Gióng",
+    "UNESCO",
+    "di tích quốc gia đặc biệt",
+    "Gia Lâm"
+   ],
+   "summary": "Quê hương Thánh Gióng, nơi diễn ra Hội Gióng – di sản văn hoá phi vật thể đại diện của nhân loại (UNESCO, 2010).",
+   "body": "## Truyền thuyết và lịch sử\nLàng Phù Đổng được coi là nơi sinh của Thánh Gióng – cậu bé lên ba bỗng vươn vai thành tráng sĩ, cưỡi ngựa sắt đánh tan giặc Ân rồi bay về trời ở núi Sóc. Đền Phù Đổng (đền Thượng) thờ Thánh Gióng tại quê nhà; quần thể di tích còn có đền Mẫu thờ mẹ Thánh Gióng, chùa Kiến Sơ – nơi Thiền sư Vô Ngôn Thông lập thiền phái vào thế kỷ IX, và nhiều di tích liên quan đến hành trình của Thánh. Khu di tích là di tích quốc gia đặc biệt.\n\n## Kiến trúc\nĐền Thượng có nghi môn, sân rộng, tiền tế, trung tế và hậu cung; trong hậu cung đặt tượng Thánh Gióng. Hai bên sân là các dãy giải vũ. Các kiến trúc gỗ được chạm khắc rồng, mây, lá đề theo phong cách thời Lê – Nguyễn.\n\n## Hội Gióng\nHội Gióng đền Phù Đổng diễn ra từ mùng 7 đến mùng 9 tháng Tư âm lịch (chính hội mùng 9), tái hiện trận đánh giặc Ân bằng các nghi lễ: rước nước, khám đường, duyệt cờ, múa hát \"Ải Lao\", trận đánh với các \"tướng giặc\" và tục cướp hoa tre lấy may. Năm 2010, Hội Gióng ở đền Phù Đổng và đền Sóc được UNESCO ghi danh là Di sản văn hoá phi vật thể đại diện của nhân loại.",
+   "tips": [
+    "Mùng 9 tháng Tư âm lịch rất đông, nên đến sớm và gửi xe ngoài làng.",
+    "Có thể kết hợp chợ Ninh Hiệp (vải vóc) gần đó."
+   ],
+   "img": [
+    "Phu Dong Temple",
+    "Đền Phù Đổng",
+    "Giong Festival Phu Dong"
+   ],
+   "sources": [
+    [
+     "VietnamPlus – Khám phá Di tích Quốc gia Đặc biệt Đền Phù Đổng",
+     "https://www.vietnamplus.vn/kham-pha-di-tich-quoc-gia-dac-biet-den-phu-dong-post1017020.vnp"
+    ],
+    [
+     "UNESCO – Gióng festival",
+     "https://ich.unesco.org/doc/src/07508-EN.pdf"
+    ],
+    [
+     "Mia.vn – Đền Phù Đổng",
+     "https://mia.vn/cam-nang-du-lich/den-phu-dong-ha-hoi-16022"
+    ]
+   ]
+  },
+  {
+   "id": "den-hat-mon",
+   "match": [
+    "Đền Hát Môn"
+   ],
+   "name": "Đền Hát Môn",
+   "name_en": "Hat Mon Temple",
+   "cat": "di-tich",
+   "unit": "Xã Hát Môn",
+   "old": "xã Hát Môn, huyện Phúc Thọ (cũ)",
+   "lat": 21.1225,
+   "lng": 105.5975,
+   "address": "Ven sông Đáy, Xã Hát Môn, Hà Nội (theo Quốc lộ 32 và đường đê sông Đáy)",
+   "hours": "Ban ngày, khoảng 7:00–17:00 (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí vào cửa (công đức tuỳ tâm)",
+   "featured": 1,
+   "tags": [
+    "Hai Bà Trưng",
+    "di tích quốc gia đặc biệt",
+    "sông Đáy",
+    "bánh trôi",
+    "lễ hội tháng Ba"
+   ],
+   "summary": "Nơi Hai Bà Trưng tuẫn tiết bên sông Hát năm 43, nay là di tích quốc gia đặc biệt với lễ rước bánh trôi độc đáo ngày 6 tháng Ba.",
+   "body": "## Lịch sử\nNăm 40, Hai Bà Trưng phất cờ khởi nghĩa đánh đuổi quân Đông Hán, giành lại độc lập cho đất nước. Năm 43, trước thế giặc mạnh, Hai Bà lui quân về vùng Hát Môn và gieo mình xuống dòng sông Hát (sông Đáy) tuẫn tiết. Nhân dân lập đền thờ tại đây, quen gọi là đền Hát Môn. Đền đã được Thủ tướng Chính phủ xếp hạng di tích quốc gia đặc biệt; lễ hội đền được đưa vào danh mục di sản văn hoá phi vật thể quốc gia.\n\n## Kiến trúc\nĐền nằm trên khu đất cao khoảng 3 ha theo thế \"long chầu hổ phục\", gồm Quán Tiên, nghi môn tứ trụ, nghi môn ngoại và nội, đại bái năm gian với các vì kèo chạm khắc từ cuối thời Lê đến thời Nguyễn, nhà thiêu hương và hậu cung. Phía sau hậu cung là Gò Giấu Ấn – nơi tương truyền Hai Bà cất giấu ấn. Đền còn lưu giữ kiệu cổ, hoành phi, câu đối và văn bia.\n\n## Lễ hội\nLễ hội đền Hát Môn diễn ra ngày mùng 6 tháng Ba âm lịch. Nét đặc sắc nhất là lễ rước bánh trôi dâng Hai Bà, gắn với tích bà bán hàng ở Quán Tiên dâng bánh trôi cho nghĩa quân trước khi xuất trận.",
+   "tips": [
+    "Đường từ nội thành khoảng 40 km theo Quốc lộ 32; nên đi ô tô hoặc xe máy.",
+    "Đến dịp mùng 6 tháng Ba âm lịch để xem lễ rước bánh trôi."
+   ],
+   "img": [
+    "Hat Mon Temple",
+    "Đền Hát Môn"
+   ],
+   "sources": [
+    [
+     "Nhân Dân – Thăm đền Hát Môn",
+     "https://nhandan.vn/ocop/tham-den-hat-mon-tuong-nho-cong-lao-hai-ba-trung-post848721.html"
+    ],
+    [
+     "Báo Văn hoá – Đền Hát Môn được công nhận là điểm du lịch",
+     "https://baovanhoa.vn/diem-den/den-hat-mon-duoc-cong-nhan-la-diem-du-lich-cua-ha-noi-103865.html"
+    ],
+    [
+     "Mia.vn – Lễ hội đền Hát Môn",
+     "https://mia.vn/cam-nang-du-lich/le-hoi-den-hat-mon-tuong-nho-cong-lao-hai-ba-trung-nam-nao-2884"
+    ]
+   ]
+  },
+  {
+   "id": "den-hai-ba-trung-me-linh",
+   "match": [
+    "Đền Hai Bà Trưng Mê Linh",
+    "Đền Hạ Lôi"
+   ],
+   "name": "Khu di tích Đền Hai Bà Trưng (Mê Linh)",
+   "name_en": "Hai Ba Trung Temple (Me Linh)",
+   "cat": "di-tich",
+   "unit": "Xã Mê Linh",
+   "old": "xã Mê Linh, huyện Mê Linh (cũ)",
+   "lat": 21.1838,
+   "lng": 105.7176,
+   "address": "Thôn Hạ Lôi, Xã Mê Linh, Hà Nội (cách trung tâm khoảng 35 km)",
+   "hours": "Ban ngày, khoảng 7:00–17:00 (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí vào cửa (công đức tuỳ tâm)",
+   "featured": 1,
+   "tags": [
+    "Hai Bà Trưng",
+    "quê hương Hai Bà",
+    "di tích quốc gia đặc biệt",
+    "lễ hội tháng Giêng",
+    "Mê Linh"
+   ],
+   "summary": "Quê hương và nơi Hai Bà Trưng dựng cờ khởi nghĩa, khu di tích quốc gia đặc biệt với lễ hội lớn đầu tháng Giêng.",
+   "body": "## Lịch sử\nMê Linh là quê hương của Trưng Trắc, Trưng Nhị – con gái Lạc tướng huyện Mê Linh. Năm 40, Hai Bà phất cờ khởi nghĩa, đánh đuổi Thái thú Tô Định, lên ngôi vua đóng đô tại Mê Linh. Đền thờ Hai Bà ở Hạ Lôi được dựng trên đất quê hương, trải qua nhiều lần trùng tu, nay là Khu di tích quốc gia đặc biệt Đền Hai Bà Trưng.\n\n## Không gian di tích\nKhu di tích gồm đền thờ chính với nghi môn, sân rộng, tiền tế, trung từ, hậu cung đặt tượng Hai Bà; cùng các hạng mục mở rộng như quảng trường, nhà bia và khu trưng bày về cuộc khởi nghĩa. Không gian rộng, nhiều cây xanh, phù hợp cho học sinh tham quan học tập lịch sử.\n\n## Lễ hội\nLễ hội đền Hai Bà Trưng diễn ra đầu xuân, khai hội ngày mùng 6 tháng Giêng âm lịch (năm 2026 khai mạc ngày 22/2/2026, kỷ niệm 1.986 năm khởi nghĩa), với lễ dâng hương, rước kiệu, tế nữ quan và nhiều trò chơi dân gian. Lễ hội đã được ghi danh di sản văn hoá phi vật thể quốc gia.",
+   "tips": [
+    "Đi theo đường Võ Văn Kiệt – Quốc lộ 23, khoảng 1 giờ từ trung tâm.",
+    "Dịp lễ hội đầu tháng Giêng rất đông, nên đi buổi sáng."
+   ],
+   "img": [
+    "Hai Ba Trung Temple Me Linh",
+    "Đền Hai Bà Trưng Mê Linh",
+    "Ha Loi temple"
+   ],
+   "sources": [
+    [
+     "Nhân Dân – Khai mạc Lễ hội đền Hai Bà Trưng xuân Bính Ngọ 2026",
+     "https://nhandan.vn/ocop/khai-mac-le-hoi-den-hai-ba-trung-xuan-binh-ngo-2026-post944151.html"
+    ],
+    [
+     "Wikipedia – Hai Bà Trưng Temple",
+     "https://en.wikipedia.org/wiki/Hai_B%C3%A0_Tr%C6%B0ng_Temple"
+    ],
+    [
+     "VinWonders – Khám phá 2 ngôi đền Hai Bà Trưng",
+     "https://vinwonders.com/vi/bai-viet-du-lich/kham-pha-2-ngoi-den-hai-ba-trung/"
+    ]
+   ]
+  },
+  {
+   "id": "den-sai",
+   "match": [
+    "Đền Sái"
+   ],
+   "name": "Đền Sái",
+   "name_en": "Sai Temple",
+   "cat": "di-tich",
+   "unit": "Xã Thư Lâm",
+   "old": "xã Thụy Lâm, huyện Đông Anh (cũ)",
+   "lat": 21.1477,
+   "lng": 105.8693,
+   "address": "Núi Sái, thôn Thụy Lôi, Xã Thư Lâm, Hà Nội",
+   "hours": "Ban ngày, khoảng 7:00–17:00 (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí vào cửa (công đức tuỳ tâm)",
+   "featured": 0,
+   "tags": [
+    "Huyền Thiên Trấn Vũ",
+    "An Dương Vương",
+    "rước vua giả",
+    "lễ hội tháng Giêng",
+    "Đông Anh"
+   ],
+   "summary": "Ngôi đền trên núi Sái thờ Huyền Thiên Trấn Vũ, gắn với truyền thuyết xây thành Cổ Loa và lễ rước \"vua, chúa giả\" độc đáo.",
+   "body": "## Truyền thuyết và lịch sử\nTheo truyền thuyết, khi An Dương Vương xây thành Cổ Loa, thành cứ xây lại đổ. Thần Kim Quy báo mộng rằng yêu tinh Bạch Kê ở núi Thất Diệu phá thành. Nhà vua lên núi cầu đảo, được Đức Thánh Huyền Thiên giúp trừ yêu tinh, thành mới xây xong. Để tạ ơn, vua cho lập đền thờ trên núi – nay là núi Sái, đền Sái.\n\n## Kiến trúc\nQuần thể gồm đền Thượng trên đỉnh núi, đền Trung, đền Hạ và các công trình phụ, ẩn dưới tán cây cổ thụ. Từ chân núi, du khách theo bậc đá lên đền Thượng, nơi còn tảng đá cổ gắn với nghi thức \"ướm gươm\" trong lễ hội.\n\n## Lễ hội\nLễ hội đền Sái kéo dài từ 30 tháng Chạp đến Rằm tháng Giêng. Nghi lễ đặc sắc nhất diễn ra ngày 11 tháng Giêng: rước \"vua giả\" và \"chúa giả\" – do các bậc cao niên đức độ làng Thụy Lôi đóng vai – lên đền Thượng; tại đây \"chúa\" làm nghi thức chém ba nhát vào tảng đá cổ, tượng trưng cho việc trừ yêu tinh Bạch Kê. Lễ hội đã được ghi danh di sản văn hoá phi vật thể quốc gia.",
+   "tips": [
+    "Leo bậc đá lên đền Thượng, nên đi giày đế bằng.",
+    "Có thể ghép cùng Thành Cổ Loa trong một buổi."
+   ],
+   "img": [
+    "Sai Temple Dong Anh",
+    "Đền Sái"
+   ],
+   "sources": [
+    [
+     "Báo Văn hoá – Lễ hội Đền Sái",
+     "https://baovanhoa.vn/van-hoa/le-hoi-den-sai-dau-tich-huyen-su-va-nghi-le-ruoc-vua-doc-dao-cua-dat-thang-long-207144.html"
+    ],
+    [
+     "Đại biểu Nhân dân – Lễ hội rước vua, chúa giả tại Đền Sái",
+     "https://daibieunhandan.vn/le-hoi-ruoc-vua-chua-gia-tai-den-sai-hanh-trinh-di-san-10358867.html"
+    ],
+    [
+     "Báo Đầu tư – Hà Nội công nhận điểm du lịch Thụy Lâm",
+     "https://baodautu.vn/ha-noi-cong-nhan-diem-du-lich-thuy-lam-d267954.html"
+    ]
+   ]
+  },
+  {
+   "id": "chua-dau",
+   "match": [
+    "Chùa Đậu"
+   ],
+   "name": "Chùa Đậu (Thành Đạo Tự)",
+   "name_en": "Dau Pagoda",
+   "cat": "di-tich",
+   "unit": "Xã Thượng Phúc",
+   "old": "thôn Gia Phúc, xã Nguyễn Trãi, huyện Thường Tín (cũ)",
+   "lat": 20.8476,
+   "lng": 105.8667,
+   "address": "Thôn Gia Phúc, Xã Thượng Phúc, Hà Nội (cách trung tâm khoảng 25 km)",
+   "hours": "Ban ngày, khoảng 7:00–17:00 (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí vào cửa (công đức tuỳ tâm)",
+   "featured": 1,
+   "tags": [
+    "nhục thân",
+    "Vũ Khắc Minh",
+    "Vũ Khắc Trường",
+    "Tứ Pháp",
+    "bảo vật quốc gia",
+    "Thường Tín"
+   ],
+   "summary": "Một trong những ngôi chùa cổ nhất Việt Nam, nơi lưu giữ hai pho tượng nhục thân thiền sư Vũ Khắc Minh và Vũ Khắc Trường – bảo vật quốc gia.",
+   "body": "## Lịch sử\nChùa Đậu, tên chữ Thành Đạo Tự (còn gọi Pháp Vũ Tự), là chùa thờ Tứ Pháp – hệ thống thờ các vị thần mây, mưa, sấm, chớp của cư dân nông nghiệp vùng Dâu – Luy Lâu; chùa Đậu thờ bà Pháp Vũ (thần mưa). Chùa có lịch sử rất lâu đời và được trùng tu, mở rộng nhiều lần, đặc biệt dưới thời Lê – Trịnh.\n\n## Hai pho tượng nhục thân\nChùa nổi tiếng nhờ hai pho tượng táng (xá lợi toàn thân) của thiền sư Vũ Khắc Minh và Vũ Khắc Trường, hai vị tu hành tại chùa vào thế kỷ XVII. Tương truyền các thiền sư ngồi thiền đến khi viên tịch, sau đó thân được bó, sơn phủ thành tượng. Hai pho tượng đã được nghiên cứu khoa học, phục chế và được công nhận là bảo vật quốc gia, là di sản hiếm có của Phật giáo Việt Nam.\n\n## Kiến trúc và trải nghiệm\nChùa có bố cục \"nội công ngoại quốc\" với tam quan, gác chuông, tiền đường, thiêu hương, thượng điện và hành lang, nhiều bức chạm gỗ, tượng và bia cổ. Du khách nên dành thời gian chiêm ngưỡng hai pho tượng nhục thân trong khám riêng và tìm hiểu tín ngưỡng Tứ Pháp.",
+   "tips": [
+    "Giữ trật tự, không chạm vào khám tượng, không chụp ảnh nếu có biển cấm.",
+    "Từ Hà Nội đi theo Quốc lộ 1A hoặc cao tốc Pháp Vân – Cầu Giẽ khoảng 45 phút."
+   ],
+   "img": [
+    "Dau Pagoda",
+    "Chùa Đậu Thường Tín",
+    "Dau Pagoda Thuong Tin"
+   ],
+   "sources": [
+    [
+     "Thư viện nhà đất – Chùa Đậu sau sáp nhập thuộc xã Thượng Phúc",
+     "https://thuviennhadat.vn/phap-ly-nha-dat/chua-dau-thuong-tin-ha-noi-sau-sap-nhap-thuoc-xa-nao-736657.html"
+    ],
+    [
+     "Báo Văn hoá – Hai bảo vật quốc gia tại Chùa Đậu",
+     "https://baovanhoa.vn/van-hoa/nghien-cuu-chuyen-sau-ve-hai-bao-vat-quoc-gia-tai-chua-dau-128635.html"
+    ],
+    [
+     "Báo Pháp luật – Tượng nhục thân ở Chùa Đậu",
+     "https://baophapluat.vn/doc-dao-buc-tuong-nhuc-than-luu-giu-tai-chua-dau-post270409.html"
+    ]
+   ]
+  },
+  {
+   "id": "lang-son-dong",
+   "match": [
+    "Làng nghề Sơn Đồng",
+    "Làng tượng Sơn Đồng"
+   ],
+   "name": "Làng nghề mỹ nghệ Sơn Đồng",
+   "name_en": "Son Dong Wood Carving Village",
+   "cat": "du-lich",
+   "unit": "Xã Sơn Đồng",
+   "old": "xã Sơn Đồng, huyện Hoài Đức (cũ)",
+   "lat": 21.0525,
+   "lng": 105.7069,
+   "address": "Làng Sơn Đồng, Xã Sơn Đồng, Hà Nội",
+   "hours": "Các xưởng làm việc ban ngày (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Vào làng miễn phí",
+   "featured": 0,
+   "tags": [
+    "làng nghề",
+    "tạc tượng",
+    "sơn son thếp vàng",
+    "đồ thờ",
+    "Hoài Đức"
+   ],
+   "summary": "Làng nghề nghìn năm chuyên tạc tượng Phật, đồ thờ và sơn son thếp vàng, nơi \"thổi hồn vào gỗ\" ven Thủ đô.",
+   "body": "## Giới thiệu\nSơn Đồng là làng nghề truyền thống lâu đời chuyên tạc tượng gỗ, làm đồ thờ cúng (hoành phi, câu đối, ngai, kiệu, long đình…) và sơn son thếp vàng. Sản phẩm của làng có mặt ở rất nhiều đình, chùa, đền khắp cả nước và được dùng trong công tác phục chế di tích.\n\n## Nghề và nghệ nhân\nMột pho tượng phải qua nhiều công đoạn: chọn gỗ, đẽo phôi, tạc, đục chi tiết, đánh giấy ráp, bó sơn, sơn son và thếp vàng. Làng có nhiều nghệ nhân giỏi được phong tặng danh hiệu; nghề được truyền trong các gia đình qua nhiều thế hệ.\n\n## Trải nghiệm\nDu khách có thể dạo các xưởng dọc đường làng để xem thợ tạc tượng, tìm hiểu cách thếp vàng và đặt mua đồ thờ, tượng gỗ. Đình làng Sơn Đồng cũng là điểm nên ghé để chiêm ngưỡng nghệ thuật chạm khắc của chính người làng.",
+   "tips": [
+    "Hỏi ý chủ xưởng trước khi chụp ảnh sản phẩm.",
+    "Đường làng hẹp, nên đi xe máy hoặc gửi ô tô ngoài đầu làng."
+   ],
+   "img": [
+    "Son Dong wood carving village",
+    "Làng nghề Sơn Đồng"
+   ],
+   "sources": [
+    [
+     "Tạp chí Công Thương – Làng \"thổi hồn vào gỗ\"",
+     "https://tapchicongthuong.vn/lang--thoi-hon-vao-go-44796.htm"
+    ],
+    [
+     "VietnamPlus – Ghé thăm Sơn Đồng",
+     "https://www.vietnamplus.vn/ghe-tham-son-dong-lang-nghe-chuyen-lang-nghe-thoi-hon-cho-g%e1%bb%97/769609.vnp"
+    ],
+    [
+     "Báo Đầu tư – Đánh thức tiềm năng du lịch Sơn Đồng",
+     "https://baodautu.vn/ha-noi-danh-thuc-tiem-nang-du-lich-son-dong-d728937.html"
+    ]
+   ]
+  },
+  {
+   "id": "lang-non-chuong",
+   "match": [
+    "Làng nón Chuông"
+   ],
+   "name": "Làng nón Chuông",
+   "name_en": "Chuong Conical Hat Village",
+   "cat": "du-lich",
+   "unit": "Xã Thanh Oai",
+   "old": "xã Phương Trung, huyện Thanh Oai (cũ)",
+   "lat": 20.8681,
+   "lng": 105.7614,
+   "address": "Làng Chuông, Xã Thanh Oai, Hà Nội (cách trung tâm khoảng 30 km)",
+   "hours": "Ban ngày; chợ nón họp sáng sớm các phiên (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí",
+   "featured": 0,
+   "tags": [
+    "làng nghề",
+    "nón lá",
+    "chợ phiên",
+    "Thanh Oai"
+   ],
+   "summary": "Làng làm nón lá trăm năm bên sông Đáy, nổi tiếng với chiếc nón thanh mảnh và phiên chợ nón họp sớm.",
+   "body": "## Giới thiệu\nLàng Chuông có nghề làm nón lá từ lâu đời, nổi tiếng khắp miền Bắc với những chiếc nón mỏng, nhẹ, đường khâu đều và đẹp. Xưa kia nón Chuông từng được làm để dâng vào cung, nay vẫn là sản phẩm được ưa chuộng làm quà và dùng trong biểu diễn nghệ thuật.\n\n## Nghề làm nón\nTừ lá nón phơi sương, là phẳng, đến khung vành tre chuốt tròn và sợi chỉ khâu, mỗi chiếc nón cần nhiều công đoạn tỉ mỉ. Người làng làm nón ngay tại hiên nhà, cả người già và trẻ đều thạo nghề.\n\n## Chợ nón\nChợ Chuông họp theo phiên âm lịch (các ngày có số 4 và số 0 – 4, 10, 14, 20, 24, 30), bán nón, lá, vành và nguyên liệu, họp từ sáng sớm và tan khi trời sáng rõ. Đình làng Chuông cổ kính bên cạnh cũng đáng để ghé.",
+   "tips": [
+    "Muốn xem chợ nón phải đến rất sớm (khoảng 5–7 giờ sáng) đúng ngày phiên.",
+    "Có thể đặt làm nón có tranh, chữ theo yêu cầu."
+   ],
+   "img": [
+    "Chuong village conical hat",
+    "Làng nón Chuông"
+   ],
+   "sources": [
+    [
+     "VnExpress – Chợ nón làng Chuông",
+     "https://vnexpress.net/cho-non-lang-chuong-4733697.html"
+    ],
+    [
+     "Nông nghiệp & Môi trường – Chợ nón làng Chuông hơn 300 năm",
+     "https://nongnghiepmoitruong.vn/cho-non-lang-chuong-hon-300-nam-hop-tu-mo-sang-i810214.html"
+    ],
+    [
+     "Vinpearl – Khám phá làng nón Chuông",
+     "https://vinpearl.com/vi/kham-pha-lang-non-chuong-lang-nghe-noi-tieng-o-ha-noi"
+    ]
+   ]
+  },
+  {
+   "id": "lang-kham-trai-chuon-ngo",
+   "match": [
+    "Làng khảm trai Chuôn Ngọ",
+    "Làng khảm trai Chuyên Mỹ"
+   ],
+   "name": "Làng khảm trai Chuôn Ngọ (Chuyên Mỹ)",
+   "name_en": "Chuon Ngo Mother-of-Pearl Inlay Village",
+   "cat": "du-lich",
+   "unit": "Xã Chuyên Mỹ",
+   "old": "xã Chuyên Mỹ, huyện Phú Xuyên (cũ)",
+   "lat": 20.7228,
+   "lng": 105.9022,
+   "address": "Thôn Chuôn Ngọ, Xã Chuyên Mỹ, Hà Nội (cách trung tâm khoảng 45 km)",
+   "hours": "Các xưởng làm việc ban ngày (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí",
+   "featured": 0,
+   "tags": [
+    "làng nghề",
+    "khảm trai",
+    "Trương Công Thành",
+    "Phú Xuyên",
+    "đồ mỹ nghệ"
+   ],
+   "summary": "Làng nghề khảm trai gần nghìn năm tuổi, thờ tổ nghề Trương Công Thành, nơi làm ra tranh, đồ gỗ khảm xà cừ tinh xảo.",
+   "body": "## Lịch sử\nChuôn Ngọ thuộc vùng Chuyên Mỹ, được coi là cái nôi của nghề khảm trai Việt Nam. Dân làng thờ ông Trương Công Thành, vị quan võ thời Lý, là tổ nghề – người theo truyền thuyết đã nghĩ ra cách dùng vỏ trai, ốc cắt gọt để khảm lên gỗ. Thợ Chuôn Ngọ từng lên kinh thành làm việc, góp phần hình thành phố Hàng Khảm (nay là phố Hàng Hành) ở Hà Nội.\n\n## Nghề khảm\nTừ vỏ trai, ốc, xà cừ, người thợ cưa, mài thành mảnh mỏng, vẽ mẫu, cắt, đục lòng gỗ rồi gắn mảnh trai và đánh bóng. Sản phẩm gồm tranh khảm, hộp, tủ, sập, bàn ghế, đồ thờ; nhiều tác phẩm được làm quà tặng ngoại giao.\n\n## Trải nghiệm\nDu khách tham quan các xưởng và nhà trưng bày, xem thợ thao tác, thăm đền thờ tổ nghề và mua sản phẩm tận gốc.",
+   "tips": [
+    "Sản phẩm khảm trai thật nặng tay và có vân óng ánh tự nhiên; hỏi kỹ nguồn gốc vật liệu.",
+    "Kết hợp tham quan các làng nghề khác ở Phú Xuyên trong một ngày."
+   ],
+   "img": [
+    "mother of pearl inlay Chuyen My",
+    "Khảm trai Chuôn Ngọ"
+   ],
+   "sources": [
+    [
+     "Tạp chí Công Thương – Làng nghề khảm trai Chuôn Ngọ",
+     "https://tapchicongthuong.vn/lang-nghe-kham-trai-chuon-ngo-44671.htm"
+    ],
+    [
+     "VietNamNet – Chuon Ngo nacre inlays",
+     "https://vietnamnet.vn/en/chuon-ngo-nacre-inlays-the-millennial-craft-village-in-hanoi-s-outskirt-2225626.html"
+    ],
+    [
+     "Việt Nam News – Chuyên Mỹ's mother-of-pearl inlay",
+     "https://vietnamnews.vn/sunday/1719003/crafting-light-the-timeless-art-of-chuyen-my-s-mother-of-pearl-inlay.html"
+    ]
+   ]
+  },
+  {
+   "id": "chua-boi-khe",
+   "match": [
+    "Chùa Bối Khê"
+   ],
+   "name": "Chùa Bối Khê",
+   "name_en": "Boi Khe Pagoda",
+   "cat": "di-tich",
+   "unit": "Xã Tam Hưng",
+   "old": "xã Tam Hưng, huyện Thanh Oai (cũ)",
+   "lat": 20.879,
+   "lng": 105.771,
+   "address": "Thôn Bối Khê, Xã Tam Hưng, Hà Nội (cách trung tâm khoảng 25 km)",
+   "hours": "Ban ngày, khoảng 7:00–17:00 (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí vào cửa (công đức tuỳ tâm)",
+   "featured": 0,
+   "tags": [
+    "chùa cổ",
+    "Đức Thánh Bối",
+    "thời Trần",
+    "Thanh Oai",
+    "di tích quốc gia"
+   ],
+   "summary": "Ngôi chùa khoảng 700 năm tuổi thời Trần bên sông Đáy, thờ Phật và Đức Thánh Bối, còn nhiều cổ vật quý.",
+   "body": "## Lịch sử\nChùa Bối Khê được dựng từ thời Trần (thế kỷ XIV), là di tích lịch sử – văn hoá cấp quốc gia. Chùa thờ Phật và Đức Thánh Bối – vị thánh được dân làng tôn kính, gắn với nhiều huyền tích chữa bệnh, giúp dân. Qua các triều đại, chùa được trùng tu nhiều lần nhưng vẫn giữ được những cổ vật giá trị.\n\n## Kiến trúc và cổ vật\nChùa có bố cục gồm tam quan, sân, tiền đường, thượng điện, điện thờ Thánh và các dãy hành lang. Chùa nổi tiếng với hoa văn chạm khắc, tượng cổ và đặc biệt là \"hoa sen đất\" – một chạm khắc độc đáo được nhắc đến trong lễ hội. Trong chiến tranh, khu chùa còn có đường hầm được sử dụng làm nơi trú ẩn.\n\n## Lễ hội\nHội chùa Bối Khê diễn ra vào đầu năm (tháng Giêng âm lịch) với nghi lễ rước, tế và các trò chơi dân gian, thu hút người dân trong vùng.",
+   "tips": [
+    "Đi theo đường Hà Đông – Thanh Oai (Quốc lộ 21B), khoảng 1 giờ từ trung tâm.",
+    "Kết hợp ghé làng nón Chuông trong cùng chuyến."
+   ],
+   "img": [
+    "Boi Khe Pagoda",
+    "Chùa Bối Khê"
+   ],
+   "sources": [
+    [
+     "Mia.vn – Chùa Bối Khê Thanh Oai",
+     "https://mia.vn/cam-nang-du-lich/chua-boi-khe-thanh-oai-20649"
+    ],
+    [
+     "VietNamNet – Exploring the 700-year-old pagoda in Hanoi",
+     "https://vietnamnet.vn/en/exploring-the-700-year-old-pagoda-in-hanoi-E215230.html"
+    ],
+    [
+     "Báo Pháp luật – Về hội chùa Bối Khê",
+     "https://baophapluat.vn/ve-hoi-chua-boi-khe-chiem-nguong-hoa-sen-dat-post465685.html"
+    ]
+   ]
+  },
+  {
+   "id": "lang-van-hoa-cac-dan-toc",
+   "match": [
+    "Làng Văn hóa - Du lịch các dân tộc Việt Nam",
+    "Làng Văn hoá các dân tộc Việt Nam"
+   ],
+   "name": "Làng Văn hoá – Du lịch các dân tộc Việt Nam",
+   "name_en": "Vietnam National Village for Ethnic Culture and Tourism",
+   "cat": "du-lich",
+   "unit": "Xã Đoài Phương",
+   "old": "khu vực hồ Đồng Mô, xã Kim Sơn / Sơn Đông, thị xã Sơn Tây (cũ)",
+   "lat": 21.0636,
+   "lng": 105.4859,
+   "address": "Khu du lịch Đồng Mô, Xã Đoài Phương, Hà Nội (cách trung tâm khoảng 45 km)",
+   "hours": "Ban ngày, khoảng 8:00–17:00 (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Xem giá tại cổng; nhiều dịp lễ (như 2/9) miễn phí vé (tham khảo, nên kiểm tra lại trước khi đi)",
+   "featured": 1,
+   "tags": [
+    "54 dân tộc",
+    "nhà truyền thống",
+    "lễ hội dân tộc",
+    "Đồng Mô",
+    "Sơn Tây"
+   ],
+   "summary": "\"Ngôi nhà chung\" của 54 dân tộc bên hồ Đồng Mô, nơi tái hiện kiến trúc làng bản, lễ hội và đời sống của đồng bào các dân tộc.",
+   "body": "## Giới thiệu\nLàng Văn hoá – Du lịch các dân tộc Việt Nam do Bộ Văn hoá, Thể thao và Du lịch quản lý, nằm trong khu vực hồ Đồng Mô, phía Tây Hà Nội. Làng có diện tích rộng, chia thành các khu làng dân tộc, khu di sản văn hoá thế giới, khu vui chơi giải trí và khu trung tâm, mô phỏng không gian sống của nhiều dân tộc trên cả nước.\n\n## Điểm tham quan\nDu khách đi qua các làng mô phỏng với nhà rông Tây Nguyên, nhà sàn Thái, Mường, nhà trình tường của người Hà Nhì, Mông…, nhiều ngôi nhà do chính đồng bào dựng. Tại làng thường xuyên có đồng bào các dân tộc \"sống\" thường trực, biểu diễn văn nghệ, dạy dệt thổ cẩm, nấu món ăn truyền thống.\n\n## Sự kiện\nLàng tổ chức nhiều sự kiện quanh năm: ngày hội văn hoá các dân tộc (tháng Tư), \"Tết bản làng\" dịp đầu xuân, các ngày hội riêng của từng dân tộc. Dịp Quốc khánh 2/9 làng thường miễn phí vé tham quan.",
+   "tips": [
+    "Khuôn viên rộng, nên đi xe điện hoặc xe đạp trong làng.",
+    "Xem lịch sự kiện trước khi đi để gặp ngày hội các dân tộc.",
+    "Kết hợp hồ Đồng Mô và làng cổ Đường Lâm trong một chuyến hai ngày."
+   ],
+   "img": [
+    "Vietnam National Village for Ethnic Culture and Tourism",
+    "Làng Văn hóa các dân tộc Việt Nam",
+    "Dong Mo ethnic village"
+   ],
+   "sources": [
+    [
+     "VOV – Bước chuyển ở Làng Văn hoá – Du lịch các dân tộc Việt Nam",
+     "https://vov.vn/du-lich/mo-vang-du-lich-van-hoa-thu-do-cho-danh-thuc-post1320004.vov"
+    ],
+    [
+     "Nông nghiệp & Môi trường – Miễn phí tham quan dịp 2/9",
+     "https://nongnghiepmoitruong.vn/lang-van-hoa-mien-phi-tham-quan-dip-quoc-khanh-2-9-d766442.html"
+    ],
+    [
+     "VinWonders – Làng văn hoá các dân tộc Việt Nam",
+     "https://vinwonders.com/vi/wonderpedia/news/lang-van-hoa-cac-dan-toc-viet-nam/"
+    ]
+   ]
+  },
+  {
+   "id": "ho-dong-mo",
+   "match": [
+    "Khu du lịch Đồng Mô",
+    "Hồ Đồng Mô"
+   ],
+   "name": "Khu du lịch hồ Đồng Mô",
+   "name_en": "Dong Mo Lake",
+   "cat": "du-lich",
+   "unit": "Xã Đoài Phương",
+   "old": "xã Sơn Đông / Kim Sơn, thị xã Sơn Tây (cũ)",
+   "lat": 21.0662,
+   "lng": 105.4762,
+   "address": "Hồ Đồng Mô, Xã Đoài Phương, Hà Nội (giáp ranh Ba Vì – Sơn Tây)",
+   "hours": "Ban ngày (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Khoảng 80.000đ/người/ngày vào khu du lịch (tham khảo, nên kiểm tra lại trước khi đi)",
+   "featured": 0,
+   "tags": [
+    "hồ",
+    "dã ngoại",
+    "cắm trại",
+    "golf",
+    "Sơn Tây"
+   ],
+   "summary": "Hồ nước rộng với nhiều đảo nhỏ giữa đồi thông, điểm dã ngoại, cắm trại cuối tuần quen thuộc phía Tây Hà Nội.",
+   "body": "## Giới thiệu\nKhu du lịch Đồng Mô rộng hơn 500 ha, nằm ở giáp ranh Ba Vì và Sơn Tây, trong cùng khu vực với Làng Văn hoá – Du lịch các dân tộc Việt Nam. Hồ có nhiều đảo nhỏ, bao quanh là đồi thông và rừng cây, không khí trong lành.\n\n## Hoạt động\nDu khách có thể câu cá, chèo SUP, đi ca nô quanh hồ, cắm trại và tổ chức teambuilding tại các khu như Sơn Tinh Camp, trượt cỏ, chụp ảnh tại biệt thự Phan Thị hay đảo Phượng Đồng Mô. Khu vực còn có sân golf quốc tế 36 lỗ.\n\n## Kinh nghiệm\nĐồng Mô cách trung tâm khoảng 50 km, phù hợp đi trong ngày hoặc nghỉ một đêm, kết hợp Làng Văn hoá các dân tộc, làng cổ Đường Lâm và các điểm ở Ba Vì.",
+   "tips": [
+    "Mang theo đồ chống muỗi khi cắm trại.",
+    "Hỏi giá dịch vụ (ca nô, lều) trước khi sử dụng."
+   ],
+   "img": [
+    "Dong Mo Lake",
+    "Hồ Đồng Mô"
+   ],
+   "sources": [
+    [
+     "VinWonders – Khu du lịch Đồng Mô",
+     "https://vinwonders.com/vi/bai-viet-du-lich/khu-du-lich-dong-mo/"
+    ],
+    [
+     "Green SM – Khu du lịch Đồng Mô Hà Nội",
+     "https://www.greensm.com/vn-vi/news/khu-du-lich-dong-mo-ha-noi"
+    ]
+   ]
+  },
+  {
+   "id": "cong-vien-yen-so",
+   "match": [
+    "Công viên Yên Sở"
+   ],
+   "name": "Công viên Yên Sở",
+   "name_en": "Yen So Park",
+   "cat": "cong-vien",
+   "unit": "Phường Yên Sở",
+   "old": "phường Yên Sở / Hoàng Liệt, quận Hoàng Mai (cũ)",
+   "lat": 20.9667,
+   "lng": 105.86,
+   "address": "Đường Pháp Vân – Cầu Giẽ (Quốc lộ 1A), Phường Yên Sở, Hà Nội",
+   "hours": "Mở cửa ban ngày hằng ngày (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Miễn phí vào cửa",
+   "featured": 0,
+   "tags": [
+    "công viên lớn nhất Hà Nội",
+    "cắm trại",
+    "dã ngoại",
+    "hồ điều hoà",
+    "Hoàng Mai"
+   ],
+   "summary": "Một trong những công viên lớn nhất Hà Nội với hồ điều hoà, đồi cỏ và rừng cây, điểm cắm trại cuối tuần miễn phí.",
+   "body": "## Giới thiệu\nCông viên Yên Sở nằm ở phía Nam Hà Nội, được xây dựng gắn với hệ thống hồ điều hoà thoát nước của thành phố. Với diện tích hàng trăm ha, đây là một trong những công viên lớn nhất Thủ đô, gồm các hồ nước rộng, đồi cỏ, hàng cây và đường dạo.\n\n## Hoạt động\nCông viên là nơi cắm trại, dã ngoại, picnic cuối tuần của nhiều gia đình và nhóm bạn trẻ; các bãi cỏ rộng phù hợp thả diều, chơi thể thao nhẹ, chụp ảnh. Buổi sáng có nhiều người đến chạy bộ, đạp xe.\n\n## Kinh nghiệm\nMang theo bạt, đồ ăn và mang rác về hoặc bỏ đúng nơi quy định. Cuối tuần và ngày lễ rất đông, nên đến sớm để chọn chỗ có bóng cây.",
+   "tips": [
+    "Không có nhiều hàng quán bên trong, nên chuẩn bị sẵn nước uống và đồ ăn.",
+    "Đi xe buýt hoặc xe máy theo đường Pháp Vân – Cầu Giẽ."
+   ],
+   "img": [
+    "Yen So Park Hanoi",
+    "Công viên Yên Sở"
+   ],
+   "sources": [
+    [
+     "Vinpearl – Công viên Yên Sở",
+     "https://vinpearl.com/vi/cong-vien-yen-so-ha-noi"
+    ],
+    [
+     "VinWonders – Review công viên Yên Sở",
+     "https://vinwonders.com/vi/bai-viet-du-lich/review-cong-vien-yen-so/"
+    ],
+    [
+     "VnExpress – Mở cửa công viên lớn nhất Hà Nội",
+     "https://vnexpress.net/mo-cua-cong-vien-lon-nhat-ha-noi-1983751.html"
+    ]
+   ]
+  },
+  {
+   "id": "lang-hoa-tay-tuu",
+   "match": [
+    "Làng hoa Tây Tựu"
+   ],
+   "name": "Làng hoa Tây Tựu",
+   "name_en": "Tay Tuu Flower Village",
+   "cat": "du-lich",
+   "unit": "Phường Tây Tựu",
+   "old": "phường Tây Tựu, quận Bắc Từ Liêm (cũ)",
+   "lat": 21.0697,
+   "lng": 105.7322,
+   "address": "Khu vực Tây Tựu, Phường Tây Tựu, Hà Nội",
+   "hours": "Ban ngày; vườn hoa mở theo mùa (tham khảo, nên kiểm tra lại trước khi đi)",
+   "price": "Một số vườn thu phí chụp ảnh khoảng 20.000–50.000đ (tham khảo, nên kiểm tra lại trước khi đi)",
+   "featured": 0,
+   "tags": [
+    "làng hoa",
+    "chụp ảnh",
+    "hoa theo mùa",
+    "Bắc Từ Liêm"
+   ],
+   "summary": "Vùng trồng hoa lớn của Hà Nội với những cánh đồng cúc, ly, hồng… nở theo mùa, điểm chụp ảnh quen thuộc.",
+   "body": "## Giới thiệu\nTây Tựu là một trong những vùng trồng hoa lớn nhất Hà Nội, cung cấp hoa cho các chợ đầu mối trong thành phố. Người dân chuyển từ trồng lúa, rau sang trồng hoa từ cuối thế kỷ XX, dần hình thành làng hoa nổi tiếng.\n\n## Mùa hoa\nMỗi mùa có những loài hoa khác nhau: cúc hoạ mi, cúc vàng, hướng dương vào thu – đông; hoa ly, hồng, đồng tiền, lay ơn dịp cận Tết. Nhiều nhà vườn mở cửa cho khách chụp ảnh, đặc biệt từ tháng 10 đến Tết Nguyên đán.\n\n## Kinh nghiệm\nĐi vào buổi sáng hoặc chiều muộn để có ánh sáng đẹp. Hỏi chủ vườn về phí chụp ảnh, không giẫm lên luống hoa; có thể mua hoa tươi tại vườn với giá tốt.",
+   "tips": [
+    "Tôn trọng vườn hoa của người dân, chỉ đi trên lối đi.",
+    "Mùa cận Tết đẹp và đông nhất."
+   ],
+   "img": [
+    "Tay Tuu flower village",
+    "Làng hoa Tây Tựu"
+   ],
+   "sources": [
+    [
+     "VinWonders – Làng hoa Tây Tựu",
+     "https://vinwonders.com/vi/wonderpedia/news/lang-hoa-tay-tuu-ha-noi/"
+    ]
+   ]
+  }
+ ]
+}
