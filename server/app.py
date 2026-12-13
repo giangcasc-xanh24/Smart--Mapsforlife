@@ -45,6 +45,7 @@ from x24_events import init_events, xev  # noqa: E402
 from x24_events_auto import init_auto, xea  # noqa: E402
 from x24_cinema import init_cinema, xcin  # noqa: E402
 from x24_guest import init_guest, xg  # noqa: E402
+from mai_voice import mv as mai_voice_bp  # noqa: E402
 from play_report import play_report  # noqa: E402
 from screen_shots import screen_shots  # noqa: E402
 from screen_watch import screen_watch  # noqa: E402
@@ -98,6 +99,7 @@ app.register_blueprint(xev)
 app.register_blueprint(xea)
 app.register_blueprint(xcin)
 app.register_blueprint(xg)
+app.register_blueprint(mai_voice_bp)
 app.register_blueprint(play_report)
 app.register_blueprint(screen_shots)
 app.register_blueprint(screen_watch)

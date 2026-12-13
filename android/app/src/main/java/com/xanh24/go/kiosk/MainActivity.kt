@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
@@ -25,6 +26,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -50,6 +52,7 @@ import javax.crypto.spec.SecretKeySpec
  * Menu kỹ thuật: chạm nhanh 5 lần góc trên bên phải (hoặc giữ phím MENU trên điều khiển box) + PIN riêng từng màn.
  */
 class MainActivity : Activity() {
+    private companion object { const val REQ_MIC = 41 }
     private lateinit var prefs: Prefs
     private lateinit var root: FrameLayout
     private var web: WebView? = null
@@ -65,6 +68,10 @@ class MainActivity : Activity() {
     private var netCb: ConnectivityManager.NetworkCallback? = null
     private val mediaCache by lazy { MediaCache(this) }
     private var pinAsked = false
+    /** Hỏi Mai bằng giọng nói: bộ nhận dạng của Android, kết quả đẩy vào trang qua window.x24Stt(loại, chữ). */
+    private val stt by lazy { Stt(this) { type, text -> toPage(type, text) } }
+    /** Việc đang chờ người dùng cho phép micro (nghe bằng Android, hoặc ghi âm trong WebView). */
+    private var micPending: ((Boolean) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,6 +91,7 @@ class MainActivity : Activity() {
         ui.removeCallbacksAndMessages(null)
         runCatching { tts?.shutdown() }
         tts = null
+        runCatching { stt.cancel() }
         super.onDestroy()
     }
 
@@ -392,7 +400,15 @@ class MainActivity : Activity() {
                 return true
             }
         }
-        w.webChromeClient = NoPosterChrome()
+        w.webChromeClient = object : NoPosterChrome() {
+            // Ghi âm trong trang (dự phòng khi máy không có bộ nhận dạng giọng nói): chỉ cho trang Xanh24, chỉ micro.
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val host = request.origin?.host?.lowercase()
+                val wantsMic = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                if (request.origin?.scheme != "https" || host !in hosts || !wantsMic) return request.deny()
+                withMic { ok -> if (ok) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else request.deny() }
+            }
+        }
         w.setBackgroundColor(Color.BLACK)
         // Trang kiosk báo mỗi quảng cáo hiển thị ở chế độ chờ → app ghi lượt phát có chữ ký (thay cho proof của trang)
         w.addJavascriptInterface(AdBridge(), "X24Go")
@@ -435,6 +451,35 @@ class MainActivity : Activity() {
         e.speak(text, TextToSpeech.QUEUE_FLUSH, null, "x24welcome")
     }
 
+    // ---------------------------------------------------------------- micro (hỏi Mai bằng giọng nói)
+    private fun hasMic() = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    /** Chạy [f] khi đã có quyền micro. Device Owner tự cấp; máy thường hỏi người dùng một lần (kỹ thuật viên bấm Cho phép). */
+    private fun withMic(f: (Boolean) -> Unit) {
+        if (hasMic()) return f(true)
+        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        if (dpm.isDeviceOwnerApp(packageName)) {
+            runCatching { dpm.setPermissionGrantState(admin(), packageName, android.Manifest.permission.RECORD_AUDIO, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED) }
+            if (hasMic()) return f(true)
+        }
+        micPending?.invoke(false)
+        micPending = f
+        requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQ_MIC)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_MIC) return
+        val ok = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        if (!ok) KioskService.logLater(this, "warn", "stt.mic", "Chưa được cấp quyền micro")
+        micPending?.let { micPending = null; it(ok) }
+    }
+
+    private fun toPage(type: String, text: String) {
+        val js = "window.x24Stt&&window.x24Stt(${org.json.JSONObject.quote(type)},${org.json.JSONObject.quote(text.take(300))})"
+        ui.post { web?.evaluateJavascript(js, null) }
+    }
+
     /** Cầu nối cho trang kiosk (chỉ chạy trên tên miền cho phép). Chỉ nhận mã quảng cáo có trong danh sách phát của màn này. */
     inner class AdBridge {
         @JavascriptInterface
@@ -474,6 +519,24 @@ class MainActivity : Activity() {
             val l = if (lang.matches(Regex("^[a-zA-Z]{2}(-[a-zA-Z]{2})?$"))) lang else "vi-VN"
             ui.post { sayNow(t, l) }
         }
+
+        @JavascriptInterface
+        /** Máy có bộ nhận dạng giọng nói của Android không (không có thì trang ghi âm và nhận dạng trên máy chủ). */
+        fun sttAvailable(): Boolean = BuildConfig.PROFILE != "led" && stt.available()
+
+        @JavascriptInterface
+        /** Bắt đầu nghe khách hỏi Mai; [lang] dạng vi-VN / en-US. Kết quả gọi window.x24Stt(loại, chữ). */
+        fun listen(lang: String) {
+            val l = if (lang.matches(Regex("^[a-zA-Z]{2}(-[a-zA-Z]{2})?$"))) lang else "vi-VN"
+            ui.post { withMic { ok -> if (ok) stt.start(l) else toPage("error", "mic") } }
+        }
+
+        @JavascriptInterface
+        /** Khách bấm micro lần nữa: dừng nghe, gửi phần đã nghe. */
+        fun stopListen() { ui.post { stt.stop() } }
+
+        @JavascriptInterface
+        fun cancelListen() { ui.post { stt.cancel() } }
 
         @JavascriptInterface
         /** Trang báo góc đang xoay nội dung (0/90/180/270) để ảnh chụp được xoay lại cho đúng chiều. */
@@ -625,6 +688,8 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 28) dpm.setLockTaskFeatures(admin(), DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
             val home = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_HOME); addCategory(Intent.CATEGORY_DEFAULT) }
             dpm.addPersistentPreferredActivity(admin(), home, ComponentName(this, MainActivity::class.java))
+            // Hỏi Mai bằng giọng nói: cấp sẵn quyền micro, không bật hộp thoại hỏi trên màn kiosk
+            if (BuildConfig.PROFILE != "led") dpm.setPermissionGrantState(admin(), packageName, android.Manifest.permission.RECORD_AUDIO, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
             startLockTask()
         }.onFailure { KioskService.logLater(this, "error", "dpm.policy", it.javaClass.simpleName) }
     }
