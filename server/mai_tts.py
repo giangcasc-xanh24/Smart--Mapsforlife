@@ -1,0 +1,259 @@
+"""Mai đọc câu trả lời: giọng nữ miền Bắc từ dịch vụ đọc văn bản (TTS) trên máy chủ, có lưu đệm.
+
+POST /api/public/mai/tts {text, lang} → âm thanh MP3. GET /api/public/mai/tts → {server, voice}.
+Trang chat Mai (xanh24.com/guest) và kiosk toà nhà gọi đây trước; máy chủ chưa bật thì trang tự dùng giọng miễn phí
+có sẵn (giọng của trình duyệt / Android), nghe máy móc hơn.
+
+Dịch vụ (đặt một trong hai trên Vercel):
+  AZURE_SPEECH_KEY (+ AZURE_SPEECH_REGION, mặc định southeastasia) → Microsoft vi-VN-HoaiMyNeural (nữ miền Bắc).
+      Miễn phí 0,5 triệu ký tự/tháng với gói F0; sau đó ~16 USD / 1 triệu ký tự.
+  GOOGLE_TTS_KEY → Google Cloud vi-VN-Chirp3-HD-Aoede (giọng HD tự nhiên). Miễn phí 1 triệu ký tự/tháng; sau đó 30 USD / 1 triệu.
+  MAI_TTS_VOICE đổi giọng (VD vi-VN-HoaiMyNeural, vi-VN-Chirp3-HD-Kore, vi-VN-Neural2-A), MAI_TTS_RATE tốc độ (VD -5%),
+  MAI_TTS=0 tắt, MAI_TTS_DAILY giới hạn số lần tổng hợp mới mỗi ngày (mặc định 3000; câu đã lưu đệm không tính).
+
+Câu trả lời giống nhau (câu chào, câu hỏi thường gặp) chỉ tổng hợp một lần: âm thanh lưu theo mã băm của
+(giọng, tốc độ, chữ) trong bộ nhớ, thư mục dữ liệu và bảng media_files (Postgres) → lần sau không tốn tiền.
+Mỗi lần tổng hợp mới được ghi vào trang Chi phí AI (chức năng mai_tts, tính theo giá niêm yết, chưa trừ phần miễn phí).
+"""
+import base64
+import hashlib
+import html
+import json
+import os
+import re
+import threading
+import time
+import urllib.error
+import urllib.request
+from collections import OrderedDict
+
+from flask import Blueprint, Response, jsonify, request
+
+import ai_usage
+import db
+from db import load_media, store_media
+
+mt = Blueprint("mai_tts", __name__)
+
+MAX_CHARS = 1200
+VOICES = {  # nhà cung cấp → (giọng tiếng Việt, giọng tiếng Anh, USD / ký tự)
+    "azure": ("vi-VN-HoaiMyNeural", "en-US-AvaNeural", 16 / 1e6),
+    "google": ("vi-VN-Chirp3-HD-Aoede", "en-US-Chirp3-HD-Aoede", 30 / 1e6),
+}
+_mem = OrderedDict()
+_lock = threading.Lock()
+_rate = {}
+_day = {"d": "", "n": 0}
+
+
+def provider():
+    if os.environ.get("MAI_TTS", "").strip() == "0":
+        return None, None
+    if os.environ.get("AZURE_SPEECH_KEY", "").strip():
+        return "azure", os.environ["AZURE_SPEECH_KEY"].strip()
+    if os.environ.get("GOOGLE_TTS_KEY", "").strip():
+        return "google", os.environ["GOOGLE_TTS_KEY"].strip()
+    return None, None
+
+
+def voice_for(name, lang):
+    vi, en, _ = VOICES[name]
+    if lang == "en":
+        return en
+    return os.environ.get("MAI_TTS_VOICE", "").strip() or vi
+
+
+# ------------------------------------------------------------------ làm sạch chữ trước khi đọc
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿️‍]")
+_URL = re.compile(r"https?://\S+|www\.\S+")
+
+
+def speakable(text, lang="vi"):
+    """Bỏ phần không nên đọc (link, emoji, ký hiệu markdown), đọc số điện thoại từng cụm cho rõ."""
+    t = html.unescape(str(text or ""))
+    t = re.sub(r"<[^>]+>", " ", t)
+    t = _URL.sub(" ", t)
+    t = _EMOJI.sub(" ", t)
+    t = re.sub(r"[*_`#>|]+", " ", t)
+    t = re.sub(r"^\s*[-•·]\s*", "", t, flags=re.M)               # gạch đầu dòng
+    t = re.sub(r"\s*\n+\s*", ". ", t)                              # xuống dòng → ngắt câu
+    t = re.sub(r"\b(0\d{2,3})[ .]?(\d{3,4})[ .]?(\d{3,4})\b", r"\1 \2 \3", t)  # 0243 xxx xxx
+    t = t.replace("Xanh24", "Xanh hai tư" if lang != "en" else "Xanh twenty-four")
+    t = re.sub(r"\s+", " ", t).strip(" .")
+    t = re.sub(r"(\.\s*){2,}", ". ", t)
+    return t[:MAX_CHARS]
+
+
+# ------------------------------------------------------------------ tổng hợp
+def _synth_azure(key, text, voice, lang):
+    region = (os.environ.get("AZURE_SPEECH_REGION") or "southeastasia").strip()
+    rate = (os.environ.get("MAI_TTS_RATE") or "-4%").strip()
+    loc = "en-US" if lang == "en" else "vi-VN"
+    ssml = (f"<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='{loc}'>"
+            f"<voice name='{html.escape(voice, quote=True)}'><prosody rate='{html.escape(rate, quote=True)}'>"
+            f"{html.escape(text, quote=False)}</prosody></voice></speak>")
+    req = urllib.request.Request(f"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1", data=ssml.encode("utf-8"),
+                                 method="POST", headers={"Ocp-Apim-Subscription-Key": key, "Content-Type": "application/ssml+xml",
+                                                         "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+                                                         "User-Agent": "Xanh24-Mai/1.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read()
+
+
+def _synth_google(key, text, voice, lang):
+    body = {"input": {"text": text}, "voice": {"languageCode": "en-US" if lang == "en" else "vi-VN", "name": voice},
+            "audioConfig": {"audioEncoding": "MP3"}}
+    if "Chirp3" not in voice:  # giọng Chirp 3 HD tự chỉnh nhịp; giọng khác đọc chậm lại chút cho dịu
+        body["audioConfig"]["speakingRate"] = 0.95
+    req = urllib.request.Request("https://texttospeech.googleapis.com/v1/text:synthesize", data=json.dumps(body).encode(),
+                                 method="POST", headers={"X-Goog-Api-Key": key, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        j = json.loads(r.read().decode() or "{}")
+    return base64.b64decode(j.get("audioContent") or "")
+
+
+SYNTH = {"azure": _synth_azure, "google": _synth_google}
+
+
+def _cache_path(h):
+    return os.path.join(db.UPLOAD_DIR, "tts", h[:2], h + ".mp3")
+
+
+def cache_get(h):
+    with _lock:
+        if h in _mem:
+            _mem.move_to_end(h)
+            return _mem[h]
+    data = None
+    p = _cache_path(h)
+    if os.path.isfile(p):
+        with open(p, "rb") as f:
+            data = f.read()
+    else:
+        try:
+            r = load_media(f"tts/{h}.mp3")
+            data = bytes(r[1]) if r else None
+        except Exception:
+            data = None
+    if data:
+        _mem_put(h, data)
+    return data
+
+
+def _mem_put(h, data):
+    with _lock:
+        _mem[h] = data
+        while len(_mem) > 300:
+            _mem.popitem(last=False)
+
+
+def cache_put(h, data):
+    _mem_put(h, data)
+    try:
+        p = _cache_path(h)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(data)
+    except OSError:
+        pass
+    try:
+        store_media(f"tts/{h}.mp3", data, "audio/mpeg")
+    except Exception as e:
+        print(f"  (mai tts: không lưu đệm được vào CSDL: {type(e).__name__})")
+
+
+def _ip():
+    return (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
+
+
+def _rate_ok(key, limit=30, per=60):
+    t = time.time()
+    with _lock:
+        arr = [x for x in _rate.get(key, []) if t - x < per]
+        if len(arr) >= limit:
+            _rate[key] = arr
+            return False
+        _rate[key] = arr + [t]
+        if len(_rate) > 5000:
+            _rate.clear()
+    return True
+
+
+def _daily_ok():
+    lim = int(os.environ.get("MAI_TTS_DAILY", "3000") or 3000)
+    d = time.strftime("%Y-%m-%d", time.gmtime())
+    with _lock:
+        if _day["d"] != d:
+            _day.update(d=d, n=0)
+        if _day["n"] >= lim:
+            return False
+        _day["n"] += 1
+    return True
+
+
+def speak(text, lang="vi"):
+    """Trả (mp3 bytes, đã có sẵn trong đệm?) hoặc ném lỗi. Dùng cho API và để thử."""
+    name, key = provider()
+    if not name:
+        raise RuntimeError("tts off")
+    t = speakable(text, lang)
+    if not t:
+        raise ValueError("empty")
+    voice = voice_for(name, lang)
+    rate = os.environ.get("MAI_TTS_RATE", "") if name == "azure" else ""
+    h = hashlib.sha256(f"{name}|{voice}|{rate}|{t}".encode()).hexdigest()[:40]
+    hit = cache_get(h)
+    if hit:
+        return hit, True
+    if ai_usage.blocked():
+        raise PermissionError("budget")
+    if not _daily_ok():
+        raise PermissionError("daily")
+    try:
+        data = SYNTH[name](key, t, voice, lang)
+    except Exception:
+        ai_usage.record("mai_tts", voice, {}, ok=False, note=f"{name} lỗi", usd=0)
+        raise
+    if not data or len(data) < 200:
+        raise RuntimeError("no audio")
+    cache_put(h, data)
+    ai_usage.record("mai_tts", voice, {}, ok=True, note=f"{name} {len(t)} ký tự", usd=len(t) * VOICES[name][2])
+    return data, False
+
+
+@mt.route("/api/public/mai/tts", methods=["GET"])
+def tts_config():
+    name, _ = provider()
+    return jsonify(ok=True, server=bool(name), voice=voice_for(name, "vi") if name else "")
+
+
+@mt.route("/api/public/mai/tts", methods=["POST"])
+def tts():
+    j = request.get_json(silent=True) or {}
+    lang = "en" if str(j.get("lang") or "vi")[:2].lower() == "en" else "vi"
+    text = str(j.get("text") or "")
+    if not provider()[0]:
+        return jsonify(ok=False, error="off"), 503
+    if not _rate_ok("tts|" + _ip()):
+        return jsonify(ok=False, error="rate"), 429
+    try:
+        data, cached = speak(text, lang)
+    except ValueError:
+        return jsonify(ok=False, error="empty"), 400
+    except PermissionError as e:
+        return jsonify(ok=False, error=str(e)), 503
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            detail = e.read().decode("utf-8", "replace")[:160]
+        except Exception:
+            pass
+        print(f"  (mai tts: HTTP {e.code} {detail})")
+        return jsonify(ok=False, error="provider"), 502
+    except Exception as e:
+        print(f"  (mai tts: lỗi {type(e).__name__}: {e})")
+        return jsonify(ok=False, error="provider"), 502
+    resp = Response(data, mimetype="audio/mpeg")
+    resp.headers["Cache-Control"] = "private, max-age=86400"
+    resp.headers["X-Mai-Cache"] = "hit" if cached else "miss"
+    return resp

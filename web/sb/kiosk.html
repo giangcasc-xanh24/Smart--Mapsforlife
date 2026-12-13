@@ -402,6 +402,7 @@ body.mobile #app{position:static;min-height:100%}
 <div id="emg"><div class="k" id="emgK"></div><h1 id="emgT"></h1><p id="emgB"></p>
   <div class="ex"><div id="emgX" style="font-size:calc(var(--u)*3)"></div><div>Không dùng thang máy · Do not use lifts</div></div></div>
 <div id="off"></div>
+<script src="/js/mai-speak.js"></script>
 <script>
 "use strict";
 // ---------------------------------------------------------------- tham số
@@ -1568,6 +1569,7 @@ function flushQueue() {
 // ---------------------------------------------------------------- phiên: 30 giây không chạm → cảnh báo 5 giây → xoá dữ liệu → màn chờ
 function goIdle() {
   guestSync(true); GUEST = null;
+  if (window.MaiSpeak) MaiSpeak.stop();
   inSession = false; CHAT = []; MAI_SEEN = false; maiStop(); VIEW = ["home"]; WHEEL = false; FS = {fl: "", unit: "", route: false, q: ""}; dReset(); closeModal();
   if (LANG !== "vi") setLang("vi");
   $("#main").innerHTML = ""; $("#warn").classList.remove("on"); clearInterval(warnT); clearTimeout(bTimer); $("#spon").innerHTML = "";
@@ -1578,6 +1580,8 @@ function goIdle() {
 // Lời chào khi khách bắt đầu: app đọc bằng giọng Android (TextToSpeech, tiếng Việt); trình duyệt thì dùng speechSynthesis nếu có
 function say(txt) {
   if (!txt || MOBILE || (D.session || {}).welcome_voice === 0) return;
+  // Giọng nữ miền Bắc trên máy chủ (cùng giọng với Mai trên web, có lưu đệm); máy chủ chưa bật thì giọng Android / trình duyệt như cũ
+  if (window.MaiSpeak) { MaiSpeak.say(txt, LANG === "vi" ? "vi" : "en"); return; }
   if (NATIVE && X24Go.speak) { try { X24Go.speak(txt, LANG === "vi" ? "vi-VN" : "en-US"); return; } catch (e) {} }
   const s = window.speechSynthesis; if (!s || !window.SpeechSynthesisUtterance) return;
   try { const u = new SpeechSynthesisUtterance(txt); u.lang = LANG === "vi" ? "vi-VN" : "en-US"; const v = s.getVoices().find(x => x.lang && x.lang.toLowerCase().startsWith(LANG)); if (v) u.voice = v; s.cancel(); s.speak(u); } catch (e) {}

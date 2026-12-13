@@ -81,6 +81,14 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .mic.on:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(229,72,77,.45);animation:mp 1.2s ease-out infinite}
 .mic.wait{opacity:.6}
 @keyframes mp{from{transform:scale(.85);opacity:1}to{transform:scale(1.25);opacity:0}}
+.say{display:inline-flex;align-items:center;gap:5px;margin-top:8px;border:1px solid #CDEFEB;background:#F1FBFA;color:#006B62;border-radius:999px;padding:4px 10px 4px 8px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.say svg,.spk svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.say.on{background:#006B62;color:#fff;border-color:#006B62}
+.say.on svg path:last-child{animation:sw 1s ease-in-out infinite}
+@keyframes sw{50%{opacity:.25}}
+.spk{width:42px;height:42px;border-radius:50%;border:1px solid var(--li);background:#fff;color:var(--mu);display:flex;align-items:center;justify-content:center;flex:none}
+.spk svg{width:21px;height:21px}
+.spk.on{color:#006B62;border-color:#CDEFEB;background:#F1FBFA}
 .vhint{font-size:.82rem;color:var(--mu);text-align:center;padding:4px 8px 0;min-height:0}
 .vhint:empty{display:none}
 .nudge{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#FFF3EC,#EFFBF9);border:1px solid #FFD9C6;border-radius:var(--r);padding:12px 14px;margin-top:10px}
@@ -129,12 +137,15 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 </main>
 <div id="mod"></div>
 <script src="/js/mai-voice.js"></script>
+<script src="/js/mai-speak.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const IC = {
   send: '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  spk: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+  spkOff: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
   mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -236,7 +247,7 @@ function render() {
   if (TAB === "ev") return evView();
   if (TAB === "go") return goView();
 }
-function bubble(m, prevSrc) {
+function bubble(m, prevSrc, idx) {
   const h = [];
   if (m.src !== prevSrc && (CHAT && CHAT.source === "kiosk")) h.push(`<div class="src">${m.src === "kiosk" ? "Tại màn hình trong toà nhà" : "Tiếp tục trên điện thoại"}</div>`);
   h.push(`<div class="msg q">${esc(m.q)}</div>`);
@@ -245,7 +256,8 @@ function bubble(m, prevSrc) {
   const t = m.tour;
   const hero = t ? `<div class="tour">${t.image ? `<img src="${esc(t.image)}" alt="" loading="lazy">` : ""}<div><b>${esc(t.emoji || "")} ${esc(t.title)}</b><small>${[t.time, t.area, t.price].filter(Boolean).map(esc).join(" · ")}</small></div></div>` : "";
   const more = t ? `<div class="u"><a href="#" data-pick="Gợi ý foodtour Hà Nội">Xem hành trình khác</a></div>${credit(t, "cr2")}` : "";
-  h.push(`<div class="msg a${t ? " wide" : ""}">${hero}${esc(m.a)}${chips ? `<div class="u">${chips}</div>` : ""}${more}</div>`);
+  const sayB = m.a && window.MaiSpeak ? `<div><button class="say" data-say="${idx}" aria-label="Nghe Mai đọc câu trả lời">${IC.spk}Nghe</button></div>` : "";
+  h.push(`<div class="msg a${t ? " wide" : ""}">${hero}${esc(m.a)}${chips ? `<div class="u">${chips}</div>` : ""}${more}${sayB}</div>`);
   if (m.cards && m.cards.length) h.push(`<div class="tcs">${m.cards.map(tcard).join("")}</div>`);
   return h.join("");
 }
@@ -266,13 +278,18 @@ function tcard(c) {
 function chatView() {
   const msgs = (CHAT && CHAT.msgs) || [], sug = (CHAT && CHAT.suggested && CHAT.suggested.length ? CHAT.suggested : DEFAULT_SUG);
   let prev = null;
-  const body = msgs.map(m => { const s = bubble(m, prev); prev = m.src; return s; }).join("");
+  const body = msgs.map((m, i) => { const s = bubble(m, prev, i); prev = m.src; return s; }).join("");
   $("#view").innerHTML = `<div id="log">${body || `<div class="msg a">${isBld() ? "Xin chào, mình là Mai. Bạn cần hỏi gì về toà nhà, dịch vụ hay các điểm ăn uống, sự kiện quanh đây? Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé." : `Xin chào${USER ? " " + esc((USER.full_name || USER.username).split(" ").slice(-1)[0]) : ""}, mình là Mai của Xanh24. Mình giúp bạn tìm sự kiện, phim, địa điểm ở Hà Nội và đưa quảng cáo lên Xanh24 Go!. Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé.`}</div>`}</div>
     <div class="bar"><div class="chips">${sug.map(s => `<button data-s="${esc(s)}">${esc(s)}</button>`).join("")}</div>
-    <form class="inp" id="fQ"><input id="qI" maxlength="300" placeholder="Nhập câu hỏi cho Mai…" autocomplete="off" enterkeyhint="send"><button class="mic" id="qM" hidden aria-label="Hỏi Mai bằng giọng nói">${IC.mic}</button><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form><div class="vhint" id="vH" role="status" aria-live="polite"></div></div>`;
+    <form class="inp" id="fQ"><input id="qI" maxlength="300" placeholder="Nhập câu hỏi cho Mai…" autocomplete="off" enterkeyhint="send">${window.MaiSpeak ? `<button type="button" class="spk${readOn() ? " on" : ""}" id="qS" aria-pressed="${readOn()}" aria-label="Mai tự đọc câu trả lời" title="Mai tự đọc câu trả lời">${readOn() ? IC.spk : IC.spkOff}</button>` : ""}<button class="mic" id="qM" hidden aria-label="Hỏi Mai bằng giọng nói">${IC.mic}</button><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form><div class="vhint" id="vH" role="status" aria-live="polite"></div></div>`;
   document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => ask(b.dataset.s));
   $("#log").onclick = ev => { const b = ev.target.closest("[data-pick]"); if (b) { ev.preventDefault(); ask(b.dataset.pick); } };
   $("#fQ").onsubmit = ev => { ev.preventDefault(); ask($("#qI").value); };
+  // Mai đọc câu trả lời (xem /js/mai-speak.js): nút loa bật/tắt tự đọc, nút "Nghe" dưới từng câu trả lời
+  if ($("#qS")) $("#qS").onclick = () => { ls(READ, readOn() ? "0" : "1"); if (!readOn()) speakStop(); else MaiSpeak.prime(); const b = $("#qS"); b.classList.toggle("on", readOn()); b.setAttribute("aria-pressed", readOn()); b.innerHTML = readOn() ? IC.spk : IC.spkOff; };
+  $("#log").addEventListener("click", ev => { const b = ev.target.closest("[data-say]"); if (!b) return; ev.preventDefault();
+    if (b.classList.contains("on")) return speakStop(); const m = (CHAT.msgs || [])[+b.dataset.say]; if (m) speakMsg(m.a, b); });
+  if ($("#qM")) $("#qM").addEventListener("click", () => { if (window.MaiSpeak) MaiSpeak.prime(); });
   // Hỏi bằng giọng nói: nói xong tự gửi (xem /js/mai-voice.js)
   if (window.MaiVoice) MaiVoice.attach({btn: $("#qM"), input: $("#qI"), lang: () => (CHAT && CHAT.lang) || "vi", onText: t => ask(t),
     onState: (s, note) => { const h = $("#vH"); if (h) h.textContent = note || ""; }});
@@ -283,10 +300,20 @@ function ensureChat() {
   return api("/api/public/guest/start", {method: "POST", body: {}}).then(j => {
     CHAT = j; ls(LAST, j.token); history.replaceState(null, "", "/guest/" + j.token); maiHead(); return CHAT; });
 }
+const READ = "x24_mai_read";
+function readOn() { return ls(READ) !== "0"; }
+function speakStop() { if (window.MaiSpeak) MaiSpeak.stop(); document.querySelectorAll(".say.on").forEach(b => b.classList.remove("on")); }
+function speakMsg(text, btn) {
+  if (!window.MaiSpeak || !text) return;
+  const lang = (CHAT && CHAT.lang) || "vi";
+  const mark = on => { document.querySelectorAll(".say.on").forEach(b => b.classList.remove("on")); const b = btn && btn.isConnected ? btn : null; if (b && on) b.classList.add("on"); };
+  MaiSpeak.say(text, lang, {onStart: () => mark(true), onEnd: () => mark(false)});
+}
 function ask(text) {
   text = String(text || "").replace(/\s+/g, " ").trim();
   if (!text || BUSY) return;
   BUSY = true;
+  if (window.MaiSpeak) MaiSpeak.prime(); // đang trong lúc khách bấm: mở khoá phát tiếng (iPhone), dừng câu đang đọc
   const lg = $("#log");
   if (!(CHAT && CHAT.msgs && CHAT.msgs.length)) lg.innerHTML = "";
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang trả lời</div>`);
@@ -295,6 +322,8 @@ function ask(text) {
     .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, t: Date.now() / 1000 | 0, src: "web"}]); ASKED++; })
     .catch(e => { CHAT && (CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: e.message || "Mai chưa trả lời được, bạn thử lại nhé.", units: [], src: "web"}])); })
     .finally(() => { BUSY = false; chatView();
+      const last = (CHAT && CHAT.msgs || []).slice(-1)[0];
+      if (readOn() && last && last.a && last.q === text) speakMsg(last.a, [...document.querySelectorAll("[data-say]")].pop());
       if (!USER && (ASKED === 2 || ASKED === 6)) nudge("Đăng ký tài khoản Xanh24 để Mai nhớ cuộc trò chuyện này, hỏi tiếp bất cứ lúc nào và nhận gợi ý sự kiện hợp với bạn.", true); });
 }
 

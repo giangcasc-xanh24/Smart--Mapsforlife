@@ -1,0 +1,111 @@
+"""Mai đọc câu trả lời: /api/public/mai/tts (giọng nữ miền Bắc trên máy chủ, lưu đệm, ghi chi phí) + nút loa trên trang."""
+import json, os, sys, tempfile
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+tmp = tempfile.mkdtemp()
+os.environ.update({"XANH24_DATA_DIR": tmp, "XANH24_DB": os.path.join(tmp, "t.db"), "XANH24_ADMIN_PASSWORD": "Admin@2026x",
+                   "XANH24_AI_USAGE": "1"})
+for k in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY", "AZURE_SPEECH_KEY", "AZURE_SPEECH_REGION", "GOOGLE_TTS_KEY", "MAI_TTS",
+          "MAI_TTS_VOICE", "MAI_TTS_RATE"):
+    os.environ.pop(k, None)
+sys.path.insert(0, os.path.join(ROOT, "server"))
+import db; db.UPLOAD_DIR = os.path.join(tmp, "uploads")
+from app import create_app
+import mai_tts as T
+import ai_usage
+
+app = create_app(); c = app.test_client()
+ok = 0
+def check(cond, msg):
+    global ok
+    if not cond:
+        print("FAIL:", msg); sys.exit(1)
+    ok += 1; print("  ✓", msg)
+
+def post(text, lang="vi", ip="1.2.3.4"):
+    return c.post("/api/public/mai/tts", json={"text": text, "lang": lang}, headers={"X-Forwarded-For": ip})
+
+# --- chưa có khoá → trang dùng giọng miễn phí
+check(c.get("/api/public/mai/tts").json["server"] is False and post("Xin chào").status_code == 503, "chưa có khoá → server=false, POST 503")
+
+# --- làm sạch chữ trước khi đọc
+s = T.speakable("**Gửi xe** ở tầng hầm B1 🚗\n- Mở cửa 7:00\nXem https://xanh24.com/sb nhé. Gọi 0243 123 4567")
+check("**" not in s and "🚗" not in s and "http" not in s and "- Mở" not in s, "bỏ markdown, emoji, link, gạch đầu dòng")
+check("Gửi xe ở tầng hầm B1. Mở cửa 7:00" in s and "0243 123 4567" in s, "xuống dòng thành ngắt câu, giữ số điện thoại theo cụm")
+check(T.speakable("Chào mừng đến Xanh24") == "Chào mừng đến Xanh hai tư", "đọc tên Xanh24 cho đúng")
+check(len(T.speakable("a " * 2000)) <= T.MAX_CHARS, "cắt câu quá dài")
+
+# --- Azure HoaiMy
+os.environ["AZURE_SPEECH_KEY"] = "az-test"
+cfg = c.get("/api/public/mai/tts").json
+check(cfg["server"] is True and cfg["voice"] == "vi-VN-HoaiMyNeural", "có AZURE_SPEECH_KEY → giọng vi-VN-HoaiMyNeural")
+sent = []
+MP3 = b"ID3" + b"\x00" * 600
+class Resp:
+    def __init__(self, b): self.b = b
+    def read(self): return self.b
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+import urllib.request
+def fake_open(req, timeout=20):
+    sent.append(req)
+    if "googleapis" in req.full_url:
+        import base64
+        return Resp(json.dumps({"audioContent": base64.b64encode(MP3).decode()}).encode())
+    return Resp(MP3)
+urllib.request.urlopen = fake_open
+
+r = post("Bãi gửi xe ở tầng hầm B1 & B2, giá < 50k cạnh thang máy.")
+check(r.status_code == 200 and r.mimetype == "audio/mpeg" and r.data == MP3 and r.headers["X-Mai-Cache"] == "miss", "trả âm thanh MP3")
+req = sent[-1]; ssml = req.data.decode()
+check(req.full_url == "https://southeastasia.tts.speech.microsoft.com/cognitiveservices/v1" and req.headers["Ocp-apim-subscription-key"] == "az-test", "gọi Azure vùng Đông Nam Á với khoá")
+check("name='vi-VN-HoaiMyNeural'" in ssml and "xml:lang='vi-VN'" in ssml and "rate='-4%'" in ssml, "SSML giọng HoaiMy, tiếng Việt, đọc chậm lại chút")
+check("B1 &amp; B2, giá &lt; 50k" in ssml, "ký tự đặc biệt được thoát trong SSML")
+
+n = len(sent)
+r2 = post("Bãi gửi xe ở tầng hầm B1 & B2, giá < 50k cạnh thang máy.")
+check(r2.status_code == 200 and r2.data == MP3 and r2.headers["X-Mai-Cache"] == "hit" and len(sent) == n, "câu lặp lại lấy từ đệm, không gọi dịch vụ lần nữa")
+T._mem.clear()
+check(post("Bãi gửi xe ở tầng hầm B1 & B2, giá < 50k cạnh thang máy.").headers["X-Mai-Cache"] == "hit" and len(sent) == n, "đệm trên đĩa còn sau khi xoá bộ nhớ (khởi động lại)")
+
+post("Where is the lift?", lang="en")
+check("name='en-US-AvaNeural'" in sent[-1].data.decode(), "khách chọn tiếng Anh → giọng tiếng Anh")
+
+rows = db.q("SELECT * FROM ai_usage WHERE feature='mai_tts' ORDER BY id")
+check(len(rows) == 2 and rows[0]["model"] == "vi-VN-HoaiMyNeural" and rows[0]["usd"] > 0, "chỉ lần tổng hợp mới ghi chi phí (mai_tts)")
+check("mai_tts" in ai_usage.FEATURES, "trang Chi phí AI có tên chức năng")
+
+check(post("   🚗  ").status_code == 400, "chữ rỗng → 400")
+codes = [post(f"câu {i}", ip="9.9.9.9").status_code for i in range(31)]
+check(codes[-1] == 429, "quá 30 lượt/phút mỗi IP → 429")
+
+# --- Google Chirp 3 HD khi không có Azure
+os.environ.pop("AZURE_SPEECH_KEY"); os.environ["GOOGLE_TTS_KEY"] = "g-test"
+r = post("Xin chào, Mai đây.")
+req = sent[-1]; body = json.loads(req.data)
+check(r.status_code == 200 and req.full_url.startswith("https://texttospeech.googleapis.com/v1/text:synthesize") and req.headers["X-goog-api-key"] == "g-test", "có GOOGLE_TTS_KEY → Google TTS")
+check(body["voice"] == {"languageCode": "vi-VN", "name": "vi-VN-Chirp3-HD-Aoede"} and body["audioConfig"]["audioEncoding"] == "MP3", "giọng vi-VN-Chirp3-HD-Aoede, MP3")
+os.environ["MAI_TTS_VOICE"] = "vi-VN-Neural2-A"
+post("Giọng khác nhé"); check(json.loads(sent[-1].data)["voice"]["name"] == "vi-VN-Neural2-A", "MAI_TTS_VOICE đổi giọng")
+
+# --- lỗi dịch vụ / hết ngân sách / tắt
+def bad(req, timeout=20):
+    import io, urllib.error
+    raise urllib.error.HTTPError(req.full_url, 403, "no", {}, io.BytesIO(b"denied"))
+urllib.request.urlopen = bad
+check(post("Câu mới chưa có đệm", ip="5.5.5.5").status_code == 502, "dịch vụ lỗi → 502 (trang dùng giọng miễn phí)")
+urllib.request.urlopen = fake_open
+ai_usage.blocked = lambda: True
+check(post("Một câu mới khác", ip="6.6.6.6").status_code == 503, "hết ngân sách AI → không tổng hợp câu mới")
+check(post("Giọng khác nhé", ip="6.6.6.6").status_code == 200, "nhưng câu đã có đệm vẫn đọc được")
+os.environ["MAI_TTS"] = "0"
+check(c.get("/api/public/mai/tts").json["server"] is False, "MAI_TTS=0 tắt")
+
+# --- trang
+js = c.get("/js/mai-speak.js")
+check(js.status_code == 200 and b"MaiSpeak" in js.data and b"hoaimy" in js.data, "/js/mai-speak.js phục vụ được, ưu tiên giọng nữ Việt của trình duyệt")
+g = open(os.path.join(ROOT, "web", "guest", "index.html"), encoding="utf-8").read()
+k = open(os.path.join(ROOT, "web", "sb", "kiosk.html"), encoding="utf-8").read()
+check('src="/js/mai-speak.js"' in g and 'id="qS"' in g and "data-say" in g and "MaiSpeak.prime()" in g, "xanh24.com/guest: nút loa tự đọc + nút Nghe từng câu")
+check('src="/js/mai-speak.js"' in k and "MaiSpeak.say(txt" in k and "MaiSpeak.stop()" in k, "kiosk đọc câu trả lời bằng giọng máy chủ, hết phiên thì dừng")
+
+print(f"OK {ok} kiểm tra")
