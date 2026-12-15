@@ -260,7 +260,14 @@ def update_profile():
         fields["password_hash"] = hash_password(str(d["new_password"]))
     ex(f"UPDATE cms_accounts SET {','.join(k + '=?' for k in fields)} WHERE id=?", (*fields.values(), g.cms_user["id"]))
     row = q("SELECT * FROM cms_accounts WHERE id=?", (g.cms_user["id"],), one=True)
-    return jsonify(ok=True, user=account_public(row))
+    xu = 0
+    if full_name and birth_date and gender and phone:
+        try:  # Túi Xu Go!: hoàn thiện hồ sơ lần đầu → Xu thưởng (một lần)
+            import tui_xu
+            xu = tui_xu.earn_safe(g.cms_user["id"], "profile_complete", "profile") if tui_xu.enabled() else 0
+        except Exception as e:
+            print(f"  (profile xu: {type(e).__name__}: {e})")
+    return jsonify(ok=True, user=account_public(row), xu=xu)
 
 
 @cms.route("/api/cms/wards")

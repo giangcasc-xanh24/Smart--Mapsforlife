@@ -141,6 +141,17 @@ def _name(r):
 
 
 def _pub(r, uid=None):
+    out = _pub0(r, uid)
+    try:  # Túi Xu Go!: nút "Cảm ơn Mai" dưới câu trả lời thật, ẩn khi đã cảm ơn (chỉ người đã đăng nhập, chủ cuộc trò chuyện)
+        import tui_xu
+        if tui_xu.enabled():
+            out["xu"] = {"on": True, "thanked": tui_xu.thanked(r["token"]) if out.get("mine") else {}, "kinds": list(tui_xu.GIFT_KINDS)}
+    except Exception as e:
+        print(f"  (guest xu: {type(e).__name__}: {e})")
+    return out
+
+
+def _pub0(r, uid=None):
     import sb
     import sb_mai
     if general(r):
@@ -306,14 +317,14 @@ def ask(token):
     else:
         out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
-         "t": now(), "src": "web"}
+         "t": now(), "src": "web", "id": secrets.token_hex(4), "k": str(out.get("kind") or "")[:12]}  # id + loại câu: Túi Xu (cảm ơn Mai)
     for k in ("cards", "tour"):
         if out.get(k):
             m[k] = out[k]
     msgs.append(m)
     ex("UPDATE x24_guest_chats SET msgs=?, account_id=COALESCE(account_id, ?), updated_at=? WHERE id=?",
        (json.dumps(msgs[-MAX_MSGS:], ensure_ascii=False), uid, now(), r["id"]))
-    return jsonify(**out)
+    return jsonify(**out, mid=m["id"], k=m["k"])
 
 
 def _ask_general(question, lang, hist):

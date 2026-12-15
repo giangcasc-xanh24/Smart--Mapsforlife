@@ -1,0 +1,180 @@
+"""Túi Xu Go!: sổ cái, hai số dư, cảm ơn Mai, đổi/dùng voucher, nạp Xu (tắt mặc định), đối soát; QR VNPAY điểm thu.
+Các ca kiểm thử bắt buộc của tài liệu (mục 19): nạp trùng webhook, tặng khi thiếu Xu, đổi voucher 2 lần, dùng voucher 2 lần."""
+import json, os, sys, tempfile
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+tmp = tempfile.mkdtemp()
+os.environ.update({"XANH24_DATA_DIR": tmp, "XANH24_DB": os.path.join(tmp, "t.db"), "XANH24_ADMIN_PASSWORD": "Admin@2026x",
+                   "XANH24_GUEST": "1", "XANH24_XU": "1", "XANH24_PUBLIC_URL": "https://www.xanh24.com", "CRON_SECRET": "cron-test-key"})
+for k in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY", "DATABASE_URL", "POSTGRES_URL"):
+    os.environ.pop(k, None)
+sys.path.insert(0, os.path.join(ROOT, "server"))
+import db; db.UPLOAD_DIR = os.path.join(tmp, "uploads")
+from app import create_app
+import tui_xu as X
+from partner_payments import vnpayqr as VQ
+from partner_payments.vietqr import crc16, tlv
+
+app = create_app(); c = app.test_client()
+ok = 0
+def check(cond, msg):
+    global ok
+    if not cond:
+        print("FAIL:", msg); sys.exit(1)
+    ok += 1; print("  ✓", msg)
+
+ADMIN = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"username": "admin", "password": "Admin@2026x"}).json["token"]}
+def user(name, phone, birth="1990-05-01"):
+    r = c.post("/api/cms/register", json={"username": name, "password": "Khach@2026x", "email": f"{name}@example.com", "phone": phone}).json
+    H = {"Authorization": "Bearer " + r["token"]}
+    return H, r["user"]["id"] if "user" in r else c.get("/api/cms/me", headers=H).json["user"]["id"]
+UA, ida = user("anh01", "0912000001")
+UB, idb = user("binh01", "0912000002")
+UA2, ida2 = user("anh02", "0912000001")   # cùng số điện thoại với anh01
+
+M = [f"a{i}00000{i}" for i in range(6)]
+with app.app_context():
+    def chat(uid, msgs):
+        import secrets
+        tok = secrets.token_urlsafe(12)
+        db.ex("INSERT INTO x24_guest_chats(token,building,lang,msgs,account_id,source,kiosk_open,created_at,updated_at) VALUES(?,?,?,?,?,'web',0,?,?)",
+              (tok, "_chung", "vi", json.dumps(msgs), uid, db.now(), db.now()))
+        return tok
+    T = db.now()
+    TA = chat(ida, [{"q": "Phim gì hay?", "a": "Tối nay có ...", "k": "answer", "id": M[i], "t": T} for i in range(6)]
+              + [{"q": "Hỏi lạ", "a": "Hiện tôi chưa có dữ liệu", "k": "unknown", "id": "deadbeef", "t": T},
+                 {"q": "Cũ", "a": "Câu cũ", "k": "answer", "id": "c0ffee01", "t": T - 3 * 86400}])
+    TB = chat(idb, [{"q": "Chào", "a": "Chào bạn", "k": "general", "id": "b1b1b1b1", "t": T}])
+
+me = c.get("/api/xu/me", headers=UA).json
+check(me["ok"] and me["xu_mua"] == 0 and me["xu_thuong"] == 0 and "không phải tiền" in me["terms"], "ví mới: 0 Xu, có điều khoản \"Xu không phải tiền\"")
+check(all(g["xu_cost"] == 0 for g in me["gifts"]) and len(me["gifts"]) == 3, "Giai đoạn 1: chỉ hiện quà miễn phí (nạp Xu đang tắt)")
+check(c.get("/api/xu/me").status_code == 401, "chưa đăng nhập không xem được ví")
+
+# --- cảm ơn Mai (luồng 2)
+g1 = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[0], "gift": "tim_xanh", "idem": "gift-a-0001", "board": True}).json
+check(g1["ok"] and g1["reward"] == 2 and g1["xu_thuong"] == 2 and g1["line"], "tặng quà miễn phí → Mai cảm ơn + tặng lại 2 Xu thưởng")
+rep = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[0], "gift": "tim_xanh", "idem": "gift-a-0001"}).json
+check(rep.get("replay") and rep["xu_thuong"] == 2, "gửi trùng cùng mã chống lặp → trả kết quả cũ, không cộng thêm")
+r = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[0], "gift": "bong_hoa", "idem": "gift-a-0002"})
+check(r.status_code == 409, "mỗi câu trả lời chỉ cảm ơn một lần")
+check(c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": "deadbeef", "gift": "tim_xanh", "idem": "gift-a-0003"}).status_code == 409,
+      "Mai chưa giúp được (chưa có dữ liệu) → không có quà")
+check(c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": "c0ffee01", "gift": "tim_xanh", "idem": "gift-a-0004"}).status_code == 409,
+      "câu trả lời quá 48 giờ → không tặng")
+check(c.post("/api/xu/gift", headers=UB, json={"token": TA, "mid": M[1], "gift": "tim_xanh", "idem": "gift-b-0001"}).status_code == 404,
+      "không tặng quà trong cuộc trò chuyện của người khác")
+check(c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[1], "gift": "bo_hoa", "idem": "gift-a-0005"}).status_code == 409,
+      "TEST: tặng quà có giá khi thiếu Xu mua → báo không đủ Xu")
+for i in (1, 2, 3):
+    c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[i], "gift": "tim_xanh", "idem": f"gift-a-1{i}00"})
+me = c.get("/api/xu/me", headers=UA).json
+check(me["xu_thuong"] == 6, "giới hạn \"cảm ơn Mai\" 3 lần/ngày: lần thứ 4 vẫn tặng được nhưng không thêm Xu")
+gp = c.get(f"/api/public/guest/{TA}", headers=UA).json
+check(gp["xu"]["on"] and set(gp["xu"]["thanked"]) == set(M[:4]), "trang điện thoại biết câu nào đã cảm ơn để ẩn nút")
+b = c.get("/api/public/xu/board").json["items"]
+check(len(b) == 1 and b[0]["gift"] == "Trái tim xanh" and "xu" not in json.dumps(b).lower().replace("trái tim xanh", ""),
+      "Bạn thân của Mai: chỉ người đồng ý hiện tên, không có số Xu")
+
+# --- kiếm Xu dùng chung giới hạn theo số điện thoại
+with app.app_context():
+    got = X.earn(ida2, "mai_thanks", "x:1")
+check(got == 0, "tài khoản khác cùng số điện thoại dùng chung lượt kiếm Xu trong ngày")
+with app.app_context():
+    check(X.earn(ida, "profile_complete", "p") == 20 and X.earn(ida2, "profile_complete", "p") == 0, "thưởng hoàn thiện hồ sơ chỉ một lần cho mỗi số điện thoại")
+
+# --- cộng bù (luồng 5) + quà có giá chỉ trừ Xu mua
+check(c.post("/api/admin/xu/adjust", headers=ADMIN, json={"account_id": ida, "bucket": "mua", "amount": 100, "reason": "ngắn"}).status_code == 400,
+      "cộng bù phải ghi rõ lý do")
+r = c.post("/api/admin/xu/adjust", headers=ADMIN, json={"account_id": ida, "bucket": "mua", "amount": 100, "reason": "Nạp thành công nhưng chưa cộng Xu (lỗi hệ thống)"}).json
+check(r["ok"] and r["xu_mua"] == 100, "admin cộng bù 100 Xu mua có lý do")
+g2 = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[4], "gift": "bo_hoa", "idem": "gift-a-2000"}).json
+check(g2["ok"] and g2["xu_mua"] == 80 and g2["xu_thuong"] == 26, "quà có giá trừ Xu mua (Xu thưởng giữ nguyên)")
+
+# --- voucher (luồng 3, 4)
+check(c.post("/api/admin/xu/vouchers", headers=ADMIN, json={"code": "cafe10", "name": "Giảm 10.000đ đồ uống", "value_vnd": 10000, "xu_cost": 30,
+                                                            "small": True, "per_user_month": 2}).json["ok"], "admin tạo voucher nhỏ 30 Xu")
+c.post("/api/admin/xu/vouchers", headers=ADMIN, json={"code": "big200", "name": "Voucher 200k", "value_vnd": 200000, "xu_cost": 500, "small": False})
+v = c.post("/api/xu/redeem", headers=UA, json={"code": "cafe10", "idem": "redeem-a-01"}).json
+check(v["ok"] and v["voucher"]["spent_thuong"] == 26 and v["voucher"]["spent_mua"] == 4 and v["xu_thuong"] == 0 and v["xu_mua"] == 76,
+      "đổi voucher: trừ hết Xu thưởng trước (26), phần còn lại trừ Xu mua (4)")
+check(c.post("/api/xu/redeem", headers=UA, json={"code": "cafe10", "idem": "redeem-a-01"}).json.get("replay"),
+      "TEST đổi voucher 2 lần (gửi trùng): chỉ một voucher, không trừ thêm")
+check(c.post("/api/xu/redeem", headers=UA, json={"code": "cafe10", "idem": "redeem-a-02"}).status_code == 409,
+      "đang có voucher này chưa dùng → không đổi tiếp (không cộng dồn)")
+check(c.post("/api/xu/redeem", headers=UA, json={"code": "big200", "idem": "redeem-a-03"}).status_code == 409, "voucher lớn không dùng Xu thưởng, thiếu Xu mua → từ chối")
+code = v["voucher"]["code"]
+r1 = c.post(f"/api/admin/xu/voucher/{code}/lock", headers=ADMIN, json={"order_ref": "DH1", "order_amount": 50000})
+r2 = c.post(f"/api/admin/xu/voucher/{code}/lock", headers=ADMIN, json={"order_ref": "DH2", "order_amount": 50000})
+check(r1.status_code == 200 and r2.status_code == 409, "khoá voucher cho đơn DH1; đơn DH2 không giữ được cùng voucher")
+check(c.post(f"/api/admin/xu/voucher/{code}/unlock", headers=ADMIN, json={"order_ref": "DH1"}).json["status"] == "ACTIVE", "đơn huỷ → voucher mở lại ACTIVE")
+c.post(f"/api/admin/xu/voucher/{code}/lock", headers=ADMIN, json={"order_ref": "DH3", "order_amount": 50000})
+check(c.post(f"/api/admin/xu/voucher/{code}/use", headers=ADMIN, json={"order_ref": "DH3"}).json["status"] == "USED", "thanh toán thành công → USED")
+check(c.post(f"/api/admin/xu/voucher/{code}/use", headers=ADMIN, json={"order_ref": "DH3"}).status_code == 409 and
+      c.post(f"/api/admin/xu/voucher/{code}/lock", headers=ADMIN, json={"order_ref": "DH4", "order_amount": 50000}).status_code == 409,
+      "TEST dùng voucher 2 lần → từ chối")
+
+# --- nạp Xu (luồng 1): tắt mặc định
+check(c.post("/api/xu/topup", headers=UB, json={"amount_vnd": 20000, "idem": "top-b-0001"}).status_code == 404, "nạp Xu đang tắt (Giai đoạn 1)")
+check(c.put("/api/admin/xu/config", headers=ADMIN, json={"topup_on": True, "packs": []}).status_code == 400, "không mở nạp khi chưa có gói")
+c.put("/api/admin/xu/config", headers=ADMIN, json={"topup_on": True, "packs": [20000, 50000], "vnd_per_xu": 100})
+r = c.post("/api/xu/topup", headers=UB, json={"amount_vnd": 20000, "idem": "top-b-0001"})
+check(r.status_code == 409 and "ngày sinh" in r.json["error"], "nạp lần đầu cần ngày sinh (giới hạn dưới 18 tuổi)")
+c.put("/api/cms/profile", headers=UB, json={"full_name": "Lê Bình", "gender": "male", "birth_date": "2012-01-01", "email": "binh01@example.com", "phone": "0912000002"})
+r = c.post("/api/xu/topup", headers=UB, json={"amount_vnd": 20000, "idem": "top-b-0001"})
+check(r.status_code == 409 and "phụ huynh" in r.json["error"], "dưới 18 tuổi: lần nạp đầu cần phụ huynh xác nhận")
+c.put(f"/api/admin/xu/wallets/{idb}", headers=ADMIN, json={"parent_ok": True})
+r = c.post("/api/xu/topup", headers=UB, json={"amount_vnd": 20000, "idem": "top-b-0001"})
+check(r.status_code == 503, "chưa có QR điểm thu VNPAY → chưa nạp được")
+merchant = tlv("00", VQ.VNPAY_AID) + tlv("01", "0100000001")
+body = tlv("00", "01") + tlv("01", "11") + tlv("26", merchant) + tlv("52", "5499") + tlv("53", "704") + tlv("58", "VN") + tlv("59", "SHOP") + \
+    tlv("60", "HANOI") + tlv("62", tlv("03", "SHOP TEST 1") + tlv("07", "TID00001")) + "6304"
+STATIC = body + crc16(body)
+with app.app_context():
+    db.set_setting("vnpay_qr", {"payload": STATIC, "on": True})
+t1 = c.post("/api/xu/topup", headers=UB, json={"amount_vnd": 20000, "idem": "top-b-0001"}).json
+check(t1["ok"] and t1["xu_amount"] == 200 and X.TOPUP_CODE_RE.fullmatch(t1["code"]) and t1["qr"]["m"], "tạo đơn nạp PENDING mã XU… + QR VNPAY điền sẵn số tiền")
+check(c.post("/api/xu/topup", headers=UB, json={"amount_vnd": 50000, "idem": "top-b-0002"}).status_code == 409, "dưới 18 tuổi: tối đa 50.000đ/tháng")
+with app.app_context():
+    check(X.settle_topup(t1["code"], 19000, "VNP1", "test") == "bad_amount", "tiền về sai số tiền → không cộng Xu")
+    check(X.settle_topup(t1["code"], 20000, "VNP1", "test") == "ok", "tiền về đúng → PAID + cộng Xu")
+    check(X.settle_topup(t1["code"], 20000, "VNP1", "test") == "duplicate" and X.settle_topup(t1["code"], 20000, "VNP2", "test") == "duplicate",
+          "TEST nạp trùng webhook → không cộng Xu lần 2")
+check(c.get("/api/xu/me", headers=UB).json["xu_mua"] == 200, "số dư Xu mua = 200 sau một lần nạp")
+
+# --- đối soát cuối ngày
+check(c.get("/api/public/xu/cron").status_code == 401, "cron cần khoá")
+rc = c.get("/api/public/xu/cron", headers={"Authorization": "Bearer cron-test-key"}).json
+check(rc["ok"] and rc["recon"]["new_alerts"] == 0 and rc["recon"]["topups_paid_vnd"] == 20000, "đối soát: sổ cái khớp số dư, tiền nạp PAID khớp")
+with app.app_context():
+    db.ex("UPDATE xu_wallets SET xu_mua=xu_mua+5 WHERE account_id=?", (idb,))
+rc = c.post("/api/admin/xu/recon", headers=ADMIN).json
+ov = c.get("/api/admin/xu/overview", headers=ADMIN).json
+check(rc["recon"]["new_alerts"] == 1 and any(a["kind"] == "balance_mismatch" for a in ov["alerts"]), "số dư bị sửa ngoài sổ cái → cảnh báo, không tự sửa")
+with app.app_context():
+    check(db.q("SELECT xu_mua FROM xu_wallets WHERE account_id=?", (idb,), one=True)["xu_mua"] == 205, "đối soát không tự sửa số dư")
+check(c.get("/api/admin/xu/overview", headers=UA).status_code in (401, 403), "người dùng thường không vào được trang quản trị Túi Xu")
+
+# --- QR VNPAY điểm thu
+dyn = VQ.build_dynamic(STATIC, 150000, "X24ABCDEF")
+items = dict(VQ.parse_tlv(dyn[:-8]))
+add = dict(VQ.parse_tlv(items["62"]))
+check(crc16(dyn[:-4]) == dyn[-4:] and items["01"] == "12" and items["54"] == "150000" and add["01"] == "X24ABCDEF" and add["07"] == "TID00001",
+      "QR động: đúng CRC, có số tiền, mã đơn, giữ nguyên điểm thu")
+try:
+    VQ.check_payload(STATIC[:-1] + ("0" if STATIC[-1] != "0" else "1")); bad = False
+except ValueError:
+    bad = True
+check(bad, "mã QR dán sai (CRC lệch) bị từ chối")
+rows = [["BÁO CÁO CHI TIẾT GIAO DỊCH"], [], ["STT", "Thời gian GD", "Mã giao dịch", "Mã điểm thu", "Điểm thu", "Số hóa đơn", "Số tiền sau KM", "Thông tin đặt hàng", "Trạng thái"],
+        [1, "2026-12-15 10:00:00", "1101", "CG5", "SHOP TEST 1", "X24ABCDEF", 150000, "", "Thành công"],
+        [2, "2026-12-15 10:05:00", "1102", "CG5", "SHOP TEST 1", "", 20000, "nap XUABCDEFG", "Thất bại"]]
+rep = VQ.parse_report(rows)
+check(len(rep) == 2 and rep[0]["ok"] and "X24ABCDEF" in rep[0]["texts"] and not rep[1]["ok"], "đọc báo cáo giao dịch VNPAY (xlsx) theo tên cột")
+
+g = open(os.path.join(ROOT, "web", "guest", "index.html"), encoding="utf-8").read()
+check("data-thx" in g and "/api/xu/gift" in g and "Miễn phí" in g, "trang Mai: dòng nhỏ Cảm ơn Mai + bảng quà có quà miễn phí")
+u = open(os.path.join(ROOT, "web", "user", "user.js"), encoding="utf-8").read()
+check("xuView" in u and "/api/xu/redeem" in u, "trang cá nhân: Túi Xu, đổi voucher")
+adm = open(os.path.join(ROOT, "frontend", "src", "features", "admin", "controller", "admin.js"), encoding="utf-8").read()
+check("PAGES.xu" in adm and "['xu', 'Túi Xu'" in adm, "quản trị (bản React): trang Túi Xu trong menu")
+print(f"\n{ok} kiểm tra đạt")

@@ -36,25 +36,29 @@ def register(app, ctx, h):
         else:  # thanh toán đến muộn (đơn đã huỷ/hoàn...) -> không tự đổi trạng thái, báo admin xử lý
             h.event(cur, oid, status, status, f"gateway:{via}", f"CẦN XỬ LÝ: nhận tiền ({ref}) khi đơn ở trạng thái {status}, hoàn tiền thủ công")
 
+    def settle_by_code(cur, provider, code, amount, txn_id, raw, via):
+        """Tiền về có ghi mã đơn (webhook ngân hàng, báo cáo VNPAY): khớp mã + đúng số tiền, mỗi mã GD chỉ dùng một lần."""
+        cur.execute("SELECT id, status, amount_vnd FROM partner.orders WHERE code=%s FOR UPDATE", (code,))
+        o = cur.fetchone()
+        if not o:
+            return "not_found"
+        if o[2] != amount:
+            return "bad_amount"
+        if not txn_id:
+            return "not_found"
+        cur.execute("INSERT INTO partner.payments(order_id, provider, provider_txn_id, amount_vnd, status, raw) "
+                    "VALUES (%s,%s,%s,%s,'succeeded',%s::jsonb) ON CONFLICT (provider, provider_txn_id) DO NOTHING RETURNING id",
+                    (o[0], provider, txn_id, amount, raw))
+        if not cur.fetchone():
+            return "duplicate"
+        advance(cur, o[0], o[1], txn_id, via)
+        return "ok"
+
     def settle(cur, n):
         """Ghi nhận một thông báo đã xác thực. Trả 'ok' | 'duplicate' | 'not_found' | 'bad_amount' | 'failed_recorded'."""
         raw = json.dumps(n.raw, default=str)
         if n.provider == "bank_webhook":
-            cur.execute("SELECT id, status, amount_vnd FROM partner.orders WHERE code=%s FOR UPDATE", (n.txn_ref,))
-            o = cur.fetchone()
-            if not o:
-                return "not_found"
-            if o[2] != n.amount_vnd:
-                return "bad_amount"
-            if not n.provider_txn_id:
-                return "not_found"
-            cur.execute("INSERT INTO partner.payments(order_id, provider, provider_txn_id, amount_vnd, status, raw) "
-                        "VALUES (%s,'bank_webhook',%s,%s,'succeeded',%s::jsonb) ON CONFLICT (provider, provider_txn_id) DO NOTHING RETURNING id",
-                        (o[0], n.provider_txn_id, n.amount_vnd, raw))
-            if not cur.fetchone():
-                return "duplicate"
-            advance(cur, o[0], o[1], n.provider_txn_id, "chuyển khoản ngân hàng")
-            return "ok"
+            return settle_by_code(cur, "bank_webhook", n.txn_ref, n.amount_vnd, n.provider_txn_id, raw, "chuyển khoản ngân hàng")
         cur.execute("SELECT id, order_id, amount_vnd, status FROM partner.payments WHERE provider=%s AND provider_txn_id=%s FOR UPDATE",
                     (n.provider, n.txn_ref))
         p = cur.fetchone()
@@ -72,8 +76,16 @@ def register(app, ctx, h):
         advance(cur, p[1], cur.fetchone()[0], n.provider_txn_id or n.txn_ref, n.provider)
         return "ok"
 
+    def qr_cfg():
+        try:
+            from db import get_setting
+            return get_setting("vnpay_qr", {}) or {}
+        except Exception as e:
+            h.log("vnpay_qr_cfg", e)
+            return {}
+
     def gws(cur):
-        return pp.gateways(h.settings_map(cur))
+        return pp.gateways(h.settings_map(cur), vnpayqr=qr_cfg())
 
     @app.route("/api/partner/payment-methods", endpoint=f"mod_{KEY}_pay_methods")
     @h.partner_required
@@ -117,8 +129,13 @@ def register(app, ctx, h):
             return h.err("Cổng thanh toán đang lỗi, vui lòng thử lại hoặc chọn chuyển khoản", 502)
         except Exception as e:
             return h.db_failure("order_pay", e)
-        return jsonify(ok=True, provider=method, pay_url=link.pay_url, qr_url=link.qr_url, qr_payload=link.qr_payload,
-                       deeplink=link.deeplink, amount_vnd=order["amount_vnd"], transfer_content=order["code"])
+        out = dict(ok=True, provider=method, pay_url=link.pay_url, qr_url=link.qr_url, qr_payload=link.qr_payload,
+                   deeplink=link.deeplink, amount_vnd=order["amount_vnd"], transfer_content=order["code"])
+        if method == "vnpayqr":  # trình duyệt tự vẽ QR từ ma trận (không gửi chuỗi QR ra dịch vụ ngoài)
+            import go_qr
+            out["qr"] = {"m": go_qr.encode(link.qr_payload, max_len=300)}
+            out["store"] = link.extra.get("store", "")
+        return jsonify(**out)
 
     def process(n):
         try:
@@ -166,3 +183,135 @@ def register(app, ctx, h):
             return jsonify(success=False), 401
         r = process(n)
         return jsonify(success=r in ("ok", "duplicate"), result=r), (200 if r != "error" else 500)
+
+    # ---- đối soát VNPAY-QR: admin tải file "Danh sách giao dịch" xuất từ cổng VNPAY
+    @app.route(f"/api/modules/{KEY}/admin/vnpay-import", methods=["POST"], endpoint=f"mod_{KEY}_vnpay_import")
+    @ctx.require("users.manage")
+    def vnpay_import():
+        """Khớp từng giao dịch thành công với đơn chờ thanh toán:
+        - có mã đơn X24xxxxxx trong số hoá đơn / mã đơn hàng / nội dung → khớp mã + đúng số tiền thì tự xác nhận;
+        - có mã nạp Xu (XU…) → chuyển sang Túi Xu (cộng Xu một lần duy nhất);
+        - không có mã: nếu đúng MỘT đơn chờ cùng số tiền đã mở QR VNPAY trước giờ giao dịch (≤ 24 giờ) → gợi ý, admin bấm xác nhận.
+        Mỗi mã giao dịch VNPAY chỉ dùng một lần (tải lại cùng file không cộng hai lần)."""
+        from partner_payments.vnpayqr import parse_report, read_xlsx
+        f = request.files.get("file")
+        if not f:
+            return h.err("Chọn file .xlsx xuất từ cổng VNPAY")
+        data = f.read(8_000_001)
+        if len(data) > 8_000_000:
+            return h.err("File quá lớn (tối đa 8 MB)", 413)
+        try:
+            items = parse_report(read_xlsx(data))
+        except Exception as e:  # file sai mẫu / hỏng
+            return h.err(str(e) if isinstance(e, ValueError) else "Không đọc được file xlsx")
+        cfg = qr_cfg()
+        term = str(cfg.get("terminal") or "").strip().lower()
+        try:
+            import tui_xu
+        except Exception:
+            tui_xu = None
+        out, stats = [], {}
+        for it in items[:3000]:
+            res, code = "", ""
+            if not it["ok"]:
+                res = "not_success"
+            elif term and term not in (it["terminal"] + " " + it["store"]).lower():
+                res = "other_terminal"
+            else:
+                up = it["texts"].upper().replace(" ", "")
+                m = pp.ORDER_CODE_RE.search(up)
+                xm = tui_xu.TOPUP_CODE_RE.search(up) if tui_xu else None
+                raw = json.dumps({"vnpay_report": {k: (str(v) if k == "time" else v) for k, v in it.items() if k != "texts"},
+                                  "by": g.user["username"]}, default=str)
+                if m:
+                    code = m.group(0)
+                    try:
+                        with h.tx() as cur:
+                            res = settle_by_code(cur, "vnpay_report", code, it["amount"], it["txn"], raw, "VNPAY-QR")
+                    except Exception as e:
+                        h.log("vnpay_import", e)
+                        res = "error"
+                elif xm and tui_xu and tui_xu.enabled():
+                    code = xm.group(0)
+                    res = tui_xu.settle_topup(code, it["amount"], "vnpay_report:" + it["txn"], g.user["username"])
+                else:
+                    res = "no_code"
+                    if it["time"]:
+                        try:
+                            with h.tx() as cur:
+                                cur.execute("SELECT DISTINCT o.id, o.code FROM partner.orders o JOIN partner.payments p ON p.order_id=o.id "
+                                            "WHERE o.status='pending_payment' AND o.amount_vnd=%s AND p.provider='vnpayqr' "
+                                            "AND p.created_at <= (%s::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh') + interval '5 minutes' "
+                                            "AND p.created_at >= (%s::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh') - interval '24 hours'",
+                                            (it["amount"], it["time"], it["time"]))
+                                cand = cur.fetchall()
+                                if len(cand) == 1:
+                                    cur.execute("SELECT 1 FROM partner.payments WHERE provider='vnpay_report' AND provider_txn_id=%s", (it["txn"],))
+                                    if not cur.fetchone():
+                                        res, code = "suggest", cand[0][1]
+                        except Exception as e:
+                            h.log("vnpay_import_suggest", e)
+            stats[res] = stats.get(res, 0) + 1
+            if res not in ("other_terminal", "not_success"):
+                out.append({"txn": it["txn"], "time": it["time"].strftime("%d/%m %H:%M") if it["time"] else "", "amount": it["amount"],
+                            "store": it["store"], "code": code, "result": res})
+        ctx.audit("partner.vnpay_import", "partner_payments", "", {"rows": len(items), "stats": stats})
+        return jsonify(ok=True, rows=len(items), stats=stats, items=out[:500])
+
+    # ---- cài đặt VNPAY-QR (lưu ở CSDL chính, khoá "vnpay_qr"; không có khoá bí mật)
+    def qr_view(cfg):
+        from partner_payments.vnpayqr import check_payload
+        info = None
+        if cfg.get("payload"):
+            try:
+                info = check_payload(cfg["payload"])
+            except ValueError:
+                info = None
+        return {"configured": bool(info), "on": bool(cfg.get("on") and info), "terminal": cfg.get("terminal", ""),
+                "info": info, "tested_at": cfg.get("tested_at", "")}
+
+    @app.route(f"/api/modules/{KEY}/admin/vnpay-qr", methods=["GET", "PUT"], endpoint=f"mod_{KEY}_vnpay_qr")
+    @ctx.require("users.manage")
+    def vnpay_qr_settings():
+        from db import set_setting
+        from partner_payments.vnpayqr import check_payload
+        cfg = dict(qr_cfg())
+        if request.method == "PUT":
+            d = h.body()
+            if "payload" in d:
+                p = "".join(str(d.get("payload") or "").split("\n")).strip()
+                if p:
+                    try:
+                        check_payload(p)
+                    except ValueError as e:
+                        return h.err(str(e))
+                cfg["payload"] = p
+            if "terminal" in d:
+                cfg["terminal"] = " ".join(str(d.get("terminal") or "").split())[:40]
+            if "on" in d:
+                cfg["on"] = bool(d.get("on"))
+            if d.get("tested"):
+                cfg["tested_at"] = datetime.now(timezone.utc).isoformat()
+            set_setting("vnpay_qr", cfg)
+            ctx.audit("partner.vnpay_qr_update", "settings", "vnpay_qr", {k: cfg.get(k) for k in ("on", "terminal")})
+        return jsonify(**qr_view(cfg))
+
+    @app.route(f"/api/modules/{KEY}/admin/vnpay-qr/test", methods=["POST"], endpoint=f"mod_{KEY}_vnpay_qr_test")
+    @ctx.require("users.manage")
+    def vnpay_qr_test():
+        """QR thử (mặc định 2.000đ, mã TEST…) để quét bằng app ngân hàng thật trước khi bật cho khách."""
+        import go_qr
+        from partner_payments.vnpayqr import build_dynamic
+        cfg = qr_cfg()
+        if not cfg.get("payload"):
+            return h.err("Chưa nhập mã QR điểm thu VNPAY")
+        try:
+            amount = max(1000, min(50000, int(h.body().get("amount") or 2000)))
+        except (TypeError, ValueError):
+            amount = 2000
+        code = "TEST" + uuid.uuid4().hex[:5].upper()
+        try:
+            qr = build_dynamic(cfg["payload"], amount, code)
+        except ValueError as e:
+            return h.err(str(e))
+        return jsonify(ok=True, amount_vnd=amount, code=code, qr={"m": go_qr.encode(qr, max_len=300)})
