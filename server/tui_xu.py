@@ -195,6 +195,9 @@ DEFAULT_CFG = {
     "gift_thuong": False,       # cho phép mời Mai nước bằng Xu thưởng (mặc định chỉ Xu mua)
     "u18_gifts_day": 2,         # dưới 18 tuổi: tối đa số cốc trả phí mỗi ngày (chương 3)
     "thirst": {"after_min": 10, "gap_min": 1, "every_min": 30},  # Mai "khát nước": nói liên tục 10 phút, nghỉ ≤1 phút, ≤1 lần/30 phút
+    # Khuyến mại nạp Xu: đơn nạp TẠO trong thời gian khuyến mại được cộng thêm bonus_pct% số Xu dưới dạng Xu thưởng khi tiền về.
+    # Mức thưởng chốt lúc tạo đơn (ghi vào note "bonus=N") nên đổi cài đặt sau đó không làm thay đổi lời hứa với khách.
+    "promo": {"on": False, "title": "", "bonus_pct": 0, "min_vnd": 0, "until": ""},
     "earn": {
         "mai_thanks": {"xu": 10, "day": 3, "label": "Mời Mai trà đá / cà phê (Mai tặng lại)"},
         "event_checkin": {"xu": 10, "day": 2, "label": "Check-in tại sự kiện"},
@@ -727,6 +730,36 @@ def _age(uid):
     return t.year - b.year - ((t.month, t.day) < (b.month, b.day))
 
 
+def promo_now(c=None):
+    """Khuyến mại nạp Xu đang chạy (hoặc None). until = 'YYYY-MM-DD' (hết ngày đó, giờ VN); trống = chưa đặt hạn."""
+    c = c or cfg()
+    p = c.get("promo") or {}
+    pct = int(p.get("bonus_pct") or 0)
+    if not p.get("on") or pct <= 0:
+        return None
+    until = str(p.get("until") or "")[:10]
+    if until:
+        try:
+            end = datetime.strptime(until, "%Y-%m-%d").replace(tzinfo=ICT) + timedelta(days=1)
+        except ValueError:
+            return None
+        if datetime.now(ICT) >= end:
+            return None
+    return {"title": str(p.get("title") or "")[:80], "bonus_pct": pct, "min_vnd": int(p.get("min_vnd") or 0), "until": until}
+
+
+def promo_bonus(xu_amount, amount_vnd, c=None):
+    p = promo_now(c)
+    if not p or int(amount_vnd) < p["min_vnd"]:
+        return 0
+    return int(xu_amount) * p["bonus_pct"] // 100
+
+
+def _note_bonus(note):
+    m = re.search(r"bonus=(\d+)", str(note or ""))
+    return int(m.group(1)) if m else 0
+
+
 def topup_create(uid, amount_vnd, idem):
     """Luồng 1, bước 1–3: tạo đơn PENDING (mã XU…) và QR VNPAY điền sẵn số tiền + mã đơn."""
     c = cfg()
@@ -768,9 +801,10 @@ def topup_create(uid, amount_vnd, idem):
 
     def body(conn, op_id):
         code = _code("XU", 7)
-        conn.execute("INSERT INTO xu_topups(code,account_id,amount_vnd,xu_amount,provider,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
-                     (code, uid, amount, amount // rate, provider, "PENDING", now(), now()))
-        return {"ok": True, "code": code, "amount_vnd": amount, "xu_amount": amount // rate, "provider": provider}
+        bonus = promo_bonus(amount // rate, amount, c)
+        conn.execute("INSERT INTO xu_topups(code,account_id,amount_vnd,xu_amount,provider,status,note,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                     (code, uid, amount, amount // rate, provider, "PENDING", f"bonus={bonus}" if bonus else "", now(), now()))
+        return {"ok": True, "code": code, "amount_vnd": amount, "xu_amount": amount // rate, "bonus_xu": bonus, "provider": provider}
 
     res = run_op(uid, idem, "topup", body)
     res.update(topup_qr(res.get("provider") or provider, pay, res["amount_vnd"], res["code"]))
@@ -824,7 +858,9 @@ def settle_topup(code, amount_vnd, txn_id, actor):
                                (txn_id, now(), now(), r["id"]))
             if cur.rowcount != 1:
                 return "duplicate"
-            _apply(conn, r["account_id"], r["xu_amount"], 0, "topup", "topup", r["code"], f"Nạp {r['amount_vnd']}đ ({txn_id})", actor)
+            bonus = _note_bonus(r.get("note"))
+            _apply(conn, r["account_id"], r["xu_amount"], bonus, "topup", "topup", r["code"],
+                   f"Nạp {r['amount_vnd']}đ ({txn_id})" + (f" + khuyến mại {bonus} Xu thưởng" if bonus else ""), actor)
     except Exception as e:
         if _is_dup(e):
             return "duplicate"
@@ -860,14 +896,17 @@ def recon():
                 new += _alert(day, "balance_mismatch", f"{w['account_id']}:{b}",
                               f"Tài khoản {w['account_id']}: sổ cái {b} = {sums.get((w['account_id'], b), 0)}, số dư = {w[col]}")
     led = {}
-    for r in q("SELECT ref_id, COUNT(*) n, COALESCE(SUM(amount),0) s FROM xu_ledger WHERE kind='topup' GROUP BY ref_id"):
+    for r in q("SELECT ref_id, COUNT(*) n, COALESCE(SUM(amount),0) s FROM xu_ledger WHERE kind='topup' AND bucket='mua' GROUP BY ref_id"):
         led[r["ref_id"]] = (int(r["n"]), int(r["s"]))
-    paid = q("SELECT code, xu_amount, amount_vnd, status FROM xu_topups")
+    bon = {r["ref_id"]: int(r["s"]) for r in q("SELECT ref_id, COALESCE(SUM(amount),0) s FROM xu_ledger WHERE kind='topup' AND bucket='thuong' GROUP BY ref_id")}
+    paid = q("SELECT code, xu_amount, amount_vnd, status, note FROM xu_topups")
     checks["topups_paid_vnd"] = sum(int(p["amount_vnd"]) for p in paid if p["status"] == "PAID")
     for p in paid:
         n, s = led.pop(p["code"], (0, 0))
         if p["status"] == "PAID" and (n != 1 or s != int(p["xu_amount"])):
             new += _alert(day, "topup_mismatch", p["code"], f"Đơn {p['code']} đã PAID nhưng sổ cái có {n} dòng nạp, tổng {s} Xu (đúng: {p['xu_amount']})")
+        elif p["status"] == "PAID" and bon.get(p["code"], 0) != _note_bonus(p["note"]):
+            new += _alert(day, "topup_mismatch", p["code"], f"Đơn {p['code']}: Xu thưởng khuyến mại trong sổ cái {bon.get(p['code'], 0)}, đúng: {_note_bonus(p['note'])}")
         elif p["status"] != "PAID" and n:
             new += _alert(day, "topup_unpaid_credit", p["code"], f"Đơn {p['code']} ({p['status']}) chưa thanh toán nhưng đã có {s} Xu nạp")
     for ref in led:
@@ -921,7 +960,8 @@ def me(uid):
                 for v in voucher_catalog() if v["stock"] is None or v["stock"] > 0],
             "gifts": gift_catalog(), "gift_thuong": bool(c.get("gift_thuong")), "thirst": c.get("thirst"),
             "last_gift": last_gift(uid), "earn": earn_list, "has_phone": bool(pk),
-            "topup": {"on": paid_on, "packs": c.get("packs") if paid_on else [], "vnd_per_xu": c.get("vnd_per_xu") if paid_on else None}}
+            "topup": {"on": paid_on, "packs": c.get("packs") if paid_on else [], "vnd_per_xu": c.get("vnd_per_xu") if paid_on else None,
+                      "promo": promo_now(c) if paid_on else None}}
 
 
 # ---------------------------------------------------------------- HTTP
@@ -1132,6 +1172,13 @@ def admin_config():
             if acc and not bin_:
                 return jsonify(ok=False, error="Không nhận ra ngân hàng: nhập tên viết tắt (BIDV, VCB, MB…) hoặc mã BIN 6 số"), 400
             c["bank"] = {"bank_name": name, "bin": bin_, "account_no": acc, "holder": re.sub(r"\s+", " ", str(b.get("holder") or "")).strip().upper()[:60]}
+        if isinstance(d.get("promo"), dict):
+            pr = d["promo"]
+            until = str(pr.get("until") or "").strip()[:10]
+            if until and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", until):
+                return jsonify(ok=False, error="Hạn khuyến mại dạng YYYY-MM-DD"), 400
+            c["promo"] = {"on": bool(pr.get("on")), "title": re.sub(r"\s+", " ", str(pr.get("title") or "")).strip()[:80],
+                          "bonus_pct": max(0, min(100, int(pr.get("bonus_pct") or 0))), "min_vnd": max(0, int(pr.get("min_vnd") or 0)), "until": until}
         if "topup_on" in d:
             c["topup_on"] = bool(d["topup_on"])
         if "gift_thuong" in d:

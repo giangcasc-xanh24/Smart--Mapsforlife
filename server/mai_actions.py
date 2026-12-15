@@ -264,9 +264,19 @@ DRINK_CODE = ((" tra da ", "tra_da"), (" ca phe ", "ca_phe"), (" cafe ", "ca_phe
               (" tra sua ", "tra_sua"), (" banh quy ", "banh_quy"))
 
 
-def act(question, lang="vi", geo=None, hist=None):
-    """Trả dict câu trả lời (kind/text/links/spots/need_geo) nếu Mai tự làm được, None để hỏi AI như thường."""
+def act(question, lang="vi", geo=None, hist=None, uid=None):
+    """Trả dict câu trả lời (kind/text/links/spots/need_geo) nếu Mai tự làm được, None để hỏi AI như thường.
+    uid = tài khoản đang đăng nhập (máy chủ xác định): Mai đọc Túi Xu của CHÍNH người đó."""
     nq = _norm(question)
+    if not DRINK_RE.search(nq):  # mời Mai rõ ràng thì ra menu nước; còn lại câu về ví được ưu tiên trước "menu ở đâu" theo ngữ cảnh
+        try:
+            import mai_wallet
+            w = mai_wallet.act(question, nq, uid, lang)
+        except Exception as e:
+            print(f"  (mai wallet: {type(e).__name__}: {e})")
+            w = None
+        if w:
+            return w
     if wants_drink(nq, hist):
         try:
             d = _drinks(lang)

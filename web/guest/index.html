@@ -69,6 +69,28 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .tour b{display:block;font-size:1.02rem}.tour small{font-size:.78rem;opacity:.9}
 .a .cr2{display:block;font-size:.68rem;color:var(--mu);margin-top:8px;white-space:normal}
 .a.wide{max-width:96%}
+/* Mai trợ lý tài chính: thẻ Túi Xu (số dư 3 loại Xu, lịch sử, các bước, gói nạp, chính sách thưởng) */
+.wl{flex:none;max-width:96%;background:#fff;border:1px solid var(--li);border-radius:20px;overflow:hidden;box-shadow:0 10px 26px rgba(15,30,46,.08);animation:rcIn .35s ease both}
+.wl .wh{background:linear-gradient(135deg,#0F2A44,#12466B 60%,#00897B);color:#fff;padding:14px 16px 12px}
+.wl .wh small{opacity:.8;font-size:.76rem;display:block}.wl .wh b{font-size:1.7rem;letter-spacing:-.01em}.wl .wh b span{font-size:.9rem;font-weight:600;opacity:.85;margin-left:4px}
+.wl .b3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.wl .b3 div{background:rgba(255,255,255,.12);border-radius:12px;padding:7px 8px}.wl .b3 i{font-style:normal;font-size:1rem}.wl .b3 b{display:block;font-size:1.05rem}.wl .b3 small{font-size:.7rem}
+.wl .wb{padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px}
+.wl h4{margin:4px 0 0;font-size:.8rem;color:var(--mu);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.wl .rw{display:flex;align-items:center;gap:10px;font-size:.86rem}.wl .rw>i{font-style:normal;width:30px;height:30px;border-radius:10px;background:#F1F5F9;display:flex;align-items:center;justify-content:center;flex:none}
+.wl .rw div{flex:1;min-width:0}.wl .rw small{display:block;color:var(--mu);font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl .rw em{font-style:normal;font-weight:700}.wl .rw em.p{color:#0E9F6E}.wl .rw em.m{color:#D64545}
+.wl .st{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;counter-reset:st}.wl .st::-webkit-scrollbar{display:none}
+.wl .st div{flex:0 0 132px;border:1px solid var(--li);border-radius:14px;padding:8px 10px;position:relative;font-size:.8rem;line-height:1.3}
+.wl .st div:before{counter-increment:st;content:counter(st);position:absolute;right:8px;top:6px;font-size:.7rem;font-weight:700;color:#fff;background:var(--cy);border-radius:999px;width:18px;height:18px;display:flex;align-items:center;justify-content:center}
+.wl .st i{font-style:normal;font-size:1.4rem;display:block}.wl .st b{display:block;margin:2px 0}.wl .st small{color:var(--mu);font-size:.72rem}
+.wl .pk{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.wl .pk a{border:1.5px solid var(--li);border-radius:14px;padding:8px 10px;text-decoration:none;color:var(--tx);font-size:.8rem;position:relative}
+.wl .pk a.hl{border-color:var(--or);background:#FFF6F1}.wl .pk a b{display:block;font-size:.98rem}.wl .pk a span{color:#0E9F6E;font-weight:700}
+.wl .pk a.hl:after{content:"Mai gợi ý";position:absolute;right:6px;top:-9px;background:var(--or);color:#fff;font-size:.62rem;font-weight:700;border-radius:999px;padding:2px 7px}
+.wl .pr{background:linear-gradient(135deg,#FFF1E6,#FFE3D6);border-radius:14px;padding:9px 12px;font-size:.84rem}.wl .pr b{color:#C2410C}
+.wl .ac{display:flex;gap:8px;flex-wrap:wrap}.wl .ac a,.wl .ac button{border:0;border-radius:999px;padding:8px 14px;font-weight:600;font-size:.85rem;text-decoration:none;background:#EEF2F6;color:var(--tx)}
+.wl .ac .go{background:var(--or);color:#fff}
 /* đồ hoạ hoá câu trả lời: sự kiện / phim / địa điểm thành thẻ ảnh trượt ngang + nút chọn tiếp */
 .rc{flex:none;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;margin:-4px -2px 0;scrollbar-width:none}
 .rc::-webkit-scrollbar{display:none}
@@ -320,7 +342,7 @@ function bubble(m, prevSrc, idx) {
   const h = [];
   if (m.src !== prevSrc && (CHAT && CHAT.source === "kiosk")) h.push(`<div class="src">${m.src === "kiosk" ? "Tại màn hình trong toà nhà" : "Tiếp tục trên điện thoại"}</div>`);
   h.push(`<div class="msg q">${esc(m.q)}</div>`);
-  const local = (m.links || []).filter(l => /^\/(?!\/)/.test(l.url || "")), rich = local.filter(l => l.title && RC[l.kind]);
+  const local = (m.links || []).filter(l => /^\/(?!\/)/.test(l.url || "") && !(m.wallet && /#xu$/.test(l.url))), rich = local.filter(l => l.title && RC[l.kind]);
   const chips = (m.units || []).map(u => `<span>${esc(u)}</span>`).concat(local.filter(l => rich.indexOf(l) < 0)
     .map(l => `<a href="${esc(l.url)}">${esc(l.label)}</a>`)).join("");
   const t = m.tour;
@@ -330,11 +352,33 @@ function bubble(m, prevSrc, idx) {
   h.push(`<div class="msg a${t ? " wide" : ""}">${hero}${esc(m.a)}${chips ? `<div class="u">${chips}</div>` : ""}${more}${sayB}</div>`);
   if (rich.length) h.push(`<div class="rc">${rich.map(rcard).join("")}</div>`);
   if (m.cards && m.cards.length) h.push(`<div class="tcs">${m.cards.map(tcard).join("")}</div>`);
+  if (m.wallet) h.push(wcard(m.wallet));
   if (m.choices && m.choices.length && idx === (CHAT.msgs || []).length - 1 && !CHAT.offer)
     h.push(`<div class="chs">${m.choices.map(c => `<button data-pick="${esc(c.ask)}"><span>${esc(c.emoji || "✨")}</span>${esc(c.label)}</button>`).join("")}</div>`);
   if (m.spots && m.spots.length) h.push(`<div class="spots">${m.spots.map(spot).join("")}</div>`);
   if (m.need) h.push(`<div class="spots"><button class="geo" data-geo="${esc(m.q)}">${IC.pin || "📍"} Dùng vị trí của tôi</button></div>`);
   return h.join("");
+}
+/* Mai trợ lý tài chính: thẻ Túi Xu của chính khách (dữ liệu máy chủ đọc từ tài khoản đang đăng nhập) */
+const nX = v => Number(v || 0).toLocaleString("vi-VN");
+const dX = t => { const d = new Date(t * 1000); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")} ${d.getDate()}/${d.getMonth() + 1}`; };
+function wcard(w) {
+  const h = [];
+  if (w.bal && (w.view === "balance" || w.view === "history")) h.push(`<div class="wh"><small>Túi Xu “Xanh24 Go!” của bạn</small><b>${nX(w.total)}<span>Xu Go!</span></b><div class="b3">
+    <div><i>🎁</i><b>${nX(w.bal.qua)}</b><small>Xu tặng · mời Mai</small></div><div><i>⭐</i><b>${nX(w.bal.thuong)}</b><small>Xu thưởng</small></div><div><i>💳</i><b>${nX(w.bal.mua)}</b><small>Xu mua</small></div></div></div>`);
+  const b = [];
+  if (w.view === "login") b.push(`<div class="ac"><button class="go" data-wlogin="1">Đăng nhập để xem Túi Xu</button></div>`);
+  if (w.promo && (w.view === "topup" || w.view === "earn") && w.topup_on) b.push(`<div class="pr">🎉 <b>${esc(w.promo.title || "Khuyến mại nạp Xu")}</b>: tặng thêm ${w.promo.bonus_pct}% Xu thưởng${w.promo.min_vnd ? ` cho đơn từ ${nX(w.promo.min_vnd)}đ` : ""}${w.promo.until ? `, đến hết ${w.promo.until.slice(8, 10)}/${w.promo.until.slice(5, 7)}` : ""}.</div>`);
+  if (w.steps && w.steps.length) b.push(`<h4>Làm theo ${w.steps.length} bước</h4><div class="st">${w.steps.map(x => `<div><i>${esc(x.icon)}</i><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></div>`).join("")}</div>`);
+  if (w.view === "topup" && w.packs && w.packs.length) b.push(`<h4>Gói nạp</h4><div class="pk">${w.packs.map(p => `<a href="/dashboard/user#xu" class="${p.vnd === w.suggest ? "hl" : ""}"><b>${nX(p.vnd)}đ</b>${nX(p.xu)} Xu mua${p.bonus ? ` <span>+${nX(p.bonus)} thưởng</span>` : ""}</a>`).join("")}</div>`);
+  if (w.catalog && w.catalog.length) b.push(`<h4>Voucher đang đổi</h4>${w.catalog.map(v => `<div class="rw"><i>🎟️</i><div>${esc(v.name)}<small>giảm ${nX(v.vnd)}đ</small></div><em>${nX(v.xu)} Xu</em></div>`).join("")}`);
+  if (w.types && w.types.length) b.push(`<h4>3 loại Xu</h4>${w.types.map(t => `<div class="rw"><i>${esc(t.icon)}</i><div><b>${esc(t.name)}</b><small style="white-space:normal">${esc(t.sub)}</small></div></div>`).join("")}`);
+  if (w.earn && w.earn.length) b.push(`<h4>Cách nhận Xu thưởng</h4>${w.earn.map(e => `<div class="rw"><i>⭐</i><div>${esc(e.label)}<small>${e.once ? "một lần" : e.left == null ? "mỗi ngày" : `còn ${e.left} lượt hôm nay`}</small></div><em class="p">+${nX(e.xu)}</em></div>`).join("")}`);
+  if (w.recent && w.recent.length && (w.view === "balance" || w.view === "history")) b.push(`<h4>${w.view === "history" ? "Lịch sử Xu" : "Gần đây"}</h4>${w.recent.map(r => `<div class="rw"><i>${esc(r.icon)}</i><div>${esc(r.label)}<small>${esc(r.bucket)} · ${dX(r.t)}</small></div><em class="${r.amount > 0 ? "p" : "m"}">${r.amount > 0 ? "+" : ""}${nX(r.amount)}</em></div>`).join("")}`);
+  if (w.pending && w.pending.length) b.push(`<h4>Đơn nạp chờ tiền về</h4>${w.pending.map(p => `<div class="rw"><i>⏳</i><div>${esc(p.code)}<small>${nX(p.vnd)}đ → ${nX(p.xu)} Xu</small></div></div>`).join("")}`);
+  if (w.vouchers && w.vouchers.length && w.view === "balance") b.push(`<h4>Voucher của bạn</h4>${w.vouchers.map(v => `<div class="rw"><i>🎟️</i><div>${esc(v.name)}<small>${esc(v.code)}</small></div></div>`).join("")}`);
+  if (w.view !== "login") b.push(`<div class="ac"><a class="go" href="/dashboard/user#xu">${w.view === "topup" && w.topup_on ? "Nạp Xu ngay" : "Mở Túi Xu"}</a></div>`);
+  return `<div class="wl">${h.join("")}<div class="wb">${b.join("")}</div></div>`;
 }
 /* thẻ có ảnh cho sự kiện / phim / địa điểm Mai gợi ý: khách nhìn là chọn, bấm là mở / chỉ đường */
 const RC = {event: ["Sự kiện", "🎪", "linear-gradient(135deg,#FFE3D6,#FFF4E0)", "#C2410C"], film: ["Phim", "🎬", "linear-gradient(135deg,#E4E1FF,#F3E8FF)", "#5B3FD1"],
@@ -479,6 +523,7 @@ function chatView() {
   $("#log").onclick = ev => { touch(); const t = ev.target.closest("[data-cup]"); if (t) { ev.preventDefault(); return cup(t.dataset.cup); }
     const g = ev.target.closest("[data-geo]"); if (g) { ev.preventDefault(); g.disabled = true; g.textContent = "Đang lấy vị trí…";
       return getGeo().then(() => ask(g.dataset.geo)).catch(e => { g.disabled = false; g.textContent = e.message; }); }
+    if (ev.target.closest("[data-wlogin]")) { ev.preventDefault(); return login("Đăng nhập để Mai xem Túi Xu và hướng dẫn bạn dùng Xu Go!.", "in"); }
     const b = ev.target.closest("[data-pick]"); if (b) { ev.preventDefault(); ask(b.dataset.pick); } };
   $("#qI").addEventListener("input", touch);
   const cb = $(".cupbar"); if (cb) cb.onclick = ev => { const t = ev.target.closest("[data-cup]"); if (t) { ev.preventDefault(); cup(t.dataset.cup); } };
@@ -521,7 +566,7 @@ function ask(text) {
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang trả lời</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qB").disabled = true;
   ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: GEO ? {q: text, geo: GEO} : {q: text}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, wallet: j.wallet || null, need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
       if (j.drinks) return drinkMenu(j.mid, j.drink); thirstCheck(); })
     .catch(e => { CHAT && (CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: e.message || "Mai chưa trả lời được, bạn thử lại nhé.", units: [], src: "web"}])); })
     .finally(() => { BUSY = false; chatView();

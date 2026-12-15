@@ -55,7 +55,8 @@ with app.app_context():
     check(r and r["links"][0]["url"] == "/dashboard/user#xu", "mở chức năng: Túi Xu")
     r = A.act("Muốn đăng quảng cáo lên màn hình thì vào đâu?")
     check(r and r["links"][0]["url"] == "/partner", "mở chức năng: đăng quảng cáo")
-    check(A.act("Túi Xu là gì?") is None and A.act("Tối nay xem phim gì?") is None and A.act("Cuối tuần này Hà Nội có sự kiện gì?") is None,
+    check(A.act("Túi Xu là gì?")["kind"] == "wallet", "Túi Xu là gì → thẻ chính sách Xu (không cần AI)")
+    check(A.act("Tối nay xem phim gì?") is None and A.act("Cuối tuần này Hà Nội có sự kiện gì?") is None,
           "câu hỏi thường (là gì, xem phim gì, sự kiện) vẫn để Mai AI trả lời")
     r = A.act("Công viên nào gần đây?", geo=HERE)
     check('leisure"="park' in __import__('urllib.parse').parse.unquote(over[-1]), "công viên không bị nhầm thành bệnh viện")

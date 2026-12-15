@@ -1604,6 +1604,12 @@ PAGES.xu = async (tab = 'tong') => {
         <div class="field"><label>Các gói nạp (đồng, cách nhau dấu phẩy)</label><input class="in" id="cPacks" value="${esc((c.packs || []).join(', '))}"></div></div>
         <div class="row2"><div class="field"><label>Tối đa / ngày (đ)</label><input class="in" id="cDay" type="number" value="${c.topup_day_vnd}"></div><div class="field"><label>Tối đa / tuần (đ)</label><input class="in" id="cWeek" type="number" value="${c.topup_week_vnd}"></div></div>
         <div class="field"><label>Dưới 18 tuổi: tối đa / tháng (đ), cần phụ huynh xác nhận lần đầu</label><input class="in" id="cU18" type="number" value="${c.u18_month_vnd}"></div>
+        <div class="card" style="margin:6px 0 12px;background:#FFF8F3"><div class="card-b"><b>Khuyến mại nạp Xu</b> <span class="sub">(Mai đọc mục này để tư vấn khách; Xu thưởng khuyến mại cộng khi tiền về, mức thưởng chốt lúc khách tạo đơn)</span>
+          <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:8px 0"><input type="checkbox" id="pOn"${c.promo?.on ? ' checked' : ''}> Đang chạy khuyến mại</label>
+          <div class="row2"><div class="field"><label>Tên chương trình</label><input class="in" id="pT" maxlength="80" value="${esc(c.promo?.title || '')}" placeholder="VD: Mừng Xanh24 Go! ra mắt"></div>
+          <div class="field"><label>Tặng thêm (% số Xu nạp, trả bằng Xu thưởng)</label><input class="in" id="pP" type="number" min="0" max="100" value="${c.promo?.bonus_pct || 0}"></div></div>
+          <div class="row2"><div class="field"><label>Áp dụng cho đơn từ (đ)</label><input class="in" id="pM" type="number" min="0" value="${c.promo?.min_vnd || 0}"></div>
+          <div class="field"><label>Hết hạn sau ngày (trống = chưa đặt hạn)</label><input class="in" id="pU" type="date" value="${esc(c.promo?.until || '')}"></div></div></div></div>
         <button class="btn pri" id="cSave">${icon('check', 16)} Lưu cài đặt</button></div></div>`; },
   };
   P.innerHTML = head + (body[tab] || body.tong)();
@@ -1639,7 +1645,8 @@ PAGES.xu = async (tab = 'tong') => {
     const earn = {}; $$('[data-ex]').forEach(el => { earn[el.dataset.ex] = { xu: +el.value || 0 }; }); $$('[data-ed]').forEach(el => { earn[el.dataset.ed].day = +el.value || 0; });
     const body = { welcome_xu: +$('#cWel').value || 0, bank: { bank_name: $('#bN').value.trim(), account_no: $('#bA').value.trim(), holder: $('#bH').value.trim() }, earn, earn_day_cap: +$('#cCap').value || 0, using_timeout_min: +$('#cTo').value || 120, topup_on: $('#cOn').checked, vnd_per_xu: +$('#cRate').value || 0,
       packs: $('#cPacks').value.split(/[,;\s]+/).filter(Boolean).map(Number), topup_day_vnd: +$('#cDay').value || 0, topup_week_vnd: +$('#cWeek').value || 0, u18_month_vnd: +$('#cU18').value || 0,
-      thirst: { after_min: +$('#tA').value || 0, gap_min: +$('#tG').value || 1, every_min: +$('#tE').value || 30 }, u18_gifts_day: +$('#tU').value || 0, gift_thuong: $('#tT').checked };
+      thirst: { after_min: +$('#tA').value || 0, gap_min: +$('#tG').value || 1, every_min: +$('#tE').value || 30 }, u18_gifts_day: +$('#tU').value || 0, gift_thuong: $('#tT').checked,
+      promo: { on: $('#pOn').checked, title: $('#pT').value.trim(), bonus_pct: +$('#pP').value || 0, min_vnd: +$('#pM').value || 0, until: $('#pU').value || '' } };
     if (body.topup_on && !c.topup_on && !(await confirmBox('Mở nạp Xu bằng tiền?', 'Người dùng sẽ thấy nút nạp Xu và chuyển tiền thật qua QR. Chỉ mở khi đã chốt giá và kiểm tra pháp lý.', { okText: 'Mở nạp Xu' }))) return;
     try { await api('/api/admin/xu/config', { method: 'PUT', body }); toast('Đã lưu', 'ok'); reload(); } catch (e) { fail(e); }
   };
