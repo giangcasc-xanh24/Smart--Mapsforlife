@@ -1135,12 +1135,20 @@ def cron():
     import sb_mai
     if not sb_mai.ai_key():
         return jsonify(ok=True, note="thiếu ANTHROPIC_API_KEY")
+    t_start = time.time()
     out = run_once()
     try:  # dùng chung lượt cron: gắn dần ảnh có giấy phép cho bài viết địa danh Hà Nội (server/hn_places.py)
         import hn_places
         out["hn_images"] = hn_places.fill_images(budget=120, limit=12)
     except Exception as e:
         print(f"  (events auto: gắn ảnh địa danh lỗi {type(e).__name__}: {e})")
+    try:  # dùng chung lượt cron: dữ liệu 103 trung tâm thương mại, 7 ngày/chu kỳ, chia lượt nhỏ (server/x24_malls.py)
+        import x24_malls
+        left = 270 - (time.time() - t_start)  # giữ cả lượt cron dưới giới hạn 300 giây của Vercel
+        if left >= 40:
+            out["malls"] = x24_malls.tick(budget=min(100, int(left) - 10))
+    except Exception as e:
+        print(f"  (events auto: dữ liệu TTTM lỗi {type(e).__name__}: {e})")
     return jsonify(ok=True, **out)
 
 

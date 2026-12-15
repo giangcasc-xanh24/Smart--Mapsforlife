@@ -1,0 +1,830 @@
+{
+ "source": "https://seohot.vn/trung-tam-thuong-mai-viet-nam/",
+ "fetched": "2026-12-15",
+ "malls": [
+  {
+   "key": "vincom-mega-mall-ocean-city",
+   "name": "Vincom Mega Mall Ocean City",
+   "url": "https://vincom.com.vn/vincom-mega-mall-ocean-city",
+   "region": "hanoi",
+   "area": "Văn Giang, Hưng Yên",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-center-ba-trieu",
+   "name": "Vincom Center Bà Triệu",
+   "url": "https://vincom.com.vn/vincom-center-ba-trieu",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-mega-mall-smart-city",
+   "name": "Vincom Mega Mall Smart City",
+   "url": "https://vincom.com.vn/vincom-mega-mall-smart-city",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-center-pham-ngoc-thach",
+   "name": "Vincom Center Phạm Ngọc Thạch",
+   "url": "https://vincom.com.vn/vincom-center-pham-ngoc-thach",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-center-metropolis",
+   "name": "Vincom Center Metropolis",
+   "url": "https://vincom.com.vn/vincom-center-metropolis",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-center-tran-duy-hung",
+   "name": "Vincom Center Trần Duy Hưng",
+   "url": "https://vincom.com.vn/vincom-center-tran-duy-hung",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-mega-mall-royal-city",
+   "name": "Vincom Mega Mall Royal City",
+   "url": "https://vincom.com.vn/vincom-mega-mall-royal-city",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-mega-mall-times-city",
+   "name": "Vincom Mega Mall Times City",
+   "url": "https://vincom.com.vn/vincom-mega-mall-times-city",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-mega-mall-ocean-park",
+   "name": "Vincom Mega Mall Ocean Park",
+   "url": "https://vincom.com.vn/vincom-mega-mall-ocean-park",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-long-bien",
+   "name": "Vincom Plaza Long Biên",
+   "url": "https://vincom.com.vn/vincom-plaza-long-bien",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-bac-tu-liem",
+   "name": "Vincom Plaza Bắc Từ Liêm",
+   "url": "https://vincom.com.vn/vincom-plaza-bac-tu-liem",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-skylake",
+   "name": "Vincom Plaza Skylake",
+   "url": "https://vincom.com.vn/vincom-plaza-skylake",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-dan-phuong",
+   "name": "Vincom Plaza Đan Phượng",
+   "url": "https://vincom.com.vn/vincom-plaza-dan-phuong",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-mega-mall-grand-park",
+   "name": "Vincom Mega Mall Grand Park",
+   "url": "https://vincom.com.vn/vincom-mega-mall-grand-park",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-center-dong-khoi",
+   "name": "Vincom Center Đồng Khởi",
+   "url": "https://vincom.com.vn/vincom-center-dong-khoi",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-center-landmark-81",
+   "name": "Vincom Center Landmark 81",
+   "url": "https://vincom.com.vn/vincom-center-landmark-81",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-mega-mall-thao-dien",
+   "name": "Vincom Mega Mall Thảo Điền",
+   "url": "https://vincom.com.vn/vincom-mega-mall-thao-dien",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-thu-duc",
+   "name": "Vincom Plaza Thủ Đức",
+   "url": "https://vincom.com.vn/vincom-plaza-thu-duc",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-quang-trung",
+   "name": "Vincom Plaza Quang Trung",
+   "url": "https://vincom.com.vn/vincom-plaza-quang-trung",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-ba-thang-hai",
+   "name": "Vincom Plaza Ba Tháng Hai",
+   "url": "https://vincom.com.vn/vincom-plaza-32",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-cong-hoa",
+   "name": "Vincom Plaza Cộng Hòa",
+   "url": "https://vincom.com.vn/vincom-plaza-cong-hoa",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-phan-van-tri",
+   "name": "Vincom Plaza Phan Văn Trị",
+   "url": "https://vincom.com.vn/vincom-plaza-phan-van-tri",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-le-van-viet",
+   "name": "Vincom Plaza Lê Văn Việt",
+   "url": "https://vincom.com.vn/vincom-plaza-le-van-viet",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-saigonres",
+   "name": "Vincom Plaza SaigonRes",
+   "url": "https://vincom.com.vn/vincom-plaza-saigonres",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-nam-long",
+   "name": "Vincom+ Nam Long",
+   "url": "https://vincom.com.vn/vincom-nam-long",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-quan-2",
+   "name": "Vincom+ Quận 2",
+   "url": "https://vincom.com.vn/vincom-quan-2",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-sky-center",
+   "name": "Vincom+ Sky Center",
+   "url": "https://vincom.com.vn/vincom-sky-center",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-long-xuyen",
+   "name": "Vincom Plaza Long Xuyên",
+   "url": "https://vincom.com.vn/vincom-plaza-long-xuyen",
+   "region": "other",
+   "area": "Long Xuyên, An Giang",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-bac-giang",
+   "name": "Vincom Plaza Bắc Giang",
+   "url": "https://vincom.com.vn/vincom-plaza-bac-giang",
+   "region": "other",
+   "area": "Bắc Giang",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-bac-kan",
+   "name": "Vincom Plaza Bắc Kạn",
+   "url": "https://vincom.com.vn/vincom-plaza-bac-kan",
+   "region": "other",
+   "area": "Bắc Kạn",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-tran-huynh-bac-lieu",
+   "name": "Vincom Plaza Trần Huỳnh - Bạc Liêu",
+   "url": "https://vincom.com.vn/vincom-plaza-tran-huynh-bac-lieu",
+   "region": "other",
+   "area": "Bạc Liêu",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-ly-thai-to",
+   "name": "Vincom Plaza Lý Thái Tổ",
+   "url": "https://vincom.com.vn/vincom-plaza-ly-thai-to",
+   "region": "other",
+   "area": "Bắc Ninh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-di-an",
+   "name": "Vincom Plaza Dĩ An",
+   "url": "https://vincom.com.vn/vincom-plaza-di-an",
+   "region": "other",
+   "area": "Dĩ An, Bình Dương",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-tran-phu-bac-lieu",
+   "name": "Vincom Plaza Trần Phú - Bạc Liêu",
+   "url": "https://vincom.com.vn/vincom-plaza-tran-phu-bac-lieu",
+   "region": "other",
+   "area": "Bạc Liêu",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-ca-mau",
+   "name": "Vincom Plaza Cà Mau",
+   "url": "https://vincom.com.vn/vincom-plaza-ca-mau",
+   "region": "other",
+   "area": "Cà Mau",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-hung-vuong",
+   "name": "Vincom Plaza Hùng Vương",
+   "url": "https://vincom.com.vn/vincom-plaza-hung-vuong",
+   "region": "other",
+   "area": "Cần Thơ",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-xuan-khanh",
+   "name": "Vincom Plaza Xuân Khánh",
+   "url": "https://vincom.com.vn/vincom-plaza-xuan-khanh",
+   "region": "other",
+   "area": "Cần Thơ",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-ngo-quyen",
+   "name": "Vincom Plaza Ngô Quyền",
+   "url": "https://vincom.com.vn/vincom-plaza-ngo-quyen",
+   "region": "central",
+   "area": "Đà Nẵng",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-buon-ma-thuot",
+   "name": "Vincom Plaza Buôn Ma Thuột",
+   "url": "https://vincom.com.vn/vincom-plaza-buon-ma-thuot",
+   "region": "central",
+   "area": "Buôn Ma Thuột, Đắk Lắk",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-dien-bien-phu",
+   "name": "Vincom Plaza Điện Biên Phủ",
+   "url": "https://vincom.com.vn/vincom-plaza-dien-bien-phu-1",
+   "region": "other",
+   "area": "Điện Biên",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-bien-hoa",
+   "name": "Vincom Plaza Biên Hòa",
+   "url": "https://vincom.com.vn/vincom-plaza-bien-hoa",
+   "region": "other",
+   "area": "Biên Hòa, Đồng Nai",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-long-thanh",
+   "name": "Vincom+ Long Thành",
+   "url": "https://vincom.com.vn/vincom-long-thanh",
+   "region": "other",
+   "area": "Long Thành, Đồng Nai",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-cao-lanh",
+   "name": "Vincom Plaza Cao Lãnh",
+   "url": "https://vincom.com.vn/vincom-plaza-cao-lanh",
+   "region": "other",
+   "area": "Cao Lãnh, Đồng Tháp",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-sa-dec",
+   "name": "Vincom+ Sa Đéc",
+   "url": "https://vincom.com.vn/vincom-sa-dec",
+   "region": "other",
+   "area": "Sa Đéc, Đồng Tháp",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-ha-giang",
+   "name": "Vincom Plaza Hà Giang",
+   "url": "https://vincom.com.vn/vincom-plaza-ha-giang",
+   "region": "other",
+   "area": "Hà Giang",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-phu-ly",
+   "name": "Vincom Plaza Phủ Lý",
+   "url": "https://vincom.com.vn/vincom-plaza-phu-ly",
+   "region": "other",
+   "area": "Phủ Lý, Hà Nam",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-ha-tinh",
+   "name": "Vincom Plaza Hà Tĩnh",
+   "url": "https://vincom.com.vn/vincom-plaza-ha-tinh",
+   "region": "central",
+   "area": "Hà Tĩnh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-ky-anh",
+   "name": "Vincom+ Kỳ Anh",
+   "url": "https://vincom.com.vn/vincom-ky-anh",
+   "region": "central",
+   "area": "Kỳ Anh, Hà Tĩnh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-chi-linh",
+   "name": "Vincom+ Chí Linh",
+   "url": "https://vincom.com.vn/vincom-chi-linh",
+   "region": "other",
+   "area": "Chí Linh, Hải Dương",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-mega-mall-royal-island",
+   "name": "Vincom Mega Mall Royal Island",
+   "url": "https://vincom.com.vn/vincom-mega-mall-royal-island",
+   "region": "other",
+   "area": "Hải Phòng",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-le-thanh-tong",
+   "name": "Vincom Plaza Lê Thánh Tông",
+   "url": "https://vincom.com.vn/vincom-plaza-le-thanh-tong",
+   "region": "other",
+   "area": "Hải Phòng",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-imperia",
+   "name": "Vincom Plaza Imperia",
+   "url": "https://vincom.com.vn/vincom-plaza-imperia",
+   "region": "other",
+   "area": "Hải Phòng",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-hau-giang",
+   "name": "Vincom Plaza Hậu Giang",
+   "url": "https://vincom.com.vn/vincom-plaza-hau-giang",
+   "region": "other",
+   "area": "Vị Thanh, Hậu Giang",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-hoa-binh",
+   "name": "Vincom Plaza Hòa Bình",
+   "url": "https://vincom.com.vn/vincom-plaza-hoa-binh",
+   "region": "other",
+   "area": "Hòa Bình",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-ly-bon",
+   "name": "Vincom Plaza Lý Bôn",
+   "url": "https://vincom.com.vn/vincom-plaza-ly-bon",
+   "region": "other",
+   "area": "Thái Bình",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-ninh-hoa",
+   "name": "Vincom+ Ninh Hòa",
+   "url": "https://vincom.com.vn/vincom-ninh-hoa",
+   "region": "central",
+   "area": "Ninh Hòa, Khánh Hòa",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-le-thanh-ton",
+   "name": "Vincom Plaza Lê Thánh Tôn",
+   "url": "https://vincom.com.vn/vincom-plaza-le-thanh-ton",
+   "region": "central",
+   "area": "Nha Trang, Khánh Hòa",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-tran-phu-nha-trang",
+   "name": "Vincom Plaza Trần Phú - Nha Trang",
+   "url": "https://vincom.com.vn/vincom-plaza-tran-phu-nha-trang",
+   "region": "central",
+   "area": "Nha Trang, Khánh Hòa",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-thai-nguyen-nha-trang",
+   "name": "Vincom Plaza Thái Nguyên - Nha Trang",
+   "url": "https://vincom.com.vn/vincom-plaza-thai-nguyen-nha-trang",
+   "region": "central",
+   "area": "Nha Trang, Khánh Hòa",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-cam-ranh",
+   "name": "Vincom+ Cam Ranh",
+   "url": "https://vincom.com.vn/vincom-cam-ranh",
+   "region": "central",
+   "area": "Cam Ranh, Khánh Hòa",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-kien-giang",
+   "name": "Vincom Plaza Kiên Giang",
+   "url": "https://vincom.com.vn/vincom-plaza-kien-giang",
+   "region": "other",
+   "area": "Rạch Giá, Kiên Giang",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-kon-tum",
+   "name": "Vincom Plaza Kon Tum",
+   "url": "https://vincom.com.vn/vincom-plaza-kon-tum",
+   "region": "central",
+   "area": "Kon Tum",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-bao-loc",
+   "name": "Vincom Plaza Bảo Lộc",
+   "url": "https://vincom.com.vn/vincom-plaza-bao-loc",
+   "region": "central",
+   "area": "Bảo Lộc, Lâm Đồng",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-lang-son",
+   "name": "Vincom Plaza Lạng Sơn",
+   "url": "https://vincom.com.vn/vincom-plaza-lang-son",
+   "region": "other",
+   "area": "Lạng Sơn",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-tan-an",
+   "name": "Vincom Plaza Tân An",
+   "url": "https://vincom.com.vn/vincom-plaza-tan-an",
+   "region": "other",
+   "area": "Tân An, Long An",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-vinh",
+   "name": "Vincom Plaza Vinh",
+   "url": "https://vincom.com.vn/vincom-plaza-vinh",
+   "region": "central",
+   "area": "Vinh, Nghệ An",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-nam-dan",
+   "name": "Vincom+ Nam Đàn",
+   "url": "https://vincom.com.vn/vincom-nam-dan",
+   "region": "central",
+   "area": "Nam Đàn, Nghệ An",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-thai-hoa",
+   "name": "Vincom+ Thái Hòa",
+   "url": "https://vincom.com.vn/vincom-thai-hoa",
+   "region": "central",
+   "area": "Thái Hòa, Nghệ An",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-phan-rang",
+   "name": "Vincom+ Phan Rang",
+   "url": "https://vincom.com.vn/vincom-phan-rang",
+   "region": "central",
+   "area": "Phan Rang, Ninh Thuận",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-viet-tri",
+   "name": "Vincom Plaza Việt Trì",
+   "url": "https://vincom.com.vn/vincom-plaza-viet-tri",
+   "region": "other",
+   "area": "Việt Trì, Phú Thọ",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-phu-tho",
+   "name": "Vincom+ Phú Thọ",
+   "url": "https://vincom.com.vn/vincom-phu-tho",
+   "region": "other",
+   "area": "Phú Thọ",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-tuy-hoa",
+   "name": "Vincom Plaza Tuy Hòa",
+   "url": "https://vincom.com.vn/vincom-plaza-tuy-hoa",
+   "region": "central",
+   "area": "Tuy Hòa, Phú Yên",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-dong-hoi",
+   "name": "Vincom Plaza Đồng Hới",
+   "url": "https://vincom.com.vn/vincom-plaza-dong-hoi",
+   "region": "central",
+   "area": "Đồng Hới, Quảng Bình",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-quang-ngai",
+   "name": "Vincom Plaza Quảng Ngãi",
+   "url": "https://vincom.com.vn/vincom-plaza-quang-ngai",
+   "region": "central",
+   "area": "Quảng Ngãi",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-ha-long",
+   "name": "Vincom Plaza Hạ Long",
+   "url": "https://vincom.com.vn/vincom-plaza-ha-long",
+   "region": "other",
+   "area": "Hạ Long, Quảng Ninh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-mong-cai",
+   "name": "Vincom Plaza Móng Cái",
+   "url": "https://vincom.com.vn/vincom-plaza-mong-cai",
+   "region": "other",
+   "area": "Móng Cái, Quảng Ninh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-cam-pha",
+   "name": "Vincom Plaza Cẩm Phả",
+   "url": "https://vincom.com.vn/vincom-plaza-cam-pha",
+   "region": "other",
+   "area": "Cẩm Phả, Quảng Ninh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-uong-bi",
+   "name": "Vincom+ Uông Bí",
+   "url": "https://vincom.com.vn/vincom-uong-bi",
+   "region": "other",
+   "area": "Uông Bí, Quảng Ninh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-dong-ha-quang-tri",
+   "name": "Vincom Plaza Đông Hà, Quảng Trị",
+   "url": "https://vincom.com.vn/vincom-plaza-dong-ha-quang-tri",
+   "region": "central",
+   "area": "Đông Hà, Quảng Trị",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-soc-trang",
+   "name": "Vincom Plaza Sóc Trăng",
+   "url": "https://vincom.com.vn/vincom-plaza-soc-trang",
+   "region": "other",
+   "area": "Sóc Trăng",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-son-la",
+   "name": "Vincom Plaza Sơn La",
+   "url": "https://vincom.com.vn/vincom-plaza-son-la",
+   "region": "other",
+   "area": "Sơn La",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-tay-ninh",
+   "name": "Vincom Plaza Tây Ninh",
+   "url": "https://vincom.com.vn/vincom-plaza-tay-ninh",
+   "region": "other",
+   "area": "Tây Ninh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-thai-nguyen",
+   "name": "Vincom Plaza Thái Nguyên",
+   "url": "https://vincom.com.vn/vincom-plaza-thai-nguyen",
+   "region": "other",
+   "area": "Thái Nguyên",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-thanh-hoa",
+   "name": "Vincom Plaza Thanh Hóa",
+   "url": "https://vincom.com.vn/vincom-plaza-thanh-hoa",
+   "region": "central",
+   "area": "Thanh Hóa",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plus-tinh-gia",
+   "name": "Vincom+ Tĩnh Gia",
+   "url": "https://vincom.com.vn/vincom-tinh-gia",
+   "region": "central",
+   "area": "Nghi Sơn, Thanh Hóa",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-hue",
+   "name": "Vincom Plaza Huế",
+   "url": "https://vincom.com.vn/vincom-plaza-hue",
+   "region": "central",
+   "area": "Huế",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-my-tho",
+   "name": "Vincom Plaza Mỹ Tho",
+   "url": "https://vincom.com.vn/vincom-plaza-my-tho",
+   "region": "other",
+   "area": "Mỹ Tho, Tiền Giang",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-tra-vinh",
+   "name": "Vincom Plaza Trà Vinh",
+   "url": "https://vincom.com.vn/vincom-plaza-tra-vinh",
+   "region": "other",
+   "area": "Trà Vinh",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-tuyen-quang",
+   "name": "Vincom Plaza Tuyên Quang",
+   "url": "https://vincom.com.vn/vincom-plaza-tuyen-quang",
+   "region": "other",
+   "area": "Tuyên Quang",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-vinh-long",
+   "name": "Vincom Plaza Vĩnh Long",
+   "url": "https://vincom.com.vn/vincom-plaza-vinh-long",
+   "region": "other",
+   "area": "Vĩnh Long",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "vincom-plaza-yen-bai",
+   "name": "Vincom Plaza Yên Bái",
+   "url": "https://vincom.com.vn/vincom-plaza-yen-bai",
+   "region": "other",
+   "area": "Yên Bái",
+   "operator": "Vincom Retail"
+  },
+  {
+   "key": "aeon-mall-long-bien",
+   "name": "AEON MALL Long Biên",
+   "url": "https://aeonmall-long-bien.com.vn/",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "AEON Mall Việt Nam"
+  },
+  {
+   "key": "aeon-mall-ha-dong",
+   "name": "AEON MALL Hà Đông",
+   "url": "https://aeonmall-hadong.com.vn/",
+   "region": "hanoi",
+   "area": "Hà Nội",
+   "operator": "AEON Mall Việt Nam"
+  },
+  {
+   "key": "aeon-mall-tan-phu-celadon",
+   "name": "AEON MALL Tân Phú Celadon",
+   "url": "https://aeonmall-tanphuceladon.com.vn/",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "AEON Mall Việt Nam"
+  },
+  {
+   "key": "aeon-mall-binh-tan",
+   "name": "AEON MALL Bình Tân",
+   "url": "https://aeonmall-binhtan.com.vn/",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": "AEON Mall Việt Nam"
+  },
+  {
+   "key": "aeon-mall-binh-duong-canary",
+   "name": "AEON MALL Bình Dương Canary",
+   "url": "https://aeonmall-binhduongcanary.com.vn/",
+   "region": "hcm",
+   "area": "Thuận An, Bình Dương",
+   "operator": "AEON Mall Việt Nam"
+  },
+  {
+   "key": "aeon-mall-hue",
+   "name": "AEON MALL Huế",
+   "url": "https://hue.aeonmall-vietnam.com/",
+   "region": "central",
+   "area": "Huế",
+   "operator": "AEON Mall Việt Nam"
+  },
+  {
+   "key": "aeon-mall-hai-phong-le-chan",
+   "name": "AEON MALL Hải Phòng Lê Chân",
+   "url": "https://aeonmall-haiphong-lechan.com.vn/",
+   "region": "other",
+   "area": "Hải Phòng",
+   "operator": "AEON Mall Việt Nam"
+  },
+  {
+   "key": "crescent-mall",
+   "name": "Crescent Mall",
+   "url": "https://www.crescentmall.com.vn/",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": ""
+  },
+  {
+   "key": "thiso-mall-sala",
+   "name": "THISO MALL Sala",
+   "url": "https://thisomallsala.vn/",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": ""
+  },
+  {
+   "key": "saigon-centre",
+   "name": "Saigon Centre",
+   "url": "https://shopping.saigoncentre.com.vn/",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": ""
+  },
+  {
+   "key": "estella-place",
+   "name": "Estella Place",
+   "url": "https://estellaplace.com.vn/",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": ""
+  },
+  {
+   "key": "gigamall",
+   "name": "Gigamall",
+   "url": "https://gigamall.com.vn/vn/",
+   "region": "hcm",
+   "area": "TP. Hồ Chí Minh",
+   "operator": ""
+  }
+ ]
+}
