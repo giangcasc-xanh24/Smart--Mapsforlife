@@ -93,6 +93,7 @@ function savedPlaces() { return [...state.saved].map(id => state.pois.find(place
 const SHORTCUTS = [
   ['/events/', 'calendar', 'Sự kiện Hà Nội', 'Lịch diễn, triển lãm, hội chợ, phim', '#d9480f'],
   ['/guest/', 'chat', 'Hỏi trợ lý Mai', 'Hỏi đường, ăn gì, chơi đâu', '#7048e8'],
+  ['/scan/', 'qr', 'Quét QR màn hình', 'Mai chào bạn, check-in toà nhà', '#00a39a'],
   ['/partner', 'ad', 'Đăng quảng cáo', 'Lên màn hình Xanh24 Go!', '#0c8599'],
   ['#saved', 'star', 'Địa điểm đã lưu', 'Những nơi bạn muốn ghé', '#b37800'],
 ];

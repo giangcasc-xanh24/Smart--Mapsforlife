@@ -19,6 +19,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .top b{font-size:1.1rem;white-space:nowrap}.top b span{color:var(--or)}
 .top .sp{flex:1}
 .lnk{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--li);background:#fff;font-size:.88rem;text-decoration:none;color:var(--tx)}
+@media(max-width:400px){.lnk[href="/scan/"] span{display:none}}
 main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display:flex;flex-direction:column;min-height:0}
 .mai{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--li);border-radius:var(--r);padding:12px;box-shadow:0 6px 22px rgba(15,30,46,.06)}
 .av{position:relative;width:96px;height:128px;border-radius:14px;overflow:hidden;background:linear-gradient(160deg,#DDF6F3,#FFE3D6);flex:none}
@@ -122,6 +123,18 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .menu{position:fixed;top:52px;right:12px;background:#fff;border:1px solid var(--li);border-radius:12px;box-shadow:0 10px 30px rgba(15,30,46,.15);z-index:30;display:flex;flex-direction:column;min-width:200px;overflow:hidden}
 .menu button{border:0;background:none;text-align:left;padding:11px 14px}
 .menu button:hover{background:var(--bg)}
+.kio{margin-top:10px;background:#fff;border:1.5px solid #CDEFEB;border-radius:var(--r);padding:14px;box-shadow:0 6px 22px rgba(0,191,176,.10)}
+.kio h3{margin:0 0 4px;font-size:1.02rem;display:flex;align-items:center;gap:8px}
+.kio h3 svg{color:var(--cy)}
+.kio p{margin:0 0 10px;color:var(--mu);font-size:.9rem}
+.kio .row{display:flex;gap:8px;flex-wrap:wrap}
+.kio.ok{border-color:#BFEBD1;background:linear-gradient(135deg,#F1FBF5,#fff)}
+.kio.ok h3 svg{color:#16A34A}
+.kio .code{display:inline-block;font-weight:800;font-size:1.3rem;letter-spacing:.06em;color:var(--or);margin:2px 0 6px}
+.kio label{display:block;font-size:.82rem;color:var(--mu);margin:8px 0 3px}
+.kio input,.kio select{width:100%;padding:10px 12px;border:1px solid var(--li);border-radius:10px;font:inherit;font-size:16px;background:#fff}
+.kio form .btn{margin-top:12px;width:100%;justify-content:center}
+.kio .err{margin:6px 0 0}
 @media(max-width:420px){.av{width:78px;height:104px}.mai h1{font-size:1.02rem}}
 </style>
 <script>/* Mở trong cửa sổ Mai của thanh tab (x24-tabbar.js): ẩn đầu trang, liên kết mở ra trang ngoài */
@@ -129,13 +142,14 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 <style>.embed .top{display:none}</style>
 </head>
 <body>
-<header class="top"><div class="in"><b id="brand">Xanh24 <span>Go!</span></b><span class="sp"></span><a class="lnk" href="/events/">Sự kiện</a><button class="lnk" id="acct"></button></div></header>
+<header class="top"><div class="in"><b id="brand">Xanh24 <span>Go!</span></b><span class="sp"></span><a class="lnk" href="/scan/" title="Quét mã QR trên màn hình toà nhà"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10"/></svg><span>Quét QR</span></a><a class="lnk" href="/events/">Sự kiện</a><button class="lnk" id="acct"></button></div></header>
 <main>
   <section class="mai">
     <div class="av" id="av"><img src="/sb/media/mai-intro.jpg" alt=""><i></i></div>
     <div><h1 id="hT">Mai · Trợ lý Xanh24</h1><p id="hS">Hỏi Mai về sự kiện, phim, địa điểm ở Hà Nội và Xanh24 Go!.</p></div>
   </section>
   <div id="ndg"></div>
+  <div id="kio"></div>
   <nav class="tabs" id="tabs"></nav>
   <div id="view" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>
 </main>
@@ -211,7 +225,7 @@ function login(why, tab) {
 function afterLogin() {
   const jobs = [api("/api/public/x24-events/sync", {method: "POST", body: {}}).catch(() => {})];
   if (CHAT && CHAT.token) jobs.push(api(`/api/public/guest/${CHAT.token}/claim`, {method: "POST", body: {}}).then(() => { CHAT.claimed = CHAT.mine = true; }).catch(() => {}));
-  return Promise.all(jobs).then(() => { acct(); render(); });
+  return Promise.all(jobs).then(() => { acct(); return CHAT && CHAT.token && CHAT.kiosk ? kioReload() : null; }).then(() => { render(); kioAuto(); });
 }
 
 /* ---------- lời mời đăng ký ---------- */
@@ -244,7 +258,7 @@ function tabs() {
   document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { TAB = b.dataset.t; render(); });
 }
 function render() {
-  tabs();
+  tabs(); kioCard();
   if (TAB === "chat") return chatView();
   if (!USER) return locked();
   if (TAB === "hist") return histView();
@@ -366,11 +380,64 @@ function goView() {
     <a class="btn" href="${GO_URL}">Tạo chiến dịch</a> <a class="btn sec" href="/partner">Trang đối tác</a></div></div>`;
 }
 
+
+/* ---------- quét chiều ngược: điện thoại có tài khoản → màn hình toà nhà nhận ra khách, Mai chào tên, check-in ---------- */
+// Mở từ nút "Quét QR" trong xanh24.com (?hi=1) = khách đã chủ động: chào luôn. Mở bằng camera điện thoại: khách bấm "Chào Mai".
+let HI = /[?&]hi=1\b/.test(location.search), KBUSY = false;
+const IC_SCR = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
+function kioReload() { return api("/api/public/guest/" + CHAT.token).then(j => { CHAT.kiosk = j.kiosk; CHAT.claimed = j.claimed; CHAT.mine = j.mine; }).catch(() => {}); }
+function kioAuto() { const k = CHAT && CHAT.kiosk; if (HI && USER && k && k.identify && k.live && !k.hello && !k.busy) { HI = false; kioHello(); } }
+function kioHello() {
+  if (KBUSY) return; KBUSY = true;
+  api(`/api/public/guest/${CHAT.token}/hello`, {method: "POST", body: {}})
+    .then(() => kioReload()).catch(e => { CHAT.kiosk.err = e.message; if (e.code === "busy") CHAT.kiosk.busy = true; if (e.code === "expired") CHAT.kiosk.live = false; })
+    .finally(() => { KBUSY = false; kioCard(); });
+}
+function kioCard() {
+  const box = $("#kio"); if (!box) return;
+  const k = CHAT && CHAT.kiosk, bn = esc((CHAT && CHAT.building_name) || "toà nhà");
+  if (!k || !k.identify || (!k.live && !k.hello) || TAB !== "chat") { box.innerHTML = ""; return; }
+  const err = k.err ? `<div class="err">${esc(k.err)}</div>` : "";
+  if (k.busy) { box.innerHTML = `<div class="kio"><h3>${IC_SCR}Màn hình đang phục vụ khách khác</h3><p>Bạn chờ lượt sau rồi quét mã mới trên màn hình nhé. Bạn vẫn hỏi Mai ngay bên dưới được.</p></div>`; return; }
+  if (!USER) {
+    box.innerHTML = `<div class="kio"><h3>${IC_SCR}Bạn đang đứng trước màn hình ${bn}?</h3><p>Đăng nhập tài khoản Xanh24 để Mai nhận ra và chào bạn trên màn hình${k.checkin ? ", rồi check-in vào toà nhà ngay trên điện thoại" : ""}.</p>
+      <div class="row"><button class="btn" id="kIn">Đăng nhập</button><button class="btn sec" id="kUp">Tạo tài khoản</button></div></div>`;
+    $("#kIn").onclick = () => { HI = true; login("Đăng nhập để Mai nhận ra bạn trên màn hình toà nhà.", "in"); };
+    $("#kUp").onclick = () => { HI = true; login("Tạo tài khoản để Mai nhận ra bạn trên màn hình toà nhà.", "up"); };
+    return;
+  }
+  const h = k.hello;
+  if (!h) {
+    box.innerHTML = `<div class="kio"><h3>${IC_SCR}Cho Mai nhận ra bạn trên màn hình</h3><p>Màn hình ${bn} sẽ hiện lời chào với tên gọi của bạn${k.checkin ? " và mời bạn check-in" : ""}. Số điện thoại không hiện trên màn hình.</p>
+      ${err}<button class="btn" id="kHi" ${KBUSY ? "disabled" : ""}>${KBUSY ? "Đang gửi…" : "Chào Mai trên màn hình"}</button></div>`;
+    $("#kHi").onclick = kioHello; return;
+  }
+  if (h.status === "checked_in") {
+    box.innerHTML = `<div class="kio ok"><h3>${IC.ok}Đã check-in vào ${bn}</h3><div class="code">${esc(h.code)}</div><p style="margin:0">Đến gặp <b>${esc(h.unit)}</b>, tầng ${esc(h.floor)}. Đưa mã này cho lễ tân nếu được hỏi.</p></div>`;
+    return;
+  }
+  if (!k.checkin) { box.innerHTML = `<div class="kio ok"><h3>${IC.ok}Mai đã chào ${esc(h.greet)} trên màn hình</h3><p style="margin:0">Bạn hỏi tiếp Mai ở đây hoặc ngay trên màn hình nhé.</p></div>`; return; }
+  const me = k.me || {}, units = (k.units || []).slice().sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  box.innerHTML = `<div class="kio ok"><h3>${IC.ok}Mai đã chào ${esc(h.greet)} trên màn hình</h3><p>Check-in vào ${bn}: điền nhanh rồi gửi, Mai báo lên màn hình và lễ tân.</p>
+    <form id="kF"><label>Họ tên</label><input name="name" required minlength="2" maxlength="120" value="${esc(me.name || (USER && USER.full_name) || "")}" autocomplete="name">
+    <label>Điện thoại</label><input name="phone" type="tel" required inputmode="tel" value="${esc(me.phone || (USER && USER.phone) || "")}" autocomplete="tel">
+    <label>Đến gặp</label><select name="unit" required><option value="">Chọn đơn vị trong toà nhà</option>${units.map(u => `<option value="${esc(u.name)}">${esc(u.name)} · tầng ${esc(u.floor)}</option>`).join("")}</select>
+    <div class="two"><div><label>Mục đích</label><select name="purpose">${Object.entries(k.purposes || {}).map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join("")}</select></div>
+    <div><label>Số người</label><input name="people" type="number" min="1" max="20" value="1" inputmode="numeric"></div></div>
+    <label>Ghi chú (không bắt buộc)</label><input name="note" maxlength="200" placeholder="VD: hẹn anh Minh phòng họp 902">
+    <div class="err" id="kE">${k.err ? esc(k.err) : ""}</div><button class="btn" id="kB">Gửi check-in</button></form></div>`;
+  $("#kF").onsubmit = ev => {
+    ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target)); $("#kB").disabled = true; $("#kE").textContent = "";
+    api(`/api/public/guest/${CHAT.token}/checkin`, {method: "POST", body: d}).then(j => { k.err = ""; k.hello = Object.assign({}, h, {status: "checked_in", code: j.code, unit: j.unit, floor: j.floor}); kioCard(); })
+      .catch(e => { $("#kE").textContent = e.message; $("#kB").disabled = false; });
+  };
+}
+
 /* ---------- mở cuộc trò chuyện ---------- */
 function open(tok) {
   if (!tok) { CHAT = null; maiHead(); render(); return Promise.resolve(); }
   return api("/api/public/guest/" + tok).then(j => {
-    CHAT = j; ls(LAST, tok); maiHead(); render();
+    CHAT = j; ls(LAST, tok); maiHead(); render(); kioAuto();
     if (USER && !j.claimed) api(`/api/public/guest/${tok}/claim`, {method: "POST", body: {}}).then(() => { CHAT.claimed = CHAT.mine = true; }).catch(() => {});
     if (!USER && j.source === "kiosk" && (j.msgs || []).length) nudge("Bạn đang tiếp tục cuộc trò chuyện từ màn hình trong toà nhà. Đăng ký để giữ lại lịch sử này và hưởng thêm tiện ích Xanh24.", true);
     const lg = $("#log"); if (lg) lg.scrollTop = lg.scrollHeight;

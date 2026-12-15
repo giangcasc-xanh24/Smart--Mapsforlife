@@ -204,7 +204,13 @@ def handoff():
         qr = go_qr.encode(url)
     except Exception:
         qr = None
-    return jsonify(ok=True, token=token, url=url, qr=qr)
+    extra = {}
+    try:  # quét chiều ngược: điện thoại có tài khoản → kiosk nhận ra khách (server/x24_checkin.py)
+        import x24_checkin
+        extra = x24_checkin.handoff_extra(token, slug)
+    except Exception as e:
+        print(f"  (guest handoff: {type(e).__name__}: {e})")
+    return jsonify(ok=True, token=token, url=url, qr=qr, **extra)
 
 
 @xg.route("/api/public/guest/<token>/sync", methods=["POST"])
@@ -257,9 +263,17 @@ def get_chat(token):
     if not r:
         return jsonify(ok=False, error="Không tìm thấy cuộc trò chuyện"), 404
     if not _can_read(r, uid):
+        if uid and r["account_id"] and r["source"] == "kiosk" and r["kiosk_open"]:
+            return jsonify(ok=False, error="Màn hình này đang phục vụ một khách khác. Bạn chờ lượt sau rồi quét mã mới nhé.", code="busy"), 403
         return jsonify(ok=False, error="Cuộc trò chuyện này đã hết hạn hoặc thuộc tài khoản khác",
                        code="login" if r["account_id"] else "expired"), 403
-    return jsonify(ok=True, **_pub(r, uid))
+    out = _pub(r, uid)
+    try:  # thẻ "Chào Mai trên màn hình" / check-in toà nhà khi mở từ QR kiosk
+        import x24_checkin
+        out["kiosk"] = x24_checkin.state_for_phone(r, uid)
+    except Exception as e:
+        print(f"  (guest kiosk state: {type(e).__name__}: {e})")
+    return jsonify(ok=True, **out)
 
 
 @xg.route("/api/public/guest/<token>/ask", methods=["POST"])

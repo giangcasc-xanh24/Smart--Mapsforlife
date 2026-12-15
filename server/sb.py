@@ -57,6 +57,8 @@ CATALOG = {
     "ads_banner":      ("Banner quảng cáo khi thao tác", "Go Cơ sở", False, (), ("ads_idle",), False),
     "ads_selfbook":    ("QR tự đặt quảng cáo (Partner CRM)", "Go Cơ sở", False, ("crm",), (), False),
     "delivery":        ("Luồng giao hàng (shipper không tự lên tầng)", "Go Cơ sở", False, ("desk",), ("directory",), False),
+    "mai_identify":    ("Mai nhận ra khách có tài khoản Xanh24 (khách quét QR, Mai chào tên)", "Go Cơ sở", False, (), ("assistant",), False),
+    "account_checkin": ("Check-in toà nhà bằng tài khoản Xanh24 (khách gửi thông tin từ điện thoại)", "Go Nâng cao", False, (), ("mai_identify",), False),
     "premium_checkin": ("Check-in khách + báo người được gặp", "Go Nâng cao", False, ("notify",), ("directory",), False),
     "pass_qr":         ("Mã xác nhận gặp mặt (QR)", "Go Nâng cao", False, (), ("premium_checkin",), False),
     "lift_code":       ("Mã thang máy gọi theo tầng đích", "Go Nâng cao", False, ("elevator",), ("wayfinding",), False),
@@ -80,7 +82,7 @@ PLANS = {
     "nang-cao": ("Go Nâng cao (trọn gói)", [k for k in CATALOG if not CATALOG[k][2]]),
 }
 # Tính năng mặc định tắt (tuỳ toà nhà): BQL/S0 tự bật trong /sb/admin khi toà có quy trình phù hợp.
-DEFAULT_OFF = {"delivery"}
+DEFAULT_OFF = {"delivery", "account_checkin"}
 PLAN_ALIASES = {"co-ban": "co-so", "tieu-chuan": "co-so", "base": "co-so"}
 # Quy tắc quảng cáo V2: vòng chờ 60 giây = 4 spot QC (tối đa 15 giây, tắt tiếng) + 1 slot thông tin toà nhà; banner 12% khi thao tác.
 # idle_sound: video quảng cáo ở màn chờ có tiếng (1) hay tắt tiếng (0); sound_volume: âm lượng % của trang (âm lượng máy vẫn theo Android)
@@ -1030,6 +1032,17 @@ def admin_deliveries(slug):
         v.update(shipper_name=r["shipper_name"], phone=r["phone"], order_code=r["order_code"], updated_by=r["updated_by"] or "")
         items.append(v)
     return jsonify(ok=True, items=items, statuses=VISIT_STATUS)
+
+
+@sb.route("/api/admin/sb/<slug>/checkins")
+@require("devices.manage")
+def admin_checkins(slug):
+    """Khách đã check-in bằng tài khoản Xanh24 (quét QR với Mai) trong 2 ngày qua, cho BQL / lễ tân."""
+    import x24_checkin
+    items = x24_checkin.admin_list(slug)
+    if items is None:
+        return _err("Máy chủ chưa bật check-in (XANH24_CHECKIN=1)", 503, code="checkin_disabled")
+    return jsonify(ok=True, items=items)
 
 
 @sb.route("/api/admin/sb/<slug>/deliveries/<int:vid>", methods=["POST"])

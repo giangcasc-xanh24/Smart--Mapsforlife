@@ -45,6 +45,7 @@ from x24_events import init_events, xev  # noqa: E402
 from x24_events_auto import init_auto, xea  # noqa: E402
 from x24_cinema import init_cinema, xcin  # noqa: E402
 from x24_guest import init_guest, xg  # noqa: E402
+from x24_checkin import init_checkin, xc  # noqa: E402
 from mai_voice import mv as mai_voice_bp  # noqa: E402
 from mai_tts import mt as mai_tts_bp  # noqa: E402
 from play_report import play_report  # noqa: E402
@@ -108,6 +109,7 @@ app.register_blueprint(xev)
 app.register_blueprint(xea)
 app.register_blueprint(xcin)
 app.register_blueprint(xg)
+app.register_blueprint(xc)
 app.register_blueprint(mai_voice_bp)
 app.register_blueprint(mai_tts_bp)
 app.register_blueprint(play_report)
@@ -1780,6 +1782,7 @@ def create_app():
         init_auto(log=lambda m: print(m))  # bảng thu thập tự động chỉ khi thêm XANH24_EVENTS_AUTO=1
         init_cinema(log=lambda m: print(m))  # bảng lịch chiếu phim chỉ khi thêm XANH24_CINEMA=1
         init_guest(log=lambda m: print(m))  # bảng x24_guest_chats chỉ khi XANH24_GUEST=1
+        init_checkin(log=lambda m: print(m))  # bảng x24_checkins (kiosk nhận ra khách, check-in) chỉ khi XANH24_CHECKIN=1
         with app.app_context():
             seed_all(log=lambda m: print(m))
             seed_plans()
