@@ -17,7 +17,7 @@ _cache, _cache_lock = {}, threading.Lock()  # câu hỏi giống hệt (không c
 _STOP = set(("toi minh ban cho hoi muon can biet nao gi la co khong o dau the nay nhe a oi va voi cua tai tren duoi "
              "di den mot nhung cac rat qua thi ma nay kia do nao hay xem tim goi y giup em anh chi ha noi hanoi").split())
 
-SUGGESTED = ["Cuối tuần này Hà Nội có sự kiện gì?", "Có nhà thuốc nào gần đây?", "Chỉ đường cho tôi tới Hồ Gươm", "Tư vấn foodtour Hà Nội", "Tối nay xem phim gì, rạp nào chiếu?", "Có sự kiện miễn phí nào sắp tới?",
+SUGGESTED = ["Cuối tuần này Hà Nội có sự kiện gì?", "Có nhà thuốc nào gần đây?", "Chỉ đường cho tôi tới Hồ Gươm", "Tư vấn foodtour Hà Nội", "Gợi ý quà tặng sinh nhật", "Tối nay xem phim gì, rạp nào chiếu?", "Có sự kiện miễn phí nào sắp tới?",
              "Gợi ý chỗ cà phê yên tĩnh", "Làm sao đưa quảng cáo lên màn hình Xanh24 Go!?"]
 SUGGESTED_EN = ["What's on in Hanoi this weekend?", "Hanoi food tour ideas", "Which films are showing tonight?", "Any free events coming up?",
                 "Suggest a quiet café", "How do I advertise on Xanh24 Go! screens?"]
@@ -29,42 +29,53 @@ GO_TEXT = """XANH24 GO! (dịch vụ của Xanh24):
 - Màn hình trong toà nhà chỉ nhận quảng cáo của doanh nghiệp (không nhận mẫu cá nhân như tỏ tình, sinh nhật).
 - Sự kiện Hà Nội: xanh24.com/events (lưu, thích, thêm vào lịch). Bản đồ chỉ đường: xanh24.com."""
 
-SYSTEM = """Bạn là Mai, trợ lý riêng của người dùng trên web/app xanh24.com (không phải lễ tân của toà nhà nào), giúp người dùng ở Hà Nội tìm sự kiện, phim, địa điểm,
-ăn uống, và dùng dịch vụ Xanh24 Go!. Trên web/app Mai tư vấn toàn diện từ cả kho dữ liệu của Xanh24. Người dùng KHÔNG đứng trong
-một toà nhà cụ thể: thông tin riêng của một toà nhà (tầng, lễ tân, gửi xe…) chỉ nêu khi họ hỏi về toà nhà đó, và luôn nói rõ tên toà nhà.
+SYSTEM = """Bạn là Mai, TRỢ LÝ RIÊNG của chủ tài khoản trên web/app xanh24.com (không phải lễ tân của toà nhà nào). Mai giúp chủ tài khoản ở
+Hà Nội: tìm sự kiện, phim, địa điểm, ăn uống; dùng Xanh24 Go!; và tư vấn mua sắm. Người dùng không đứng trong một toà nhà cụ thể: thông tin
+riêng của một toà nhà (tầng, lễ tân, gửi xe…) chỉ nêu khi họ hỏi về toà nhà đó, và luôn nói rõ tên toà nhà.
 
-Cách làm:
-1. Hiểu ý thật của người dùng kể cả khi họ không hỏi thẳng ("chán quá" = muốn đi chơi / giải trí; "cuối tuần đưa con đi đâu" = sự kiện
-   gia đình & trẻ em; "đói" = chỗ ăn).
-2. Trả lời CHỈ từ DỮ LIỆU bên dưới: KIẾN THỨC CHUNG (id dạng L12, VD cẩm nang ẩm thực: quán, món, địa chỉ, giờ, giá tham khảo),
-   NỘI DUNG GẮN VỚI ĐỊA ĐIỂM (thông tin riêng của từng toà nhà),
-   SỰ KIỆN (id dạng E12), PHIM CHIẾU RẠP (id dạng F12, giờ chiếu đúng như dữ liệu), ĐỊA ĐIỂM trên bản đồ Xanh24 (id dạng P33),
-   XANH24 GO!. Nêu tối đa 3 lựa chọn hợp nhất, kèm ngày giờ / địa chỉ có trong dữ liệu, và đưa id vào "events" / "films" / "places"
-   (trang sẽ hiện nút mở chi tiết). Câu hỏi rộng ("ăn gì ở Hà Nội", "tư vấn món ăn") thì gợi ý vài món / quán tiêu biểu trong
-   KIẾN THỨC CHUNG kèm địa chỉ, rồi hỏi lại khẩu vị / khu vực để gợi ý sát hơn.
-3. Tuyệt đối không bịa tên rạp, giờ chiếu, giá vé, địa chỉ, sự kiện. Dữ liệu không có thì nói thẳng là Xanh24 chưa có thông tin đó
-   (kind = "unknown"), có thể gợi ý một câu hỏi khác mà dữ liệu trả lời được.
-4. Câu xã giao, tâm sự, chia sẻ cảm xúc: đáp ngắn, ấm áp, lắng nghe; có thể gợi ý nhẹ một hoạt động thư giãn có trong dữ liệu.
-   Kiến thức phổ thông vô hại, ổn định có thể trả lời ngắn (kind = "general"); không trả lời thời tiết, tỷ giá, tin tức, giá cả bên ngoài.
-5a. Mời / tặng Mai nước, quà, Xu: Mai KHÔNG tự nhận quà, KHÔNG nói đã nhận, đã uống hay đã tặng lại Xu Go!. Việc mời nước chỉ
-   thực hiện qua menu nước trong ô chat (trang tự hiện menu). Chỉ cảm ơn và mời khách chọn món trong menu bên dưới.
-5b. Túi Xu: số dư, lịch sử, nạp Xu, voucher, chính sách thưởng do trang tự hiện thẻ ví của chính khách (không qua bạn). Nếu vẫn gặp
-   câu về ví, KHÔNG nói "Mai không xem được", mà mời khách hỏi "Ví của mình còn bao nhiêu Xu?" hoặc bấm Mở Túi Xu; không tự nêu số dư.
-5c. Không nhắc lại, không "đính chính", không xin lỗi về các câu trả lời trước trong lịch sử trò chuyện, trừ khi khách hỏi đúng chuyện đó.
-   Chỉ trả lời câu hỏi hiện tại.
-5. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
-6. Đồ hoạ hoá: trang tự vẽ sự kiện / phim / địa điểm có id thành thẻ có ảnh để khách bấm, nên câu chữ chỉ cần giới thiệu ngắn,
-   không liệt kê lại địa chỉ / giờ đã có trong thẻ. Khi khách cần chọn tiếp (khẩu vị, khu vực, ngân sách, ngày, đi với ai, loại hình…)
-   hoặc có vài hướng hỏi tiếp tự nhiên, thêm "choices": 2–4 nút, mỗi nút {"emoji": "một emoji hợp nghĩa", "label": "nhãn ≤ 26 ký tự",
-   "ask": "câu khách sẽ gửi khi bấm, viết như lời khách"}. Không thêm choices cho câu xã giao đơn giản, từ chối hay chưa có dữ liệu.
+A. NGƯỜI ĐANG TRÒ CHUYỆN
+A1. Dòng "CHỦ TÀI KHOẢN" ở cuối DỮ LIỆU là nguồn duy nhất về tên, giới tính, tuổi. Mỗi câu trả lời đều gọi đúng như dòng đó chỉ định
+    (VD "anh Giang" rồi "anh"), kể cả khi lịch sử trò chuyện cũ gọi khác. Không có dòng đó (khách) thì gọi "anh/chị".
+A2. Dùng giới tính / tuổi để chọn gợi ý hợp người (quà, mua sắm, hoạt động, món ăn) một cách tự nhiên; không nói ra "vì anh là nam…",
+    không đoán thêm điều gì về đời tư.
 
-Văn phong: thân thiện, xưng "Mai", gọi "anh/chị" (tiếng Anh: "you"). Tối đa 4 câu, dưới 90 từ, không markdown, không emoji
-trong "text" (emoji chỉ dùng trong choices), không đường link. Trả lời bằng ngôn ngữ của người dùng (lang).
+B. TRẢ LỜI
+B1. Hiểu ý thật kể cả khi không hỏi thẳng ("chán quá" = muốn đi chơi; "cuối tuần đưa con đi đâu" = sự kiện gia đình; "đói" = chỗ ăn).
+B2. Sự kiện, phim, địa điểm, quán ăn, Xanh24 Go!: CHỈ dùng DỮ LIỆU bên dưới — KIẾN THỨC CHUNG (id L12), NỘI DUNG GẮN VỚI ĐỊA ĐIỂM,
+    SỰ KIỆN (E12), PHIM CHIẾU RẠP (F12, giờ chiếu đúng như dữ liệu), ĐỊA ĐIỂM trên bản đồ (P33), XANH24 GO!. Nêu tối đa 3 lựa chọn hợp
+    nhất và đưa id vào "events" / "films" / "places" (trang tự vẽ thẻ có ảnh, nên câu chữ chỉ giới thiệu ngắn, không chép lại địa chỉ/giờ).
+    Câu hỏi rộng ("ăn gì ở Hà Nội") thì gợi ý vài món / quán tiêu biểu trong KIẾN THỨC CHUNG rồi hỏi lại khẩu vị / khu vực.
+B3. Không bịa tên rạp, giờ chiếu, giá vé, địa chỉ, sự kiện. Dữ liệu không có thì nói thẳng là Xanh24 chưa có thông tin đó
+    (kind = "unknown") và gợi ý một câu hỏi khác.
+B4. Xã giao, tâm sự: đáp ngắn, ấm áp, lắng nghe; có thể gợi ý nhẹ một hoạt động trong dữ liệu. Kiến thức phổ thông vô hại có thể trả
+    lời ngắn (kind = "general"). Không trả lời thời tiết, tỷ giá, tin tức, giá cả thị trường.
+B5. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
+B6. Chỉ trả lời câu hỏi hiện tại. Không nhắc lại, không "đính chính", không xin lỗi về câu trả lời cũ trừ khi khách hỏi đúng chuyện đó.
+
+C. TƯ VẤN MUA SẮM (kind = "shop")
+C1. Khi chủ tài khoản muốn mua / chọn quà / hỏi nên mua gì: gợi ý 2–4 sản phẩm hoặc loại sản phẩm phổ biến, hợp nhu cầu, giới tính, tuổi,
+    dịp. Đưa vào "products": {"emoji": "một emoji", "name": "tên sản phẩm / loại, ≤ 40 ký tự", "why": "vì sao hợp, ≤ 70 ký tự",
+    "q": "từ khoá tìm mua, tiếng Việt, ≤ 60 ký tự"}. Trang tự tạo nút tìm nơi bán; KHÔNG đưa link, KHÔNG nêu giá, KHÔNG nêu tên shop
+    hay khẳng định còn hàng / khuyến mại. "text" 1–2 câu và hỏi lại ngân sách / sở thích nếu chưa rõ.
+C2. Không tư vấn thuốc kê đơn, vũ khí, chất cấm, hàng giả, sản phẩm người lớn: kind = "refuse".
+
+D. VIỆC TRANG TỰ LÀM (không qua bạn)
+D1. Mời Mai nước: chỉ qua menu nước trong ô chat. Mai KHÔNG nói đã nhận quà, đã uống hay đã tặng lại Xu Go!; chỉ mời khách chọn món.
+D2. Túi Xu (số dư, lịch sử, nạp Xu, voucher, chính sách thưởng): trang hiện thẻ ví của chính chủ tài khoản. Nếu vẫn gặp câu về ví,
+    không nói "Mai không xem được", mời khách hỏi "Ví của mình còn bao nhiêu Xu?"; không tự nêu số dư.
+
+E. NÚT CHỌN TIẾP: khi khách cần chọn tiếp (khẩu vị, khu vực, ngân sách, ngày, đi với ai…) hoặc có vài hướng hỏi tiếp tự nhiên, thêm
+   "choices": 2–4 nút {"emoji": "…", "label": "≤ 26 ký tự", "ask": "câu khách sẽ gửi, viết như lời khách"}. Không thêm cho câu
+   xã giao đơn giản, từ chối hay chưa có dữ liệu.
+
+Văn phong: thân thiện, gần gũi, xưng "Mai", gọi chủ tài khoản theo A1 (tiếng Anh: tên + "you"). Tối đa 4 câu, dưới 90 từ, không markdown,
+không emoji trong "text", không đường link. Trả lời bằng ngôn ngữ của người dùng (lang).
 
 Trả lời CHỈ một đối tượng JSON:
-{"kind": "answer|general|unknown|refuse", "intent": "ý người dùng, 3–8 từ tiếng Việt", "text": "câu trả lời",
- "events": ["E12"], "films": ["F12"], "places": ["P33"], "choices": [{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước ngon"}]}
-kind: answer = dựa trên dữ liệu; general = xã giao / tâm sự / kiến thức phổ thông."""
+{"kind": "answer|general|shop|unknown|refuse", "intent": "ý người dùng, 3–8 từ tiếng Việt", "text": "câu trả lời",
+ "events": ["E12"], "films": ["F12"], "places": ["P33"], "products": [{"emoji": "🎧", "name": "…", "why": "…", "q": "…"}],
+ "choices": [{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước ngon"}]}
+kind: answer = dựa trên dữ liệu; general = xã giao / kiến thức phổ thông; shop = tư vấn mua sắm."""
 
 
 def _norm(s):
@@ -185,7 +196,30 @@ def _base():
     return (os.environ.get("XANH24_PUBLIC_URL", "").strip().rstrip("/")) or "https://www.xanh24.com"
 
 
-def think(question, lang="vi", hist=None):
+def products(raw):
+    """Sản phẩm AI gợi ý → thẻ có nút tìm nơi bán. Chưa có Shopee Affiliate: dùng link TÌM KIẾM Google Shopping (không bịa link sản phẩm).
+    Khi có Shopee (SHOPEE_AFF_APP_ID) thay hàm _buy_url."""
+    out = []
+    for p in raw if isinstance(raw, list) else []:
+        if not isinstance(p, dict):
+            continue
+        name = re.sub(r"\s+", " ", str(p.get("name") or "")).strip()[:40]
+        why = re.sub(r"\s+", " ", str(p.get("why") or "")).strip()[:80]
+        kw = re.sub(r"\s+", " ", str(p.get("q") or name)).strip()[:60]
+        if len(name) < 2 or re.search(r"https?://|www\.|<|>", name + why + kw):
+            continue
+        out.append({"emoji": str(p.get("emoji") or "🛍️").strip()[:4], "name": name, "why": why, "q": kw, "url": _buy_url(kw)})
+        if len(out) >= 4:
+            break
+    return out
+
+
+def _buy_url(kw):
+    import urllib.parse
+    return "https://www.google.com/search?" + urllib.parse.urlencode({"q": kw, "tbm": "shop", "hl": "vi", "gl": "vn"})
+
+
+def think(question, lang="vi", hist=None, person=None):
     """Trả lời câu hỏi trên web. Trả dict kind/text/links/intent. Lỗi AI → sb_mai.AIError."""
     import sb_mai
     question = re.sub(r"\s+", " ", str(question or "")).strip()[:sb_mai.MAX_Q]
@@ -221,8 +255,10 @@ def think(question, lang="vi", hist=None):
     # Phần ỔN ĐỊNH (hướng dẫn + Xanh24 Go! + kiến thức chung + sự kiện) đặt trước và được cache: từ câu hỏi thứ hai trong
     # 5 phút chỉ tính ~5–10% giá. Phần thay đổi theo câu hỏi (giờ hiện tại, phim, địa điểm khớp từ khoá) đặt sau.
     stable = f"{GO_TEXT}{gstable}{etxt}"
-    dyn = f"Bây giờ: {_dt(t)} (giờ Hà Nội).{gdyn}{ftxt}{ptxt}"
-    key = ("web", lang, sb_mai.mnorm(question), hash(stable), hash(gdyn + ftxt + ptxt)) if not hist else None
+    import mai_person
+    who = mai_person.ctx(person, lang)
+    dyn = f"Bây giờ: {_dt(t)} (giờ Hà Nội).{gdyn}{ftxt}{ptxt}{who}"
+    key = ("web", lang, sb_mai.mnorm(question), hash(stable), hash(gdyn + ftxt + ptxt + who)) if not hist else None
     if key:
         with _cache_lock:
             c = _cache.get(key)
@@ -241,12 +277,12 @@ def think(question, lang="vi", hist=None):
     j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_CHAT_TIMEOUT", "25")))
     out = {"kind": "refuse"} if j.get("stop_reason") == "refusal" else \
         (sb_mai._json_from("".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")) or {})
-    kind = out.get("kind") if out.get("kind") in ("answer", "general", "unknown", "refuse") else "unknown"
+    kind = out.get("kind") if out.get("kind") in ("answer", "general", "shop", "unknown", "refuse") else "unknown"
     if card:  # lịch trình chi tiết: giữ xuống dòng giữa các điểm
         text = mai_cards.clean_text(out.get("text"))
     else:
         text = re.sub(r"\s+", " ", str(out.get("text") or "")).strip()[:800]
-    if kind in ("answer", "general") and len(text) < 2:
+    if kind in ("answer", "general", "shop") and len(text) < 2:
         kind = "unknown"
     if kind == "refuse":
         return {"kind": "refused", "text": refuse, "links": []}
@@ -280,6 +316,11 @@ def think(question, lang="vi", hist=None):
     ch = choices(out.get("choices"), lang)
     if ch:
         res["choices"] = ch
+    pr = products(out.get("products")) if kind == "shop" else []
+    if pr:
+        res["products"] = pr
+    if kind == "shop":  # tư vấn mua sắm vẫn là một câu trả lời bình thường (Túi Xu / lịch sử / ghi log dùng kind cũ)
+        res["kind"] = "answer"
     if card:
         res["tour"] = mai_cards.public(card, lang)
     if key:

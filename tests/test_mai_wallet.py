@@ -98,7 +98,7 @@ j = c.post(f"/api/public/guest/{st['token']}/ask", json={"q": "chính sách thư
 check(len(j["wallet"]["types"]) == 3 and j["wallet"]["earn"][0]["xu"] > 0, "chính sách: 3 loại Xu + các cách nhận Xu thưởng (số từ cài đặt)")
 
 import mai_general as MG
-check("5c." in MG.SYSTEM if hasattr(MG, "SYSTEM") else "5c." in open(os.path.join(ROOT, "server/mai_general.py"), encoding="utf-8").read(),
+check("B6." in MG.SYSTEM and "D2." in MG.SYSTEM,
       "AI không 'đính chính' câu trả lời cũ, không nói không xem được ví")
 g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()
 check("function wcard(" in g and "wallet: j.wallet" in g and "data-wlogin" in g, "trang Mai: vẽ thẻ Túi Xu")

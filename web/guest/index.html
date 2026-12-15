@@ -85,9 +85,17 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .wl .st div:before{counter-increment:st;content:counter(st);position:absolute;right:8px;top:6px;font-size:.7rem;font-weight:700;color:#fff;background:var(--cy);border-radius:999px;width:18px;height:18px;display:flex;align-items:center;justify-content:center}
 .wl .st i{font-style:normal;font-size:1.4rem;display:block}.wl .st b{display:block;margin:2px 0}.wl .st small{color:var(--mu);font-size:.72rem}
 .wl .pk{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.wl .pk a{border:1.5px solid var(--li);border-radius:14px;padding:8px 10px;text-decoration:none;color:var(--tx);font-size:.8rem;position:relative}
-.wl .pk a.hl{border-color:var(--or);background:#FFF6F1}.wl .pk a b{display:block;font-size:.98rem}.wl .pk a span{color:#0E9F6E;font-weight:700}
-.wl .pk a.hl:after{content:"Mai gợi ý";position:absolute;right:6px;top:-9px;background:var(--or);color:#fff;font-size:.62rem;font-weight:700;border-radius:999px;padding:2px 7px}
+.wl .pk button{border:1.5px solid var(--li);border-radius:14px;padding:8px 10px;background:#fff;color:var(--tx);font:inherit;font-size:.8rem;position:relative;text-align:left;cursor:pointer}
+.wl .pk button.on{border-color:var(--or);background:#FFF6F1;box-shadow:0 0 0 2px rgba(255,107,43,.18)}.wl .pk button b{display:block;font-size:.98rem}.wl .pk button span{color:#0E9F6E;font-weight:700}
+.wl .pk button.hl:after{content:"Mai gợi ý";position:absolute;right:6px;top:-9px;background:var(--or);color:#fff;font-size:.62rem;font-weight:700;border-radius:999px;padding:2px 7px}
+.wl .wpay{display:flex;gap:12px;align-items:flex-start;border:1px dashed var(--cy);border-radius:14px;padding:10px;font-size:.82rem}.wl .wqr{flex:0 0 120px}.wl .wqr svg{width:120px;height:120px;display:block}
+.wl .wpay small{display:block;color:var(--mu);margin-top:4px}.wl .wpay code{display:inline-block;margin-top:4px;background:#0F2A44;color:#fff;border-radius:8px;padding:3px 8px;font-weight:700;letter-spacing:.04em}
+.wl .werr{background:#FDECEC;color:#B42318;border-radius:12px;padding:8px 12px;font-size:.84rem}.wl .wok{background:#E7F8EF;color:#066B3E;border-radius:12px;padding:8px 12px;font-size:.84rem}
+.pds{flex:none;display:flex;flex-direction:column;gap:8px;max-width:96%}
+.pd{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--li);border-radius:16px;padding:10px 12px;box-shadow:0 6px 18px rgba(15,30,46,.06);animation:rcIn .35s ease both}
+.pd>i{font-style:normal;font-size:1.5rem;width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#FFF1E6,#E6F0FF);display:flex;align-items:center;justify-content:center;flex:none}
+.pd>div{flex:1;min-width:0}.pd b{display:block;font-size:.9rem}.pd small{display:block;color:var(--mu);font-size:.76rem;line-height:1.35}
+.pd a{flex:none;background:var(--or);color:#fff;border-radius:999px;padding:7px 12px;font-size:.78rem;font-weight:700;text-decoration:none}
 .wl .pr{background:linear-gradient(135deg,#FFF1E6,#FFE3D6);border-radius:14px;padding:9px 12px;font-size:.84rem}.wl .pr b{color:#C2410C}
 .wl .ac{display:flex;gap:8px;flex-wrap:wrap}.wl .ac a,.wl .ac button{border:0;border-radius:999px;padding:8px 14px;font-weight:600;font-size:.85rem;text-decoration:none;background:#EEF2F6;color:var(--tx)}
 .wl .ac .go{background:var(--or);color:#fff}
@@ -310,7 +318,7 @@ function maiHead() {
   const m = (CHAT && CHAT.mai) || {}, src = m.video_loop || m.video_intro || "/sb/media/mai-loop.mp4", poster = m.poster || "/sb/media/mai-intro.jpg";
   $("#av").innerHTML = `<video src="${esc(src)}" poster="${esc(poster)}" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><i></i>`;
   const v = $("#av video"); v.muted = true; v.play().catch(() => {});
-  v.onerror = () => { $("#av").innerHTML = `<img src="${esc(poster)}" alt=""><i></i>`; };
+  v.onerror = () => { if (v.dataset.drink || v.dataset.thirst) return maiBack(v); $("#av").innerHTML = `<img src="${esc(poster)}" alt=""><i></i>`; };
   if (CHAT && CHAT.offer) maiThirsty(true);
   /* Vai của Mai: ở toà nhà (phiên quét QR từ kiosk) là lễ tân; trên web / điện thoại của mình là trợ lý riêng */
   const nm = USER ? (USER.full_name || USER.username || "").trim().split(" ").slice(-1)[0] : "";
@@ -352,7 +360,8 @@ function bubble(m, prevSrc, idx) {
   h.push(`<div class="msg a${t ? " wide" : ""}">${hero}${esc(m.a)}${chips ? `<div class="u">${chips}</div>` : ""}${more}${sayB}</div>`);
   if (rich.length) h.push(`<div class="rc">${rich.map(rcard).join("")}</div>`);
   if (m.cards && m.cards.length) h.push(`<div class="tcs">${m.cards.map(tcard).join("")}</div>`);
-  if (m.wallet) h.push(wcard(m.wallet));
+  if (m.wallet) h.push(wcard(m.wallet, m.id || "i" + idx));
+  if (m.products && m.products.length) h.push(`<div class="pds">${m.products.map(pcard).join("")}</div>`);
   if (m.choices && m.choices.length && idx === (CHAT.msgs || []).length - 1 && !CHAT.offer)
     h.push(`<div class="chs">${m.choices.map(c => `<button data-pick="${esc(c.ask)}"><span>${esc(c.emoji || "✨")}</span>${esc(c.label)}</button>`).join("")}</div>`);
   if (m.spots && m.spots.length) h.push(`<div class="spots">${m.spots.map(spot).join("")}</div>`);
@@ -362,7 +371,49 @@ function bubble(m, prevSrc, idx) {
 /* Mai trợ lý tài chính: thẻ Túi Xu của chính khách (dữ liệu máy chủ đọc từ tài khoản đang đăng nhập) */
 const nX = v => Number(v || 0).toLocaleString("vi-VN");
 const dX = t => { const d = new Date(t * 1000); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")} ${d.getDate()}/${d.getMonth() + 1}`; };
-function wcard(w) {
+/* Tư vấn mua sắm: thẻ sản phẩm Mai gợi ý, nút mở trang tìm nơi bán (Google Shopping; sau thay bằng Shopee) */
+function pcard(p) {
+  return `<div class="pd"><i>${esc(p.emoji || "🛍️")}</i><div><b>${esc(p.name)}</b>${p.why ? `<small>${esc(p.why)}</small>` : ""}</div>
+    <a href="${esc(p.url)}" target="_blank" rel="noopener nofollow">Xem nơi bán ↗</a></div>`;
+}
+/* Nạp Xu ngay trong ô chat: chọn gói → tạo đơn → hiện QR chuyển khoản (không phải rời Mai) */
+const WP = {};
+const qrSvg = m => { const n = m.length, q = 4; let d = ""; m.forEach((row, y) => { for (let x = 0; x < n; x++) if (row[x] === "1") d += `M${x + q} ${y + q}h1v1h-1z`; });
+  return `<svg viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" shape-rendering="crispEdges" role="img" aria-label="Mã QR chuyển khoản"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#0d2240"/></svg>`; };
+function wpay(mid) {
+  const st = WP[mid] || {}, p = st.pay;
+  if (st.err) return `<div class="werr">${esc(st.err)}</div>`;
+  if (!p) return "";
+  if (p.status === "PAID") return `<div class="wok">✅ Đã cộng ${nX(p.xu_amount)} Xu Go! vào Túi Xu. Cảm ơn bạn!</div>`;
+  return `<div class="wpay"><div class="wqr">${p.qr && p.qr.m ? qrSvg(p.qr.m) : ""}</div><div><b>${nX(p.amount_vnd)}đ → ${nX(p.xu_amount)} Xu mua${p.bonus_xu ? ` + ${nX(p.bonus_xu)} thưởng` : ""}</b>
+    <small>Mở app ngân hàng, quét mã QR (có sẵn số tiền và nội dung). Chuyển tay thì ghi đúng nội dung:</small><code>${esc(p.transfer_content || p.code)}</code>
+    ${p.bank ? `<small>${esc(p.bank.bank_name)} · ${esc(p.bank.account_no)}${p.bank.holder ? " · " + esc(p.bank.holder) : ""}</small>` : ""}
+    <small>Xu được cộng khi Xanh24 nhận được tiền.</small><div class="ac"><button data-wchk="${esc(mid)}">Kiểm tra</button><button data-wx="${esc(mid)}">Đóng</button></div></div></div>`;
+}
+function wRefresh(mid) {
+  const el = document.getElementById("wl-" + mid), m = (CHAT.msgs || []).find(x => (x.id || "") === mid);
+  if (el && m && m.wallet) el.outerHTML = wcard(m.wallet, mid);
+}
+function wTop(mid) {
+  const m = (CHAT.msgs || []).find(x => (x.id || "") === mid); if (!m || !m.wallet) return;
+  if (!USER) return login("Đăng nhập để nạp Xu vào đúng Túi Xu của bạn.", "in");
+  const w = m.wallet, st = WP[mid] = WP[mid] || {}, amt = st.sel || w.suggest || ((w.packs || [])[0] || {}).vnd;
+  if (!amt) return;
+  st.busy = true; st.err = ""; wRefresh(mid);
+  api("/api/xu/topup", {method: "POST", body: {amount_vnd: amt, idem: `m${mid}${amt}${Date.now()}`}})
+    .then(r => { st.busy = false; st.pay = r; wRefresh(mid); })
+    .catch(e => { st.busy = false; st.err = e.message || "Chưa nạp được, thử lại sau nhé."; wRefresh(mid); });
+}
+function wCheck(mid) {
+  const st = WP[mid]; if (!st || !st.pay) return;
+  api(`/api/xu/topup/${encodeURIComponent(st.pay.code)}`).then(r => {
+    st.pay = Object.assign({}, st.pay, r); wRefresh(mid);
+    if (r.status === "PAID") { xuLoad(); xtoast(`+${nX(r.xu_amount)} Xu Go!`); } else xtoast("Xanh24 chưa nhận được tiền, bạn kiểm tra lại sau ít phút nhé.");
+  }).catch(e => xtoast(e.message));
+}
+function wcard(w, mid) {
+  mid = mid || "";
+  const st = WP[mid] || {}, sel = st.sel || w.suggest || 0;
   const h = [];
   if (w.bal && (w.view === "balance" || w.view === "history")) h.push(`<div class="wh"><small>Túi Xu “Xanh24 Go!” của bạn</small><b>${nX(w.total)}<span>Xu Go!</span></b><div class="b3">
     <div><i>🎁</i><b>${nX(w.bal.qua)}</b><small>Xu tặng · mời Mai</small></div><div><i>⭐</i><b>${nX(w.bal.thuong)}</b><small>Xu thưởng</small></div><div><i>💳</i><b>${nX(w.bal.mua)}</b><small>Xu mua</small></div></div></div>`);
@@ -370,15 +421,18 @@ function wcard(w) {
   if (w.view === "login") b.push(`<div class="ac"><button class="go" data-wlogin="1">Đăng nhập để xem Túi Xu</button></div>`);
   if (w.promo && (w.view === "topup" || w.view === "earn") && w.topup_on) b.push(`<div class="pr">🎉 <b>${esc(w.promo.title || "Khuyến mại nạp Xu")}</b>: tặng thêm ${w.promo.bonus_pct}% Xu thưởng${w.promo.min_vnd ? ` cho đơn từ ${nX(w.promo.min_vnd)}đ` : ""}${w.promo.until ? `, đến hết ${w.promo.until.slice(8, 10)}/${w.promo.until.slice(5, 7)}` : ""}.</div>`);
   if (w.steps && w.steps.length) b.push(`<h4>Làm theo ${w.steps.length} bước</h4><div class="st">${w.steps.map(x => `<div><i>${esc(x.icon)}</i><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></div>`).join("")}</div>`);
-  if (w.view === "topup" && w.packs && w.packs.length) b.push(`<h4>Gói nạp</h4><div class="pk">${w.packs.map(p => `<a href="/dashboard/user#xu" class="${p.vnd === w.suggest ? "hl" : ""}"><b>${nX(p.vnd)}đ</b>${nX(p.xu)} Xu mua${p.bonus ? ` <span>+${nX(p.bonus)} thưởng</span>` : ""}</a>`).join("")}</div>`);
+  if (w.view === "topup" && w.packs && w.packs.length) b.push(`<h4>Chọn gói nạp</h4><div class="pk">${w.packs.map(p => `<button type="button" data-wpk="${esc(mid)}|${p.vnd}" class="${p.vnd === sel ? "on" : ""}${p.vnd === w.suggest ? " hl" : ""}" aria-pressed="${p.vnd === sel}"><b>${nX(p.vnd)}đ</b>${nX(p.xu)} Xu mua${p.bonus ? ` <span>+${nX(p.bonus)} thưởng</span>` : ""}</button>`).join("")}</div>`);
   if (w.catalog && w.catalog.length) b.push(`<h4>Voucher đang đổi</h4>${w.catalog.map(v => `<div class="rw"><i>🎟️</i><div>${esc(v.name)}<small>giảm ${nX(v.vnd)}đ</small></div><em>${nX(v.xu)} Xu</em></div>`).join("")}`);
   if (w.types && w.types.length) b.push(`<h4>3 loại Xu</h4>${w.types.map(t => `<div class="rw"><i>${esc(t.icon)}</i><div><b>${esc(t.name)}</b><small style="white-space:normal">${esc(t.sub)}</small></div></div>`).join("")}`);
   if (w.earn && w.earn.length) b.push(`<h4>Cách nhận Xu thưởng</h4>${w.earn.map(e => `<div class="rw"><i>⭐</i><div>${esc(e.label)}<small>${e.once ? "một lần" : e.left == null ? "mỗi ngày" : `còn ${e.left} lượt hôm nay`}</small></div><em class="p">+${nX(e.xu)}</em></div>`).join("")}`);
   if (w.recent && w.recent.length && (w.view === "balance" || w.view === "history")) b.push(`<h4>${w.view === "history" ? "Lịch sử Xu" : "Gần đây"}</h4>${w.recent.map(r => `<div class="rw"><i>${esc(r.icon)}</i><div>${esc(r.label)}<small>${esc(r.bucket)} · ${dX(r.t)}</small></div><em class="${r.amount > 0 ? "p" : "m"}">${r.amount > 0 ? "+" : ""}${nX(r.amount)}</em></div>`).join("")}`);
   if (w.pending && w.pending.length) b.push(`<h4>Đơn nạp chờ tiền về</h4>${w.pending.map(p => `<div class="rw"><i>⏳</i><div>${esc(p.code)}<small>${nX(p.vnd)}đ → ${nX(p.xu)} Xu</small></div></div>`).join("")}`);
   if (w.vouchers && w.vouchers.length && w.view === "balance") b.push(`<h4>Voucher của bạn</h4>${w.vouchers.map(v => `<div class="rw"><i>🎟️</i><div>${esc(v.name)}<small>${esc(v.code)}</small></div></div>`).join("")}`);
-  if (w.view !== "login") b.push(`<div class="ac"><a class="go" href="/dashboard/user#xu">${w.view === "topup" && w.topup_on ? "Nạp Xu ngay" : "Mở Túi Xu"}</a></div>`);
-  return `<div class="wl">${h.join("")}<div class="wb">${b.join("")}</div></div>`;
+  if (w.view === "topup" && w.topup_on && w.packs && w.packs.length) {
+    b.push(wpay(mid));
+    if (!st.pay || st.pay.status === "PAID") b.push(`<div class="ac"><button class="go" data-wgo="${esc(mid)}"${st.busy ? " disabled" : ""}>${st.busy ? "Đang tạo mã QR…" : `Nạp ${nX(sel || w.packs[0].vnd)}đ ngay`}</button><a href="/dashboard/user#xu">Mở Túi Xu</a></div>`);
+  } else if (w.view !== "login") b.push(`<div class="ac"><a class="go" href="/dashboard/user#xu">Mở Túi Xu</a></div>`);
+  return `<div class="wl" id="wl-${esc(mid)}">${h.join("")}<div class="wb">${b.join("")}</div></div>`;
 }
 /* thẻ có ảnh cho sự kiện / phim / địa điểm Mai gợi ý: khách nhìn là chọn, bấm là mở / chỉ đường */
 const RC = {event: ["Sự kiện", "🎪", "linear-gradient(135deg,#FFE3D6,#FFF4E0)", "#C2410C"], film: ["Phim", "🎬", "linear-gradient(135deg,#E4E1FF,#F3E8FF)", "#5B3FD1"],
@@ -389,6 +443,13 @@ function rcard(l) {
     <div class="bd"><b>${esc(l.title)}</b>${l.sub ? `<small${l.kind === "event" ? ' class="when"' : ""}>${esc(l.sub)}</small>` : ""}${l.where ? `<small>${esc(l.where)}</small>` : ""}
     <div class="ac">${l.route ? `<a class="go" href="${esc(l.route)}">Chỉ đường</a>` : ""}<a${l.route ? "" : ' class="go"'} href="${esc(l.url)}">${l.kind === "film" ? "Giờ chiếu" : "Xem chi tiết"}</a></div></div></div>`;
 }
+document.addEventListener("click", ev => {
+  const a = ev.target.closest && ev.target.closest('a[href^="/"]'); if (!a || a.target === "_blank" || window.top === window) return;
+  try {
+    const u = new URL(a.href, location.href), t = window.top.location;
+    if (u.pathname === t.pathname && u.hash) { ev.preventDefault(); t.hash = u.hash; t.reload(); }
+  } catch (e) { /* khác nguồn: để trình duyệt tự mở */ }
+}, true);
 /* ---------- Mai làm thay: kết quả tìm chỗ gần đây / chỉ đường dạng thẻ, khách chọn rồi bấm đi ---------- */
 let GEO = null;
 const fdist = d => d == null ? "" : d < 1000 ? `${d} m` : `${(d / 1000).toFixed(1).replace(".", ",")} km`;
@@ -456,24 +517,26 @@ function cup(code) {
   const g = (XW.gifts || []).find(x => x.code === code) || {};
   const have = xuHave();
   if (g.xu_cost > have) { o.err = `Bạn chưa đủ Xu Go! để mời ${g.name}${XW.topup && XW.topup.on ? " (nạp Xu trong Túi Xu)" : " (nạp Xu Go! sắp có)"}. Mời Mai nước lọc cũng được nè!`; return chatView(); }
-  o.busy = true; o.err = ""; chatView();
+  o.busy = true; o.err = ""; maiDrink(code); chatView();
   api("/api/xu/gift", {method: "POST", body: {token: CHAT.token, mid: o.mid, gift: code, board: !!XW.board_ok, idem: "c" + o.mid + code}}).then(j => {
-    CHAT.offer = null; maiDrink(code); XW.xu_mua = j.xu_mua; XW.xu_thuong = j.xu_thuong; XW.xu_qua = j.xu_qua || 0;
+    CHAT.offer = null; const v0 = $("#av video"); if (!v0 || v0.dataset.drink !== code) maiDrink(code); XW.xu_mua = j.xu_mua; XW.xu_thuong = j.xu_thuong; XW.xu_qua = j.xu_qua || 0;
     XW.last_gift = {name: j.gift.name, emoji: j.gift.emoji, at: Date.now() / 1000 | 0, paid: !!g.xu_cost};
     CHAT.xu.thanked = Object.assign({}, CHAT.xu.thanked, {[o.mid]: j.gift.emoji || "💚"});
     maiSays(`${j.gift.emoji || ""} Mời Mai ${j.gift.name}`, (j.line || "Cảm ơn bạn nhé!") + (g.xu_cost && !o.asked ? " Bạn tinh tế quá, biết Mai khát lúc nào luôn." : "") + (j.reward ? ` Mai tặng bạn ${j.reward} Xu Go! để cảm ơn bạn nhé.` : ""));
     chatView(); if (g.xu_cost || j.reward) xtoast(`${g.xu_cost ? `−${g.xu_cost} Xu Go! · còn ${xuHave()} Xu Go!` : ""}${g.xu_cost && j.reward ? " · " : ""}${j.reward ? `+${j.reward} Xu Go! thưởng` : ""}`);
-  }).catch(e => { o.busy = false; o.err = e.message; chatView(); });
+  }).catch(e => { o.busy = false; o.err = e.message; const v0 = $("#av video"); if (v0 && v0.dataset.drink) maiBack(v0); chatView(); });
 }
 /* Video Mai khát nước trong khung avatar, có tiếng (video đã có lời mời): phát một lần rồi dừng ở khung cuối
    cho tới khi khách chọn / bỏ qua. Trình duyệt chặn tiếng thì phát không tiếng. */
 function avPlay(v, src, poster, sound, loop, ended) {
-  v.onended = ended || null; v.loop = !!loop; v.poster = poster; v.src = src; v.muted = !sound;
-  v.play().catch(() => { if (!v.muted) { v.muted = true; v.play().catch(() => {}); } });
+  v.onended = ended || null; v.loop = !!loop; v.poster = poster; v.setAttribute("playsinline", ""); v.removeAttribute("autoplay");
+  v.src = src; v.muted = !sound; v.load();
+  const p = v.play();
+  if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => { if (ended) setTimeout(ended, 4000); }); });
 }
 function maiBack(v) {
   delete v.dataset.thirst; delete v.dataset.drink;
-  avPlay(v, v.dataset.back, v.dataset.poster, false, true);
+  avPlay(v, v.dataset.back || "/sb/media/mai-loop.mp4", v.dataset.poster || "/sb/media/mai-intro.jpg", false, true);
 }
 function maiThirsty(on) {
   const v = $("#av video"); if (!v) return;
@@ -485,9 +548,14 @@ function maiThirsty(on) {
 }
 /* Được mời trà đá / cà phê: Mai uống sảng khoái (có tiếng), hết video thì về video cử động thường (lặp, không tiếng) */
 function maiDrink(code) {
-  const v = $("#av video"), n = CUP_VID[code]; if (!v) return;
-  if (!n) return maiThirsty(false);  // có video uống: phát cả khi khách tự mời (chưa tới lúc Mai khát)
-  delete v.dataset.thirst; v.dataset.drink = "1";
+  const n = CUP_VID[code];
+  if (!n) return maiThirsty(false);  // nước lọc: không có video uống
+  let v = $("#av video");
+  if (!v) {  // khung avatar đang là ảnh (video lặp lỗi / chưa tải): dựng lại thẻ video để vẫn phát được cảnh uống
+    $("#av").innerHTML = `<video playsinline preload="auto" aria-hidden="true"></video><i></i>`; v = $("#av video");
+  }
+  if (!v.dataset.back) { v.dataset.back = v.getAttribute("src") || "/sb/media/mai-loop.mp4"; v.dataset.poster = v.getAttribute("poster") || "/sb/media/mai-intro.jpg"; }
+  delete v.dataset.thirst; v.dataset.drink = code;
   avPlay(v, `/sb/media/${n}.mp4`, `/sb/media/${n}.jpg`, true, false, () => maiBack(v));
 }
 /* Mai nhớ lần được mời (chương 3.3): mở cuộc trò chuyện mới thì Mai nhắc lại một câu */
@@ -523,6 +591,10 @@ function chatView() {
   $("#log").onclick = ev => { touch(); const t = ev.target.closest("[data-cup]"); if (t) { ev.preventDefault(); return cup(t.dataset.cup); }
     const g = ev.target.closest("[data-geo]"); if (g) { ev.preventDefault(); g.disabled = true; g.textContent = "Đang lấy vị trí…";
       return getGeo().then(() => ask(g.dataset.geo)).catch(e => { g.disabled = false; g.textContent = e.message; }); }
+    const wk = ev.target.closest("[data-wpk]"); if (wk) { ev.preventDefault(); const [mid, v] = wk.dataset.wpk.split("|"); (WP[mid] = WP[mid] || {}).sel = +v; WP[mid].err = ""; return wRefresh(mid); }
+    const wg = ev.target.closest("[data-wgo]"); if (wg) { ev.preventDefault(); return wTop(wg.dataset.wgo); }
+    const wc = ev.target.closest("[data-wchk]"); if (wc) { ev.preventDefault(); return wCheck(wc.dataset.wchk); }
+    const wx = ev.target.closest("[data-wx]"); if (wx) { ev.preventDefault(); WP[wx.dataset.wx] = {}; return wRefresh(wx.dataset.wx); }
     if (ev.target.closest("[data-wlogin]")) { ev.preventDefault(); return login("Đăng nhập để Mai xem Túi Xu và hướng dẫn bạn dùng Xu Go!.", "in"); }
     const b = ev.target.closest("[data-pick]"); if (b) { ev.preventDefault(); ask(b.dataset.pick); } };
   $("#qI").addEventListener("input", touch);
@@ -566,7 +638,7 @@ function ask(text) {
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang trả lời</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qB").disabled = true;
   ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: GEO ? {q: text, geo: GEO} : {q: text}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, wallet: j.wallet || null, need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, wallet: j.wallet || null, products: j.products || null, need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
       if (j.drinks) return drinkMenu(j.mid, j.drink); thirstCheck(); })
     .catch(e => { CHAT && (CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: e.message || "Mai chưa trả lời được, bạn thử lại nhé.", units: [], src: "web"}])); })
     .finally(() => { BUSY = false; chatView();
