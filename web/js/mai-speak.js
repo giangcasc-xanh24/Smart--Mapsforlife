@@ -3,7 +3,7 @@
  * MaiSpeak.say(text, lang, {onStart, onEnd}) đọc một câu; MaiSpeak.stop() dừng; MaiSpeak.prime() gọi ngay trong lúc
  * khách bấm/chạm (Safari iPhone chỉ cho phát tiếng sau một thao tác của người dùng).
  * Chọn giọng theo thứ tự hay nhất trước:
- *  1. server — giọng nữ miền Bắc trên máy chủ (/api/public/mai/tts: Microsoft HoaiMy / Google Chirp HD), có lưu đệm.
+ *  1. server — giọng nữ miền Bắc trên máy chủ (/api/public/mai/tts: Microsoft HoaiMy / Google Chirp HD / FPT.AI banmai), có lưu đệm.
  *  2. native — app kiosk Android (X24Go.speak, giọng Google TTS của máy).
  *  3. browser — giọng có sẵn của trình duyệt (speechSynthesis), ưu tiên giọng nữ Việt: HoaiMy (Edge), Linh (iPhone/Mac),
  *     Google Tiếng Việt (Chrome). Miễn phí nhưng mỗi máy một giọng. Máy không có giọng tiếng Việt (VD Chrome trên Windows)

@@ -4,10 +4,14 @@ POST /api/public/mai/tts {text, lang} → âm thanh MP3. GET /api/public/mai/tts
 Trang chat Mai (xanh24.com/guest) và kiosk toà nhà gọi đây trước; máy chủ chưa bật thì trang tự dùng giọng miễn phí
 có sẵn (giọng của trình duyệt / Android), nghe máy móc hơn.
 
-Dịch vụ (đặt một trong hai trên Vercel):
+Dịch vụ (đặt một trong ba trên Vercel; có nhiều khoá thì ưu tiên Azure > Google > FPT):
   AZURE_SPEECH_KEY (+ AZURE_SPEECH_REGION, mặc định southeastasia) → Microsoft vi-VN-HoaiMyNeural (nữ miền Bắc).
       Miễn phí 0,5 triệu ký tự/tháng với gói F0; sau đó ~16 USD / 1 triệu ký tự.
   GOOGLE_TTS_KEY → Google Cloud vi-VN-Chirp3-HD-Aoede (giọng HD tự nhiên). Miễn phí 1 triệu ký tự/tháng; sau đó 30 USD / 1 triệu.
+  FPT_TTS_KEY → FPT.AI Voice Maker (api.fpt.ai/hmi/tts/v5), giọng banmai (nữ miền Bắc; thuminh cũng nữ miền Bắc).
+      Miễn phí 100.000 ký tự/tháng; gói 500.000đ = 1,5 triệu ký tự (~13 USD / 1 triệu). Chỉ có giọng tiếng Việt:
+      câu tiếng Anh trả 503 để trang tự dùng giọng tiếng Anh của trình duyệt / Android. MAI_TTS_SPEED tốc độ (-3..3, mặc định 0).
+      FPT trả link mp3 trên S3 cần chờ vài giây mới có → máy chủ chờ, tải về và lưu đệm như hai dịch vụ kia.
   MAI_TTS_VOICE đổi giọng (VD vi-VN-HoaiMyNeural, vi-VN-Chirp3-HD-Kore, vi-VN-Neural2-A), MAI_TTS_RATE tốc độ (VD -5%),
   MAI_TTS=0 tắt, MAI_TTS_DAILY giới hạn số lần tổng hợp mới mỗi ngày (mặc định 3000; câu đã lưu đệm không tính).
 
@@ -39,7 +43,10 @@ MAX_CHARS = 1200
 VOICES = {  # nhà cung cấp → (giọng tiếng Việt, giọng tiếng Anh, USD / ký tự)
     "azure": ("vi-VN-HoaiMyNeural", "en-US-AvaNeural", 16 / 1e6),
     "google": ("vi-VN-Chirp3-HD-Aoede", "en-US-Chirp3-HD-Aoede", 30 / 1e6),
+    "fpt": ("banmai", "", 13 / 1e6),  # 500.000đ / 1,5 triệu ký tự
 }
+FPT_URL = "https://api.fpt.ai/hmi/tts/v5"
+FPT_WAIT = 25  # giây chờ tối đa link mp3 của FPT sẵn sàng
 _mem = OrderedDict()
 _lock = threading.Lock()
 _rate = {}
@@ -53,6 +60,8 @@ def provider():
         return "azure", os.environ["AZURE_SPEECH_KEY"].strip()
     if os.environ.get("GOOGLE_TTS_KEY", "").strip():
         return "google", os.environ["GOOGLE_TTS_KEY"].strip()
+    if os.environ.get("FPT_TTS_KEY", "").strip():
+        return "fpt", os.environ["FPT_TTS_KEY"].strip()
     return None, None
 
 
@@ -60,7 +69,10 @@ def voice_for(name, lang):
     vi, en, _ = VOICES[name]
     if lang == "en":
         return en
-    return os.environ.get("MAI_TTS_VOICE", "").strip() or vi
+    v = os.environ.get("MAI_TTS_VOICE", "").strip()
+    if v and name == "fpt" and "-" in v:  # tên giọng Azure/Google (vi-VN-...) không dùng được cho FPT
+        v = ""
+    return v or vi
 
 
 # ------------------------------------------------------------------ làm sạch chữ trước khi đọc
@@ -112,7 +124,43 @@ def _synth_google(key, text, voice, lang):
     return base64.b64decode(j.get("audioContent") or "")
 
 
-SYNTH = {"azure": _synth_azure, "google": _synth_google}
+def _fpt_speed():
+    try:
+        return str(max(-3, min(3, int(os.environ.get("MAI_TTS_SPEED", "0") or 0))))
+    except ValueError:
+        return "0"
+
+
+def _synth_fpt(key, text, voice, lang, sleep=time.sleep):
+    if len(text) < 3:
+        text = text + " ."  # FPT cần ít nhất 3 ký tự
+    req = urllib.request.Request(FPT_URL, data=text.encode("utf-8"), method="POST",
+                                 headers={"api_key": key, "voice": voice, "speed": _fpt_speed(), "format": "mp3",
+                                          "Cache-Control": "no-cache", "Content-Type": "text/plain; charset=utf-8",
+                                          "User-Agent": "Xanh24-Mai/1.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        j = json.loads(r.read().decode("utf-8", "replace") or "{}")
+    link = str(j.get("async") or "")
+    if j.get("error") not in (0, "0") or not link.startswith("https://"):
+        raise RuntimeError(f"fpt error {j.get('error')}: {str(j.get('message') or '')[:120]}")
+    # File mp3 chưa có ngay (5 giây – 2 phút tuỳ độ dài): thử lại tới khi có, tối đa FPT_WAIT giây.
+    t0, delay = time.time(), 0.6
+    while True:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(link, headers={"User-Agent": "Xanh24-Mai/1.0"}), timeout=15) as r:
+                data = r.read()
+            if data and len(data) >= 200:
+                return data
+        except urllib.error.HTTPError as e:
+            if e.code not in (403, 404):
+                raise
+        if time.time() - t0 + delay > FPT_WAIT:
+            raise TimeoutError("fpt audio not ready")
+        sleep(delay)
+        delay = min(2.0, delay * 1.4)
+
+
+SYNTH = {"azure": _synth_azure, "google": _synth_google, "fpt": _synth_fpt}
 
 
 def _cache_path(h):
@@ -200,7 +248,9 @@ def speak(text, lang="vi"):
     if not t:
         raise ValueError("empty")
     voice = voice_for(name, lang)
-    rate = os.environ.get("MAI_TTS_RATE", "") if name == "azure" else ""
+    if not voice:  # FPT chỉ có giọng tiếng Việt
+        raise LookupError("lang")
+    rate = os.environ.get("MAI_TTS_RATE", "") if name == "azure" else (_fpt_speed() if name == "fpt" else "")
     h = hashlib.sha256(f"{name}|{voice}|{rate}|{t}".encode()).hexdigest()[:40]
     hit = cache_get(h)
     if hit:
@@ -240,6 +290,8 @@ def tts():
         data, cached = speak(text, lang)
     except ValueError:
         return jsonify(ok=False, error="empty"), 400
+    except LookupError:
+        return jsonify(ok=False, error="lang"), 503
     except PermissionError as e:
         return jsonify(ok=False, error=str(e)), 503
     except urllib.error.HTTPError as e:
