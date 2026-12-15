@@ -1224,15 +1224,52 @@ def admin_voucher_save(code=None):
     return _voucher_save(code)
 
 
-def _find_account(s):
+_ACC_COLS = "id, username, full_name, phone, email, role, active, created_at, last_login"
+
+
+def _find_accounts(s, limit=20):
+    """Mọi tài khoản khớp: mã (số ngắn) / tên đăng nhập / SĐT / email. Một SĐT hay email có thể gắn với nhiều tài khoản
+    (khách đăng ký nhiều lần) nên KHÔNG được lặng lẽ chọn tài khoản đầu tiên. Tên đăng nhập trùng khớp đứng đầu."""
     s = str(s or "").strip()
     if not s:
-        return None
+        return []
     if s.isdigit() and len(s) < 9:
-        r = q("SELECT id, username, full_name, phone FROM cms_accounts WHERE id=?", (int(s),), one=True)
+        rows = q(f"SELECT {_ACC_COLS} FROM cms_accounts WHERE id=?", (int(s),))
     else:
-        r = q("SELECT id, username, full_name, phone FROM cms_accounts WHERE username=? OR phone=? OR email=? ORDER BY id LIMIT 1", (s, s, s), one=True)
-    return dict(r) if r else None
+        rows = q(f"SELECT {_ACC_COLS} FROM cms_accounts WHERE username=? OR phone=? OR LOWER(email)=LOWER(?) ORDER BY id DESC LIMIT ?",
+                 (s, s, s, int(limit)))
+    out = [dict(r) for r in rows]
+    out.sort(key=lambda a: 0 if a.get("username") == s else 1)
+    return out
+
+
+def _find_account(s):
+    """Đúng MỘT tài khoản, hoặc None. Trùng nhiều tài khoản thì chỉ nhận khi gõ đúng tên đăng nhập / mã; xem _ambiguous()."""
+    acc = _find_accounts(s)
+    if len(acc) == 1 or (acc and acc[0].get("username") == str(s or "").strip()):
+        return acc[0]
+    return None
+
+
+def _ambiguous(s):
+    """Trả lỗi 409 liệt kê các tài khoản trùng SĐT/email để admin gõ lại tên đăng nhập hoặc mã."""
+    acc = _find_accounts(s)
+    if len(acc) < 2:
+        return jsonify(ok=False, error="Không tìm thấy tài khoản"), 404
+    names = ", ".join(f"{a['username']} (mã {a['id']})" for a in acc[:6])
+    return jsonify(ok=False, error=f"Có {len(acc)} tài khoản dùng chung SĐT/email này: {names}. Nhập tên đăng nhập hoặc mã tài khoản.",
+                   matches=[{"id": a["id"], "username": a["username"]} for a in acc]), 409
+
+
+def _with_wallets(accs):
+    out = []
+    for a in accs:
+        w = q("SELECT xu_mua, xu_thuong, xu_qua, locked FROM xu_wallets WHERE account_id=?", (a["id"],), one=True)
+        a = dict(a)
+        a.update({"xu_mua": 0, "xu_thuong": 0, "xu_qua": 0, "locked": 0} if not w else dict(w))
+        a["last_ledger"] = (q("SELECT MAX(created_at) AS t FROM xu_ledger WHERE account_id=?", (a["id"],), one=True) or {"t": None})["t"]
+        out.append(a)
+    return out
 
 
 @txu.route("/api/admin/xu/account")
@@ -1241,14 +1278,44 @@ def admin_account():
     bad = _admin_guard()
     if bad:
         return bad
-    a = _find_account(request.args.get("q"))
-    if not a:
+    s = request.args.get("q")
+    found = _find_accounts(s)
+    if not found:
         return jsonify(ok=False, error="Không tìm thấy tài khoản"), 404
+    a = _find_account(s)
+    if not a:
+        # SĐT / email dùng chung cho nhiều tài khoản: cho admin chọn đúng ví, không đoán
+        return jsonify(ok=True, matches=_with_wallets(found))
     w = q("SELECT * FROM xu_wallets WHERE account_id=?", (a["id"],), one=True)
     led = [dict(r) for r in q("SELECT * FROM xu_ledger WHERE account_id=? ORDER BY id DESC LIMIT 100", (a["id"],))]
     tops = [dict(r) for r in q("SELECT * FROM xu_topups WHERE account_id=? ORDER BY id DESC LIMIT 30", (a["id"],))]
     vs = [dict(r) for r in q("SELECT * FROM xu_vouchers WHERE account_id=? ORDER BY id DESC LIMIT 30", (a["id"],))]
-    return jsonify(ok=True, account=a, wallet=dict(w) if w else None, ledger=led, topups=tops, vouchers=vs, age=_age(a["id"]))
+    # tài khoản khác dùng chung SĐT / email: hiện cảnh báo để admin không ghi nhầm ví
+    keys = [k for k in (a.get("phone"), a.get("email")) if k]
+    twins = []
+    for k in keys:
+        twins += [x for x in _find_accounts(k) if x["id"] != a["id"] and x["id"] not in [t["id"] for t in twins]]
+    welcomed = bool(q("SELECT 1 FROM xu_ops WHERE account_id=? AND idem_key=?", (a["id"], WELCOME_KEY), one=True))
+    return jsonify(ok=True, account=a, wallet=dict(w) if w else None, ledger=led, topups=tops, vouchers=vs, age=_age(a["id"]),
+                   twins=_with_wallets(twins), welcomed=welcomed, welcome_xu=int(cfg().get("welcome_xu") or 0))
+
+
+@txu.route("/api/admin/xu/welcome/<int:uid>", methods=["POST"])
+@require("users.manage")
+def admin_welcome_one(uid):
+    """Tặng bù Xu chào mừng cho MỘT khách (vd tài khoản bị khoá / không phải USER nên lượt tặng bù chung bỏ qua). Mỗi tài khoản một lần."""
+    bad = _admin_guard()
+    if bad:
+        return bad
+    if not q("SELECT 1 FROM cms_accounts WHERE id=?", (uid,), one=True):
+        return jsonify(ok=False, error="Không tìm thấy tài khoản"), 404
+    if int(cfg().get("welcome_xu") or 0) <= 0:
+        return jsonify(ok=False, error="Đang tắt Xu chào mừng (đặt số Xu > 0 ở Cài đặt)"), 409
+    if q("SELECT 1 FROM xu_ops WHERE account_id=? AND idem_key=?", (uid, WELCOME_KEY), one=True):
+        return jsonify(ok=False, error="Tài khoản này đã nhận Xu chào mừng"), 409
+    got = welcome(uid, _admin_name())
+    audit("xu.welcome_one", "xu_wallet", uid, {"xu": got})
+    return jsonify(ok=True, xu=got)
 
 
 @txu.route("/api/admin/xu/wallets/<int:uid>", methods=["PUT"])
@@ -1405,7 +1472,7 @@ def admin_ledger():
     if a.get("q"):
         acc = _find_account(a.get("q"))
         if not acc:
-            return jsonify(ok=False, error="Không tìm thấy tài khoản"), 404
+            return _ambiguous(a.get("q"))
         where.append("l.account_id=?")
         args.append(acc["id"])
     if a.get("kind"):
@@ -1460,7 +1527,7 @@ def admin_topup_manual():
     d = request.get_json(silent=True) or {}
     acc = _find_account(d.get("account"))
     if not acc:
-        return jsonify(ok=False, error="Không tìm thấy tài khoản"), 404
+        return _ambiguous(d.get("account"))
     try:
         amount = int(d.get("amount_vnd"))
     except (TypeError, ValueError):
