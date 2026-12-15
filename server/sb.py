@@ -79,6 +79,8 @@ PLANS = {
     "co-so": ("Go Cơ sở", BASE),
     "nang-cao": ("Go Nâng cao (trọn gói)", [k for k in CATALOG if not CATALOG[k][2]]),
 }
+# Tính năng mặc định tắt (tuỳ toà nhà): BQL/S0 tự bật trong /sb/admin khi toà có quy trình phù hợp.
+DEFAULT_OFF = {"delivery"}
 PLAN_ALIASES = {"co-ban": "co-so", "tieu-chuan": "co-so", "base": "co-so"}
 # Quy tắc quảng cáo V2: vòng chờ 60 giây = 4 spot QC (tối đa 15 giây, tắt tiếng) + 1 slot thông tin toà nhà; banner 12% khi thao tác.
 # idle_sound: video quảng cáo ở màn chờ có tiếng (1) hay tắt tiếng (0); sound_volume: âm lượng % của trang (âm lượng máy vẫn theo Android)
@@ -325,7 +327,7 @@ def feature_state(b):
         f = raw.get(k) or {}
         entitled = bool(f.get("entitled", core or k in plan[1]))
         locked = k in LOCKED_ALWAYS or bool(f.get("locked_on"))
-        s1 = bool(f.get("s1_enabled", True))
+        s1 = bool(f.get("s1_enabled", k not in DEFAULT_OFF))
         missing = [x for x in needs if not infra.get(x)]
         dep_off = [d for d in deps if d not in seen and not one(d, seen + (k,))]
         legal = (not sensitive) or bool(f.get("legal_attested_at"))
