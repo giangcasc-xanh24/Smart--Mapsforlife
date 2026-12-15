@@ -86,17 +86,14 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .say{display:inline-flex;align-items:center;gap:5px;margin-top:8px;border:1px solid #CDEFEB;background:#F1FBFA;color:#006B62;border-radius:999px;padding:4px 10px 4px 8px;font-size:.8rem;font-weight:600;white-space:nowrap}
 .say svg,.spk svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .say.on{background:#006B62;color:#fff;border-color:#006B62}
-/* Túi Xu Go!: cảm ơn Mai — nhẹ nhàng, không phải nút bán hàng */
-.thx{display:inline-block;margin:8px 0 0 8px;border:0;background:none;color:#006B62;font-size:.8rem;font-weight:600;padding:4px 2px;text-decoration:underline;text-underline-offset:3px}
-.thx.done{color:var(--mu);text-decoration:none;font-weight:500}
-.gifts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
-.gifts button{border:1px solid var(--li);background:#fff;border-radius:14px;padding:10px 4px;font:inherit;font-size:.82rem;display:flex;flex-direction:column;align-items:center;gap:2px}
-.gifts button i{font-style:normal;font-size:1.6rem}
-.gifts button small{color:var(--mu);font-size:.72rem}
-.gifts button.on{border-color:#006B62;background:#F1FBFA}
-.gifts button:disabled{opacity:.45}
-.xchk{display:flex !important;gap:8px;align-items:flex-start;font-size:.82rem;color:var(--mu)}
-.xchk input{width:auto !important;margin-top:2px}
+/* Túi Xu “Xanh24 Go!”: Mai khát nước — một lời mời nhỏ trong khung chat, KHÔNG popup */
+.thirst{align-self:flex-start;max-width:88%;background:#F1FBFA;border:1px solid #CDEFEB;border-radius:18px 18px 18px 6px;padding:10px 12px;font-size:.92rem}
+.thirst .cups{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.thirst .cups button{border:1px solid #CDEFEB;background:#fff;border-radius:999px;padding:5px 10px;font:inherit;font-size:.8rem;display:inline-flex;gap:4px;align-items:center}
+.thirst .cups button small{color:var(--mu)}
+.thirst .cups button:disabled{opacity:.5}
+.thirst .skip{border:0;background:none;color:var(--mu);font-size:.78rem;text-decoration:underline;padding:4px 2px;margin-top:4px}
+.thirst .note{font-size:.78rem;color:var(--mu);margin-top:6px}
 .xtoast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0F1E2E;color:#fff;border-radius:999px;padding:9px 16px;font-size:.88rem;z-index:30;max-width:90vw;text-align:center;z-index:96}
 .say.on svg path:last-child{animation:sw 1s ease-in-out infinite}
 @keyframes sw{50%{opacity:.25}}
@@ -198,7 +195,7 @@ function api(path, opt) {
     .then(r => r.json().catch(() => ({})).then(j => { if (r.status === 401 && TOKEN && path.startsWith("/api/cms")) logout(true); if (!r.ok) throw Object.assign(new Error(j.error || "Có lỗi, thử lại"), {status: r.status, code: j.code}); return j; }));
 }
 function loadUser() { if (!TOKEN) { USER = null; return Promise.resolve(); } return api("/api/cms/me").then(j => { USER = j.user; }).catch(() => { USER = null; }); }
-function logout(silent) { TOKEN = ""; USER = null; ls(TK, null); acct(); if (!silent) { TAB = "chat"; render(); } }
+function logout(silent) { TOKEN = ""; USER = null; XW = null; ls(TK, null); acct(); if (!silent) { TAB = "chat"; render(); } }
 function brand() {
   /* Khách chưa đăng nhập mở từ QR kiosk toà nhà = "Guest"; đã đăng nhập hoặc vào từ web/app = tài khoản Xanh24 Go! */
   $("#brand").innerHTML = !USER && isBld() ? "Xanh24 <span>Guest</span>" : "Xanh24 <span>Go!</span>";
@@ -237,6 +234,7 @@ function login(why, tab) {
 function afterLogin() {
   const jobs = [api("/api/public/x24-events/sync", {method: "POST", body: {}}).catch(() => {})];
   if (CHAT && CHAT.token) jobs.push(api(`/api/public/guest/${CHAT.token}/claim`, {method: "POST", body: {}}).then(() => { CHAT.claimed = CHAT.mine = true; }).catch(() => {}));
+  jobs.push(xuLoad());
   return Promise.all(jobs).then(() => { acct(); return CHAT && CHAT.token && CHAT.kiosk ? kioReload() : null; }).then(() => { render(); kioAuto(); });
 }
 
@@ -287,46 +285,61 @@ function bubble(m, prevSrc, idx) {
   const hero = t ? `<div class="tour">${t.image ? `<img src="${esc(t.image)}" alt="" loading="lazy">` : ""}<div><b>${esc(t.emoji || "")} ${esc(t.title)}</b><small>${[t.time, t.area, t.price].filter(Boolean).map(esc).join(" · ")}</small></div></div>` : "";
   const more = t ? `<div class="u"><a href="#" data-pick="Gợi ý foodtour Hà Nội">Xem hành trình khác</a></div>${credit(t, "cr2")}` : "";
   const sayB = m.a && window.MaiSpeak ? `<div><button class="say" data-say="${idx}" aria-label="Nghe Mai đọc câu trả lời">${IC.spk}Nghe</button></div>` : "";
-  h.push(`<div class="msg a${t ? " wide" : ""}">${hero}${esc(m.a)}${chips ? `<div class="u">${chips}</div>` : ""}${more}${sayB}${thxB(m)}</div>`);
+  h.push(`<div class="msg a${t ? " wide" : ""}">${hero}${esc(m.a)}${chips ? `<div class="u">${chips}</div>` : ""}${more}${sayB}</div>`);
   if (m.cards && m.cards.length) h.push(`<div class="tcs">${m.cards.map(tcard).join("")}</div>`);
   return h.join("");
 }
-/* ---------- Túi Xu Go!: cảm ơn Mai ----------
-   Mai KHÔNG bao giờ xin quà. Chỉ hiện một dòng nhỏ dưới câu trả lời thật (không phải "chưa có dữ liệu"),
-   chỉ với người đã đăng nhập, chủ cuộc trò chuyện. Luôn có quà miễn phí. */
-function thxOn(m) { const x = CHAT && CHAT.xu; return !!(x && x.on && USER && CHAT.mine !== false && m && m.id && m.src !== "kiosk" && (x.kinds || []).indexOf(m.k) >= 0 && (!m.t || Date.now() / 1000 - m.t < 47 * 3600)); }
-function thxB(m) {
-  if (!thxOn(m)) return "";
-  const done = (CHAT.xu.thanked || {})[m.id];
-  return done ? `<span class="thx done">${esc(done)} Bạn đã cảm ơn Mai</span>` : `<button class="thx" data-thx="${esc(m.id)}">Cảm ơn Mai</button>`;
+/* ---------- Túi Xu “Xanh24 Go!”: mời Mai cốc nước (tài liệu 16/12, chương 3) ----------
+   Chỉ khi đã nói chuyện liên tục 10 phút (nghỉ không quá 1 phút), tối đa 1 lần/30 phút. Mai nói MỘT câu, 3 lựa chọn nhỏ
+   trong khung chat (không popup), bỏ qua thì Mai không nhắc lại. Mai KHÔNG nói kém đi trước khi được mời. Luôn có nước lọc miễn phí. */
+let XW = null, ACT = {start: 0, last: 0};
+const THK = "x24_mai_thirst";
+function xuLoad() { if (!USER) { XW = null; return Promise.resolve(); } if (XW) return Promise.resolve(); return api("/api/xu/me").then(w => { XW = w; }).catch(() => {}); }
+function thCfg() { return Object.assign({after_min: 10, gap_min: 1, every_min: 30}, (XW && XW.thirst) || {}); }
+function touch() { const n = Date.now(); if (!ACT.last || n - ACT.last > thCfg().gap_min * 60e3) ACT.start = n; ACT.last = n; }
+function thirstMid() {
+  const x = CHAT && CHAT.xu, done = (x && x.thanked) || {};
+  const m = ((CHAT && CHAT.msgs) || []).slice().reverse().find(m => m.id && m.src !== "kiosk" && (x.kinds || []).indexOf(m.k) >= 0 && !done[m.id]);
+  return m && m.id;
+}
+function thirstCheck() {
+  const c = thCfg(), n = Date.now();
+  if (!(XW && USER && CHAT && CHAT.xu && CHAT.mine !== false) || CHAT.offer) return;
+  if (n - ACT.start < c.after_min * 60e3 || n - (+ls(THK) || 0) < c.every_min * 60e3) return;
+  const mid = thirstMid(); if (!mid) return;
+  ls(THK, String(n)); CHAT.offer = {mid};
+}
+function thirstView() {
+  const o = CHAT && CHAT.offer; if (!o || !XW) return "";
+  const total = XW.xu_mua + (XW.gift_thuong ? XW.xu_thuong : 0);
+  const cups = (XW.gifts || []).map(g => `<button data-cup="${esc(g.code)}"${o.busy ? " disabled" : ""}>${esc(g.emoji || "")} ${esc(g.name)} <small>${g.xu_cost ? g.xu_cost + " Xu Go!" : "miễn phí"}</small></button>`).join("");
+  return `<div class="thirst">Nói chuyện với bạn vui quá, Mai nói nhiều nên hơi khát rồi. Bạn có muốn mời Mai cốc nước không?
+    <div class="cups">${cups}</div>${o.err ? `<div class="note">${esc(o.err)}</div>` : ""}<button class="skip" data-cup="">Để lúc khác</button></div>`;
+}
+function maiSays(q, a) { CHAT.msgs = (CHAT.msgs || []).concat([{q, a, units: [], src: "web", t: Date.now() / 1000 | 0}]); }
+function cup(code) {
+  const o = CHAT.offer; if (!o || o.busy) return;
+  if (!code) { CHAT.offer = null; maiSays("Để lúc khác nhé", "Không sao đâu, Mai vẫn vui vì được nói chuyện với bạn mà."); return chatView(); }
+  const g = (XW.gifts || []).find(x => x.code === code) || {};
+  const have = XW.xu_mua + (XW.gift_thuong ? XW.xu_thuong : 0);
+  if (g.xu_cost > have) { o.err = `Bạn chưa đủ Xu Go! để mời ${g.name}${XW.topup && XW.topup.on ? " (nạp Xu trong Túi Xu)" : " (nạp Xu Go! sắp có)"}. Mời Mai nước lọc cũng được nè!`; return chatView(); }
+  o.busy = true; o.err = ""; chatView();
+  api("/api/xu/gift", {method: "POST", body: {token: CHAT.token, mid: o.mid, gift: code, board: !!XW.board_ok, idem: "c" + o.mid + code}}).then(j => {
+    CHAT.offer = null; XW.xu_mua = j.xu_mua; XW.xu_thuong = j.xu_thuong;
+    XW.last_gift = {name: j.gift.name, emoji: j.gift.emoji, at: Date.now() / 1000 | 0, paid: !!g.xu_cost};
+    CHAT.xu.thanked = Object.assign({}, CHAT.xu.thanked, {[o.mid]: j.gift.emoji || "💚"});
+    maiSays(`${j.gift.emoji || ""} Mời Mai ${j.gift.name}`, (j.line || "Cảm ơn bạn nhé!") + (g.xu_cost ? " Bạn tinh tế quá, biết Mai khát lúc nào luôn." : "") + (j.reward ? ` Mai tặng bạn ${j.reward} Xu Go! để cảm ơn bạn nhé.` : ""));
+    chatView(); if (j.reward) xtoast(`+${j.reward} Xu Go! vào Túi Xu “Xanh24 Go!”`);
+  }).catch(e => { o.busy = false; o.err = e.message; chatView(); });
+}
+/* Mai nhớ lần được mời (chương 3.3): mở cuộc trò chuyện mới thì Mai nhắc lại một câu */
+function rememberLine() {
+  const g = XW && XW.last_gift; if (!g) return "";
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const days = Math.ceil((d0 / 1000 - g.at) / 86400);
+  if (days < 1 || days > 3) return "";
+  return ` ${days === 1 ? "Hôm qua" : "Hôm trước"} bạn mời Mai ${String(g.name || "").toLowerCase()}, Mai vẫn nhớ đó. Hôm nay bạn có muốn nói chuyện tiếp không?`;
 }
 function xtoast(t) { const d = document.createElement("div"); d.className = "xtoast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
-function giftSheet(mid) {
-  $("#mod").innerHTML = `<div class="modal"><div class="box"><button class="x" id="mX" aria-label="Đóng">${IC.x}</button><h3 style="margin:0 0 4px">Gửi lời cảm ơn tới Mai</h3><p class="mu" style="margin:0;font-size:.86rem">Đang tải…</p></div></div>`;
-  $("#mX").onclick = () => { $("#mod").innerHTML = ""; };
-  api("/api/xu/me").then(w => {
-    let pick = "", busy = false; const idem = "g" + mid + Math.random().toString(36).slice(2, 8);
-    const gifts = (w.gifts || []).map(g => { const no = g.xu_cost > w.xu_mua; return `<button data-g="${esc(g.code)}"${no ? " disabled" : ""}><i>${esc(g.emoji || "🎁")}</i>${esc(g.name)}<small>${g.xu_cost ? g.xu_cost + " Xu mua" : "Miễn phí"}</small></button>`; }).join("");
-    $("#mod .box").innerHTML = `<button class="x" id="mX" aria-label="Đóng">${IC.x}</button><h3 style="margin:0 0 4px">Gửi lời cảm ơn tới Mai</h3>
-      <p style="margin:0;font-size:.86rem;color:var(--mu)">Không bắt buộc. Quà miễn phí luôn có. Quà có giá chỉ dùng Xu mua (bạn có ${w.xu_mua} Xu mua, ${w.xu_thuong} Xu thưởng).</p>
-      <div class="gifts">${gifts}</div>
-      <label class="xchk"><input type="checkbox" id="gB"${w.board_ok ? " checked" : ""}> Hiện tên mình trong bảng "Người cảm ơn Mai" (không hiện số Xu)</label>
-      <p id="gE" style="color:#C0392B;font-size:.84rem;min-height:1em;margin:6px 0"></p>
-      <button class="btn" id="gS" disabled style="width:100%;justify-content:center">Gửi</button>`;
-    $("#mX").onclick = () => { $("#mod").innerHTML = ""; };
-    document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { pick = b.dataset.g; document.querySelectorAll("[data-g]").forEach(x => x.classList.toggle("on", x === b)); $("#gS").disabled = false; });
-    $("#gS").onclick = () => {
-      if (!pick || busy) return; busy = true; $("#gS").disabled = true;
-      api("/api/xu/gift", {method: "POST", body: {token: CHAT.token, mid, gift: pick, board: $("#gB").checked, idem}}).then(j => {
-        $("#mod").innerHTML = "";
-        CHAT.xu.thanked = Object.assign({}, CHAT.xu.thanked, {[mid]: (j.gift && j.gift.emoji) || "💚"});
-        CHAT.msgs = (CHAT.msgs || []).concat([{q: `${(j.gift && j.gift.emoji) || ""} Tặng Mai ${(j.gift && j.gift.name) || "lời cảm ơn"}`, a: j.line || "Mai cảm ơn bạn nhiều nha!", units: [], src: "web", t: Date.now() / 1000 | 0}]);
-        chatView();
-        if (j.reward) xtoast(`Mai tặng lại bạn ${j.reward} Xu thưởng 💚`);
-      }).catch(e => { busy = false; $("#gS").disabled = false; $("#gE").textContent = e.message; });
-    };
-  }).catch(e => { $("#mod .box p").textContent = e.message; });
-}
 function credit(c, cls) {
   const cr = c && c.credit;
   if (!cr || !cr.author) return "";
@@ -344,13 +357,14 @@ function tcard(c) {
 function chatView() {
   const msgs = (CHAT && CHAT.msgs) || [], sug = (CHAT && CHAT.suggested && CHAT.suggested.length ? CHAT.suggested : DEFAULT_SUG);
   let prev = null;
-  const body = msgs.map((m, i) => { const s = bubble(m, prev, i); prev = m.src; return s; }).join("");
-  $("#view").innerHTML = `<div id="log">${body || `<div class="msg a">${isBld() ? "Xin chào, mình là Mai. Bạn cần hỏi gì về toà nhà, dịch vụ hay các điểm ăn uống, sự kiện quanh đây? Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé." : `Xin chào${USER ? " " + esc((USER.full_name || USER.username).split(" ").slice(-1)[0]) : ""}, mình là Mai của Xanh24. Mình giúp bạn tìm sự kiện, phim, địa điểm ở Hà Nội và đưa quảng cáo lên Xanh24 Go!. Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé.`}</div>`}</div>
+  const body = msgs.map((m, i) => { const s = bubble(m, prev, i); prev = m.src; return s; }).join("") + thirstView();
+  $("#view").innerHTML = `<div id="log">${body || `<div class="msg a">${isBld() ? "Xin chào, mình là Mai. Bạn cần hỏi gì về toà nhà, dịch vụ hay các điểm ăn uống, sự kiện quanh đây? Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé." : `Xin chào${USER ? " " + esc((USER.full_name || USER.username).split(" ").slice(-1)[0]) : ""}, mình là Mai của Xanh24. Mình giúp bạn tìm sự kiện, phim, địa điểm ở Hà Nội và đưa quảng cáo lên Xanh24 Go!. Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé.${rememberLine()}`}</div>`}</div>
     <div class="bar"><div class="chips">${sug.map(s => `<button data-s="${esc(s)}">${esc(s)}</button>`).join("")}</div>
     <form class="inp" id="fQ"><input id="qI" maxlength="300" placeholder="Nhập câu hỏi cho Mai…" autocomplete="off" enterkeyhint="send">${window.MaiSpeak ? `<button type="button" class="spk${readOn() ? " on" : ""}" id="qS" aria-pressed="${readOn()}" aria-label="Mai tự đọc câu trả lời" title="Mai tự đọc câu trả lời">${readOn() ? IC.spk : IC.spkOff}</button>` : ""}<button class="mic" id="qM" hidden aria-label="Hỏi Mai bằng giọng nói">${IC.mic}</button><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form><div class="vhint" id="vH" role="status" aria-live="polite"></div></div>`;
   document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => ask(b.dataset.s));
-  $("#log").onclick = ev => { const t = ev.target.closest("[data-thx]"); if (t) { ev.preventDefault(); return giftSheet(t.dataset.thx); }
+  $("#log").onclick = ev => { touch(); const t = ev.target.closest("[data-cup]"); if (t) { ev.preventDefault(); return cup(t.dataset.cup); }
     const b = ev.target.closest("[data-pick]"); if (b) { ev.preventDefault(); ask(b.dataset.pick); } };
+  $("#qI").addEventListener("input", touch);
   $("#fQ").onsubmit = ev => { ev.preventDefault(); ask($("#qI").value); };
   // Mai đọc câu trả lời (xem /js/mai-speak.js): nút loa bật/tắt tự đọc, nút "Nghe" dưới từng câu trả lời
   if ($("#qS")) $("#qS").onclick = () => { ls(READ, readOn() ? "0" : "1"); if (!readOn()) speakStop(); else MaiSpeak.prime(); const b = $("#qS"); b.classList.toggle("on", readOn()); b.setAttribute("aria-pressed", readOn()); b.innerHTML = readOn() ? IC.spk : IC.spkOff; };
@@ -365,7 +379,7 @@ function chatView() {
 function ensureChat() {
   if (CHAT && CHAT.token) return Promise.resolve(CHAT);
   return api("/api/public/guest/start", {method: "POST", body: {}}).then(j => {
-    CHAT = j; ls(LAST, j.token); history.replaceState(null, "", "/guest/" + j.token); maiHead(); return CHAT; });
+    CHAT = j; ls(LAST, j.token); history.replaceState(null, "", "/guest/" + j.token); maiHead(); return xuLoad().then(() => CHAT); });
 }
 const READ = "x24_mai_read";
 function readOn() { return ls(READ) !== "0"; }
@@ -387,7 +401,7 @@ function ask(text) {
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang trả lời</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qB").disabled = true;
   ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; })
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch(); thirstCheck(); })
     .catch(e => { CHAT && (CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: e.message || "Mai chưa trả lời được, bạn thử lại nhé.", units: [], src: "web"}])); })
     .finally(() => { BUSY = false; chatView();
       const last = (CHAT && CHAT.msgs || []).slice(-1)[0];
@@ -484,9 +498,9 @@ function kioCard() {
 
 /* ---------- mở cuộc trò chuyện ---------- */
 function open(tok) {
-  if (!tok) { CHAT = null; maiHead(); render(); return Promise.resolve(); }
+  if (!tok) { CHAT = null; maiHead(); render(); return xuLoad().then(() => { if (TAB === "chat" && !BUSY) chatView(); }); }
   return api("/api/public/guest/" + tok).then(j => {
-    CHAT = j; ls(LAST, tok); maiHead(); render(); kioAuto();
+    CHAT = j; ls(LAST, tok); maiHead(); render(); kioAuto(); xuLoad().then(() => { if (TAB === "chat" && !BUSY) chatView(); });
     if (USER && !j.claimed) api(`/api/public/guest/${tok}/claim`, {method: "POST", body: {}}).then(() => { CHAT.claimed = CHAT.mine = true; }).catch(() => {});
     if (!USER && j.source === "kiosk" && (j.msgs || []).length) nudge("Bạn đang tiếp tục cuộc trò chuyện từ màn hình trong toà nhà. Đăng ký để giữ lại lịch sử này và hưởng thêm tiện ích Xanh24.", true);
     const lg = $("#log"); if (lg) lg.scrollTop = lg.scrollHeight;

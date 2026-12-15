@@ -1522,14 +1522,14 @@ const XU_ALERT = { balance_mismatch: 'Số dư lệch sổ cái', topup_mismatch
 const XU_KIND = { earn: 'Mai tặng', gift: 'Tặng quà Mai', redeem: 'Đổi voucher', topup: 'Nạp Xu', adjust: 'Điều chỉnh tay', refund: 'Hoàn Xu', expire: 'Hết hạn' };
 const vndF = (n) => Number(n || 0).toLocaleString('vi-VN') + 'đ';
 PAGES.xu = async (tab = 'tong') => {
-  setHead('Túi Xu Go!', 'Xu thưởng / Xu mua, quà tặng Mai, voucher, đối soát');
+  setHead('Túi Xu “Xanh24 Go!”', 'Xu Go! thưởng / Xu Go! mua (100đ = 1 Xu Go!), mời Mai cốc nước, Voucher Xanh24, đối soát');
   const P = $('#page');
   let d;
   try { d = await api('/api/admin/xu/overview'); } catch (e) {
     P.innerHTML = `<div class="note warn">${esc(e.message)}. Để bật: đặt biến <code>XANH24_XU=1</code> trên Vercel rồi triển khai lại (máy chủ tự tạo các bảng <code>xu_*</code>, xem <code>server/migrations_main/0012_tui_xu.sql</code>), sau đó chạy lại <code>enable_rls.sql</code>.</div>`;
     return;
   }
-  const TABS = [['tong', 'Tổng quan'], ['tk', 'Tài khoản'], ['quay', 'Quầy voucher'], ['danhmuc', 'Quà & voucher'], ['nap', 'Nạp Xu'], ['caidat', 'Cài đặt']];
+  const TABS = [['tong', 'Tổng quan'], ['tk', 'Tài khoản'], ['quay', 'Quầy voucher'], ['danhmuc', 'Mời Mai & voucher'], ['nap', 'Nạp Xu'], ['caidat', 'Cài đặt']];
   const st = d.stats || {}, c = d.cfg || {};
   const head = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">${TABS.map(([k, l]) => `<a class="btn sm${k === tab ? ' pri' : ''}" href="#/xu/${k}">${l}${k === 'tong' && d.alerts.length ? ` (${d.alerts.length})` : ''}</a>`).join('')}</div>`;
   const body = {
@@ -1558,6 +1558,13 @@ PAGES.xu = async (tab = 'tong') => {
         <table class="tbl"><thead><tr><th>Việc</th><th>Xu mỗi lần</th><th>Lượt / ngày</th></tr></thead><tbody>${Object.entries(E).map(([k, r]) => `<tr><td>${esc(r.label || k)}</td><td><input class="in" type="number" min="0" max="1000" data-ex="${k}" value="${r.xu}" style="width:90px"></td><td>${r.once ? '<span class="sub">Một lần</span>' : `<input class="in" type="number" min="0" max="1000" data-ed="${k}" value="${r.day}" style="width:90px">`}</td></tr>`).join('')}</tbody></table>
         <div class="row2" style="margin-top:10px"><div class="field"><label>Tổng Xu thưởng tối đa / ngày / số điện thoại</label><input class="in" id="cCap" type="number" min="0" value="${c.earn_day_cap}"></div>
         <div class="field"><label>Voucher kẹt "Đang dùng" quá (phút) thì cảnh báo + mở lại</label><input class="in" id="cTo" type="number" min="10" value="${c.using_timeout_min}"></div></div></div></div>
+      <div class="card" style="margin-top:16px"><div class="card-h"><h3>Mời Mai cốc nước</h3></div><div class="card-b">
+        <p class="muted" style="margin:0 0 8px">Mai chỉ "khát nước" khi khách đã nói chuyện liên tục đủ lâu, nói một câu mời duy nhất, khách bỏ qua thì không nhắc lại. Luôn có nước lọc miễn phí. Giá từng món sửa ở tab Quà & voucher.</p>
+        <div class="row2"><div class="field"><label>Nói chuyện liên tục bao nhiêu phút thì Mai khát</label><input class="in" id="tA" type="number" min="0" value="${c.thirst?.after_min ?? 10}"></div>
+        <div class="field"><label>Nghỉ quá bao nhiêu phút thì tính lại từ đầu</label><input class="in" id="tG" type="number" min="1" value="${c.thirst?.gap_min ?? 1}"></div></div>
+        <div class="row2"><div class="field"><label>Tối đa 1 lần mời trong (phút)</label><input class="in" id="tE" type="number" min="1" value="${c.thirst?.every_min ?? 30}"></div>
+        <div class="field"><label>Dưới 18 tuổi: tối đa số cốc trả phí / ngày</label><input class="in" id="tU" type="number" min="0" value="${c.u18_gifts_day ?? 2}"></div></div>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0"><input type="checkbox" id="tT"${c.gift_thuong ? ' checked' : ''}> Cho mời Mai bằng Xu thưởng (trừ Xu thưởng trước, rồi Xu mua). Bỏ chọn = chỉ dùng Xu mua.</label></div></div>
       <div class="card" style="margin-top:16px"><div class="card-h"><h3>Nạp Xu bằng tiền (giai đoạn 2)</h3></div><div class="card-b">
         <div class="note warn" style="margin-bottom:10px">Chỉ mở khi đã chốt tỷ lệ quy đổi, gói nạp, giá quà và đã kiểm tra pháp lý (Xu mua chỉ dùng cho hàng hoá/dịch vụ do Xanh24 cung cấp). Cần bật QR VNPAY điểm thu trước.</div>
         <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0 10px"><input type="checkbox" id="cOn"${c.topup_on ? ' checked' : ''}> Mở nạp Xu</label>
@@ -1574,7 +1581,8 @@ PAGES.xu = async (tab = 'tong') => {
   if (tab === 'caidat') $('#cSave').onclick = async () => {
     const earn = {}; $$('[data-ex]').forEach(el => { earn[el.dataset.ex] = { xu: +el.value || 0 }; }); $$('[data-ed]').forEach(el => { earn[el.dataset.ed].day = +el.value || 0; });
     const body = { earn, earn_day_cap: +$('#cCap').value || 0, using_timeout_min: +$('#cTo').value || 120, topup_on: $('#cOn').checked, vnd_per_xu: +$('#cRate').value || 0,
-      packs: $('#cPacks').value.split(/[,;\s]+/).filter(Boolean).map(Number), topup_day_vnd: +$('#cDay').value || 0, topup_week_vnd: +$('#cWeek').value || 0, u18_month_vnd: +$('#cU18').value || 0 };
+      packs: $('#cPacks').value.split(/[,;\s]+/).filter(Boolean).map(Number), topup_day_vnd: +$('#cDay').value || 0, topup_week_vnd: +$('#cWeek').value || 0, u18_month_vnd: +$('#cU18').value || 0,
+      thirst: { after_min: +$('#tA').value || 0, gap_min: +$('#tG').value || 1, every_min: +$('#tE').value || 30 }, u18_gifts_day: +$('#tU').value || 0, gift_thuong: $('#tT').checked };
     if (body.topup_on && !c.topup_on && !(await confirmBox('Mở nạp Xu bằng tiền?', 'Người dùng sẽ thấy nút nạp Xu và trả tiền thật qua QR VNPAY. Chỉ mở khi đã chốt giá và kiểm tra pháp lý.', { okText: 'Mở nạp Xu' }))) return;
     try { await api('/api/admin/xu/config', { method: 'PUT', body }); toast('Đã lưu', 'ok'); reload(); } catch (e) { fail(e); }
   };
@@ -1610,15 +1618,15 @@ PAGES.xu = async (tab = 'tong') => {
   }
   if (tab === 'danhmuc') {
     const k = await api('/api/admin/xu/catalog');
-    const gRow = (g) => `<tr><td style="font-size:1.4rem">${esc(g.emoji)}</td><td><div class="name">${esc(g.name)}</div><div class="sub">${esc(g.code)} · ${esc(g.line)}</div></td><td>${g.xu_cost ? g.xu_cost + ' Xu mua' : '<span class="tag green">Miễn phí</span>'}</td><td>${g.active ? '<span class="tag green">Đang dùng</span>' : '<span class="tag">Tắt</span>'}</td><td><button class="btn sm" data-eg="${esc(g.code)}">Sửa</button></td></tr>`;
+    const gRow = (g) => `<tr><td style="font-size:1.4rem">${esc(g.emoji)}</td><td><div class="name">${esc(g.name)}</div><div class="sub">${esc(g.code)} · ${esc(g.line)}</div></td><td>${g.xu_cost ? g.xu_cost + ' Xu Go!' : '<span class="tag green">Miễn phí</span>'}</td><td>${g.active ? '<span class="tag green">Đang dùng</span>' : '<span class="tag">Tắt</span>'}</td><td><button class="btn sm" data-eg="${esc(g.code)}">Sửa</button></td></tr>`;
     const vRow = (v) => `<tr><td><div class="name">${esc(v.name)}</div><div class="sub">${esc(v.code)}${v.note ? ' · ' + esc(v.note) : ''}</div></td><td>${vndF(v.value_vnd)}${v.min_order_vnd ? `<div class="sub">đơn từ ${vndF(v.min_order_vnd)}</div>` : ''}</td><td>${v.xu_cost} Xu<div class="sub">${v.small ? 'thưởng trước, rồi mua' : 'chỉ Xu mua'}</div></td><td class="sub">${v.days_valid} ngày · ${v.per_user_month}/tháng${v.stock != null ? ` · còn ${v.stock}` : ''}</td><td>${v.active ? '<span class="tag green">Đang dùng</span>' : '<span class="tag">Tắt</span>'}</td><td><button class="btn sm" data-ev="${esc(v.code)}">Sửa</button></td></tr>`;
-    $('#xCat').innerHTML = `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Quà tặng Mai</h3><button class="btn sm pri" data-eg="">${icon('plus', 16)} Thêm quà</button></div><div class="card-b"><p class="muted" style="margin:0 0 8px">Luôn giữ ít nhất một quà miễn phí. Quà có giá chỉ trừ Xu mua (không trừ Xu thưởng).</p><table class="tbl"><tbody>${k.gifts.map(gRow).join('')}</tbody></table></div></div>
-      <div class="card"><div class="card-h"><h3>Voucher đổi bằng Xu</h3><button class="btn sm pri" data-ev="">${icon('plus', 16)} Thêm voucher</button></div><div class="card-b"><p class="muted" style="margin:0 0 8px">Chỉ đưa vào voucher do Xanh24 tự tài trợ cho tới khi có hợp đồng đối tác (giai đoạn 3).</p><table class="tbl"><thead><tr><th>Voucher</th><th>Giảm</th><th>Giá</th><th>Giới hạn</th><th></th><th></th></tr></thead><tbody>${k.vouchers.map(vRow).join('') || '<tr><td colspan="6" class="empty">Chưa có voucher</td></tr>'}</tbody></table></div></div>`;
+    $('#xCat').innerHTML = `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Mời Mai cốc nước</h3><button class="btn sm pri" data-eg="">${icon('plus', 16)} Thêm quà</button></div><div class="card-b"><p class="muted" style="margin:0 0 8px">Luôn giữ ít nhất một món miễn phí (nước lọc). Mai tặng lại Xu Go! thưởng chỉ khi được mời món có giá. Giai đoạn đầu chỉ bật Nước lọc, Trà đá, Cà phê.</p><table class="tbl"><tbody>${k.gifts.map(gRow).join('')}</tbody></table></div></div>
+      <div class="card"><div class="card-h"><h3>Voucher Xanh24 đổi bằng Xu Go!</h3><button class="btn sm pri" data-ev="">${icon('plus', 16)} Thêm voucher</button></div><div class="card-b"><p class="muted" style="margin:0 0 8px">Voucher Xanh24 chỉ dùng trên Xanh24 (không dùng trên Shopee). Mặc định có sẵn 5.000đ / 10.000đ / 100.000đ nhưng đang tắt: chỉ bật khi đã có nơi nhận voucher (quầy hoặc chợ Xanh24).</p><table class="tbl"><thead><tr><th>Voucher</th><th>Giảm</th><th>Giá</th><th>Giới hạn</th><th></th><th></th></tr></thead><tbody>${k.vouchers.map(vRow).join('') || '<tr><td colspan="6" class="empty">Chưa có voucher</td></tr>'}</tbody></table></div></div>`;
     const F = (id, label, val, type = 'text') => `<div class="field"><label>${label}</label><input class="in" id="${id}" type="${type}" value="${esc(val ?? '')}"></div>`;
     const chk = (id, label, on) => `<label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0"><input type="checkbox" id="${id}"${on ? ' checked' : ''}> ${label}</label>`;
     $$('[data-eg]').forEach(b => { b.onclick = () => { const g = k.gifts.find(x => x.code === b.dataset.eg) || { active: 1, xu_cost: 0, emoji: '🎁' };
       modal(`<div class="mh"><h3>${g.code ? 'Sửa quà' : 'Thêm quà'}</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
-        ${g.code ? '' : F('gC', 'Mã (chữ thường, không dấu)', '')}<div class="row2">${F('gN', 'Tên', g.name)}${F('gE', 'Biểu tượng (emoji)', g.emoji)}</div>${F('gX', 'Giá (Xu mua, 0 = miễn phí)', g.xu_cost, 'number')}${F('gL', 'Câu Mai đáp lại', g.line)}${F('gS', 'Thứ tự', g.sort || 0, 'number')}${chk('gA', 'Đang dùng', g.active)}
+        ${g.code ? '' : F('gC', 'Mã (chữ thường, không dấu)', '')}<div class="row2">${F('gN', 'Tên', g.name)}${F('gE', 'Biểu tượng (emoji)', g.emoji)}</div>${F('gX', 'Giá (Xu Go!, 0 = miễn phí)', g.xu_cost, 'number')}${F('gL', 'Câu Mai đáp lại', g.line)}${F('gS', 'Thứ tự', g.sort || 0, 'number')}${chk('gA', 'Đang dùng', g.active)}
         </div><div class="mf"><button class="btn pri" id="gSave">Lưu</button></div>`);
       $('#gSave').onclick = async () => { const body = { name: $('#gN').value, emoji: $('#gE').value, xu_cost: +$('#gX').value || 0, line: $('#gL').value, sort: +$('#gS').value || 0, active: $('#gA').checked };
         if (!g.code) body.code = $('#gC').value;

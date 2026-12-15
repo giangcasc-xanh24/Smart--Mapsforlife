@@ -43,36 +43,51 @@ with app.app_context():
     TA = chat(ida, [{"q": "Phim gì hay?", "a": "Tối nay có ...", "k": "answer", "id": M[i], "t": T} for i in range(6)]
               + [{"q": "Hỏi lạ", "a": "Hiện tôi chưa có dữ liệu", "k": "unknown", "id": "deadbeef", "t": T},
                  {"q": "Cũ", "a": "Câu cũ", "k": "answer", "id": "c0ffee01", "t": T - 3 * 86400}])
-    TB = chat(idb, [{"q": "Chào", "a": "Chào bạn", "k": "general", "id": "b1b1b1b1", "t": T}])
+    TB = chat(idb, [{"q": "Chào", "a": "Chào bạn", "k": "general", "id": f"b{i}b{i}b{i}b{i}", "t": T} for i in range(1, 4)])
 
 me = c.get("/api/xu/me", headers=UA).json
-check(me["ok"] and me["xu_mua"] == 0 and me["xu_thuong"] == 0 and "không phải tiền" in me["terms"], "ví mới: 0 Xu, có điều khoản \"Xu không phải tiền\"")
-check(all(g["xu_cost"] == 0 for g in me["gifts"]) and len(me["gifts"]) == 3, "Giai đoạn 1: chỉ hiện quà miễn phí (nạp Xu đang tắt)")
+check(me["ok"] and me["xu_mua"] == 0 and me["xu_thuong"] == 0 and "KHÔNG phải tiền" in me["terms"] and "100đ = 1 Xu Go!" in me["terms"],
+      "ví mới: 0 Xu Go!, điều khoản: không phải tiền, tỷ giá 100đ = 1 Xu Go!")
+check([(g["code"], g["xu_cost"]) for g in me["gifts"]] == [("nuoc_loc", 0), ("tra_da", 50), ("ca_phe", 100)],
+      "mời Mai: Nước lọc miễn phí, Trà đá 50, Cà phê 100 Xu Go! (bánh quy, trà sữa để tắt)")
+check(me["voucher_catalog"] == [] and me["thirst"]["after_min"] == 10 and me["thirst"]["every_min"] == 30,
+      "Voucher Xanh24 có sẵn nhưng tắt; Mai khát nước sau 10 phút, tối đa 1 lần/30 phút")
 check(c.get("/api/xu/me").status_code == 401, "chưa đăng nhập không xem được ví")
 
-# --- cảm ơn Mai (luồng 2)
-g1 = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[0], "gift": "tim_xanh", "idem": "gift-a-0001", "board": True}).json
-check(g1["ok"] and g1["reward"] == 2 and g1["xu_thuong"] == 2 and g1["line"], "tặng quà miễn phí → Mai cảm ơn + tặng lại 2 Xu thưởng")
-rep = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[0], "gift": "tim_xanh", "idem": "gift-a-0001"}).json
-check(rep.get("replay") and rep["xu_thuong"] == 2, "gửi trùng cùng mã chống lặp → trả kết quả cũ, không cộng thêm")
-r = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[0], "gift": "bong_hoa", "idem": "gift-a-0002"})
-check(r.status_code == 409, "mỗi câu trả lời chỉ cảm ơn một lần")
-check(c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": "deadbeef", "gift": "tim_xanh", "idem": "gift-a-0003"}).status_code == 409,
-      "Mai chưa giúp được (chưa có dữ liệu) → không có quà")
-check(c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": "c0ffee01", "gift": "tim_xanh", "idem": "gift-a-0004"}).status_code == 409,
-      "câu trả lời quá 48 giờ → không tặng")
-check(c.post("/api/xu/gift", headers=UB, json={"token": TA, "mid": M[1], "gift": "tim_xanh", "idem": "gift-b-0001"}).status_code == 404,
-      "không tặng quà trong cuộc trò chuyện của người khác")
-check(c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[1], "gift": "bo_hoa", "idem": "gift-a-0005"}).status_code == 409,
-      "TEST: tặng quà có giá khi thiếu Xu mua → báo không đủ Xu")
-for i in (1, 2, 3):
-    c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[i], "gift": "tim_xanh", "idem": f"gift-a-1{i}00"})
+# --- mời Mai cốc nước (chương 3)
+g1 = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[0], "gift": "nuoc_loc", "idem": "gift-a-0001", "board": True}).json
+check(g1["ok"] and g1["reward"] == 0 and g1["xu_thuong"] == 0 and g1["line"], "mời nước lọc (miễn phí) → Mai cảm ơn, không kèm Xu (chống bấm kiếm Xu)")
+rep = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[0], "gift": "nuoc_loc", "idem": "gift-a-0001"}).json
+check(rep.get("replay") and rep["xu_thuong"] == 0, "gửi trùng cùng mã chống lặp → trả kết quả cũ")
+r = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[0], "gift": "tra_da", "idem": "gift-a-0002"})
+check(r.status_code == 409, "mỗi câu trả lời chỉ mời một lần")
+check(c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": "deadbeef", "gift": "nuoc_loc", "idem": "gift-a-0003"}).status_code == 409,
+      "Mai chưa giúp được (chưa có dữ liệu) → không mời")
+check(c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": "c0ffee01", "gift": "nuoc_loc", "idem": "gift-a-0004"}).status_code == 409,
+      "câu trả lời quá 48 giờ → không mời")
+check(c.post("/api/xu/gift", headers=UB, json={"token": TA, "mid": M[1], "gift": "nuoc_loc", "idem": "gift-b-0001"}).status_code == 404,
+      "không mời trong cuộc trò chuyện của người khác")
+check(c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[1], "gift": "tra_da", "idem": "gift-a-0005"}).status_code == 409,
+      "TEST: mời trà đá khi thiếu Xu mua → báo không đủ Xu")
+
+# --- cộng bù (luồng 5)
+check(c.post("/api/admin/xu/adjust", headers=ADMIN, json={"account_id": ida, "bucket": "mua", "amount": 300, "reason": "ngắn"}).status_code == 400,
+      "cộng bù phải ghi rõ lý do")
+r = c.post("/api/admin/xu/adjust", headers=ADMIN, json={"account_id": ida, "bucket": "mua", "amount": 300, "reason": "Nạp thành công nhưng chưa cộng Xu (lỗi hệ thống)"}).json
+check(r["ok"] and r["xu_mua"] == 300, "admin cộng bù 300 Xu mua có lý do")
+g2 = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[1], "gift": "tra_da", "idem": "gift-a-2000"}).json
+check(g2["ok"] and g2["xu_mua"] == 250 and g2["reward"] == 10 and g2["xu_thuong"] == 10,
+      "mời trà đá: trừ 50 Xu mua, Mai tặng lại 10 Xu Go! thưởng (vòng 2 chiều)")
+c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[2], "gift": "ca_phe", "idem": "gift-a-2001"})
+c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[3], "gift": "tra_da", "idem": "gift-a-2002"})
+g5 = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[4], "gift": "tra_da", "idem": "gift-a-2003"}).json
+check(g5["ok"] and g5["reward"] == 0 and g5["xu_thuong"] == 30 and g5["xu_mua"] == 50, "Mai tặng lại tối đa 3 lần/ngày: lần thứ 4 vẫn mời được nhưng không thêm Xu")
 me = c.get("/api/xu/me", headers=UA).json
-check(me["xu_thuong"] == 6, "giới hạn \"cảm ơn Mai\" 3 lần/ngày: lần thứ 4 vẫn tặng được nhưng không thêm Xu")
+check(me["last_gift"] and me["last_gift"]["name"] == "Trà đá" and me["last_gift"]["paid"], "Mai nhớ lần được mời gần nhất (để hôm sau nhắc lại)")
 gp = c.get(f"/api/public/guest/{TA}", headers=UA).json
-check(gp["xu"]["on"] and set(gp["xu"]["thanked"]) == set(M[:4]), "trang điện thoại biết câu nào đã cảm ơn để ẩn nút")
+check(gp["xu"]["on"] and set(gp["xu"]["thanked"]) == set(M[:5]), "trang điện thoại biết câu nào đã được mời")
 b = c.get("/api/public/xu/board").json["items"]
-check(len(b) == 1 and b[0]["gift"] == "Trái tim xanh" and "xu" not in json.dumps(b).lower().replace("trái tim xanh", ""),
+check(len(b) == 1 and b[0]["gift"] == "Nước lọc + Tim" and "xu" not in json.dumps(b).lower().replace("nước lọc", ""),
       "Bạn thân của Mai: chỉ người đồng ý hiện tên, không có số Xu")
 
 # --- kiếm Xu dùng chung giới hạn theo số điện thoại
@@ -82,21 +97,13 @@ check(got == 0, "tài khoản khác cùng số điện thoại dùng chung lư�
 with app.app_context():
     check(X.earn(ida, "profile_complete", "p") == 20 and X.earn(ida2, "profile_complete", "p") == 0, "thưởng hoàn thiện hồ sơ chỉ một lần cho mỗi số điện thoại")
 
-# --- cộng bù (luồng 5) + quà có giá chỉ trừ Xu mua
-check(c.post("/api/admin/xu/adjust", headers=ADMIN, json={"account_id": ida, "bucket": "mua", "amount": 100, "reason": "ngắn"}).status_code == 400,
-      "cộng bù phải ghi rõ lý do")
-r = c.post("/api/admin/xu/adjust", headers=ADMIN, json={"account_id": ida, "bucket": "mua", "amount": 100, "reason": "Nạp thành công nhưng chưa cộng Xu (lỗi hệ thống)"}).json
-check(r["ok"] and r["xu_mua"] == 100, "admin cộng bù 100 Xu mua có lý do")
-g2 = c.post("/api/xu/gift", headers=UA, json={"token": TA, "mid": M[4], "gift": "bo_hoa", "idem": "gift-a-2000"}).json
-check(g2["ok"] and g2["xu_mua"] == 80 and g2["xu_thuong"] == 26, "quà có giá trừ Xu mua (Xu thưởng giữ nguyên)")
-
 # --- voucher (luồng 3, 4)
-check(c.post("/api/admin/xu/vouchers", headers=ADMIN, json={"code": "cafe10", "name": "Giảm 10.000đ đồ uống", "value_vnd": 10000, "xu_cost": 30,
-                                                            "small": True, "per_user_month": 2}).json["ok"], "admin tạo voucher nhỏ 30 Xu")
+check(c.post("/api/admin/xu/vouchers", headers=ADMIN, json={"code": "cafe10", "name": "Giảm 10.000đ đồ uống", "value_vnd": 10000, "xu_cost": 60,
+                                                            "small": True, "per_user_month": 2}).json["ok"], "admin tạo voucher nhỏ 60 Xu")
 c.post("/api/admin/xu/vouchers", headers=ADMIN, json={"code": "big200", "name": "Voucher 200k", "value_vnd": 200000, "xu_cost": 500, "small": False})
 v = c.post("/api/xu/redeem", headers=UA, json={"code": "cafe10", "idem": "redeem-a-01"}).json
-check(v["ok"] and v["voucher"]["spent_thuong"] == 26 and v["voucher"]["spent_mua"] == 4 and v["xu_thuong"] == 0 and v["xu_mua"] == 76,
-      "đổi voucher: trừ hết Xu thưởng trước (26), phần còn lại trừ Xu mua (4)")
+check(v["ok"] and v["voucher"]["spent_thuong"] == 50 and v["voucher"]["spent_mua"] == 10 and v["xu_thuong"] == 0 and v["xu_mua"] == 40,
+      "đổi voucher: trừ hết Xu thưởng trước (50), phần còn lại trừ Xu mua (10)")
 check(c.post("/api/xu/redeem", headers=UA, json={"code": "cafe10", "idem": "redeem-a-01"}).json.get("replay"),
       "TEST đổi voucher 2 lần (gửi trùng): chỉ một voucher, không trừ thêm")
 check(c.post("/api/xu/redeem", headers=UA, json={"code": "cafe10", "idem": "redeem-a-02"}).status_code == 409,
@@ -140,6 +147,12 @@ with app.app_context():
     check(X.settle_topup(t1["code"], 20000, "VNP1", "test") == "duplicate" and X.settle_topup(t1["code"], 20000, "VNP2", "test") == "duplicate",
           "TEST nạp trùng webhook → không cộng Xu lần 2")
 check(c.get("/api/xu/me", headers=UB).json["xu_mua"] == 200, "số dư Xu mua = 200 sau một lần nạp")
+for i in (1, 2):
+    c.post("/api/xu/gift", headers=UB, json={"token": TB, "mid": f"b{i}b{i}b{i}b{i}", "gift": "tra_da", "idem": f"gift-b-u18{i}"})
+r = c.post("/api/xu/gift", headers=UB, json={"token": TB, "mid": "b3b3b3b3", "gift": "tra_da", "idem": "gift-b-u183"})
+check(r.status_code == 409 and "nước lọc" in r.json["error"], "dưới 18 tuổi: tối đa 2 cốc trả phí/ngày, sau đó chỉ mời nước lọc")
+check(c.post("/api/xu/gift", headers=UB, json={"token": TB, "mid": "b3b3b3b3", "gift": "nuoc_loc", "idem": "gift-b-u184"}).json["ok"],
+      "dưới 18 tuổi: vẫn mời nước lọc miễn phí")
 
 # --- đối soát cuối ngày
 check(c.get("/api/public/xu/cron").status_code == 401, "cron cần khoá")
@@ -151,7 +164,7 @@ rc = c.post("/api/admin/xu/recon", headers=ADMIN).json
 ov = c.get("/api/admin/xu/overview", headers=ADMIN).json
 check(rc["recon"]["new_alerts"] == 1 and any(a["kind"] == "balance_mismatch" for a in ov["alerts"]), "số dư bị sửa ngoài sổ cái → cảnh báo, không tự sửa")
 with app.app_context():
-    check(db.q("SELECT xu_mua FROM xu_wallets WHERE account_id=?", (idb,), one=True)["xu_mua"] == 205, "đối soát không tự sửa số dư")
+    check(db.q("SELECT xu_mua FROM xu_wallets WHERE account_id=?", (idb,), one=True)["xu_mua"] == 205 - 100, "đối soát không tự sửa số dư")
 check(c.get("/api/admin/xu/overview", headers=UA).status_code in (401, 403), "người dùng thường không vào được trang quản trị Túi Xu")
 
 # --- QR VNPAY điểm thu
@@ -172,7 +185,8 @@ rep = VQ.parse_report(rows)
 check(len(rep) == 2 and rep[0]["ok"] and "X24ABCDEF" in rep[0]["texts"] and not rep[1]["ok"], "đọc báo cáo giao dịch VNPAY (xlsx) theo tên cột")
 
 g = open(os.path.join(ROOT, "web", "guest", "index.html"), encoding="utf-8").read()
-check("data-thx" in g and "/api/xu/gift" in g and "Miễn phí" in g, "trang Mai: dòng nhỏ Cảm ơn Mai + bảng quà có quà miễn phí")
+check("thirstCheck" in g and "/api/xu/gift" in g and "Không sao đâu, Mai vẫn vui" in g and "popup" not in g.split("thirstView")[1][:600],
+      "trang Mai: Mai khát nước mời 1 câu trong khung chat (không popup), bỏ qua thì Mai vẫn vui")
 u = open(os.path.join(ROOT, "web", "user", "user.js"), encoding="utf-8").read()
 check("xuView" in u and "/api/xu/redeem" in u, "trang cá nhân: Túi Xu, đổi voucher")
 adm = open(os.path.join(ROOT, "frontend", "src", "features", "admin", "controller", "admin.js"), encoding="utf-8").read()

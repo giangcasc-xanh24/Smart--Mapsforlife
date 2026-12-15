@@ -35,8 +35,9 @@ TOPUP_CODE_RE = re.compile(r"XU[A-HJ-NP-Z2-9]{7}")
 CODE_ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 GIFT_KINDS = ("answer", "general")       # câu trả lời thật của Mai (không tính "chưa có dữ liệu" / từ chối / lỗi)
 GIFT_WINDOW = 48 * 3600
-TERMS = ("Xu là điểm thưởng nội bộ của Xanh24 Go!, không phải tiền: không rút thành tiền mặt, không chuyển cho người khác "
-         "như tiền, không có lãi, không hoàn tiền khi đã mua (trừ lỗi hệ thống). Xu dùng để tặng quà cho Mai và đổi voucher.")
+TERMS = ("Túi Xu “Xanh24 Go!” là điểm thưởng nội bộ, KHÔNG phải tiền mặt, KHÔNG rút được ra tiền mặt. Tỷ giá: 100đ = 1 Xu Go!. "
+         "Xu Go! dùng để mời Mai cốc nước, đổi Voucher Xanh24 và mua hàng trên Xanh24; không chuyển cho người khác như tiền, "
+         "không có lãi, không hoàn tiền khi đã mua (trừ lỗi hệ thống).")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS xu_wallets(
@@ -186,21 +187,32 @@ DEFAULT_CFG = {
     "u18_month_vnd": 50000,     # dưới 18 tuổi: tối đa/tháng + phụ huynh xác nhận lần đầu
     "earn_day_cap": 50,         # tổng Xu thưởng tối đa mỗi ngày cho một số điện thoại
     "using_timeout_min": 120,   # voucher bị khoá (USING) quá lâu → cảnh báo + mở lại khi chạy cron
+    "gift_thuong": False,       # cho phép mời Mai nước bằng Xu thưởng (mặc định chỉ Xu mua)
+    "u18_gifts_day": 2,         # dưới 18 tuổi: tối đa số cốc trả phí mỗi ngày (chương 3)
+    "thirst": {"after_min": 10, "gap_min": 1, "every_min": 30},  # Mai "khát nước": nói liên tục 10 phút, nghỉ ≤1 phút, ≤1 lần/30 phút
     "earn": {
-        "mai_thanks": {"xu": 2, "day": 3, "label": "Cảm ơn Mai sau khi được giúp"},
+        "mai_thanks": {"xu": 10, "day": 3, "label": "Mời Mai trà đá / cà phê (Mai tặng lại)"},
         "event_checkin": {"xu": 10, "day": 2, "label": "Check-in tại sự kiện"},
         "building_checkin": {"xu": 5, "day": 1, "label": "Check-in toà nhà bằng tài khoản Xanh24"},
         "profile_complete": {"xu": 20, "once": True, "label": "Hoàn thiện hồ sơ cá nhân"},
     },
 }
 
+# Tài liệu 16/12 (chương 3): giai đoạn đầu chỉ Nước lọc (miễn phí) + Trà đá + Cà phê. Bánh quy, Trà sữa để sẵn nhưng TẮT.
+# (mã, tên, emoji, giá Xu Go!, câu Mai đáp, đang dùng)
 DEFAULT_GIFTS = [
-    ("tim_xanh", "Trái tim xanh", "💚", 0, "Mai cảm ơn bạn nhiều! Lần sau cần gì cứ hỏi Mai nhé."),
-    ("bong_hoa", "Bông hoa", "🌸", 0, "Ôi, hoa đẹp quá! Mai vui lắm, cảm ơn bạn."),
-    ("tra_da", "Ly trà đá", "🧋", 0, "Mát quá! Mai nạp thêm năng lượng để giúp bạn tiếp nè."),
-    ("bo_hoa", "Bó hoa", "💐", 20, "Cả một bó hoa luôn! Mai cảm động thật sự, cảm ơn bạn."),
-    ("banh_ngot", "Bánh ngọt", "🍰", 50, "Bánh ngon quá! Mai sẽ nhớ sự dễ thương này của bạn."),
-    ("cup_vang", "Cúp vàng", "🏆", 200, "Cúp vàng tặng Mai sao? Mai sẽ cố gắng xứng đáng với món quà này!"),
+    ("nuoc_loc", "Nước lọc + Tim", "💧", 0, "Cảm ơn bạn, Mai chỉ cần bạn nhớ uống nước cùng Mai là vui rồi.", 1),
+    ("tra_da", "Trà đá", "🧊", 50, "Trà đá mát quá, cảm ơn bạn nhé, Mai tỉnh cả người rồi!", 1),
+    ("ca_phe", "Cà phê", "☕", 100, "Cà phê ngon quá, Mai có năng lượng nói chuyện tiếp với bạn rồi!", 1),
+    ("banh_quy", "Bánh quy", "🍪", 80, "Bánh quy giòn quá, Mai cảm ơn bạn nhiều nha!", 0),
+    ("tra_sua", "Trà sữa", "🧋", 150, "Trà sữa luôn sao, Mai vui quá, cảm ơn bạn nhé!", 0),
+]
+# Voucher Xanh24 (chương 2.2): 50 Xu Go! = 5.000đ, 100 = 10.000đ, 1.000 = 100.000đ, hạn 30 ngày.
+# Để TẮT sẵn: chỉ bật khi đã có nơi nhận voucher (quầy / chợ Xanh24). (mã, tên, giá trị đ, Xu Go!, loại nhỏ)
+DEFAULT_VOUCHERS = [
+    ("v5k", "Voucher Xanh24 5.000đ", 5000, 50, 1),
+    ("v10k", "Voucher Xanh24 10.000đ", 10000, 100, 1),
+    ("v100k", "Voucher Xanh24 100.000đ", 100000, 1000, 0),
 ]
 
 
@@ -224,9 +236,14 @@ def init_xu(log=print):
                 conn.execute(stmt.strip())
         conn.commit()
         if not conn.execute("SELECT 1 FROM xu_gift_catalog LIMIT 1").fetchone():
-            for i, (code, name, emo, cost, line) in enumerate(DEFAULT_GIFTS):
-                conn.execute("INSERT INTO xu_gift_catalog(code,name,emoji,xu_cost,line,active,sort) VALUES(?,?,?,?,?,1,?)",
-                             (code, name, emo, cost, line, i))
+            for i, (code, name, emo, cost, line, act) in enumerate(DEFAULT_GIFTS):
+                conn.execute("INSERT INTO xu_gift_catalog(code,name,emoji,xu_cost,line,active,sort) VALUES(?,?,?,?,?,?,?)",
+                             (code, name, emo, cost, line, act, i))
+            conn.commit()
+        if not conn.execute("SELECT 1 FROM xu_voucher_catalog LIMIT 1").fetchone():
+            for i, (code, name, val, xu, small) in enumerate(DEFAULT_VOUCHERS):
+                conn.execute("INSERT INTO xu_voucher_catalog(code,name,value_vnd,min_order_vnd,xu_cost,small,days_valid,per_user_month,note,active,sort) "
+                             "VALUES(?,?,?,0,?,?,30,4,'Chỉ dùng trên Xanh24',0,?)", (code, name, val, xu, small, i))
             conn.commit()
     finally:
         conn.close()
@@ -250,6 +267,12 @@ def cfg():
 
 def today():
     return datetime.now(ICT).strftime("%Y-%m-%d")
+
+
+def _day_start():
+    """Mốc 0 giờ hôm nay theo giờ Việt Nam (epoch)."""
+    d = datetime.now(ICT)
+    return int(d.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
 
 
 def _code(prefix, n):
@@ -475,16 +498,30 @@ def gift(uid, token, mid, gift_code, board, idem):
     if q("SELECT 1 FROM xu_gifts WHERE chat_token=? AND msg_id=?", (token, mid), one=True):
         raise XuError("Bạn đã cảm ơn Mai cho câu trả lời này rồi", 409)
 
+    cost = int(it["xu_cost"] or 0)
+    c = cfg()
+    if cost:
+        age = _age(uid)
+        if age is not None and age < 18:
+            n = (q("SELECT COUNT(*) n FROM xu_gifts WHERE account_id=? AND xu_cost>0 AND created_at>=?", (uid, _day_start()), one=True) or {"n": 0})["n"]
+            if n >= int(c.get("u18_gifts_day") or 0):
+                raise XuError("Hôm nay bạn đã mời Mai đủ rồi. Bạn vẫn có thể mời Mai nước lọc nhé!", 409)
+
     def body(conn, op_id):
-        cost = int(it["xu_cost"] or 0)
         if cost:
-            _apply(conn, uid, -cost, 0, "gift", "gift", it["code"], f"Tặng Mai {it['name']}", "user", op_id)
+            if c.get("gift_thuong"):  # trừ Xu thưởng trước, rồi Xu mua
+                w = _wallet(conn, uid)
+                t = min(int(w["xu_thuong"]), cost)
+                _apply(conn, uid, -(cost - t), -t, "gift", "gift", it["code"], f"Mời Mai {it['name']}", "user", op_id)
+            else:
+                _apply(conn, uid, -cost, 0, "gift", "gift", it["code"], f"Mời Mai {it['name']}", "user", op_id)
         conn.execute("INSERT INTO xu_gifts(account_id,gift_code,xu_cost,line,chat_token,msg_id,board,created_at) VALUES(?,?,?,?,?,?,?,?)",
                      (uid, it["code"], cost, it["line"], token, mid, 1 if board else 0, now()))
         if board:
             _wallet(conn, uid)
             conn.execute("UPDATE xu_wallets SET board_ok=1 WHERE account_id=?", (uid,))
-        reward = earn(uid, "mai_thanks", f"{token}:{mid}", conn=conn)
+        # Mai tặng lại Xu Go! chỉ khi được mời đồ có giá (nước lọc miễn phí không kèm Xu, tránh bấm liên tục để kiếm Xu)
+        reward = earn(uid, "mai_thanks", f"{token}:{mid}", conn=conn) if cost else 0
         w = _wallet(conn, uid)
         return {"ok": True, "gift": {"code": it["code"], "name": it["name"], "emoji": it["emoji"]}, "line": it["line"],
                 "reward": reward, "xu_mua": w["xu_mua"], "xu_thuong": w["xu_thuong"]}
@@ -764,6 +801,13 @@ def expire_vouchers():
 
 
 # ---------------------------------------------------------------- dữ liệu cho người dùng
+def last_gift(uid, days=7):
+    """Mai nhớ lần được mời gần nhất (chương 3.3): để hôm sau Mai nhắc lại."""
+    r = q("SELECT g.created_at, g.xu_cost, c.name, c.emoji FROM xu_gifts g LEFT JOIN xu_gift_catalog c ON c.code=g.gift_code "
+          "WHERE g.account_id=? AND g.created_at>=? ORDER BY g.id DESC LIMIT 1", (uid, now() - days * 86400), one=True)
+    return {"name": r["name"], "emoji": r["emoji"], "at": r["created_at"], "paid": bool(r["xu_cost"])} if r else None
+
+
 def me(uid):
     c = cfg()
     w = q("SELECT * FROM xu_wallets WHERE account_id=?", (uid,), one=True)
@@ -786,7 +830,8 @@ def me(uid):
             "terms": TERMS, "history": hist, "vouchers": vs, "voucher_catalog": [
                 {k: v[k] for k in ("code", "name", "value_vnd", "min_order_vnd", "xu_cost", "small", "days_valid", "note")}
                 for v in voucher_catalog() if v["stock"] is None or v["stock"] > 0],
-            "gifts": gift_catalog(with_paid=paid_on or int(w["xu_mua"]) > 0), "earn": earn_list, "has_phone": bool(pk),
+            "gifts": gift_catalog(), "gift_thuong": bool(c.get("gift_thuong")), "thirst": c.get("thirst"),
+            "last_gift": last_gift(uid), "earn": earn_list, "has_phone": bool(pk),
             "topup": {"on": paid_on, "packs": c.get("packs") if paid_on else [], "vnd_per_xu": c.get("vnd_per_xu") if paid_on else None}}
 
 
@@ -954,6 +999,14 @@ def admin_config():
             c["packs"] = sorted({int(x) for x in d["packs"] if 10000 <= int(x) <= 10000000})[:8]
         if "topup_on" in d:
             c["topup_on"] = bool(d["topup_on"])
+        if "gift_thuong" in d:
+            c["gift_thuong"] = bool(d["gift_thuong"])
+        if "u18_gifts_day" in d:
+            c["u18_gifts_day"] = max(0, min(20, int(d["u18_gifts_day"])))
+        if isinstance(d.get("thirst"), dict):
+            for f, lo, hi in (("after_min", 0, 180), ("gap_min", 1, 30), ("every_min", 1, 1440)):
+                if f in d["thirst"]:
+                    c["thirst"][f] = max(lo, min(hi, int(d["thirst"][f])))
         if isinstance(d.get("earn"), dict):
             for rk, rv in d["earn"].items():
                 if rk in c["earn"] and isinstance(rv, dict):

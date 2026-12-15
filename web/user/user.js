@@ -98,7 +98,7 @@ const SHORTCUTS = [
   ['#saved', 'star', 'Địa điểm đã lưu', 'Những nơi bạn muốn ghé', '#b37800'],
 ];
 function shortcuts() {
-  const list = state.xu ? [...SHORTCUTS, ['#xu', 'star', 'Túi Xu Go!', `${state.xu.xu_mua + state.xu.xu_thuong} Xu · đổi voucher`, '#15996b']] : SHORTCUTS;
+  const list = state.xu ? [...SHORTCUTS, ['#xu', 'star', 'Túi Xu “Xanh24 Go!”', `${state.xu.xu_mua + state.xu.xu_thuong} Xu Go! · đổi Voucher Xanh24`, '#15996b']] : SHORTCUTS;
   return `<section class="section shortcut-section" aria-label="Tiện ích"><div class="shortcut-grid">${list.map(([href, ic, title, text, tint]) =>
     `<a class="shortcut" href="${href}" style="--tint:${tint}"><span class="shortcut-icon">${icon(ic, 22)}</span><span><b>${title}</b><small>${text}</small></span></a>`).join('')}</div></section>`;
 }
@@ -155,31 +155,31 @@ function profile() {
     </div><section class="section"><div class="inline-actions"><a class="outline-btn" href="#saved">Địa điểm đã lưu</a><a class="outline-btn" href="/events/?tab=saved">Sự kiện đã lưu</a><a class="primary-btn" href="/partner">Đăng quảng cáo Xanh24 Go!</a><a class="outline-btn" href="/cms/login?partner=1">Đăng ký ghim đối tác</a><button type="button" class="outline-btn" data-action="logout">Đăng xuất</button></div></section>`;
 }
 
-/* ---------- Túi Xu Go! (chỉ hiện khi máy chủ bật XANH24_XU) ----------
+/* ---------- Túi Xu “Xanh24 Go!” (chỉ hiện khi máy chủ bật XANH24_XU) ----------
    Xu là điểm thưởng nội bộ, không phải tiền. Hai loại: Xu thưởng (Mai tặng) và Xu mua (nạp tiền, giai đoạn 2). */
-const XU_KIND = { earn: 'Mai tặng', gift: 'Tặng quà Mai', redeem: 'Đổi voucher', topup: 'Nạp Xu', adjust: 'Điều chỉnh', refund: 'Hoàn Xu', expire: 'Hết hạn' };
+const XU_KIND = { earn: 'Mai tặng', gift: 'Mời Mai cốc nước', redeem: 'Đổi voucher', topup: 'Nạp Xu', adjust: 'Điều chỉnh', refund: 'Hoàn Xu', expire: 'Hết hạn' };
 const VST = { ACTIVE: 'Dùng được', USING: 'Đang dùng', USED: 'Đã dùng', EXPIRED: 'Hết hạn', CANCELLED: 'Đã huỷ' };
 const vnd = n => `${Number(n || 0).toLocaleString('vi-VN')}đ`;
 const fdt = s => { const d = /^\d{9,11}$/.test(String(s)) ? new Date(s * 1000) : new Date(String(s || '').replace(' ', 'T')); return isNaN(d) ? esc(s || '') : d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
 function xuView() {
   const w = state.xu;
-  if (!w) return empty('Túi Xu chưa mở', 'Túi Xu Go! sẽ sớm có mặt. Bạn quay lại sau nhé.', '<a class="primary-btn" href="#discover">Về trang chính</a>');
+  if (!w) return empty('Túi Xu chưa mở', 'Túi Xu “Xanh24 Go!” sẽ sớm có mặt. Bạn quay lại sau nhé.', '<a class="primary-btn" href="#discover">Về trang chính</a>');
   const total = w.xu_mua + w.xu_thuong;
-  const earn = (w.earn || []).map(e => `<li><span>${esc(e.label)}</span><b>+${e.xu} Xu</b><small>${e.once ? (e.left ? 'Một lần' : 'Đã nhận') : `Còn ${e.left} lượt hôm nay`}</small></li>`).join('');
+  const earn = (w.earn || []).map(e => `<li><span>${esc(e.label)}</span><b>+${e.xu} Xu Go!</b><small>${e.once ? (e.left ? 'Một lần' : 'Đã nhận') : `Còn ${e.left} lượt hôm nay`}</small></li>`).join('');
   const cat = (w.voucher_catalog || []).map(v => { const can = v.small ? total >= v.xu_cost : w.xu_mua >= v.xu_cost;
     return `<div class="xu-v"><b>${esc(v.name)}</b><small>Giảm ${vnd(v.value_vnd)}${v.min_order_vnd ? ` cho đơn từ ${vnd(v.min_order_vnd)}` : ''} · dùng trong ${v.days_valid} ngày${v.note ? ` · ${esc(v.note)}` : ''}</small>
-      <div class="xu-v-foot"><span>${v.xu_cost} Xu${v.small ? '' : ' mua'}</span><button type="button" class="primary-btn" data-action="xu-redeem" data-code="${esc(v.code)}" ${can ? '' : 'disabled'}>Đổi</button></div></div>`; }).join('');
+      <div class="xu-v-foot"><span>${v.xu_cost} Xu Go!${v.small ? '' : ' mua'}</span><button type="button" class="primary-btn" data-action="xu-redeem" data-code="${esc(v.code)}" ${can ? '' : 'disabled'}>Đổi</button></div></div>`; }).join('');
   const mine = (w.vouchers || []).map(v => `<li><span><b>${esc(v.name)}</b><small>Mã ${esc(v.code)} · ${VST[v.status] || esc(v.status)}${v.status === 'ACTIVE' ? ` · hạn ${fdt(v.expires_at)}` : ''}</small></span><b>${vnd(v.value_vnd)}</b></li>`).join('');
-  const hist = (w.history || []).map(h => `<li><span>${esc(h.reason || XU_KIND[h.kind] || h.kind)}<small>${fdt(h.created_at)} · ${h.bucket === 'mua' ? 'Xu mua' : 'Xu thưởng'}</small></span><b class="${h.amount > 0 ? 'xu-plus' : 'xu-minus'}">${h.amount > 0 ? '+' : ''}${h.amount}</b></li>`).join('');
-  return `<div class="page-title"><div class="eyebrow">Túi Xu Go!</div><h1>Túi Xu của bạn</h1><p>${esc(w.terms)}</p></div>
-    <div class="xu-bal"><div><small>Xu thưởng</small><b>${w.xu_thuong}</b><span>Mai tặng khi bạn dùng Xanh24</span></div><div><small>Xu mua</small><b>${w.xu_mua}</b><span>${w.topup && w.topup.on ? 'Nạp bằng QR' : 'Sắp có'}</span></div></div>
-    ${w.has_phone ? '' : '<div class="notice-panel"><div><h3>Thêm số điện thoại để nhận Xu</h3><p>Mỗi số điện thoại nhận Xu thưởng một lần cho mỗi việc, để công bằng cho mọi người.</p></div><a class="primary-btn" href="#profile">Thêm số</a></div>'}
+  const hist = (w.history || []).map(h => `<li><span>${esc(h.reason || XU_KIND[h.kind] || h.kind)}<small>${fdt(h.created_at)} · ${h.bucket === 'mua' ? 'Xu Go! mua' : 'Xu Go! thưởng'}</small></span><b class="${h.amount > 0 ? 'xu-plus' : 'xu-minus'}">${h.amount > 0 ? '+' : ''}${h.amount}</b></li>`).join('');
+  return `<div class="page-title"><div class="eyebrow">Túi Xu “Xanh24 Go!” · 100đ = 1 Xu Go!</div><h1>Túi Xu của bạn</h1><p>${esc(w.terms)}</p></div>
+    <div class="xu-bal"><div><small>Xu Go! thưởng</small><b>${w.xu_thuong}</b><span>Mai tặng khi bạn dùng Xanh24</span></div><div><small>Xu Go! mua</small><b>${w.xu_mua}</b><span>${w.topup && w.topup.on ? 'Nạp bằng QR' : 'Nạp Xu Go! sắp có'}</span></div></div>
+    ${w.has_phone ? '' : '<div class="notice-panel"><div><h3>Thêm số điện thoại để nhận Xu Go!</h3><p>Mỗi số điện thoại nhận Xu Go! thưởng một lần cho mỗi việc, để công bằng cho mọi người.</p></div><a class="primary-btn" href="#profile">Thêm số</a></div>'}
     <div class="profile-layout xu-grid">
-      <section class="panel"><h2>Nhận Xu thưởng</h2><p class="panel-intro">Mai tặng Xu thưởng khi bạn làm những việc này. Mai không bao giờ xin quà.</p><ul class="xu-list">${earn || '<li>Chưa có</li>'}</ul></section>
-      <section class="panel"><h2>Đổi voucher</h2><p class="panel-intro">Voucher nhỏ trừ Xu thưởng trước rồi mới tới Xu mua. Voucher lớn chỉ dùng Xu mua.</p>${cat || '<p class="subtle">Chưa có voucher để đổi.</p>'}</section>
+      <section class="panel"><h2>Nhận Xu Go! thưởng</h2><p class="panel-intro">Mai tặng Xu Go! khi bạn làm những việc này. Mai không bao giờ ép bạn mời hay mua.</p><ul class="xu-list">${earn || '<li>Chưa có</li>'}</ul></section>
+      <section class="panel"><h2>Đổi Voucher Xanh24</h2><p class="panel-intro">Voucher Xanh24 chỉ dùng trên Xanh24. Voucher nhỏ trừ Xu Go! thưởng trước rồi mới tới Xu Go! mua; voucher lớn chỉ dùng Xu Go! mua.</p>${cat || '<p class="subtle">Chưa có voucher để đổi.</p>'}</section>
       <section class="panel"><h2>Voucher của tôi</h2><ul class="xu-list">${mine || '<li class="subtle">Bạn chưa đổi voucher nào.</li>'}</ul><p class="subtle">Đưa mã voucher cho quầy khi thanh toán. Mỗi mã chỉ dùng được một lần.</p></section>
-      <section class="panel"><h2>Lịch sử Xu</h2><ul class="xu-list">${hist || '<li class="subtle">Chưa có giao dịch.</li>'}</ul>
-        <label class="xu-opt"><input type="checkbox" id="xuBoard" ${w.board_ok ? 'checked' : ''}> Hiện tên mình trong bảng "Người cảm ơn Mai" (không hiện số Xu)</label></section>
+      <section class="panel"><h2>Lịch sử Xu Go!</h2><ul class="xu-list">${hist || '<li class="subtle">Chưa có giao dịch.</li>'}</ul>
+        <label class="xu-opt"><input type="checkbox" id="xuBoard" ${w.board_ok ? 'checked' : ''}> Hiện tên mình trong bảng "Người cảm ơn Mai" (không hiện số Xu Go!)</label></section>
     </div>`;
 }
 async function loadXu() { try { state.xu = await api('/api/xu/me'); } catch { state.xu = null; } }
@@ -199,7 +199,7 @@ function render() {
   $('#accountName').textContent = state.user.full_name || state.user.username;
   $('#avatar').textContent = (state.user.full_name || state.user.username).trim().charAt(0).toUpperCase();
   $('#searchInput').value = state.query;
-  document.title = `${current === 'saved' ? 'Đã lưu' : current === 'profile' ? 'Cá nhân' : current === 'xu' ? 'Túi Xu' : 'Khám phá'} · Xanh24 Go!`;
+  document.title = `${current === 'saved' ? 'Đã lưu' : current === 'profile' ? 'Cá nhân' : current === 'xu' ? 'Túi Xu Go!' : 'Khám phá'} · Xanh24 Go!`;
 }
 
 async function openPlace(id) {
@@ -360,7 +360,7 @@ document.addEventListener('submit', async event => {
       state.user = result.user;
       if (result.xu) await loadXu();
       render();
-      toast(result.xu ? `Đã lưu hồ sơ. Mai tặng bạn ${result.xu} Xu thưởng 💚` : 'Đã lưu hồ sơ');
+      toast(result.xu ? `Đã lưu hồ sơ. Mai tặng bạn ${result.xu} Xu Go! 💚` : 'Đã lưu hồ sơ');
     } catch (error) { toast(error.message); }
   }
 });
