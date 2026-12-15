@@ -8,10 +8,14 @@ Dịch vụ (đặt một trong ba trên Vercel; có nhiều khoá thì ưu tiê
   AZURE_SPEECH_KEY (+ AZURE_SPEECH_REGION, mặc định southeastasia) → Microsoft vi-VN-HoaiMyNeural (nữ miền Bắc).
       Miễn phí 0,5 triệu ký tự/tháng với gói F0; sau đó ~16 USD / 1 triệu ký tự.
   GOOGLE_TTS_KEY → Google Cloud vi-VN-Chirp3-HD-Aoede (giọng HD tự nhiên). Miễn phí 1 triệu ký tự/tháng; sau đó 30 USD / 1 triệu.
-  FPT_TTS_KEY → FPT.AI Voice Maker (api.fpt.ai/hmi/tts/v5), giọng banmai (nữ miền Bắc; thuminh cũng nữ miền Bắc).
-      Miễn phí 100.000 ký tự/tháng; gói 500.000đ = 1,5 triệu ký tự (~13 USD / 1 triệu). Chỉ có giọng tiếng Việt:
-      câu tiếng Anh trả 503 để trang tự dùng giọng tiếng Anh của trình duyệt / Android. MAI_TTS_SPEED tốc độ (-3..3, mặc định 0).
-      FPT trả link mp3 trên S3 cần chờ vài giây mới có → máy chủ chờ, tải về và lưu đệm như hai dịch vụ kia.
+  FPT_TTS_KEY → giọng FPT, tự nhận loại khoá:
+    · khoá FPT AI Factory (bắt đầu bằng "sk-", tạo ở Serverless Inference → API Keys) → mkp-api.fptcloud.com/v1/audio/speech,
+      model FPT.TTS-pro, giọng std_banmai (nữ miền Bắc; khác: fci_phuongan, fci_vietkhoa, fci_xuantoan, std_quanganh).
+      16,5 USD / 1 triệu ký tự, trả mp3 ngay.
+    · khoá console.fpt.ai cũ (không có "sk-"; FPT ngừng phục vụ khách cá nhân từ 6/7/2026) → api.fpt.ai/hmi/tts/v5 giọng banmai,
+      trả link mp3 trên S3 cần chờ vài giây → máy chủ chờ, tải về.
+    Chỉ có giọng tiếng Việt: câu tiếng Anh trả 503 để trang tự dùng giọng tiếng Anh của trình duyệt / Android.
+    MAI_TTS_SPEED tốc độ (-3..3, mặc định 0). Âm thanh lưu đệm như hai dịch vụ kia.
   MAI_TTS_VOICE đổi giọng (VD vi-VN-HoaiMyNeural, vi-VN-Chirp3-HD-Kore, vi-VN-Neural2-A), MAI_TTS_RATE tốc độ (VD -5%),
   MAI_TTS=0 tắt, MAI_TTS_DAILY giới hạn số lần tổng hợp mới mỗi ngày (mặc định 3000; câu đã lưu đệm không tính).
 
@@ -43,8 +47,11 @@ MAX_CHARS = 1200
 VOICES = {  # nhà cung cấp → (giọng tiếng Việt, giọng tiếng Anh, USD / ký tự)
     "azure": ("vi-VN-HoaiMyNeural", "en-US-AvaNeural", 16 / 1e6),
     "google": ("vi-VN-Chirp3-HD-Aoede", "en-US-Chirp3-HD-Aoede", 30 / 1e6),
-    "fpt": ("banmai", "", 13 / 1e6),  # 500.000đ / 1,5 triệu ký tự
+    "fpt": ("banmai", "", 13 / 1e6),  # console.fpt.ai: 500.000đ / 1,5 triệu ký tự
+    "fptai": ("std_banmai", "", 16.5 / 1e6),  # FPT AI Factory, model FPT.TTS-pro
 }
+FPTAI_URL = "https://mkp-api.fptcloud.com/v1/audio/speech"
+FPTAI_MODEL = "FPT.TTS-pro"
 FPT_URL = "https://api.fpt.ai/hmi/tts/v5"
 FPT_WAIT = 25  # giây chờ tối đa link mp3 của FPT sẵn sàng
 _mem = OrderedDict()
@@ -61,7 +68,8 @@ def provider():
     if os.environ.get("GOOGLE_TTS_KEY", "").strip():
         return "google", os.environ["GOOGLE_TTS_KEY"].strip()
     if os.environ.get("FPT_TTS_KEY", "").strip():
-        return "fpt", os.environ["FPT_TTS_KEY"].strip()
+        k = os.environ["FPT_TTS_KEY"].strip()
+        return ("fptai" if k.startswith("sk-") else "fpt"), k
     return None, None
 
 
@@ -72,6 +80,8 @@ def voice_for(name, lang):
     v = os.environ.get("MAI_TTS_VOICE", "").strip()
     if v and name == "fpt" and "-" in v:  # tên giọng Azure/Google (vi-VN-...) không dùng được cho FPT
         v = ""
+    if v and name == "fptai" and ("-" in v or "_" not in v):  # FPT.TTS-pro dùng tên dạng std_banmai / fci_phuongan
+        v = "std_" + v if v == "banmai" else ""
     return v or vi
 
 
@@ -160,7 +170,28 @@ def _synth_fpt(key, text, voice, lang, sleep=time.sleep):
         delay = min(2.0, delay * 1.4)
 
 
-SYNTH = {"azure": _synth_azure, "google": _synth_google, "fpt": _synth_fpt}
+def _synth_fptai(key, text, voice, lang):
+    if len(text) < 3:
+        text = text + " ."
+    body = {"model": FPTAI_MODEL, "input": text, "voice": voice, "response_format": "mp3",
+            "speed": round(1 + 0.1 * int(_fpt_speed()), 2)}
+    req = urllib.request.Request(FPTAI_URL, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), method="POST",
+                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                                          "User-Agent": "Xanh24-Mai/1.0"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        ctype = (r.headers.get("Content-Type") or "").lower() if getattr(r, "headers", None) else ""
+        data = r.read()
+    if "json" in ctype or data[:1] == b"{":  # phòng khi trả JSON (link / lỗi) thay vì âm thanh
+        j = json.loads(data.decode("utf-8", "replace") or "{}")
+        link = str(j.get("url") or j.get("audio_url") or j.get("async") or "")
+        if not link.startswith("https://"):
+            raise RuntimeError(f"fpt ai factory: {str(j)[:160]}")
+        with urllib.request.urlopen(urllib.request.Request(link, headers={"User-Agent": "Xanh24-Mai/1.0"}), timeout=20) as r:
+            data = r.read()
+    return data
+
+
+SYNTH = {"azure": _synth_azure, "google": _synth_google, "fpt": _synth_fpt, "fptai": _synth_fptai}
 
 
 def _cache_path(h):
@@ -250,7 +281,7 @@ def speak(text, lang="vi"):
     voice = voice_for(name, lang)
     if not voice:  # FPT chỉ có giọng tiếng Việt
         raise LookupError("lang")
-    rate = os.environ.get("MAI_TTS_RATE", "") if name == "azure" else (_fpt_speed() if name == "fpt" else "")
+    rate = os.environ.get("MAI_TTS_RATE", "") if name == "azure" else (_fpt_speed() if name in ("fpt", "fptai") else "")
     h = hashlib.sha256(f"{name}|{voice}|{rate}|{t}".encode()).hexdigest()[:40]
     hit = cache_get(h)
     if hit:
