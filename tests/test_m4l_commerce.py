@@ -47,7 +47,7 @@ try:
     def register(username):
         r = client.post("/api/cms/register", json={"username": username, "password": "User@20261", "full_name": f"Người {username}",
                                                      "birth_date": "2000-01-01", "gender": "undisclosed", "email": f"{username}@example.com",
-                                                     "phone": "0912345678"})
+                                                     "phone": "09" + str(abs(hash(username)) % 10**8).zfill(8)})
         assert r.status_code == 201, r.json
         return {"Authorization": "Bearer " + r.json["token"]}, r.json["user"]["id"]
 
