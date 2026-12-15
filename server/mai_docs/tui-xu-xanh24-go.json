@@ -1,0 +1,290 @@
+{
+ "doc": "Xanh24 Go! + Túi Xu Xanh24 Go! — Mô tả + Tài liệu kỹ thuật (bản 16/12/2026).pdf",
+ "also": [
+  "Xanh24_Go_Tui_Xu_Go_Mo_ta_Tai_lieu_ky_thuat_FIX.pdf"
+ ],
+ "source": "Tài liệu nội bộ Xanh24 bản 16/12/2026. Chỉ lấy phần khách cần biết (Túi Xu, tỷ giá, mời Mai cốc nước, Voucher Xanh24, Mai trên kiosk và điện thoại, mua hàng qua Mai). Bỏ phần kỹ thuật nội bộ, engine AI và cách tính hoa hồng.",
+ "items": [
+  {
+   "t": "Túi Xu Xanh24 Go!",
+   "q": "Túi Xu là gì?",
+   "v": [
+    "Túi Xu Xanh24 Go! dùng để làm gì",
+    "Giải thích Túi Xu Go!"
+   ],
+   "k": [
+    "túi xu"
+   ],
+   "a": "Túi Xu “Xanh24 Go!” là điểm thưởng nội bộ của Xanh24, không phải tiền mặt và không rút ra tiền mặt được. Bạn dùng Xu Go! để mời Mai cốc nước, đổi Voucher Xanh24 và mua hàng trên Xanh24. Bạn xem số Xu của mình ở mục Cá nhân, Túi Xu nhé."
+  },
+  {
+   "t": "Túi Xu Xanh24 Go!",
+   "q": "1 Xu Go! bằng bao nhiêu tiền?",
+   "v": [
+    "Tỷ giá Xu Go!",
+    "100 Xu Go! được bao nhiêu tiền",
+    "Xu Go! quy đổi thế nào"
+   ],
+   "k": [
+    "tỷ giá xu",
+    "quy đổi xu"
+   ],
+   "a": "Tỷ giá thống nhất là 100đ = 1 Xu Go!. Ví dụ 50 Xu Go! tương đương 5.000đ, 100 Xu Go! là 10.000đ, 1.000 Xu Go! là 100.000đ. Xu Go! chỉ dùng trong Xanh24, không đổi ra tiền mặt."
+  },
+  {
+   "t": "Túi Xu Xanh24 Go!",
+   "q": "Làm sao để kiếm Xu Go!?",
+   "v": [
+    "Nhận Xu Go! ở đâu",
+    "Cách tích Xu Go!"
+   ],
+   "k": [
+    "kiếm xu",
+    "nhận xu",
+    "tích xu"
+   ],
+   "a": "Mai tặng bạn Xu Go! thưởng khi bạn check-in sự kiện, check-in toà nhà bằng tài khoản Xanh24, hoàn thiện hồ sơ cá nhân, và khi bạn mời Mai trà đá hay cà phê. Tài khoản cần có số điện thoại để nhận Xu. Nạp tiền để mua Xu Go! sẽ sớm có."
+  },
+  {
+   "t": "Túi Xu Xanh24 Go!",
+   "q": "Xu Go! có rút ra tiền mặt được không?",
+   "v": [
+    "Đổi Xu Go! thành tiền",
+    "Chuyển Xu Go! cho người khác được không"
+   ],
+   "k": [
+    "rút xu",
+    "xu ra tiền"
+   ],
+   "a": "Không bạn nhé. Xu Go! là điểm thưởng nội bộ, không rút ra tiền mặt, không chuyển thành tiền mặt và không chuyển cho người khác như tiền. Bạn dùng Xu Go! để mời Mai cốc nước, đổi Voucher Xanh24 hoặc mua hàng trên Xanh24."
+  },
+  {
+   "t": "Mời Mai cốc nước",
+   "q": "Mời Mai cốc nước là gì?",
+   "v": [
+    "Tặng quà cho Mai",
+    "Mời Mai trà đá",
+    "Mời Mai cà phê giá bao nhiêu"
+   ],
+   "k": [
+    "mời mai",
+    "trà đá",
+    "cà phê cho mai"
+   ],
+   "a": "Khi hai bạn trò chuyện lâu, Mai có thể hơi khát và hỏi một lần xem bạn có muốn mời Mai cốc nước không. Có nước lọc miễn phí, trà đá 50 Xu Go! và cà phê 100 Xu Go!. Mời hay không là tuỳ bạn, Mai vẫn vui nói chuyện với bạn, và khi được mời trà đá hay cà phê Mai tặng lại bạn 10 Xu Go!."
+  },
+  {
+   "t": "Voucher Xanh24",
+   "q": "Đổi Xu Go! lấy voucher thế nào?",
+   "v": [
+    "Voucher Xanh24 là gì",
+    "Đổi voucher bằng Xu",
+    "100 Xu đổi được voucher bao nhiêu"
+   ],
+   "k": [
+    "voucher xanh24",
+    "đổi voucher"
+   ],
+   "a": "Bạn vào mục Cá nhân, Túi Xu, chọn Đổi Voucher Xanh24. Mức đổi: 50 Xu Go! lấy voucher 5.000đ, 100 Xu Go! lấy voucher 10.000đ, 1.000 Xu Go! lấy voucher 100.000đ, hạn dùng 30 ngày. Voucher Xanh24 chỉ dùng trên Xanh24, không dùng trên Shopee."
+  },
+  {
+   "t": "Mua hàng qua Mai",
+   "q": "Voucher của Mai có dùng trên Shopee được không?",
+   "v": [
+    "Dùng Voucher Xanh24 trên Shopee",
+    "Mai có voucher Shopee không"
+   ],
+   "k": [
+    "voucher shopee",
+    "shopee"
+   ],
+   "a": "Voucher Xanh24 không dùng để trừ tiền trên Shopee được, vì Shopee chỉ nhận voucher của Shopee và của shop. Khi tìm hàng giúp bạn, Mai sẽ chọn sẵn shop đang có voucher tốt trên Shopee. Sau này mua qua Mai, khi đơn đã giao và không trả hàng, Mai sẽ hoàn Xu Go! vào Túi Xu của bạn."
+  },
+  {
+   "t": "Mua hàng qua Mai",
+   "q": "Mai có mua hộ hay giữ mật khẩu Shopee của tôi không?",
+   "v": [
+    "Mai thanh toán hộ được không",
+    "Mai có cần tài khoản Shopee của tôi không",
+    "Link affiliate là gì"
+   ],
+   "k": [
+    "mua hộ",
+    "mật khẩu shopee",
+    "affiliate"
+   ],
+   "a": "Không. Mai không giữ mật khẩu, cookie hay thẻ của bạn. Mai chỉ tìm hàng, báo giá và hỏi bạn xác nhận hai lần, rồi mở đúng sản phẩm trên app Shopee để bạn tự bấm thanh toán. Link Mai gửi là link affiliate: Mai nhận hoa hồng nếu bạn mua, giá bạn trả không đổi."
+  },
+  {
+   "t": "Mai trên kiosk và điện thoại",
+   "q": "Mai trên màn hình và Mai trên điện thoại khác nhau thế nào?",
+   "v": [
+    "Mai trên kiosk làm được gì",
+    "Vì sao Mai bảo quét QR",
+    "Nói chuyện riêng với Mai"
+   ],
+   "k": [
+    "mai trên kiosk",
+    "quét qr mai"
+   ],
+   "a": "Trên màn hình công cộng, Mai là lễ tân: chỉ đường, giới thiệu, check-in, nói ngắn và không lưu thông tin của bạn. Chuyện riêng hay dài thì bạn quét mã QR cạnh Mai, Mai đi theo sang điện thoại, không cần nói lại từ đầu. Trên điện thoại Mai là trợ lý riêng, nhớ lịch sử trò chuyện trong tài khoản của bạn."
+  },
+  {
+   "t": "Mai trên kiosk và điện thoại",
+   "q": "Màn hình có lưu thông tin của tôi không?",
+   "v": [
+    "Kiosk có lưu số điện thoại không",
+    "Người sau có thấy thông tin của tôi không"
+   ],
+   "k": [
+    "lưu thông tin",
+    "bảo mật kiosk"
+   ],
+   "a": "Không bạn ạ. Màn hình công cộng không lưu tên, số điện thoại hay lịch sử trò chuyện của bạn. Khi bạn rời đi hoặc vài phút không chạm, màn hình tự xoá phiên và quay về màn hình chờ. Lịch sử chỉ được lưu vào tài khoản Xanh24 trên điện thoại của bạn."
+  },
+  {
+   "t": "Xanh24 Go!",
+   "q": "Xanh24 Go! là gì?",
+   "v": [
+    "Giới thiệu Xanh24 Go!",
+    "Màn hình Xanh24 Go! để làm gì"
+   ],
+   "k": [
+    "xanh24 go là gì",
+    "giới thiệu xanh24 go"
+   ],
+   "a": "Xanh24 Go! là hệ thống màn hình công cộng có trợ lý ảo Mai, đặt ở sảnh toà nhà, công viên, trường học, đền chùa và khu du lịch. Bạn chạm màn hình để hỏi Mai, rồi quét mã QR để mang cuộc trò chuyện về điện thoại của mình."
+  },
+  {
+   "t": "Xanh24 Go!",
+   "q": "Màn hình có micro để nói chuyện với Mai không?",
+   "v": [
+    "Nói với Mai trên màn hình được không",
+    "Sao màn hình không có mic"
+   ],
+   "k": [
+    "micro màn hình",
+    "mic kiosk"
+   ],
+   "a": "Màn hình công cộng không có micro để giữ riêng tư cho bạn. Bạn chạm màn hình, chọn gợi ý hoặc gõ câu hỏi. Muốn nói bằng giọng thì quét mã QR, điện thoại của bạn sẽ là micro."
+  },
+  {
+   "t": "Xanh24 Go!",
+   "q": "Mai giúp được những ai?",
+   "v": [
+    "Học sinh hỏi Mai được không",
+    "Mai hỗ trợ ở công viên thế nào"
+   ],
+   "k": [
+    "mai giúp ai",
+    "mai giúp được gì"
+   ],
+   "a": "Mai giúp người làm văn phòng tìm công ty, phòng họp, gợi ý ăn trưa; giúp người ở công viên, nơi công cộng về chạy bộ, yoga, sự kiện, điểm chụp ảnh; và giúp học sinh, sinh viên hỏi bài nhẹ, lập kế hoạch học, hướng nghiệp cơ bản."
+  },
+  {
+   "t": "Mua hàng qua Mai",
+   "q": "Mai có ép tôi mua hàng không?",
+   "v": [
+    "Mai có bán hàng không",
+    "Mai có quảng cáo bán hàng không"
+   ],
+   "k": [
+    "ép mua",
+    "mai bán hàng"
+   ],
+   "a": "Không đâu. Mai giúp trước, thân trước, chỉ gợi ý mua khi bạn có nhu cầu và luôn hỏi bạn hai lần trước khi đặt. Mai còn có thể khuyên bạn không nên mua nếu món đó chưa hợp, đắt quá hoặc bạn chưa cần."
+  },
+  {
+   "t": "Mua hàng qua Mai",
+   "q": "Khi nào tôi được hoàn Xu Go! lúc mua trên Shopee qua Mai?",
+   "v": [
+    "Hoàn Xu Go! là gì",
+    "Mua Shopee qua Mai được gì",
+    "Bao giờ được cộng Xu hoàn"
+   ],
+   "k": [
+    "hoàn xu",
+    "cashback"
+   ],
+   "a": "Hoàn Xu Go! nghĩa là bạn mua trên Shopee qua link của Mai, sau khi Shopee xác nhận đơn đã giao và không trả hàng, Mai cộng Xu Go! vào Túi Xu của bạn. Xu không được cộng ngay lúc bấm mua vì đơn còn có thể huỷ hay trả. Tính năng này sẽ có trong thời gian tới."
+  },
+  {
+   "t": "Túi Xu Xanh24 Go!",
+   "q": "Xu Go! thưởng và Xu Go! mua khác nhau thế nào?",
+   "v": [
+    "Xu thưởng là gì",
+    "Xu mua là gì"
+   ],
+   "k": [
+    "xu thưởng",
+    "xu mua"
+   ],
+   "a": "Xu Go! thưởng là Xu Mai tặng khi bạn dùng Xanh24, như check-in hay mời Mai cốc nước. Xu Go! mua là Xu bạn nạp tiền để mua, theo tỷ giá 100đ = 1 Xu Go!. Đổi voucher nhỏ sẽ trừ Xu thưởng trước, rồi mới trừ Xu mua."
+  },
+  {
+   "t": "Mời Mai cốc nước",
+   "q": "Mời Mai nước lọc có được tặng Xu không?",
+   "v": [
+    "Mời nước lọc miễn phí",
+    "Nước lọc có mất Xu không"
+   ],
+   "k": [
+    "nước lọc",
+    "mời nước lọc"
+   ],
+   "a": "Mời Mai nước lọc là miễn phí, Mai vẫn vui lắm. Mai chỉ tặng lại 10 Xu Go! khi bạn mời trà đá hay cà phê, để mọi người không bấm nước lọc liên tục để lấy Xu."
+  },
+  {
+   "t": "Mời Mai cốc nước",
+   "q": "Dưới 18 tuổi có mời Mai được không?",
+   "v": [
+    "Học sinh mời Mai cà phê được không",
+    "Trẻ em dùng Xu Go!"
+   ],
+   "k": [
+    "dưới 18",
+    "học sinh mời mai"
+   ],
+   "a": "Được bạn nhé. Tài khoản dưới 18 tuổi mời Mai tối đa 2 cốc có giá mỗi ngày, sau đó vẫn mời được nước lọc miễn phí. Nạp tiền mua Xu Go! cho bạn dưới 18 tuổi cần phụ huynh xác nhận."
+  },
+  {
+   "t": "Mời Mai cốc nước",
+   "q": "Nếu tôi không mời Mai thì sao?",
+   "v": [
+    "Không mời Mai có sao không",
+    "Bỏ qua lời mời của Mai"
+   ],
+   "k": [
+    "không mời mai",
+    "bỏ qua mời"
+   ],
+   "a": "Không sao đâu, Mai vẫn vui vì được nói chuyện với bạn và vẫn trả lời bạn tận tình như vậy. Mai chỉ hỏi một lần, bạn bỏ qua thì Mai sẽ không nhắc lại."
+  },
+  {
+   "t": "Mai trên kiosk và điện thoại",
+   "q": "Check-in toà nhà bằng QR với Mai thế nào?",
+   "v": [
+    "Quét QR để check-in",
+    "Mai chào tên tôi trên màn hình"
+   ],
+   "k": [
+    "check-in qr",
+    "check in toà nhà"
+   ],
+   "a": "Bạn mở Xanh24 Go! đã đăng nhập trên điện thoại rồi quét mã QR cạnh Mai trên màn hình. Mai sẽ chào bạn bằng tên và ghi nhận lượt check-in. Màn hình lớn chỉ hiện lời chào, không hiện số điện thoại hay địa chỉ của bạn."
+  },
+  {
+   "t": "Voucher Xanh24",
+   "q": "Voucher Xanh24 có hạn dùng không?",
+   "v": [
+    "Voucher hết hạn khi nào",
+    "Voucher dùng mấy lần"
+   ],
+   "k": [
+    "hạn voucher",
+    "voucher hết hạn"
+   ],
+   "a": "Voucher Xanh24 đổi từ Xu Go! có hạn 30 ngày và mỗi mã chỉ dùng một lần. Bạn xem mã và hạn dùng trong mục Cá nhân, Túi Xu, phần Voucher của tôi."
+  }
+ ]
+}

@@ -86,6 +86,21 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .say{display:inline-flex;align-items:center;gap:5px;margin-top:8px;border:1px solid #CDEFEB;background:#F1FBFA;color:#006B62;border-radius:999px;padding:4px 10px 4px 8px;font-size:.8rem;font-weight:600;white-space:nowrap}
 .say svg,.spk svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .say.on{background:#006B62;color:#fff;border-color:#006B62}
+/* Túi Xu “Xanh24 Go!”: Mai khát nước — một lời mời nhỏ trong khung chat, KHÔNG popup */
+.thirst{align-self:flex-start;max-width:88%;background:#F1FBFA;border:1px solid #CDEFEB;border-radius:18px 18px 18px 6px;padding:10px 12px;font-size:.92rem}
+.cupbar{background:#F1FBFA;border:1px solid #CDEFEB;border-radius:16px;padding:8px 10px;margin:4px 0 8px}
+.cupbar .cupt{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:.86rem;color:#006B62}
+.cupbar .cupt span{font-weight:500;color:var(--mu);font-size:.76rem}
+.cupbar .cups{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.cupbar .cups button{border:1px solid #CDEFEB;background:#fff;border-radius:12px;padding:6px 4px;font:inherit;display:flex;flex-direction:column;align-items:center;gap:1px}
+.cupbar .cups button i{font-style:normal;font-size:1.3rem;height:46px;display:flex;align-items:center}
+.cupbar .cups button i img{height:46px;width:auto;display:block}
+.cupbar .cups button b{font-size:.8rem}
+.cupbar .cups button small{color:var(--mu);font-size:.68rem;text-align:center}
+.cupbar .cups button:disabled{opacity:.5}
+.cupbar .skip{border:0;background:none;color:var(--mu);font-size:.76rem;text-decoration:underline;padding:4px 2px 0}
+.cupbar .note{font-size:.76rem;color:var(--mu);margin-top:6px}
+.xtoast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0F1E2E;color:#fff;border-radius:999px;padding:9px 16px;font-size:.88rem;z-index:30;max-width:90vw;text-align:center;z-index:96}
 .say.on svg path:last-child{animation:sw 1s ease-in-out infinite}
 @keyframes sw{50%{opacity:.25}}
 .spk{width:42px;height:42px;border-radius:50%;border:1px solid var(--li);background:#fff;color:var(--mu);display:flex;align-items:center;justify-content:center;flex:none}
@@ -109,7 +124,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .perks{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:6px}
 .perks li{display:flex;gap:8px;align-items:center;font-size:.92rem}
 .perks svg{color:var(--cy);width:18px;height:18px}
-.modal{position:fixed;inset:0;background:rgba(15,30,46,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.modal{position:fixed;inset:0;background:rgba(15,30,46,.45);display:flex;align-items:flex-end;justify-content:center;z-index:95}
 .modal .box{background:#fff;width:100%;max-width:440px;border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto;position:relative}
 @media(min-width:600px){.modal{align-items:center}.modal .box{border-radius:20px}}
 .modal .x{position:absolute;right:10px;top:10px;border:0;background:none;color:var(--mu);padding:6px}
@@ -186,7 +201,7 @@ function api(path, opt) {
     .then(r => r.json().catch(() => ({})).then(j => { if (r.status === 401 && TOKEN && path.startsWith("/api/cms")) logout(true); if (!r.ok) throw Object.assign(new Error(j.error || "Có lỗi, thử lại"), {status: r.status, code: j.code}); return j; }));
 }
 function loadUser() { if (!TOKEN) { USER = null; return Promise.resolve(); } return api("/api/cms/me").then(j => { USER = j.user; }).catch(() => { USER = null; }); }
-function logout(silent) { TOKEN = ""; USER = null; ls(TK, null); acct(); if (!silent) { TAB = "chat"; render(); } }
+function logout(silent) { TOKEN = ""; USER = null; XW = null; ls(TK, null); acct(); if (!silent) { TAB = "chat"; render(); } }
 function brand() {
   /* Khách chưa đăng nhập mở từ QR kiosk toà nhà = "Guest"; đã đăng nhập hoặc vào từ web/app = tài khoản Xanh24 Go! */
   $("#brand").innerHTML = !USER && isBld() ? "Xanh24 <span>Guest</span>" : "Xanh24 <span>Go!</span>";
@@ -225,6 +240,7 @@ function login(why, tab) {
 function afterLogin() {
   const jobs = [api("/api/public/x24-events/sync", {method: "POST", body: {}}).catch(() => {})];
   if (CHAT && CHAT.token) jobs.push(api(`/api/public/guest/${CHAT.token}/claim`, {method: "POST", body: {}}).then(() => { CHAT.claimed = CHAT.mine = true; }).catch(() => {}));
+  jobs.push(xuLoad());
   return Promise.all(jobs).then(() => { acct(); return CHAT && CHAT.token && CHAT.kiosk ? kioReload() : null; }).then(() => { render(); kioAuto(); });
 }
 
@@ -243,6 +259,7 @@ function maiHead() {
   $("#av").innerHTML = `<video src="${esc(src)}" poster="${esc(poster)}" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><i></i>`;
   const v = $("#av video"); v.muted = true; v.play().catch(() => {});
   v.onerror = () => { $("#av").innerHTML = `<img src="${esc(poster)}" alt=""><i></i>`; };
+  if (CHAT && CHAT.offer) maiThirsty(true);
   $("#hT").textContent = isBld() ? `Mai · Lễ tân ảo ${CHAT.building_name || "Xanh24"}` : "Mai · Trợ lý Xanh24";
   $("#hS").textContent = isBld() ? "Hỏi Mai về toà nhà, dịch vụ, chỗ ăn uống và sự kiện quanh đây." : "Hỏi Mai về sự kiện, phim, địa điểm ở Hà Nội và Xanh24 Go!.";
   brand();
@@ -279,6 +296,92 @@ function bubble(m, prevSrc, idx) {
   if (m.cards && m.cards.length) h.push(`<div class="tcs">${m.cards.map(tcard).join("")}</div>`);
   return h.join("");
 }
+/* ---------- Túi Xu “Xanh24 Go!”: mời Mai cốc nước (tài liệu 16/12, chương 3) ----------
+   Chỉ khi đã nói chuyện liên tục 10 phút (nghỉ không quá 1 phút), tối đa 1 lần/30 phút. Mai nói MỘT câu, 3 lựa chọn nhỏ
+   trong khung chat (không popup), bỏ qua thì Mai không nhắc lại. Mai KHÔNG nói kém đi trước khi được mời. Luôn có nước lọc miễn phí. */
+let XW = null, ACT = {start: 0, last: 0};
+const THK = "x24_mai_thirst";
+function xuLoad() { if (!USER) { XW = null; return Promise.resolve(); } if (XW) return Promise.resolve(); return api("/api/xu/me").then(w => { XW = w; }).catch(() => {}); }
+function thCfg() { return Object.assign({after_min: 10, gap_min: 1, every_min: 30}, (XW && XW.thirst) || {}); }
+function touch() { const n = Date.now(); if (!ACT.last || n - ACT.last > thCfg().gap_min * 60e3) ACT.start = n; ACT.last = n; }
+function thirstMid() {
+  const x = CHAT && CHAT.xu, done = (x && x.thanked) || {};
+  const m = ((CHAT && CHAT.msgs) || []).slice().reverse().find(m => m.id && m.src !== "kiosk" && (x.kinds || []).indexOf(m.k) >= 0 && !done[m.id]);
+  return m && m.id;
+}
+function thirstCheck() {
+  const c = thCfg(), n = Date.now();
+  if (!(XW && USER && CHAT && CHAT.xu && CHAT.mine !== false) || CHAT.offer) return;
+  if (n - ACT.start < c.after_min * 60e3 || n - (+ls(THK) || 0) < c.every_min * 60e3) return;
+  const mid = thirstMid(); if (!mid) return;
+  ls(THK, String(n)); CHAT.offer = {mid}; maiThirsty(true);
+}
+function thirstView() {
+  const o = CHAT && CHAT.offer; if (!o || !XW) return "";
+  const total = XW.xu_mua + (XW.gift_thuong ? XW.xu_thuong : 0);
+  const cups = (XW.gifts || []).map(g => `<button data-cup="${esc(g.code)}"${o.busy ? " disabled" : ""}>${esc(g.emoji || "")} ${esc(g.name)} <small>${g.xu_cost ? g.xu_cost + " Xu Go!" : "miễn phí"}</small></button>`).join("");
+  return `<div class="thirst">Nói chuyện với bạn vui quá, Mai nói nhiều nên hơi khát rồi. Bạn có muốn mời Mai cốc nước không?</div>`;
+}
+/* Menu nước hiện ngay ở ô chat (thay hàng gợi ý) trong lúc Mai mời; giá theo Xu Go! kèm quy đổi tiền (100đ = 1 Xu Go!) */
+/* Ảnh động và video Mai uống theo loại nước (video có tiếng; nước không có video thì Mai quay về video thường) */
+const CUP_IMG = {tra_da: "/sb/media/tra-da.webp"};
+const CUP_VID = {tra_da: "mai-tra-da", ca_phe: "mai-ca-phe"};
+function cupMenu() {
+  const o = CHAT && CHAT.offer; if (!o || !XW) return "";
+  const vnd = n => (n * 100).toLocaleString("vi-VN") + "đ";
+  const cups = (XW.gifts || []).map(g => `<button data-cup="${esc(g.code)}"${o.busy ? " disabled" : ""}><i>${CUP_IMG[g.code] ? `<img src="${CUP_IMG[g.code]}" alt="">` : esc(g.emoji || "")}</i><b>${esc(g.name)}</b><small>${g.xu_cost ? `${g.xu_cost} Xu Go! · ~${vnd(g.xu_cost)}` : "Miễn phí"}</small></button>`).join("");
+  return `<div class="cupbar"><div class="cupt">Mời Mai cốc nước <span>Bạn có ${XW.xu_mua + (XW.gift_thuong ? XW.xu_thuong : 0)} Xu Go!</span></div>
+    <div class="cups">${cups}</div>${o.err ? `<div class="note">${esc(o.err)}</div>` : ""}<button class="skip" data-cup="">Để lúc khác</button></div>`;
+}
+function maiSays(q, a) { CHAT.msgs = (CHAT.msgs || []).concat([{q, a, units: [], src: "web", t: Date.now() / 1000 | 0}]); }
+function cup(code) {
+  const o = CHAT.offer; if (!o || o.busy) return;
+  if (!code) { CHAT.offer = null; maiThirsty(false); maiSays("Để lúc khác nhé", "Không sao đâu, Mai vẫn vui vì được nói chuyện với bạn mà."); return chatView(); }
+  const g = (XW.gifts || []).find(x => x.code === code) || {};
+  const have = XW.xu_mua + (XW.gift_thuong ? XW.xu_thuong : 0);
+  if (g.xu_cost > have) { o.err = `Bạn chưa đủ Xu Go! để mời ${g.name}${XW.topup && XW.topup.on ? " (nạp Xu trong Túi Xu)" : " (nạp Xu Go! sắp có)"}. Mời Mai nước lọc cũng được nè!`; return chatView(); }
+  o.busy = true; o.err = ""; chatView();
+  api("/api/xu/gift", {method: "POST", body: {token: CHAT.token, mid: o.mid, gift: code, board: !!XW.board_ok, idem: "c" + o.mid + code}}).then(j => {
+    CHAT.offer = null; maiDrink(code); XW.xu_mua = j.xu_mua; XW.xu_thuong = j.xu_thuong;
+    XW.last_gift = {name: j.gift.name, emoji: j.gift.emoji, at: Date.now() / 1000 | 0, paid: !!g.xu_cost};
+    CHAT.xu.thanked = Object.assign({}, CHAT.xu.thanked, {[o.mid]: j.gift.emoji || "💚"});
+    maiSays(`${j.gift.emoji || ""} Mời Mai ${j.gift.name}`, (j.line || "Cảm ơn bạn nhé!") + (g.xu_cost ? " Bạn tinh tế quá, biết Mai khát lúc nào luôn." : "") + (j.reward ? ` Mai tặng bạn ${j.reward} Xu Go! để cảm ơn bạn nhé.` : ""));
+    chatView(); if (j.reward) xtoast(`+${j.reward} Xu Go! vào Túi Xu “Xanh24 Go!”`);
+  }).catch(e => { o.busy = false; o.err = e.message; chatView(); });
+}
+/* Video Mai khát nước trong khung avatar, có tiếng (video đã có lời mời): phát một lần rồi dừng ở khung cuối
+   cho tới khi khách chọn / bỏ qua. Trình duyệt chặn tiếng thì phát không tiếng. */
+function avPlay(v, src, poster, sound, loop, ended) {
+  v.onended = ended || null; v.loop = !!loop; v.poster = poster; v.src = src; v.muted = !sound;
+  v.play().catch(() => { if (!v.muted) { v.muted = true; v.play().catch(() => {}); } });
+}
+function maiBack(v) {
+  delete v.dataset.thirst; delete v.dataset.drink;
+  avPlay(v, v.dataset.back, v.dataset.poster, false, true);
+}
+function maiThirsty(on) {
+  const v = $("#av video"); if (!v) return;
+  if (on) {
+    if (v.dataset.thirst || v.dataset.drink) return;
+    v.dataset.thirst = "1"; v.dataset.back = v.getAttribute("src") || ""; v.dataset.poster = v.getAttribute("poster") || "";
+    avPlay(v, "/sb/media/mai-thirst.mp4", "/sb/media/mai-thirst.jpg", true, false);
+  } else if (v.dataset.thirst) maiBack(v);
+}
+/* Được mời trà đá / cà phê: Mai uống sảng khoái (có tiếng), hết video thì về video cử động thường (lặp, không tiếng) */
+function maiDrink(code) {
+  const v = $("#av video"), n = CUP_VID[code]; if (!v) return;
+  if (!n || !v.dataset.thirst) return maiThirsty(false);
+  delete v.dataset.thirst; v.dataset.drink = "1";
+  avPlay(v, `/sb/media/${n}.mp4`, `/sb/media/${n}.jpg`, true, false, () => maiBack(v));
+}
+/* Mai nhớ lần được mời (chương 3.3): mở cuộc trò chuyện mới thì Mai nhắc lại một câu */
+function rememberLine() {
+  const g = XW && XW.last_gift; if (!g) return "";
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const days = Math.ceil((d0 / 1000 - g.at) / 86400);
+  if (days < 1 || days > 3) return "";
+  return ` ${days === 1 ? "Hôm qua" : "Hôm trước"} bạn mời Mai ${String(g.name || "").toLowerCase()}, Mai vẫn nhớ đó. Hôm nay bạn có muốn nói chuyện tiếp không?`;
+}
+function xtoast(t) { const d = document.createElement("div"); d.className = "xtoast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
 function credit(c, cls) {
   const cr = c && c.credit;
   if (!cr || !cr.author) return "";
@@ -296,12 +399,15 @@ function tcard(c) {
 function chatView() {
   const msgs = (CHAT && CHAT.msgs) || [], sug = (CHAT && CHAT.suggested && CHAT.suggested.length ? CHAT.suggested : DEFAULT_SUG);
   let prev = null;
-  const body = msgs.map((m, i) => { const s = bubble(m, prev, i); prev = m.src; return s; }).join("");
-  $("#view").innerHTML = `<div id="log">${body || `<div class="msg a">${isBld() ? "Xin chào, mình là Mai. Bạn cần hỏi gì về toà nhà, dịch vụ hay các điểm ăn uống, sự kiện quanh đây? Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé." : `Xin chào${USER ? " " + esc((USER.full_name || USER.username).split(" ").slice(-1)[0]) : ""}, mình là Mai của Xanh24. Mình giúp bạn tìm sự kiện, phim, địa điểm ở Hà Nội và đưa quảng cáo lên Xanh24 Go!. Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé.`}</div>`}</div>
-    <div class="bar"><div class="chips">${sug.map(s => `<button data-s="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+  const body = msgs.map((m, i) => { const s = bubble(m, prev, i); prev = m.src; return s; }).join("") + thirstView();
+  $("#view").innerHTML = `<div id="log">${body || `<div class="msg a">${isBld() ? "Xin chào, mình là Mai. Bạn cần hỏi gì về toà nhà, dịch vụ hay các điểm ăn uống, sự kiện quanh đây? Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé." : `Xin chào${USER ? " " + esc((USER.full_name || USER.username).split(" ").slice(-1)[0]) : ""}, mình là Mai của Xanh24. Mình giúp bạn tìm sự kiện, phim, địa điểm ở Hà Nội và đưa quảng cáo lên Xanh24 Go!. Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé.${rememberLine()}`}</div>`}</div>
+    <div class="bar">${cupMenu() || `<div class="chips">${sug.map(s => `<button data-s="${esc(s)}">${esc(s)}</button>`).join("")}</div>`}
     <form class="inp" id="fQ"><input id="qI" maxlength="300" placeholder="Nhập câu hỏi cho Mai…" autocomplete="off" enterkeyhint="send">${window.MaiSpeak ? `<button type="button" class="spk${readOn() ? " on" : ""}" id="qS" aria-pressed="${readOn()}" aria-label="Mai tự đọc câu trả lời" title="Mai tự đọc câu trả lời">${readOn() ? IC.spk : IC.spkOff}</button>` : ""}<button class="mic" id="qM" hidden aria-label="Hỏi Mai bằng giọng nói">${IC.mic}</button><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form><div class="vhint" id="vH" role="status" aria-live="polite"></div></div>`;
   document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => ask(b.dataset.s));
-  $("#log").onclick = ev => { const b = ev.target.closest("[data-pick]"); if (b) { ev.preventDefault(); ask(b.dataset.pick); } };
+  $("#log").onclick = ev => { touch(); const t = ev.target.closest("[data-cup]"); if (t) { ev.preventDefault(); return cup(t.dataset.cup); }
+    const b = ev.target.closest("[data-pick]"); if (b) { ev.preventDefault(); ask(b.dataset.pick); } };
+  $("#qI").addEventListener("input", touch);
+  const cb = $(".cupbar"); if (cb) cb.onclick = ev => { const t = ev.target.closest("[data-cup]"); if (t) { ev.preventDefault(); cup(t.dataset.cup); } };
   $("#fQ").onsubmit = ev => { ev.preventDefault(); ask($("#qI").value); };
   // Mai đọc câu trả lời (xem /js/mai-speak.js): nút loa bật/tắt tự đọc, nút "Nghe" dưới từng câu trả lời
   if ($("#qS")) $("#qS").onclick = () => { ls(READ, readOn() ? "0" : "1"); if (!readOn()) speakStop(); else MaiSpeak.prime(); const b = $("#qS"); b.classList.toggle("on", readOn()); b.setAttribute("aria-pressed", readOn()); b.innerHTML = readOn() ? IC.spk : IC.spkOff; };
@@ -312,11 +418,14 @@ function chatView() {
   if (window.MaiVoice) MaiVoice.attach({btn: $("#qM"), input: $("#qI"), lang: () => (CHAT && CHAT.lang) || "vi", onText: t => ask(t),
     onState: (s, note) => { const h = $("#vH"); if (h) h.textContent = note || ""; }});
   const lg = $("#log"); lg.scrollTop = lg.scrollHeight;
+  // khung chat thấp lại khi hàng dưới cao lên (menu nước, dòng báo giọng đọc): đang ở cuối thì giữ ở cuối
+  if (window.ResizeObserver) { let stick = true; lg.addEventListener("scroll", () => { stick = lg.scrollHeight - lg.scrollTop - lg.clientHeight < 40; });
+    new ResizeObserver(() => { if (stick) lg.scrollTop = lg.scrollHeight; }).observe(lg); }
 }
 function ensureChat() {
   if (CHAT && CHAT.token) return Promise.resolve(CHAT);
   return api("/api/public/guest/start", {method: "POST", body: {}}).then(j => {
-    CHAT = j; ls(LAST, j.token); history.replaceState(null, "", "/guest/" + j.token); maiHead(); return CHAT; });
+    CHAT = j; ls(LAST, j.token); history.replaceState(null, "", "/guest/" + j.token); maiHead(); return xuLoad().then(() => CHAT); });
 }
 const READ = "x24_mai_read";
 function readOn() { return ls(READ) !== "0"; }
@@ -338,7 +447,7 @@ function ask(text) {
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang trả lời</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qB").disabled = true;
   ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, t: Date.now() / 1000 | 0, src: "web"}]); ASKED++; })
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch(); thirstCheck(); })
     .catch(e => { CHAT && (CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: e.message || "Mai chưa trả lời được, bạn thử lại nhé.", units: [], src: "web"}])); })
     .finally(() => { BUSY = false; chatView();
       const last = (CHAT && CHAT.msgs || []).slice(-1)[0];
@@ -435,9 +544,9 @@ function kioCard() {
 
 /* ---------- mở cuộc trò chuyện ---------- */
 function open(tok) {
-  if (!tok) { CHAT = null; maiHead(); render(); return Promise.resolve(); }
+  if (!tok) { CHAT = null; maiHead(); render(); return xuLoad().then(() => { if (TAB === "chat" && !BUSY) chatView(); }); }
   return api("/api/public/guest/" + tok).then(j => {
-    CHAT = j; ls(LAST, tok); maiHead(); render(); kioAuto();
+    CHAT = j; ls(LAST, tok); maiHead(); render(); kioAuto(); xuLoad().then(() => { if (TAB === "chat" && !BUSY) chatView(); });
     if (USER && !j.claimed) api(`/api/public/guest/${tok}/claim`, {method: "POST", body: {}}).then(() => { CHAT.claimed = CHAT.mine = true; }).catch(() => {});
     if (!USER && j.source === "kiosk" && (j.msgs || []).length) nudge("Bạn đang tiếp tục cuộc trò chuyện từ màn hình trong toà nhà. Đăng ký để giữ lại lịch sử này và hưởng thêm tiện ích Xanh24.", true);
     const lg = $("#log"); if (lg) lg.scrollTop = lg.scrollHeight;

@@ -6,13 +6,13 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&a
 const norm = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 const state = {
   token: localStorage.getItem('x24_cms_token') || localStorage.getItem('x24_go_token'), user: null, categories: [], wards: [], pois: [],
-  saved: new Set(), geo: null, query: '', category: '', ward: '', detail: null,
+  saved: new Set(), geo: null, query: '', category: '', ward: '', detail: null, xu: null,
 };
 let toastTimer;
 
 async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
-  if (state.token && (path.startsWith('/api/user/') || path.startsWith('/api/cms/'))) headers.Authorization = `Bearer ${state.token}`;
+  if (state.token && (path.startsWith('/api/user/') || path.startsWith('/api/cms/') || path.startsWith('/api/xu/'))) headers.Authorization = `Bearer ${state.token}`;
   const init = { ...options, headers };
   if (options.body && !(options.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
@@ -98,7 +98,8 @@ const SHORTCUTS = [
   ['#saved', 'star', 'Địa điểm đã lưu', 'Những nơi bạn muốn ghé', '#b37800'],
 ];
 function shortcuts() {
-  return `<section class="section shortcut-section" aria-label="Tiện ích"><div class="shortcut-grid">${SHORTCUTS.map(([href, ic, title, text, tint]) =>
+  const list = state.xu ? [...SHORTCUTS, ['#xu', 'star', 'Túi Xu “Xanh24 Go!”', `${state.xu.xu_mua + state.xu.xu_thuong} Xu Go! · đổi Voucher Xanh24`, '#15996b']] : SHORTCUTS;
+  return `<section class="section shortcut-section" aria-label="Tiện ích"><div class="shortcut-grid">${list.map(([href, ic, title, text, tint]) =>
     `<a class="shortcut" href="${href}" style="--tint:${tint}"><span class="shortcut-icon">${icon(ic, 22)}</span><span><b>${title}</b><small>${text}</small></span></a>`).join('')}</div></section>`;
 }
 function missingProfile() {
@@ -154,15 +155,51 @@ function profile() {
     </div><section class="section"><div class="inline-actions"><a class="outline-btn" href="#saved">Địa điểm đã lưu</a><a class="outline-btn" href="/events/?tab=saved">Sự kiện đã lưu</a><a class="primary-btn" href="/partner">Đăng quảng cáo Xanh24 Go!</a><a class="outline-btn" href="/cms/login?partner=1">Đăng ký ghim đối tác</a><button type="button" class="outline-btn" data-action="logout">Đăng xuất</button></div></section>`;
 }
 
+/* ---------- Túi Xu “Xanh24 Go!” (chỉ hiện khi máy chủ bật XANH24_XU) ----------
+   Xu là điểm thưởng nội bộ, không phải tiền. Hai loại: Xu thưởng (Mai tặng) và Xu mua (nạp tiền, giai đoạn 2). */
+const XU_KIND = { earn: 'Mai tặng', gift: 'Mời Mai cốc nước', redeem: 'Đổi voucher', topup: 'Nạp Xu', adjust: 'Điều chỉnh', refund: 'Hoàn Xu', expire: 'Hết hạn' };
+const VST = { ACTIVE: 'Dùng được', USING: 'Đang dùng', USED: 'Đã dùng', EXPIRED: 'Hết hạn', CANCELLED: 'Đã huỷ' };
+const vnd = n => `${Number(n || 0).toLocaleString('vi-VN')}đ`;
+const fdt = s => { const d = /^\d{9,11}$/.test(String(s)) ? new Date(s * 1000) : new Date(String(s || '').replace(' ', 'T')); return isNaN(d) ? esc(s || '') : d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+function xuView() {
+  const w = state.xu;
+  if (!w) return empty('Túi Xu chưa mở', 'Túi Xu “Xanh24 Go!” sẽ sớm có mặt. Bạn quay lại sau nhé.', '<a class="primary-btn" href="#discover">Về trang chính</a>');
+  const total = w.xu_mua + w.xu_thuong;
+  const earn = (w.earn || []).map(e => `<li><span>${esc(e.label)}</span><b>+${e.xu} Xu Go!</b><small>${e.once ? (e.left ? 'Một lần' : 'Đã nhận') : `Còn ${e.left} lượt hôm nay`}</small></li>`).join('');
+  const cat = (w.voucher_catalog || []).map(v => { const can = v.small ? total >= v.xu_cost : w.xu_mua >= v.xu_cost;
+    return `<div class="xu-v"><b>${esc(v.name)}</b><small>Giảm ${vnd(v.value_vnd)}${v.min_order_vnd ? ` cho đơn từ ${vnd(v.min_order_vnd)}` : ''} · dùng trong ${v.days_valid} ngày${v.note ? ` · ${esc(v.note)}` : ''}</small>
+      <div class="xu-v-foot"><span>${v.xu_cost} Xu Go!${v.small ? '' : ' mua'}</span><button type="button" class="primary-btn" data-action="xu-redeem" data-code="${esc(v.code)}" ${can ? '' : 'disabled'}>Đổi</button></div></div>`; }).join('');
+  const mine = (w.vouchers || []).map(v => `<li><span><b>${esc(v.name)}</b><small>Mã ${esc(v.code)} · ${VST[v.status] || esc(v.status)}${v.status === 'ACTIVE' ? ` · hạn ${fdt(v.expires_at)}` : ''}</small></span><b>${vnd(v.value_vnd)}</b></li>`).join('');
+  const hist = (w.history || []).map(h => `<li><span>${esc(h.reason || XU_KIND[h.kind] || h.kind)}<small>${fdt(h.created_at)} · ${h.bucket === 'mua' ? 'Xu Go! mua' : 'Xu Go! thưởng'}</small></span><b class="${h.amount > 0 ? 'xu-plus' : 'xu-minus'}">${h.amount > 0 ? '+' : ''}${h.amount}</b></li>`).join('');
+  return `<div class="page-title"><div class="eyebrow">Túi Xu “Xanh24 Go!” · 100đ = 1 Xu Go!</div><h1>Túi Xu của bạn</h1><p>${esc(w.terms)}</p></div>
+    <div class="xu-bal"><div><small>Xu Go! thưởng</small><b>${w.xu_thuong}</b><span>Mai tặng khi bạn dùng Xanh24</span></div><div><small>Xu Go! mua</small><b>${w.xu_mua}</b><span>${w.topup && w.topup.on ? 'Nạp bằng QR' : 'Nạp Xu Go! sắp có'}</span></div></div>
+    ${w.has_phone ? '' : '<div class="notice-panel"><div><h3>Thêm số điện thoại để nhận Xu Go!</h3><p>Mỗi số điện thoại nhận Xu Go! thưởng một lần cho mỗi việc, để công bằng cho mọi người.</p></div><a class="primary-btn" href="#profile">Thêm số</a></div>'}
+    <div class="profile-layout xu-grid">
+      <section class="panel"><h2>Nhận Xu Go! thưởng</h2><p class="panel-intro">Mai tặng Xu Go! khi bạn làm những việc này. Mai không bao giờ ép bạn mời hay mua.</p><ul class="xu-list">${earn || '<li>Chưa có</li>'}</ul></section>
+      <section class="panel"><h2>Đổi Voucher Xanh24</h2><p class="panel-intro">Voucher Xanh24 chỉ dùng trên Xanh24. Voucher nhỏ trừ Xu Go! thưởng trước rồi mới tới Xu Go! mua; voucher lớn chỉ dùng Xu Go! mua.</p>${cat || '<p class="subtle">Chưa có voucher để đổi.</p>'}</section>
+      <section class="panel"><h2>Voucher của tôi</h2><ul class="xu-list">${mine || '<li class="subtle">Bạn chưa đổi voucher nào.</li>'}</ul><p class="subtle">Đưa mã voucher cho quầy khi thanh toán. Mỗi mã chỉ dùng được một lần.</p></section>
+      <section class="panel"><h2>Lịch sử Xu Go!</h2><ul class="xu-list">${hist || '<li class="subtle">Chưa có giao dịch.</li>'}</ul>
+        <label class="xu-opt"><input type="checkbox" id="xuBoard" ${w.board_ok ? 'checked' : ''}> Hiện tên mình trong bảng "Người cảm ơn Mai" (không hiện số Xu Go!)</label></section>
+    </div>`;
+}
+async function loadXu() { try { state.xu = await api('/api/xu/me'); } catch { state.xu = null; } }
+async function xuRedeem(code, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api('/api/xu/redeem', { method: 'POST', body: { code, idem: `r${code}${Date.now()}` } });
+    await loadXu(); render(); toast(`Đã đổi voucher. Mã của bạn: ${r.voucher.code}`);
+  } catch (error) { btn.disabled = false; toast(error.message); }
+}
+
 function render() {
   const page = location.hash.replace(/^#/, '') || 'discover';
-  const current = ['discover', 'browse', 'saved', 'profile'].includes(page) ? page : 'discover';
-  $('#view').innerHTML = ({ discover, browse, saved: savedView, profile })[current]();
+  const current = ['discover', 'browse', 'saved', 'profile', 'xu'].includes(page) ? page : 'discover';
+  $('#view').innerHTML = ({ discover, browse, saved: savedView, profile, xu: xuView })[current]();
   $$('[data-nav]').forEach(link => link.classList.toggle('active', link.dataset.nav === current || (current === 'browse' && link.dataset.nav === 'discover')));
   $('#accountName').textContent = state.user.full_name || state.user.username;
   $('#avatar').textContent = (state.user.full_name || state.user.username).trim().charAt(0).toUpperCase();
   $('#searchInput').value = state.query;
-  document.title = `${current === 'saved' ? 'Đã lưu' : current === 'profile' ? 'Cá nhân' : 'Khám phá'} · Xanh24 Go!`;
+  document.title = `${current === 'saved' ? 'Đã lưu' : current === 'profile' ? 'Cá nhân' : current === 'xu' ? 'Túi Xu Go!' : 'Khám phá'} · Xanh24 Go!`;
 }
 
 async function openPlace(id) {
@@ -290,6 +327,7 @@ document.addEventListener('click', event => {
   if (action === 'rv-star' && state.detail) { const d = draftOf(state.detail.id); d.comment = $('#rvUserText')?.value ?? d.comment; d.stars = Number(button.dataset.n); paintReviews(); }
   if (action === 'rv-send') sendReview();
   if (action === 'rv-del') sendReview(true);
+  if (action === 'xu-redeem') { const b = event.target.closest('[data-action]'); xuRedeem(b.dataset.code, b); return; }
   if (action === 'logout') { localStorage.removeItem('x24_cms_token'); localStorage.removeItem('x24_go_token'); location.assign('/cms/login'); }
 });
 $('#placeDialog').addEventListener('click', event => { if (event.target === $('#placeDialog')) $('#placeDialog').close(); });
@@ -305,6 +343,7 @@ document.addEventListener('change', event => {
   if (event.target.id === 'categoryFilter') { state.category = event.target.value; render(); }
   if (event.target.id === 'wardFilter') { state.ward = event.target.value; render(); }
   if (['birthYear', 'birthMonth'].includes(event.target.id)) updateDays();
+  if (event.target.id === 'xuBoard') api('/api/xu/board', { method: 'POST', body: { on: event.target.checked } }).then(() => { state.xu.board_ok = event.target.checked; toast('Đã lưu'); }).catch(error => toast(error.message));
 });
 document.addEventListener('submit', async event => {
   if (event.target.id === 'profileForm') {
@@ -319,8 +358,9 @@ document.addEventListener('submit', async event => {
         current_password: $('#currentPassword').value, new_password: $('#newPassword').value,
       } });
       state.user = result.user;
+      if (result.xu) await loadXu();
       render();
-      toast('Đã lưu hồ sơ');
+      toast(result.xu ? `Đã lưu hồ sơ. Mai tặng bạn ${result.xu} Xu Go! 💚` : 'Đã lưu hồ sơ');
     } catch (error) { toast(error.message); }
   }
 });
@@ -337,7 +377,7 @@ async function start() {
       return;
     }
     const [bootstrap, places, saved] = await Promise.all([
-      api('/api/public/bootstrap'), api('/api/public/pois'), api('/api/user/saved'),
+      api('/api/public/bootstrap'), api('/api/public/pois'), api('/api/user/saved'), loadXu(),
     ]);
     state.categories = bootstrap.categories || [];
     state.wards = bootstrap.wards || [];

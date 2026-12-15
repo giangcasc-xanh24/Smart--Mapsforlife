@@ -7,12 +7,15 @@ from .base import Gateway, GatewayError, Notification, PaymentLink, PaymentReque
 from .momo import MoMo
 from .vietqr import VietQR
 from .vnpay import VNPay
+from .vnpayqr import VnpayQR
 
 
-def gateways(settings=None, env=None):
-    """{tên: Gateway} chỉ gồm cổng đã cấu hình. `settings` = dict partner.settings (tài khoản ngân hàng cho VietQR)."""
+def gateways(settings=None, env=None, vnpayqr=None):
+    """{tên: Gateway} chỉ gồm cổng đã cấu hình. `settings` = dict partner.settings (tài khoản ngân hàng cho VietQR);
+    `vnpayqr` = cài đặt "vnpay_qr" của CSDL chính (mã QR điểm thu VNPAY + bật/tắt). VNPAY-QR đứng đầu khi bật."""
     s = settings or {}
-    all_ = [VNPay(env), MoMo(env), VietQR(s.get("bank_name", ""), s.get("account_number", ""), s.get("account_holder", ""), s.get("bank_bin", ""))]
+    all_ = [VnpayQR(vnpayqr), VNPay(env), MoMo(env),
+            VietQR(s.get("bank_name", ""), s.get("account_number", ""), s.get("account_holder", ""), s.get("bank_bin", ""))]
     return {g.name: g for g in all_ if g.enabled()}
 
 

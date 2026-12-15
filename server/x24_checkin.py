@@ -262,7 +262,13 @@ def checkin(token):
         ex("DELETE FROM x24_checkins WHERE COALESCE(checkin_at, hello_at) < ?", (t - RETENTION_DAYS * 86400,))
     except Exception:
         pass
-    return jsonify(ok=True, code=code, unit=unit, floor=units[unit])
+    xu = 0
+    try:  # Túi Xu Go!: check-in toà nhà bằng tài khoản Xanh24 → Xu thưởng (mỗi ngày 1 lần)
+        import tui_xu
+        xu = tui_xu.earn_safe(row["account_id"], "building_checkin", r["token"]) if tui_xu.enabled() else 0
+    except Exception as e:
+        print(f"  (checkin xu: {type(e).__name__}: {e})")
+    return jsonify(ok=True, code=code, unit=unit, floor=units[unit], xu=xu)
 
 
 @xc.route("/api/public/guest/<token>/kiosk")

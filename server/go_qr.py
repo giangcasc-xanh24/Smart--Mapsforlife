@@ -84,10 +84,11 @@ def _penalty(m, size):
     return p
 
 
-def encode(text, _force=None):
+def encode(text, _force=None, max_len=MAX_LEN):
+    """`max_len` lớn hơn 140 chỉ dùng cho mã thanh toán (VNPAY-QR) hiện trên điện thoại / màn máy tính, quét ở gần."""
     data = text.encode("utf-8")
-    if not data or len(data) > MAX_LEN:
-        raise ValueError("Link quá dài cho mã QR (tối đa %d ký tự)" % MAX_LEN)
+    if not data or len(data) > max_len:
+        raise ValueError("Link quá dài cho mã QR (tối đa %d ký tự)" % max_len)
     for v in range(1, 11):
         raw = _raw_modules(v) // 8
         ecn = _EC[v] * _NB[v]

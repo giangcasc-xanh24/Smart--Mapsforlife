@@ -338,7 +338,16 @@ def api_checkin(eid):
     ex("INSERT INTO x24_event_checkins(event_id,name,phone,company,screen,source,code,created_at) VALUES(?,?,?,?,?,?,?,?)",
        (eid, name, phone, str(d.get("company") or "")[:120], str(d.get("screen") or "")[:20],
         "kiosk" if d.get("src") == "kiosk" else "web", code, now()))
-    return jsonify(ok=True, code=code)
+    xu = 0
+    try:  # Túi Xu Go!: người đã đăng nhập check-in sự kiện → Mai tặng Xu thưởng (giới hạn mỗi ngày theo số điện thoại)
+        import tui_xu
+        if tui_xu.enabled():
+            import x24_events_auto
+            uid = x24_events_auto.account_id()
+            xu = tui_xu.earn_safe(uid, "event_checkin", eid) if uid else 0
+    except Exception as e:
+        print(f"  (event checkin xu: {type(e).__name__}: {e})")
+    return jsonify(ok=True, code=code, xu=xu)
 
 
 # ------------------------------------------------------------------ quản trị
