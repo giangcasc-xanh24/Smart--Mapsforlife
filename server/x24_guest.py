@@ -178,6 +178,8 @@ def _pub0(r, uid=None):
     return {"token": r["token"], "building": r["building"], "building_name": b.get("display_name") or b.get("name") or r["building"],
             "lang": lang, "msgs": msgs, "mine": bool(uid and r["account_id"] == uid), "claimed": bool(r["account_id"]),
             "mai": sb.mai_media(b) if b else {}, "suggested": sug, "mode": "building", "ai": sb_mai.chat_on(), "source": r["source"],
+            # đang gắn với màn hình kiosk (khách vừa quét QR, phiên kiosk chưa đóng): chỉ lúc này Mai mới đóng vai lễ tân khi mở lại
+            "live": bool(r["source"] == "kiosk" and r["kiosk_open"]), "updated_at": r["updated_at"],
             "url": f"{public_base()}/guest/{r['token']}"}
 
 
