@@ -146,6 +146,28 @@ check(T.provider()[0] == "azure", "có cả Azure và FPT → ưu tiên Azure")
 os.environ.pop("AZURE_SPEECH_KEY"); os.environ.pop("MAI_TTS_VOICE")
 urllib.request.urlopen = fake_open
 
+# --- FPT AI Factory (khoá sk-...): mkp-api.fptcloud.com, model FPT.TTS-pro, trả mp3 ngay
+os.environ["FPT_TTS_KEY"] = "sk-factory"; os.environ.pop("MAI_TTS_SPEED", None)
+check(T.provider()[0] == "fptai" and c.get("/api/public/mai/tts").json["voice"] == "std_banmai", "khoá sk- → FPT AI Factory, giọng std_banmai")
+sent.clear()
+r = post("Quầy lễ tân ở tầng một.", ip="8.8.8.8")
+req = sent[-1]; body = json.loads(req.data)
+check(r.status_code == 200 and r.data == MP3 and req.full_url == T.FPTAI_URL and req.headers["Authorization"] == "Bearer sk-factory",
+      "FPT AI Factory: gọi /v1/audio/speech với Bearer, nhận mp3")
+check(body["model"] == "FPT.TTS-pro" and body["voice"] == "std_banmai" and body["input"] == "Quầy lễ tân ở tầng một"
+      and body["response_format"] == "mp3" and body["speed"] == 1, "FPT AI Factory: model, giọng, chữ, mp3, tốc độ thường")
+for v, want in (("banmai", "std_banmai"), ("thuminh", "std_banmai"), ("fci_phuongan", "fci_phuongan"), ("vi-VN-HoaiMyNeural", "std_banmai")):
+    os.environ["MAI_TTS_VOICE"] = v
+    check(T.voice_for("fptai", "vi") == want, f"MAI_TTS_VOICE={v} → {want}")
+os.environ.pop("MAI_TTS_VOICE")
+check(post("Where is reception?", lang="en", ip="8.8.8.8").status_code == 503, "FPT AI Factory: tiếng Anh → giọng máy")
+def mkp_401(req, timeout=20):
+    raise urllib.error.HTTPError(req.full_url, 401, "no", {}, io.BytesIO(b'{"error":"invalid key"}'))
+urllib.request.urlopen = mkp_401
+check(post("Câu mới cho khoá sai", ip="8.8.8.8").status_code == 502, "FPT AI Factory sai khoá → 502, trang dùng giọng máy")
+os.environ.pop("FPT_TTS_KEY")
+urllib.request.urlopen = fake_open
+
 # --- trang
 js = c.get("/js/mai-speak.js")
 check(js.status_code == 200 and b"MaiSpeak" in js.data and b"hoaimy" in js.data, "/js/mai-speak.js phục vụ được, ưu tiên giọng nữ Việt của trình duyệt")
