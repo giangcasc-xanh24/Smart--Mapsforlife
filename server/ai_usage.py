@@ -248,6 +248,65 @@ def check_alerts():
     return due
 
 
+# ------------------------------------------------------------------ tài khoản Anthropic hết tiền (credit)
+_credit = {"low": None, "mail": 0.0}
+CREDIT_MAIL_EVERY = 6 * 3600
+
+
+def is_credit_error(msg):
+    """Anthropic trả 400 "Your credit balance is too low..." khi tài khoản API hết tiền nạp trước."""
+    m = str(msg or "").lower()
+    return "credit balance" in m or "purchase credits" in m
+
+
+def credit_low(msg=""):
+    """Ghi nhận tài khoản Anthropic hết tiền: hiện cảnh báo đỏ trên trang Chi phí AI, gửi email (tối đa 6 giờ một lần)."""
+    t = now()
+    try:
+        st = get_setting("ai_credit", {}) or {}
+        first = not st.get("since")
+        st = {"since": st.get("since") or t, "last": t, "mailed": st.get("mailed") or 0}
+        if t - float(st["mailed"] or 0) >= CREDIT_MAIL_EVERY and t - _credit["mail"] >= CREDIT_MAIL_EVERY:
+            st["mailed"] = t
+            _credit["mail"] = t
+            text = ("Tài khoản Anthropic (Claude API) của Xanh24 đã hết tiền nạp trước. Mai trên web đang không trả lời được bằng AI "
+                    "(chỉ trả lời từ kho dữ liệu có sẵn), đọc tài liệu và thu thập sự kiện cũng dừng.\n\n"
+                    "Cách mở lại: vào https://console.anthropic.com/settings/billing → Buy credits (nạp tiền), "
+                    "có thể bật Auto-reload để không bị dừng lần sau. Không cần đổi gì trên Vercel.")
+            print(f"[ai_usage] HẾT TIỀN ANTHROPIC: {str(msg)[:160]}", flush=True)
+            for to in budget().get("emails") or []:
+                try:
+                    import go_mail
+                    go_mail.deliver(to, "[Xanh24] Tài khoản Claude API hết tiền — Mai đang ngừng trả lời", text
+                                    + "\n\nXem: " + go_mail.public_url().rstrip("/") + "/admin/#/aicost")
+                except Exception as e:
+                    print(f"  (chi phí AI: không gửi được email hết tiền tới {to}: {type(e).__name__})")
+        set_setting("ai_credit", st)
+        _credit["low"] = True
+        if first:
+            try:
+                ex("INSERT INTO audit(user_id,username,action,entity,entity_id,detail,ip,at) VALUES(?,?,?,?,?,?,?,?)",
+                   (None, "system", "ai.credit.low", "settings", "ai_credit", json.dumps({"msg": str(msg)[:200]}), "", t))
+            except Exception:
+                pass
+    except Exception as e:
+        print(f"  (chi phí AI: không ghi được trạng thái hết tiền: {type(e).__name__}: {e})")
+
+
+def credit_ok():
+    """Gọi AI thành công → xoá cảnh báo hết tiền (nếu có). Chỉ đọc CSDL một lần mỗi tiến trình."""
+    if _credit["low"] is False:
+        return
+    try:
+        if _credit["low"] is None:
+            _credit["low"] = bool((get_setting("ai_credit", {}) or {}).get("since"))
+        if _credit["low"]:
+            set_setting("ai_credit", {})
+            _credit["low"] = False
+    except Exception:
+        pass
+
+
 # ------------------------------------------------------------------ số liệu chính thức từ Anthropic (Admin API)
 def admin_key():
     return (os.environ.get("ANTHROPIC_ADMIN_KEY") or "").strip()
@@ -303,7 +362,7 @@ def admin_usage():
     _load(force=True)
     b = budget()
     out = {"enabled": enabled(), "budget": b, "models": _cfg["models"], "model_choices": MODELS, "model_keys": MODEL_KEYS,
-           "features": FEATURES, "admin_key": bool(admin_key()),
+           "features": FEATURES, "admin_key": bool(admin_key()), "credit": get_setting("ai_credit", {}) or {},
            "defaults": {"chat": os.environ.get("MAI_CHAT_MODEL") or os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
                         "doc": os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
                         "events": os.environ.get("EVENTS_AI_MODEL") or os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",

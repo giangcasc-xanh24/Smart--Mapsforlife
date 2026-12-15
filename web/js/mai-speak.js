@@ -6,7 +6,8 @@
  *  1. server — giọng nữ miền Bắc trên máy chủ (/api/public/mai/tts: Microsoft HoaiMy / Google Chirp HD), có lưu đệm.
  *  2. native — app kiosk Android (X24Go.speak, giọng Google TTS của máy).
  *  3. browser — giọng có sẵn của trình duyệt (speechSynthesis), ưu tiên giọng nữ Việt: HoaiMy (Edge), Linh (iPhone/Mac),
- *     Google Tiếng Việt (Chrome). Miễn phí nhưng mỗi máy một giọng.
+ *     Google Tiếng Việt (Chrome). Miễn phí nhưng mỗi máy một giọng. Máy không có giọng tiếng Việt (VD Chrome trên Windows)
+ *     thì KHÔNG đọc, để tránh giọng nam tiếng Anh đọc sai.
  */
 (function () {
   "use strict";
@@ -22,12 +23,27 @@
   function native() { try { return W.X24Go && W.X24Go.native && W.X24Go.native() && W.X24Go.speak ? W.X24Go : null; } catch (e) { return null; } }
   function loadVoices() { try { voices = SS ? SS.getVoices() || [] : []; } catch (e) { voices = []; } }
   if (SS) { loadVoices(); try { SS.addEventListener("voiceschanged", loadVoices); } catch (e) { SS.onvoiceschanged = loadVoices; } }
+  /** Giọng của trình duyệt đúng ngôn ngữ, ưu tiên giọng nữ. KHÔNG có giọng tiếng Việt thì trả null: thà im lặng còn hơn
+   *  để trình duyệt lấy giọng mặc định (VD Chrome trên Windows → "Microsoft David", giọng nam tiếng Anh đọc sai tiếng Việt). */
   function pickVoice(lang) {
+    if (!voices.length) loadVoices();
     var want = /^en/i.test(lang) ? "en" : "vi";
     var list = voices.filter(function (v) { return v.lang && v.lang.toLowerCase().replace("_", "-").indexOf(want) === 0; });
-    var pref = want === "vi" ? [/hoaimy/i, /linh/i, /google/i, /female|nữ/i] : [/aria|ava|jenny|samantha/i, /google us/i, /female/i];
+    var pref = want === "vi" ? [/hoaimy/i, /linh/i, /female|nữ/i, /google/i] : [/aria|ava|jenny|samantha|zira/i, /google us/i, /female/i];
     for (var i = 0; i < pref.length; i++) { for (var k = 0; k < list.length; k++) if (pref[i].test(list[k].name)) return list[k]; }
+    if (want === "vi") { // giọng nam đã biết (Microsoft An, Nam Minh) để cuối cùng
+      for (var j = 0; j < list.length; j++) if (!/\ban\b|namminh/i.test(list[j].name)) return list[j];
+    }
     return list[0] || null;
+  }
+  /** Chrome nạp danh sách giọng chậm (getVoices() rỗng lúc đầu): chờ tối đa ~1,2 giây. */
+  function voicesReady() {
+    if (!SS) return Promise.resolve();
+    loadVoices();
+    if (voices.length) return Promise.resolve();
+    return new Promise(function (res) {
+      var n = 0, t = setInterval(function () { loadVoices(); if (voices.length || ++n > 12) { clearInterval(t); res(); } }, 100);
+    });
   }
   /** Gọi trong lúc khách bấm: mở khoá phát âm thanh (Safari iPhone), dừng câu đang đọc dở. */
   function prime() {
@@ -42,11 +58,13 @@
     if (SS) try { SS.cancel(); } catch (e) {}
     var f = onEndCur; onEndCur = null; if (f) f();
   }
-  function viaBrowser(text, lang, id, done) {
-    if (!SS || !W.SpeechSynthesisUtterance) return done();
+  function viaBrowser(text, lang, id, done, noVoice) {
+    if (!SS || !W.SpeechSynthesisUtterance) { if (noVoice) noVoice(); return done(); }
+    var v = pickVoice(lang);
+    if (!v) { if (noVoice) noVoice(); return done(); }
     var u = new SpeechSynthesisUtterance(text);
-    u.lang = /^en/i.test(lang) ? "en-US" : "vi-VN";
-    var v = pickVoice(lang); if (v) u.voice = v;
+    u.lang = v.lang || (/^en/i.test(lang) ? "en-US" : "vi-VN");
+    u.voice = v;
     u.rate = 0.95; u.pitch = 1.05;
     u.onend = u.onerror = function () { if (id === cur) done(); };
     SS.cancel(); SS.speak(u);
@@ -55,7 +73,8 @@
     var d = document.createElement("div"); d.innerHTML = String(text || "");
     return (d.textContent || "").replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim();
   }
-  /** Đọc [text]. opts.onStart/onEnd: cập nhật nút loa. Trả về Promise (xong khi bắt đầu đọc). */
+  /** Đọc [text]. opts.onStart/onEnd: cập nhật nút loa; opts.onNoVoice: máy không có giọng đúng ngôn ngữ (không đọc).
+   *  Trả về Promise (xong khi bắt đầu đọc; false khi không đọc được). */
   function say(text, lang, opts) {
     opts = opts || {};
     var t = plain(text).slice(0, 1200);
@@ -82,11 +101,20 @@
       if (id !== cur) return false;
       var n = native();
       if (n) { try { n.speak(t, /^en/i.test(lang) ? "en-US" : "vi-VN"); } catch (e) {} setTimeout(done, Math.min(30000, 900 + t.length * 75)); return true; }
-      viaBrowser(t, lang, id, done); return true;
+      return voicesReady().then(function () {
+        if (id !== cur) return false;
+        var ok = true;
+        viaBrowser(t, lang, id, done, function () { ok = false; if (opts.onNoVoice) opts.onNoVoice(); });
+        return ok;
+      });
     });
   }
-  function available() {
-    return server().then(function (ok) { return ok || !!native() || !!(SS && W.SpeechSynthesisUtterance); });
+  function available(lang) {
+    return server().then(function (ok) {
+      if (ok || native()) return true;
+      if (!(SS && W.SpeechSynthesisUtterance)) return false;
+      return voicesReady().then(function () { return !!pickVoice(lang || "vi"); });
+    });
   }
   W.MaiSpeak = {say: say, stop: stop, prime: prime, available: available, server: server};
 })();
