@@ -1,0 +1,331 @@
+"""Mai tư vấn mua sắm (trợ lý riêng trên web): tự tìm, lọc, so sánh sản phẩm THẬT rồi hiện ngay trong ô chat.
+
+Luồng:
+1. mai_general.think() hỏi thêm khi thiếu thông tin (loại hàng, ngân sách, cỡ, màu, tặng ai…) bằng nút chọn.
+   Đủ thông tin → trả "shop": {"stage": "search", ...} và một phiếu tìm (job) có chữ ký.
+2. Trang gọi POST /api/public/guest/<token>/shop với phiếu đó → search(): Claude + công cụ tìm kiếm web tìm 3–5 nơi bán thật,
+   có giá, rồi so sánh và chọn một món hợp nhất.
+3. Mọi đường link phải là trang có thật trong kết quả tìm kiếm (không bịa). Số điện thoại chỉ giữ khi thấy trong trích dẫn.
+4. Bước cuối: Mai chưa mua hộ (chưa có Shopee Affiliate) → mời khách tự đặt tại link / số điện thoại nơi bán.
+
+Mai "học" sở thích từ chính lịch sử trò chuyện của chủ tài khoản (bảng x24_guest_chats, không cần bảng mới): các điều khách
+tự nói ra (m["learn"]), các lần tìm mua (m["shop"]) và chủ đề hay hỏi → prefs_ctx() đưa vào câu lệnh của Mai mỗi lượt.
+"""
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import time
+import urllib.parse
+
+from db import now, q
+
+JOB_TTL = 3600
+DAY_LIMIT = int(os.environ.get("MAI_SHOP_DAY_LIMIT", "30"))  # số lần tìm mua mỗi tài khoản mỗi ngày (chi phí tìm kiếm web)
+
+SHOP_SYSTEM = """Bạn là bộ phận tìm hàng của Mai, trợ lý mua sắm riêng của một khách ở Việt Nam (Hà Nội). Dùng công cụ tìm kiếm web để
+tìm NƠI BÁN THẬT đang bán sản phẩm khách cần, có giá: sàn TMĐT (Shopee, Lazada, Tiki, TikTok Shop), cửa hàng chính hãng, chuỗi bán lẻ
+(Thế Giới Di Động, FPT Shop, Điện Máy Xanh, CellphoneS, Hasaki, Guardian, Fahasa…), cửa hàng uy tín ở Hà Nội.
+
+Cách làm:
+1. Tìm 2–3 lần với từ khoá tiếng Việt khác nhau (thêm "giá", tên dòng sản phẩm, "chính hãng"). Ưu tiên trang sản phẩm cụ thể có giá,
+   trong ngân sách của khách, hợp giới tính / tuổi / sở thích đã biết.
+2. Chọn 3–5 lựa chọn KHÁC NHAU (khác mẫu hoặc khác nơi bán), lọc bỏ hàng nghi giả, trang không rõ nguồn, giá vô lý.
+3. So sánh ngắn: điểm mạnh, điểm yếu, ai hợp. Chọn MỘT món Mai khuyên nhất và nói vì sao.
+
+Quy tắc bắt buộc:
+- "url" phải là đúng địa chỉ một trang xuất hiện trong kết quả tìm kiếm. Không tự ghép, không đoán đường link.
+- "price_vnd" là số (đồng) đúng như trang ghi; không thấy giá thì để null. Giá luôn là tham khảo.
+- "phone" chỉ điền khi số điện thoại / hotline hiện trên trang tìm được; không thấy thì "".
+- "rating" chỉ điền khi trang có đánh giá (VD "4,8★ · 2,1k đã bán"); không thì "".
+- Không bịa khuyến mại, tình trạng còn hàng, bảo hành.
+- Không tìm thuốc kê đơn, vũ khí, chất cấm, hàng giả, sản phẩm người lớn: trả items rỗng.
+
+Văn phong "compare" / "best_why": tiếng Việt, xưng "Mai", gọi khách như dòng KHÁCH chỉ định, ngắn (mỗi trường ≤ 2 câu), không markdown,
+không link.
+
+Trả lời cuối cùng CHỈ là một đối tượng JSON:
+{"items": [{"name": "tên sản phẩm ≤ 70 ký tự", "shop": "nơi bán ≤ 40 ký tự", "url": "https://…", "price_vnd": 890000,
+  "rating": "", "phone": "", "pros": ["≤ 50 ký tự"], "cons": ["≤ 50 ký tự"]}],
+ "best": 0, "best_why": "…", "compare": "…", "tip": "một lưu ý khi mua, ≤ 120 ký tự", "learn": ["sở thích bền của khách lộ ra, nếu có"]}"""
+
+
+# ---------- phiếu tìm có chữ ký (khách không tự tạo phiếu tìm tuỳ ý được → không bị lạm dụng chi phí tìm kiếm) ----------
+def _sig(raw):
+    from auth import secret
+    return hmac.new(str(secret()).encode(), ("shop|" + raw).encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def job(spec, chat_token):
+    raw = base64.urlsafe_b64encode(json.dumps({"s": spec, "c": chat_token, "e": now() + JOB_TTL}, ensure_ascii=False).encode()).decode()
+    return raw + "." + _sig(raw)
+
+
+def read_job(tok, chat_token):
+    try:
+        raw, sig = str(tok or "").rsplit(".", 1)
+        if not hmac.compare_digest(sig, _sig(raw)):
+            return None
+        d = json.loads(base64.urlsafe_b64decode(raw.encode()).decode())
+    except (ValueError, TypeError):
+        return None
+    if d.get("c") != chat_token or int(d.get("e") or 0) < now():
+        return None
+    return d.get("s") if isinstance(d.get("s"), dict) else None
+
+
+def spec(raw):
+    """Phiếu tìm do AI hội thoại đề xuất → làm sạch. None nếu chưa đủ để tìm."""
+    if not isinstance(raw, dict) or raw.get("stage") != "search":
+        return None
+    query = re.sub(r"\s+", " ", str(raw.get("query") or "")).strip()[:80]
+    if len(query) < 3 or re.search(r"https?://|www\.", query):
+        return None
+    b = raw.get("budget_vnd")
+    budget = None
+    if isinstance(b, (list, tuple)) and len(b) == 2:
+        try:
+            lo, hi = int(b[0] or 0), int(b[1] or 0)
+            if 0 <= lo and (hi == 0 or hi >= lo) and hi <= 2_000_000_000:
+                budget = [lo, hi]
+        except (TypeError, ValueError):
+            budget = None
+    return {"query": query, "need": re.sub(r"\s+", " ", str(raw.get("need") or "")).strip()[:160], "budget_vnd": budget}
+
+
+# ---------- sở thích, thói quen học từ lịch sử ----------
+LEARN_BAD = re.compile(r"bệnh|thuốc|mang thai|tôn giáo|đảng|chính trị|lương|nợ|vay|mật khẩu|số tài khoản|cmnd|cccd|địa chỉ nhà", re.I)
+
+
+def learn(raw):
+    out = []
+    for x in raw if isinstance(raw, list) else []:
+        s = re.sub(r"\s+", " ", str(x or "")).strip()[:80]
+        if len(s) >= 4 and not LEARN_BAD.search(s) and not re.search(r"https?://|\d{8,}", s) and s not in out:
+            out.append(s)
+    return out[:3]
+
+
+def prefs(uid, days=120):
+    """Tổng hợp từ các cuộc trò chuyện của tài khoản: điều khách tự nói, lần tìm mua gần đây, chủ đề hay hỏi."""
+    if not uid:
+        return None
+    since = now() - days * 86400
+    notes, shops, topics = [], [], []
+    for r in q("SELECT msgs FROM x24_guest_chats WHERE account_id=? AND updated_at>? ORDER BY updated_at DESC LIMIT 20", (uid, since)):
+        try:
+            msgs = json.loads(r["msgs"] or "[]")
+        except ValueError:
+            continue
+        for m in reversed(msgs):
+            if not isinstance(m, dict) or int(m.get("t") or 0) < since:
+                continue
+            for n in m.get("learn") or []:
+                if isinstance(n, str) and n not in notes:
+                    notes.append(n)
+            sh = m.get("shop") if isinstance(m.get("shop"), dict) else None
+            if sh and sh.get("query"):
+                best = (sh.get("items") or [{}])[int(sh.get("best") or 0)] if sh.get("items") else {}
+                shops.append({"query": sh["query"], "t": int(m.get("t") or 0), "best": (best or {}).get("name") or "",
+                              "price": (best or {}).get("price_vnd")})
+            it = str(m.get("it") or "").strip()
+            if it and it not in topics:
+                topics.append(it)
+    if not (notes or shops or topics):
+        return None
+    return {"notes": notes[:10], "shops": shops[:5], "topics": topics[:8]}
+
+
+def _vnd(v):
+    try:
+        return f"{int(v):,}".replace(",", ".") + "đ"
+    except (TypeError, ValueError):
+        return ""
+
+
+def prefs_ctx(p):
+    if not p:
+        return ""
+    parts = []
+    if p.get("notes"):
+        parts.append("điều chủ tài khoản đã kể: " + "; ".join(p["notes"]))
+    if p.get("shops"):
+        parts.append("đã nhờ Mai tìm mua: " + "; ".join(
+            s["query"] + (f" (Mai gợi ý {s['best']}{' ~' + _vnd(s['price']) if s.get('price') else ''})" if s.get("best") else "")
+            for s in p["shops"]))
+    if p.get("topics"):
+        parts.append("hay hỏi về: " + ", ".join(p["topics"]))
+    return "\nTHÓI QUEN & SỞ THÍCH (Mai tự ghi nhớ từ các lần trò chuyện trước): " + " | ".join(parts) + "."
+
+
+def used_today(uid):
+    if not uid:
+        return 0
+    start = now() - 86400
+    n = 0
+    for r in q("SELECT msgs FROM x24_guest_chats WHERE account_id=? AND updated_at>?", (uid, start)):
+        try:
+            n += sum(1 for m in json.loads(r["msgs"] or "[]") if isinstance(m, dict) and isinstance(m.get("shop"), dict)
+                     and int(m["shop"].get("at") or 0) > start)
+        except ValueError:
+            pass
+    return n
+
+
+# ---------- tìm kiếm ----------
+def _norm_url(u):
+    try:
+        p = urllib.parse.urlsplit(str(u or "").strip())
+    except ValueError:
+        return ""
+    if p.scheme not in ("http", "https") or not p.netloc:
+        return ""
+    qs = [(k, v) for k, v in urllib.parse.parse_qsl(p.query, keep_blank_values=True) if not k.lower().startswith(("utm_", "gclid", "fbclid"))]
+    return urllib.parse.urlunsplit(("https", p.netloc.lower().removeprefix("www."), p.path.rstrip("/") or "/", urllib.parse.urlencode(qs), ""))
+
+
+def _host(u):
+    return urllib.parse.urlsplit(u).netloc if u else ""
+
+
+def _collect(content, found, cited):
+    """URL trong kết quả tìm kiếm + đoạn trích dẫn (để kiểm số điện thoại)."""
+    for blk in content or []:
+        t = blk.get("type")
+        if t == "web_search_tool_result" and isinstance(blk.get("content"), list):
+            for x in blk["content"]:
+                if isinstance(x, dict) and x.get("url"):
+                    found[_norm_url(x["url"])] = {"url": x["url"], "title": str(x.get("title") or "")[:120]}
+        if t == "text":
+            for c in blk.get("citations") or []:
+                if isinstance(c, dict):
+                    if c.get("url"):
+                        found.setdefault(_norm_url(c["url"]), {"url": c["url"], "title": str(c.get("title") or "")[:120]})
+                    cited.append(str(c.get("cited_text") or ""))
+
+
+def _phone_ok(phone, cited):
+    d = re.sub(r"\D", "", phone or "")
+    if not re.fullmatch(r"(0|84)\d{8,10}|1[89]00\d{4,6}", d):
+        return ""
+    for t in cited:
+        if d in re.sub(r"\D", "", t):
+            return phone.strip()[:20]
+    return ""
+
+
+def clean(out, found, cited, budget=None):
+    """Giữ lựa chọn có đường link thật (đúng trang trong kết quả tìm kiếm); bỏ phần bịa."""
+    items, best_old = [], out.get("best")
+    raw = out.get("items") if isinstance(out.get("items"), list) else []
+    keep_idx = {}
+    for i, it in enumerate(raw):
+        if not isinstance(it, dict):
+            continue
+        name = re.sub(r"\s+", " ", str(it.get("name") or "")).strip()[:70]
+        nu = _norm_url(it.get("url"))
+        if len(name) < 3 or not nu:
+            continue
+        if nu in found:
+            url = found[nu]["url"]
+        else:  # AI chép sai chút: chỉ nhận khi cùng trang (bỏ tham số) với một kết quả tìm kiếm
+            same = [v["url"] for k, v in found.items() if k.split("?")[0] == nu.split("?")[0]]
+            if not same:
+                continue
+            url = same[0]
+        try:
+            price = int(it.get("price_vnd")) if it.get("price_vnd") not in (None, "") else None
+        except (TypeError, ValueError):
+            price = None
+        if price is not None and not (1000 <= price <= 2_000_000_000):
+            price = None
+        lst = lambda k, n: [re.sub(r"\s+", " ", str(x)).strip()[:60] for x in (it.get(k) or []) if str(x).strip()][:n] \
+            if isinstance(it.get(k), list) else []
+        keep_idx[i] = len(items)
+        items.append({"name": name, "shop": (re.sub(r"\s+", " ", str(it.get("shop") or "")).strip()[:40] or _host(url).removeprefix("www.")),
+                      "url": url, "host": _host(url).removeprefix("www."), "price_vnd": price,
+                      "rating": re.sub(r"\s+", " ", str(it.get("rating") or "")).strip()[:40],
+                      "phone": _phone_ok(str(it.get("phone") or ""), cited), "pros": lst("pros", 2), "cons": lst("cons", 1)})
+        if len(items) >= 5:
+            break
+    try:
+        best = keep_idx.get(int(best_old), 0)
+    except (TypeError, ValueError):
+        best = 0
+    if budget and budget[1]:  # quá ngân sách 15% trở lên: không chọn làm "Mai khuyên"
+        ok = [i for i, x in enumerate(items) if x["price_vnd"] is None or x["price_vnd"] <= budget[1] * 1.15]
+        if ok and best not in ok:
+            best = ok[0]
+    txt = lambda k, n: re.sub(r"\s+", " ", str(out.get(k) or "")).strip()[:n]
+    return {"items": items, "best": best if items else None, "best_why": txt("best_why", 300), "compare": txt("compare", 300),
+            "tip": txt("tip", 160), "learn": learn(out.get("learn"))}
+
+
+def closing(person, has_phone, lang="vi"):
+    """Câu chốt theo đúng ý chủ dự án: chưa mua hộ, mời khách tự đặt tại nơi bán."""
+    if lang == "en":
+        return "Mai can't place orders for you yet, so please order directly from the seller via the link" + \
+            (" or phone number" if has_phone else "") + " below."
+    call = (person or {}).get("call") or "anh/chị"
+    return f"Hiện Mai chưa kích hoạt tính năng mua hộ, nên {call} vui lòng đặt hàng trực tiếp tại link" + \
+        ("/số điện thoại" if has_phone else "") + " của nơi bán bên dưới nhé."
+
+
+_cache = {}
+
+
+def search(sp, person=None, pf=None, lang="vi"):
+    """Tìm và so sánh. Trả dict {query, items[], best, text, tip, learn, at}. Lỗi AI → sb_mai.AIError."""
+    import mai_person
+    import sb_mai
+    import ai_usage
+    key = (sp["query"].lower(), json.dumps(sp.get("budget_vnd")), sp.get("need", "").lower(), (person or {}).get("gender"))
+    c = _cache.get(key)
+    if c and time.time() - c[0] < 6 * 3600:
+        res = dict(c[1])
+    else:
+        b = sp.get("budget_vnd")
+        bud = ""
+        if b:
+            bud = f"từ {_vnd(b[0])} đến {_vnd(b[1])}" if b[0] and b[1] else (f"dưới {_vnd(b[1])}" if b[1] else f"từ {_vnd(b[0])}")
+        who = mai_person.ctx(person, "vi").strip() if person else "KHÁCH: chưa đăng nhập, gọi \"anh/chị\"."
+        user = (f"Khách cần: {sp['need'] or sp['query']}\nTừ khoá gợi ý: {sp['query']}\nNgân sách: {bud or 'chưa nói'}\n{who}"
+                f"{prefs_ctx(pf)}\nNgày: {time.strftime('%d/%m/%Y')}")
+        msgs = [{"role": "user", "content": user}]
+        body = {"_feature": "mai_shop", "model": ai_usage.model_for("shop", sb_mai._chat_model()), "max_tokens": 6000,
+                "output_config": {"effort": os.environ.get("MAI_SHOP_EFFORT", "low")}, "system": SHOP_SYSTEM, "messages": msgs,
+                "tools": [{"type": "web_search_20260318", "name": "web_search", "max_uses": int(os.environ.get("MAI_SHOP_SEARCHES", "4")),
+                           "user_location": {"type": "approximate", "city": "Hanoi", "country": "VN", "timezone": "Asia/Ho_Chi_Minh"}}]}
+        found, cited, text, j = {}, [], "", None
+        for _ in range(4):
+            j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_SHOP_TIMEOUT", "120")))
+            content = j.get("content") or []
+            _collect(content, found, cited)
+            text = "".join(blk.get("text") or "" for blk in content if blk.get("type") == "text")
+            if j.get("stop_reason") != "pause_turn":
+                break
+            msgs = msgs + [{"role": "assistant", "content": content}]
+            body = dict(body, messages=msgs)
+        if j and j.get("stop_reason") == "refusal":
+            res = {"items": [], "best": None, "best_why": "", "compare": "", "tip": "", "learn": [], "refused": True}
+        else:
+            res = clean(sb_mai._json_from(text) or {}, found, cited, sp.get("budget_vnd"))
+        if res["items"]:
+            if len(_cache) > 500:
+                _cache.clear()
+            _cache[key] = (time.time(), res)
+    call = (person or {}).get("call") or "anh/chị"
+    if res.get("refused"):
+        text = f"Mai xin lỗi, sản phẩm này Mai không hỗ trợ tìm mua được ạ."
+    elif not res["items"]:
+        text = (f"Mai đã tìm nhưng chưa thấy nơi bán đáng tin, có giá rõ ràng cho “{sp['query']}”. "
+                f"{call[:1].upper() + call[1:]} nói thêm hãng, mẫu hoặc mức giá để Mai tìm lại nhé.")
+    else:
+        best = res["items"][res["best"]]
+        head = res["compare"] or f"Mai đã tìm và so sánh {len(res['items'])} lựa chọn cho {call}."
+        pick = f"Mai khuyên chọn {best['name']}" + (f" ({_vnd(best['price_vnd'])} tại {best['shop']})" if best["price_vnd"] else f" tại {best['shop']}")
+        pick += (": " + res["best_why"].rstrip(".") + ".") if res["best_why"] else "."
+        text = f"{head} {pick} {closing(person, any(x['phone'] for x in res['items']), lang)}"
+    return dict(res, query=sp["query"], need=sp.get("need") or "", text=mai_person.personalize(text, person) if person else text, at=now())

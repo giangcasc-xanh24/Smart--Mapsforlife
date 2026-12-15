@@ -1,4 +1,4 @@
-"""Mai trợ lý riêng: đọc hồ sơ chủ tài khoản MỖI câu (không quên tên), xưng hô theo giới tính, tư vấn mua sắm có thẻ + link tìm nơi bán,
+"""Mai trợ lý riêng: đọc hồ sơ chủ tài khoản MỖI câu (không quên tên), xưng hô theo giới tính, tư vấn mua sắm (phiếu tìm hàng),
 menu nước không cảm ơn khi khách chỉ hỏi menu, thẻ nạp Xu chọn gói + tạo QR ngay trong ô chat."""
 import json, os, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -51,15 +51,12 @@ for i, qq in enumerate(("Chào Mai", "Hôm nay mình buồn quá", "Kể chuyệ
 check(j["text"].startswith("Chào anh Giang") and "anh/chị" not in j["text"], "AI lỡ viết 'anh/chị' vẫn được đổi thành 'anh Giang'")
 check("A1." in MG.SYSTEM and "C1." in MG.SYSTEM and "B6." in MG.SYSTEM, "câu lệnh Mai chia mục rõ: người dùng, trả lời, mua sắm, việc trang tự làm")
 
-# tư vấn mua sắm
-reply["text"] = json.dumps({"kind": "shop", "text": "Anh Giang tham khảo vài gợi ý quà nhé.", "products": [
-    {"emoji": "⌚", "name": "Đồng hồ thông minh", "why": "Theo dõi sức khoẻ, hợp người bận rộn", "q": "đồng hồ thông minh nữ"},
-    {"emoji": "💐", "name": "Hoa tươi", "why": "Lãng mạn", "q": "hoa sinh nhật giao tận nơi"},
-    {"emoji": "x", "name": "Link bậy", "why": "https://spam.example", "q": "x"}]}, ensure_ascii=False)
-j = c.post(f"/api/public/guest/{st}/ask", json={"q": "Gợi ý quà sinh nhật cho vợ"}, headers=H).get_json()
-pr = j.get("products") or []
-check(len(pr) == 2 and pr[0]["url"].startswith("https://www.google.com/search?") and "tbm=shop" in pr[0]["url"], "tư vấn mua: thẻ sản phẩm + link tìm nơi bán Google (bỏ mục chứa link lạ)")
-check(j["k"] == "answer" and "products" in c.get(f"/api/public/guest/{st}", headers=H).get_json()["msgs"][-1], "lưu thẻ sản phẩm vào lịch sử")
+# tư vấn mua sắm: đủ thông tin → phiếu tìm hàng (Mai tự tìm, không đưa link Google)
+reply["text"] = json.dumps({"kind": "shop", "text": "Mai tìm giúp anh Giang nhé.", "shop": {"stage": "search", "query": "đồng hồ thông minh nữ",
+                            "need": "quà sinh nhật vợ", "budget_vnd": [1000000, 3000000]}}, ensure_ascii=False)
+j = c.post(f"/api/public/guest/{st}/ask", json={"q": "Gợi ý quà sinh nhật cho vợ, tầm 1 đến 3 triệu"}, headers=H).get_json()
+check(j.get("shop_job") and j.get("shop_q") == "đồng hồ thông minh nữ" and not j.get("products"), "tư vấn mua: trả phiếu tìm hàng, không còn link Google")
+check(j["k"] == "answer" and c.get(f"/api/public/guest/{st}", headers=H).get_json()["msgs"][-1].get("shop_q"), "lưu từ khoá tìm vào lịch sử")
 
 # menu nước: hỏi menu thì không cảm ơn; mời thật thì cảm ơn
 j = c.post(f"/api/public/guest/{st}/ask", json={"q": "Menu nước đâu"}, headers=H).get_json()
@@ -68,7 +65,7 @@ j = c.post(f"/api/public/guest/{st}/ask", json={"q": "Mời Mai cà phê nhé"},
 check(j.get("drinks") and "cảm ơn anh Giang" in j["text"], "“Mời Mai cà phê” → cảm ơn anh Giang + menu")
 
 g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()
-check("function pcard(" in g and 'target="_blank"' in g and "products: j.products" in g, "trang Mai: thẻ sản phẩm mở trang bán ở tab mới")
+check("function scard(" in g and 'target="_blank"' in g and "shopRun(" in g, "trang Mai: thẻ so sánh nơi bán mở trang bán ở tab mới")
 check("data-wpk" in g and "function wTop(" in g and "/api/xu/topup" in g and "qrSvg" in g, "thẻ nạp Xu: bấm chọn gói, Nạp ngay tạo QR trong ô chat")
 check("o.busy = true; o.err = \"\"; maiDrink(code)" in g, "mời nước: phát video uống ngay lúc bấm (điện thoại cho phép có tiếng)")
 print(f"OK {ok} kiểm tra")

@@ -60,6 +60,7 @@ FEATURES = {
     "go_design": "Đọc thiết kế poster (Go!)",
     "mai_voice": "Hỏi Mai bằng giọng nói (dự phòng Whisper)",
     "mai_tts": "Mai đọc câu trả lời (giọng nữ miền Bắc)",
+    "mai_shop": "Mai tìm & so sánh hàng cho khách (tìm web)",
     "malls": "Viết bài trung tâm thương mại (7 ngày/lần)",
     "poi_enrich": "Viết bài địa điểm bản đồ (6 tiếng/lần)",
     "": "Khác",
@@ -80,7 +81,8 @@ PRICES = {
 WEB_SEARCH_USD = 10.0 / 1000
 MODELS = [("claude-haiku-5-5", "Haiku 5.5 — rẻ nhất ($0.10 / $0.50)"), ("claude-sonnet-5-5", "Sonnet 5.5 — cân bằng ($2 / $10)"),
           ("claude-opus-5-5", "Opus 5.5 — mạnh nhất ($4 / $20)")]
-MODEL_KEYS = {"chat": "Mai trả lời (web + kiosk)", "doc": "Đọc tài liệu & soạn nháp", "events": "Thu thập sự kiện", "images": "Duyệt ảnh thẻ foodtour"}
+MODEL_KEYS = {"chat": "Mai trả lời (web + kiosk)", "doc": "Đọc tài liệu & soạn nháp", "events": "Thu thập sự kiện", "images": "Duyệt ảnh thẻ foodtour",
+              "shop": "Mai tìm & so sánh hàng (có tìm web)"}
 
 
 def enabled():
@@ -367,7 +369,8 @@ def admin_usage():
            "defaults": {"chat": os.environ.get("MAI_CHAT_MODEL") or os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
                         "doc": os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
                         "events": os.environ.get("EVENTS_AI_MODEL") or os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
-                        "images": os.environ.get("MAI_IMG_MODEL") or "claude-haiku-5-5"}}
+                        "images": os.environ.get("MAI_IMG_MODEL") or "claude-haiku-5-5",
+                        "shop": "giống Mai trả lời"}}
     if not enabled():
         return jsonify(out)
     days = max(1, min(90, int(request.args.get("days") or 30)))
