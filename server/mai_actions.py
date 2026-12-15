@@ -245,7 +245,11 @@ def wants_drink(nq, hist=None):
     return bool(DRINK_CTX_RE.search(nq) and re.search(r" (moi mai|xu go|tra da|nuoc loc) ", last))
 
 
-def _drinks(lang):
+OFFER_RE = re.compile(r" (moi|tang|bao|dai|khao|gui) ")
+
+
+def _drinks(lang, offered=False):
+    """Menu nước. Chỉ cảm ơn khi khách thật sự ngỏ ý mời ("mời / tặng Mai…"); hỏi "menu nước đâu" thì chỉ đưa menu."""
     import tui_xu
     if not tui_xu.enabled():
         return None
@@ -253,10 +257,11 @@ def _drinks(lang):
     if not gs:
         return None
     if lang == "en":
-        txt = "Aww, thank you! Here is the drink menu, pick one below to treat Mai."
+        txt = "Aww, thank you! Here is the drink menu, pick one below to treat Mai." if offered else "Here is Mai's drink menu, pick one below if you'd like to treat Mai."
     else:
         items = ", ".join(f"{g['name'].split(' +')[0].lower()} {'miễn phí' if not g['xu_cost'] else str(g['xu_cost']) + ' Xu Go!'}" for g in gs)
-        txt = f"Mai cảm ơn anh/chị nhiều! Menu nước đây ạ: {items}. Anh/chị chọn một món bên dưới là Mai nhận ngay nhé."
+        txt = (f"Mai cảm ơn anh/chị nhiều! Menu nước đây ạ: {items}. Anh/chị chọn một món bên dưới nhé." if offered else
+               f"Menu nước của Mai đây ạ: {items}. Anh/chị muốn mời Mai món nào thì chọn bên dưới nhé.")
     return {"kind": "general", "text": txt, "links": [], "drinks": True}
 
 
@@ -279,7 +284,7 @@ def act(question, lang="vi", geo=None, hist=None, uid=None):
             return w
     if wants_drink(nq, hist):
         try:
-            d = _drinks(lang)
+            d = _drinks(lang, bool(OFFER_RE.search(nq)))
         except Exception as e:
             print(f"  (mai drinks: {type(e).__name__}: {e})")
             d = None

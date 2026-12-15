@@ -321,7 +321,7 @@ def ask(token):
         out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
          "t": now(), "src": "web", "id": secrets.token_hex(4), "k": str(out.get("kind") or "")[:12]}  # id + loại câu: Túi Xu (cảm ơn Mai)
-    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet"):
+    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products"):
         if out.get(k):
             m[k] = out[k]
     msgs.append(m)
@@ -331,6 +331,20 @@ def ask(token):
 
 
 def _ask_general(question, lang, hist, geo=None, uid=None):
+    """Trợ lý riêng trên web: đọc hồ sơ chủ tài khoản MỖI câu (tên, giới tính, tuổi) để xưng hô và tư vấn hợp người."""
+    import mai_person
+    try:
+        person = mai_person.profile(uid)
+    except Exception as e:
+        print(f"  (mai person: {type(e).__name__}: {e})")
+        person = None
+    out = _ask_general0(question, lang, hist, geo, uid, person)
+    if out and out.get("text"):
+        out["text"] = mai_person.personalize(out["text"], person)
+    return out
+
+
+def _ask_general0(question, lang, hist, geo=None, uid=None, person=None):
     import mai_general
     import sb_mai
     try:  # Mai tự làm được (tìm chỗ gần đây, chỉ đường, mở chức năng) → trả thẻ để chọn, không gọi AI
@@ -345,7 +359,7 @@ def _ask_general(question, lang, hist, geo=None, uid=None):
         return {"ok": True, "kind": "unknown", "text": "Mai đang tạm nghỉ, anh/chị quay lại sau ít phút nhé." if lang == "vi"
                 else "Mai is taking a short break, please come back in a few minutes.", "units": [], "links": []}
     try:
-        res = mai_general.think(question, lang, hist)
+        res = mai_general.think(question, lang, hist, person)
     except sb_mai.AIError as e:
         print(f"  (mai web: {e})")
         try:  # AI không gọi được (hết tiền, lỗi mạng…) → vẫn trả lời từ kho dữ liệu chung đã duyệt nếu có câu khớp
@@ -364,7 +378,7 @@ def _ask_general(question, lang, hist, geo=None, uid=None):
     except Exception as e:
         print(f"  (mai web log: {type(e).__name__}: {e})")
     out = {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
-    for k in ("cards", "tour", "choices"):  # thẻ foodtour có ảnh / hành trình khách đã chọn / nút chọn tiếp
+    for k in ("cards", "tour", "choices", "products"):  # thẻ foodtour có ảnh / hành trình khách đã chọn / nút chọn tiếp / sản phẩm gợi ý
         if res.get(k):
             out[k] = res[k]
     return out
