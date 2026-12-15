@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0F1E2E">
+<title>Quét QR · Xanh24 Go!</title>
+<style>
+:root{--bg:#0F1E2E;--tx:#fff;--mu:rgba(255,255,255,.72);--or:#FF6B2B;--cy:#00BFB0}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font-family:Inter,"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;position:relative;z-index:3}
+.top b{font-size:1.05rem;white-space:nowrap}.top b span{color:var(--or)}
+.top .sp{flex:1}
+.lnk{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);font-size:.88rem;text-decoration:none;color:#fff}
+.cam{position:relative;flex:1;min-height:0;overflow:hidden;background:#000}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mask{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.frame{width:min(70vw,320px);aspect-ratio:1;border-radius:24px;box-shadow:0 0 0 100vmax rgba(15,30,46,.55);position:relative}
+.frame i{position:absolute;width:44px;height:44px;border:4px solid var(--cy)}
+.frame i:nth-child(1){left:-2px;top:-2px;border-right:0;border-bottom:0;border-top-left-radius:24px}
+.frame i:nth-child(2){right:-2px;top:-2px;border-left:0;border-bottom:0;border-top-right-radius:24px}
+.frame i:nth-child(3){left:-2px;bottom:-2px;border-right:0;border-top:0;border-bottom-left-radius:24px}
+.frame i:nth-child(4){right:-2px;bottom:-2px;border-left:0;border-top:0;border-bottom-right-radius:24px}
+.frame:after{content:"";position:absolute;left:8%;right:8%;height:2px;background:linear-gradient(90deg,transparent,var(--cy),transparent);top:10%;animation:sc 2.2s ease-in-out infinite}
+@keyframes sc{50%{top:88%}}
+.hint{position:absolute;left:0;right:0;top:calc(50% + min(35vw,160px) + 18px);text-align:center;padding:0 24px;font-size:.95rem;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.off{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:var(--bg)}
+.off.on{display:flex}
+.off p{margin:0;color:var(--mu);max-width:340px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;background:var(--or);color:#fff;padding:12px 20px;font-weight:700;text-decoration:none;font-size:.98rem}
+.btn.sec{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25)}
+.foot{padding:14px 16px calc(14px + env(safe-area-inset-bottom) + var(--x24tab,0px));display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.who{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 12px;font-size:.9rem}
+.who svg{color:var(--cy)}
+.who span{flex:1;color:var(--mu)}
+.who b{color:#fff}
+.row{display:flex;gap:10px}
+.row .btn{flex:1}
+.res{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));background:#fff;color:#0F1E2E;border-radius:18px;padding:16px;box-shadow:0 14px 40px rgba(0,0,0,.35);z-index:9;display:none}
+.res.on{display:block}
+.res p{margin:0 0 10px;word-break:break-all;font-size:.9rem;color:#5B6B7C}
+.res h3{margin:0 0 6px}
+</style>
+</head>
+<body>
+<header class="top"><a class="lnk" href="javascript:history.length>1?history.back():location.assign('/guest/')" aria-label="Quay lại"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
+  <b>Xanh24 <span>Go!</span> · Quét QR</b><span class="sp"></span></header>
+<section class="cam" id="cam">
+  <video id="v" playsinline muted autoplay></video>
+  <div class="mask"><div class="frame"><i></i><i></i><i></i><i></i></div></div>
+  <div class="hint" id="hint">Đưa mã QR cạnh Mai trên màn hình toà nhà vào khung</div>
+  <div class="off" id="off"><svg viewBox="0 0 24 24" style="width:48px;height:48px;color:#00BFB0"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10"/></svg>
+    <p id="offT">Cho phép dùng camera để quét mã QR trên màn hình toà nhà.</p><button class="btn" id="start">Bật camera</button></div>
+</section>
+<div class="foot">
+  <div class="who" id="who"></div>
+  <div class="row"><label class="btn sec" for="pic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 13l3-3 4 4 2-2 4 4"/></svg>Quét từ ảnh</label></div>
+  <input type="file" id="pic" accept="image/*" hidden>
+</div>
+<div class="res" id="res"></div>
+<canvas id="cv" hidden></canvas>
+<script>
+"use strict";
+/* Nút "Quét QR" trong xanh24.com: khách đang đăng nhập quét mã QR cạnh Mai trên kiosk toà nhà → mở /guest/<mã>?hi=1,
+   trang Khách tự gửi "chào Mai" để màn hình nhận ra khách (server/x24_checkin.py). Mã khác của xanh24.com: mở thẳng.
+   Camera: BarcodeDetector (Android Chrome) hoặc jsQR (iPhone Safari, nạp khi cần). Không có camera: quét từ ảnh chụp. */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const ls = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const TOKEN = ls("x24_go_token") || ls("x24_cms_token") || "";
+let STREAM = null, DET = null, DONE = false, BUSY = false;
+
+function who(u) {
+  const ic = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
+  $("#who").innerHTML = u ? `${ic}<span>Đang đăng nhập <b>${esc(u.full_name || u.username)}</b>. Quét mã cạnh Mai để màn hình chào bạn và check-in.</span>`
+    : `${ic}<span>Chưa đăng nhập: quét vẫn mở được cuộc trò chuyện. Đăng nhập để Mai nhận ra bạn.</span><a class="lnk" href="/guest/">Đăng nhập</a>`;
+}
+if (TOKEN) fetch("/api/cms/me", {headers: {Authorization: "Bearer " + TOKEN}}).then(r => r.ok ? r.json() : null).then(j => who(j && j.user)).catch(() => who(null)); else who(null);
+
+function loadJsQR() {
+  if (window.jsQR) return Promise.resolve(window.jsQR);
+  return new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/js/jsqr.min.js"; s.onload = () => ok(window.jsQR); s.onerror = no; document.head.appendChild(s); });
+}
+function decodeCanvas(src, w, h) {
+  const cv = $("#cv"), k = Math.min(1, 720 / Math.max(w, h)); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+  const c = cv.getContext("2d", {willReadFrequently: true}); c.drawImage(src, 0, 0, cv.width, cv.height);
+  const d = c.getImageData(0, 0, cv.width, cv.height), r = window.jsQR(d.data, cv.width, cv.height, {inversionAttempts: "attemptBoth"});
+  return r && r.data;
+}
+
+/* Kết quả: mã của màn hình toà nhà → trang Khách + tự chào Mai; link xanh24.com khác → mở; còn lại hiện để khách tự quyết. */
+function handle(text) {
+  if (DONE || !text) return; DONE = true;
+  if (navigator.vibrate) navigator.vibrate(60);
+  let u = null; try { u = new URL(text.trim(), location.href); } catch (e) {}
+  const ours = u && /^https?:$/.test(u.protocol) && (u.host === location.host || /(^|\.)xanh24\.com$/i.test(u.hostname));
+  const g = u && u.pathname.match(/^\/guest\/([A-Za-z0-9_-]{16,40})\/?$/);
+  if (ours && g) { stop(); location.assign("/guest/" + g[1] + "?hi=1"); return; }
+  if (ours) { stop(); location.assign(u.pathname + u.search + u.hash); return; }
+  const isUrl = u && /^https?:$/.test(u.protocol);
+  $("#res").innerHTML = `<h3>${isUrl ? "Liên kết ngoài Xanh24" : "Nội dung mã QR"}</h3><p>${esc(text)}</p><div class="row">${isUrl ? `<a class="btn" href="${esc(u.href)}" rel="noopener nofollow">Mở liên kết</a>` : ""}<button class="btn sec" id="again" style="color:#0F1E2E;border-color:#E3E8EE">Quét lại</button></div>`;
+  $("#res").classList.add("on");
+  $("#again").onclick = () => { $("#res").classList.remove("on"); DONE = false; loop(); };
+}
+
+function loop() {
+  if (DONE || !STREAM) return;
+  const v = $("#v");
+  if (v.readyState < 2 || BUSY) { requestAnimationFrame(loop); return; }
+  BUSY = true;
+  const p = DET ? DET.detect(v).then(a => a[0] && a[0].rawValue) : Promise.resolve(decodeCanvas(v, v.videoWidth, v.videoHeight));
+  p.then(handle, () => {}).finally(() => { BUSY = false; if (!DONE) setTimeout(loop, DET ? 120 : 200); });
+}
+function stop() { if (STREAM) STREAM.getTracks().forEach(t => t.stop()); STREAM = null; }
+function start() {
+  $("#off").classList.remove("on");
+  const prep = ("BarcodeDetector" in window ? BarcodeDetector.getSupportedFormats().then(f => { if (f.includes("qr_code")) DET = new BarcodeDetector({formats: ["qr_code"]}); }).catch(() => {}) : Promise.resolve())
+    .then(() => DET ? null : loadJsQR());
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { prep.catch(() => {}); return fail("Trình duyệt này chưa cho mở camera. Bạn dùng \"Quét từ ảnh\" hoặc camera của điện thoại nhé."); }
+  Promise.all([prep, navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}, width: {ideal: 1280}, height: {ideal: 720}}, audio: false})])
+    .then(([, s]) => { STREAM = s; const v = $("#v"); v.srcObject = s; return v.play(); }).then(() => loop())
+    .catch(e => fail(e && e.name === "NotAllowedError" ? "Bạn chưa cho phép dùng camera. Bật quyền camera cho trang này trong cài đặt trình duyệt, hoặc dùng \"Quét từ ảnh\"." : "Không mở được camera. Bạn dùng \"Quét từ ảnh\" hoặc camera của điện thoại nhé."));
+}
+function fail(msg) { $("#offT").textContent = msg; $("#off").classList.add("on"); }
+$("#start").onclick = start;
+$("#pic").onchange = ev => {
+  const f = ev.target.files && ev.target.files[0]; if (!f) return;
+  const img = new Image(); img.onload = () => loadJsQR().then(() => { const r = decodeCanvas(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(img.src); if (r) handle(r); else $("#hint").textContent = "Không thấy mã QR trong ảnh, bạn chụp gần và rõ hơn nhé."; });
+  img.src = URL.createObjectURL(f); ev.target.value = "";
+};
+document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); else if (!DONE && !STREAM) start(); });
+start();
+</script>
+<script src="/js/x24-tabbar.js" defer></script>
+</body>
+</html>

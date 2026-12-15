@@ -277,6 +277,11 @@ body:not(.land):not(.mobile) .side>.search,body:not(.land):not(.mobile) .side>.r
 .mbadge .mb-qr b{display:block;font-size:calc(var(--u)*2.1);line-height:1.3;color:var(--tx)}
 .mbadge .mb-qr span{display:block;font-size:calc(var(--u)*1.6);line-height:1.3;color:var(--mu);margin-top:calc(var(--u)*.4)}
 .mbadge:not(.hasqr) .mb-qr{display:none}
+.mbadge .mb-qr span.mb-id{display:flex;align-items:center;gap:calc(var(--u)*.6);color:#0A8F84;font-weight:700;margin-top:calc(var(--u)*.7)}
+.mbadge .mb-qr span.mb-id svg{width:calc(var(--u)*2);height:calc(var(--u)*2);flex:none}
+.msg .hi,.msg .ci{display:flex;width:max-content;align-items:center;gap:calc(var(--u)*.7);font-weight:800;color:#0A8F84;background:#E6F8F6;border-radius:99px;padding:calc(var(--u)*.3) calc(var(--u)*1.2);margin-bottom:calc(var(--u)*.8)}
+.msg .ci{color:#fff;background:var(--or)}
+.msg .hi svg,.msg .ci svg{width:calc(var(--u)*2);height:calc(var(--u)*2)}
 /* ---------- hộp thoại */
 #modal{position:fixed;inset:0;background:rgba(15,30,46,.42);z-index:40;display:none;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
 #modal.on{display:flex}
@@ -466,7 +471,7 @@ const T = {
     about:"Giới thiệu", ads:"Đặt quảng cáo", adsS:"Quét để đặt quảng cáo trên màn hình này", wifi:"Wi-Fi khách", wifiS:"Quét để kết nối",
     searchPh:"Tìm công ty, tầng, dịch vụ…", searchSh:"Tìm công ty…", all:"Tất cả", back:"Quay lại", home:"Trang chính", floor:"Tầng", route:"Chỉ đường", plan:"Xem mặt bằng tầng", you:"Bạn đang ở", hours:"Giờ làm việc", phone:"Điện thoại",
     none:"Không tìm thấy kết quả", noEvents:"Chưa có sự kiện sắp diễn ra", noNotices:"Không có thông báo mới", warnT:"Phiên sắp kết thúc", warnB:"Màn hình sẽ trở về trang chờ và xoá thông tin bạn vừa nhập.", cont:"Tiếp tục", end:"Kết thúc",
-    ask:"Nhập câu hỏi cho Mai…", send:"Gửi", hello:"Xin chào! Tôi là Mai, lễ tân số của toà nhà. Bạn cần tìm công ty nào, hay hỏi về gửi xe, thị thực, ăn uống?", fallback:"Hiện tôi chưa có dữ liệu để trả lời ngay câu hỏi này. Mong bạn thông cảm và tiếp tục hỏi câu hỏi khác!", refuse:"Mai xin phép không trả lời câu hỏi này do không phù hợp dữ liệu!", sugT:"Câu hỏi thường gặp", thinking:"Mai đang suy nghĩ…", scanMai:"Quét để trò chuyện tiếp với Mai trên điện thoại", scanMaiS:"Giữ nguyên cuộc trò chuyện này", maiOn:"Đang trực 24/7", adTag:"Quảng cáo", outRoute:"Chỉ đường", walk:"phút đi bộ", scanRoute:"Quét mã để xem đường đi trên điện thoại (bản đồ xanh24.com)", showRoute:"Xem đường đi",
+    ask:"Nhập câu hỏi cho Mai…", send:"Gửi", hello:"Xin chào! Tôi là Mai, lễ tân số của toà nhà. Bạn cần tìm công ty nào, hay hỏi về gửi xe, thị thực, ăn uống?", fallback:"Hiện tôi chưa có dữ liệu để trả lời ngay câu hỏi này. Mong bạn thông cảm và tiếp tục hỏi câu hỏi khác!", refuse:"Mai xin phép không trả lời câu hỏi này do không phù hợp dữ liệu!", sugT:"Câu hỏi thường gặp", thinking:"Mai đang suy nghĩ…", scanMai:"Quét để trò chuyện tiếp với Mai trên điện thoại", scanMaiS:"Giữ nguyên cuộc trò chuyện này", scanId:"Có tài khoản Xanh24? Quét để Mai chào bạn", scanIdC:"Có tài khoản Xanh24? Quét để Mai chào bạn và check-in", hiName:"Xin chào {n}! Mai đã nhận ra {n} qua tài khoản Xanh24.", hiAsk:"{N} điền thông tin check-in ngay trên điện thoại nhé, Mai sẽ báo lên lễ tân.", hiChat:"{N} cần Mai giúp gì ạ?", ciDone:"Mai đã check-in cho {n}: mã {c}, đến gặp {u}, tầng {f}.", ciGo:"Mời {n} lên tầng {f}. Chúc {n} một buổi làm việc hiệu quả!", maiOn:"Đang trực 24/7", adTag:"Quảng cáo", outRoute:"Chỉ đường", walk:"phút đi bộ", scanRoute:"Quét mã để xem đường đi trên điện thoại (bản đồ xanh24.com)", showRoute:"Xem đường đi",
     offline:"Đang ngoại tuyến · hiển thị dữ liệu đã lưu", owner:"Chủ đầu tư", manager:"Quản lý vận hành", address:"Địa chỉ", where:"ở", now:"Đang diễn ra", srcX:"xanh24.com", srcN:"Mạng Xanh24 Go!", srcB:"Toà nhà", ciB:"Check-in", ciT:"Check-in sự kiện", ciS:"Quét mã bằng điện thoại, hoặc nhập ngay tại đây", ciName:"Họ và tên", ciPhone:"Số điện thoại", ciCo:"Công ty (không bắt buộc)", ciOk:"Check-in thành công. Mã của bạn:", ciErr:"Chưa check-in được, vui lòng thử lại", evCheck:"Sự kiện tại toà nhà · Check-in",
     welcome:"Chào mừng đến", adBook:"Quảng cáo tại toà nhà này", adBookS:"Quét mã để đặt lịch phát trên màn hình sảnh, mọi toà nhà Smart Building hoặc điểm công cộng Xanh24 Go!", nextEv:"Sắp diễn ra", evSoon:"Sắp diễn ra", evMore:"Chạm để xem chi tiết", evQrS:"Quét để lưu", evSave:"Quét mã để lưu sự kiện về điện thoại", evSaveS:"Mở trang sự kiện trên xanh24.com: tự lưu tin, thêm vào lịch, chỉ đường.", evLive:"Đang diễn ra", evKick:"Sự kiện Hà Nội", evScan:"Quét mã để xem chi tiết", evScanS:"Lưu, chia sẻ và chỉ đường trên điện thoại", fmKick:"Phim chiếu rạp hôm nay", fmScan:"Quét mã xem đủ lịch chiếu", fmScanS:"Rạp gần bạn, giờ chiếu 3 ngày tới, đặt vé", fmList:"Phim chiếu rạp hôm nay", fmMin:"phút", fmNear:"Rạp gần toà nhà", fmMore:"Chạm xem giờ chiếu", visaS:"Các trung tâm thị thực trong toà nhà",
     lifts:"Thang máy", callB:"Gọi lễ tân", offlineV2:"Đang ngoại tuyến, vẫn tìm đường và xem thông tin", wheel:"Lối không bậc", sendPhone:"Quét để mở đường đi trên điện thoại", calling:"Đang gọi lễ tân / bảo vệ", callingS:"Vui lòng đợi tại kiosk hoặc tới quầy:", close:"Đóng",
@@ -483,7 +488,7 @@ const T = {
     about:"About", ads:"Advertise here", adsS:"Scan to book this screen", wifi:"Guest Wi-Fi", wifiS:"Scan to connect",
     searchPh:"Search company, floor, service…", searchSh:"Search…", all:"All", back:"Back", home:"Home", floor:"Floor", route:"Directions", plan:"View floor plan", you:"You are at", hours:"Opening hours", phone:"Phone",
     none:"No results", noEvents:"No upcoming events", noNotices:"No new notices", warnT:"Session ending", warnB:"The screen will return to standby and clear what you entered.", cont:"Continue", end:"End",
-    ask:"Ask Mai a question…", send:"Send", hello:"Hello! I'm Mai, the building's digital receptionist. Which company are you looking for? You can also ask about parking, visas or food.", fallback:"I don't have the information to answer this question yet. Sorry about that, please feel free to ask me something else!", refuse:"Sorry, Mai can't answer this question as it isn't appropriate.", sugT:"Popular questions", thinking:"Mai is thinking…", scanMai:"Scan to keep chatting with Mai on your phone", scanMaiS:"Your conversation continues on xanh24.com", maiOn:"On duty 24/7", adTag:"Sponsored", outRoute:"Directions", walk:"min walk", scanRoute:"Scan to see the walking route on your phone (xanh24.com map)", showRoute:"Show directions",
+    ask:"Ask Mai a question…", send:"Send", hello:"Hello! I'm Mai, the building's digital receptionist. Which company are you looking for? You can also ask about parking, visas or food.", fallback:"I don't have the information to answer this question yet. Sorry about that, please feel free to ask me something else!", refuse:"Sorry, Mai can't answer this question as it isn't appropriate.", sugT:"Popular questions", thinking:"Mai is thinking…", scanMai:"Scan to keep chatting with Mai on your phone", scanMaiS:"Your conversation continues on xanh24.com", scanId:"Have a Xanh24 account? Scan so Mai can greet you", scanIdC:"Have a Xanh24 account? Scan to be greeted and check in", hiName:"Hello {n}! Mai recognised you from your Xanh24 account.", hiAsk:"Please fill in the check-in form on your phone, Mai will let reception know.", hiChat:"How can Mai help you today?", ciDone:"Mai has checked you in: code {c}, visiting {u}, floor {f}.", ciGo:"Please go up to floor {f}. Have a great day, {n}!", maiOn:"On duty 24/7", adTag:"Sponsored", outRoute:"Directions", walk:"min walk", scanRoute:"Scan to see the walking route on your phone (xanh24.com map)", showRoute:"Show directions",
     offline:"Offline · showing saved data", owner:"Owner", manager:"Property manager", address:"Address", where:"is on", now:"Happening now", srcX:"xanh24.com", srcN:"Xanh24 Go! network", srcB:"Building", ciB:"Check in", ciT:"Event check-in", ciS:"Scan with your phone, or check in right here", ciName:"Full name", ciPhone:"Phone number", ciCo:"Company (optional)", ciOk:"You are checked in. Your code:", ciErr:"Check-in failed, please try again", evCheck:"Event in this building · Check in",
     welcome:"Welcome to", adBook:"Advertise in this building", adBookS:"Scan to book the lobby screen, all Smart Buildings or Xanh24 Go! public screens", nextEv:"Coming up", evSoon:"Coming up today", evMore:"Tap for details", evQrS:"Scan to save", evSave:"Scan to save this event to your phone", evSaveS:"Opens the event on xanh24.com: saved automatically, add to calendar, get directions.", evLive:"Happening now", evKick:"Events in Hanoi", evScan:"Scan for details", evScanS:"Save, share and get directions on your phone", fmKick:"Now showing in cinemas today", fmScan:"Scan for all showtimes", fmScanS:"Nearby cinemas, next 3 days, book tickets", fmList:"In cinemas today", fmMin:"min", fmNear:"Cinemas near this building", fmMore:"Tap for showtimes", visaS:"Visa centres in this building",
     lifts:"Lifts", callB:"Call reception", offlineV2:"Offline, wayfinding and info still work", wheel:"Step-free", sendPhone:"Scan to open directions on your phone", calling:"Calling reception / security", callingS:"Please wait at the kiosk or go to:", close:"Close",
@@ -501,6 +506,7 @@ const t = k => (T[LANG] && T[LANG][k]) || T.vi[k] || k;
 
 // ---------------------------------------------------------------- bộ icon line (nét 1.8 trên khung 24, đầu tròn), không dùng emoji
 const ICP = {
+  user: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6",
   find: "M3 11l18-8-8 18-2-8-8-2z", delivery: "M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8M7.5 5.5l9 5",
   directory: "M4 21V5a2 2 0 012-2h7a2 2 0 012 2v16M15 9h3a2 2 0 012 2v10M2 21h20M8 7h3M8 11h3M8 15h3",
   events: "M4 6a2 2 0 012-2h12a2 2 0 012 2v13a2 2 0 01-2 2H6a2 2 0 01-2-2zM4 10h16M8 2v4M16 2v4M8 14h3",
@@ -1086,7 +1092,12 @@ function maiBadge() {
   const q = GUEST && GUEST.qr;
   return `<div class="mbadge${q ? " hasqr" : ""}" id="maiB"><div class="mb-top"><div class="mb-org"><span>Xanh24 Go!</span><span>${esc(bName())}</span></div></div>
     <div class="mb-body"><div class="mb-row"><div class="mb-name">Mai</div><div class="mb-st"><i></i>${t("maiOn")}</div></div><div class="mb-role">${t("maiRole")}</div></div>
-    <div class="mb-qr"><div id="maiQRc">${q ? qrSvg(q, vmin(12)) : ""}</div><div><b>${t("scanMai")}</b><span>${t("scanMaiS")}</span></div></div></div>`;
+    <div class="mb-qr"><div id="maiQRc">${q ? qrSvg(q, vmin(12)) : ""}</div><div id="maiQRt">${maiQRText()}</div></div></div>`;
+}
+// Chữ cạnh QR: chiều 1 (khách tiếp tục trên điện thoại) + chiều 2 khi toà nhà bật nhận diện (khách có tài khoản → Mai chào tên, check-in)
+function maiQRText() {
+  const g = GUEST || {};
+  return `<b>${t("scanMai")}</b><span>${t("scanMaiS")}</span>${g.identify ? `<span class="mb-id">${ic("user")}${t(g.checkin ? "scanIdC" : "scanId")}</span>` : ""}`;
 }
 function guestMsgs() { return CHAT.filter(x => (x.gq || x.q) && (x.ga || x.a)).map(x => ({q: x.gq || x.q, a: x.ga || x.a, units: x.units || [], t: x.t || Math.floor(Date.now() / 1000), src: "kiosk"})); }
 function guestEnsure() {
@@ -1094,13 +1105,37 @@ function guestEnsure() {
   GUEST_P = fetch("/api/public/guest/handoff", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({b: SLUG, screen: DEV, lang: LANG, msgs: guestMsgs()})})
     .then(r => r.ok ? r.json() : Promise.reject(r.status)).then(r => {
       if (!r.ok || !r.qr || !inSession) return; GUEST = r;
-      const box = $("#maiB"); if (box) { $("#maiQRc").innerHTML = qrSvg(r.qr, vmin(12)); box.classList.add("hasqr"); }
+      const box = $("#maiB"); if (box) { $("#maiQRc").innerHTML = qrSvg(r.qr, vmin(12)); $("#maiQRt").innerHTML = maiQRText(); box.classList.add("hasqr"); }
       if (guestMsgs().length) guestSync();
+      if (r.identify && r.kkey) whoPoll();
     }).catch(() => {}).finally(() => { GUEST_P = null; });
 }
 function guestSync(end) {
   if (!GUEST) return;
   fetch("/api/public/guest/" + GUEST.token + "/sync", {method: "POST", headers: {"Content-Type": "application/json"}, keepalive: true, body: JSON.stringify({msgs: guestMsgs(), end: !!end})}).catch(() => {});
+}
+// Chiều 2: khách đã đăng nhập Xanh24 quét QR (camera điện thoại / nút Quét QR trên xanh24.com) → máy chủ gắn tài khoản vào phiên.
+// Kiosk hỏi mỗi 3 giây; có khách thì Mai chào tên, khách check-in xong thì Mai xác nhận + nút chỉ đường.
+// Màn công cộng chỉ hiện tên gọi ngắn và đơn vị đến gặp. Đang chờ khách điền check-in trên điện thoại: phiên không tự hết.
+let WHO = null, whoT = null;
+const fillN = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => k === "N" ? (o.n || "").charAt(0).toUpperCase() + (o.n || "").slice(1) : (o[k] == null ? "" : o[k]));
+function whoPoll() {
+  clearTimeout(whoT);
+  const g = GUEST; if (!g || !g.kkey || !inSession) return;
+  fetch("/api/public/guest/" + g.token + "/kiosk?k=" + g.kkey).then(r => r.ok ? r.json() : null).then(j => {
+    if (GUEST !== g || !inSession || !j || !j.who) return;
+    const w = j.who, prev = WHO || {};
+    if (!prev.greet) {
+      const n = w.greet, lines = [fillN(t("hiName"), {n}), fillN(t(g.checkin && w.status !== "checked_in" ? "hiAsk" : "hiChat"), {n})];
+      CHAT.push({bot: true, html: `<span class="hi">${ic("user")}<b>${esc(n)}</b></span>` + lines.map(esc).join("<br>")}); drawChat(); maiSay(lines.join(" "));
+    }
+    if (w.status === "checked_in" && prev.status !== "checked_in") {
+      const o = {n: w.greet, c: w.code, u: w.unit, f: w.floor}, a = fillN(t("ciDone"), o), b = fillN(t("ciGo"), o);
+      CHAT.push({bot: true, html: `<span class="ci">${ic("check")}${esc(w.code)}</span>${esc(a)}<br>${esc(b)}` + (D.features.wayfinding ? `<button data-route="${esc(w.unit)}">${ic("find")}${t("showRoute")}</button>` : "")});
+      drawChat(); maiSay(a + " " + b);
+    }
+    WHO = w; lastTouch = Date.now();
+  }).catch(() => {}).finally(() => { if (GUEST === g && inSession) whoT = setTimeout(whoPoll, WHO && WHO.status === "checked_in" ? 8000 : 3000); });
 }
 function chatInit() {
   maiPlay(); guestEnsure();
@@ -1623,7 +1658,7 @@ function flushQueue() {
 
 // ---------------------------------------------------------------- phiên: 30 giây không chạm → cảnh báo 5 giây → xoá dữ liệu → màn chờ
 function goIdle() {
-  guestSync(true); GUEST = null;
+  guestSync(true); GUEST = null; WHO = null; clearTimeout(whoT);
   if (window.MaiSpeak) MaiSpeak.stop();
   inSession = false; CHAT = []; MAI_SEEN = false; maiStop(); VIEW = ["home"]; WHEEL = false; FS = {fl: "", unit: "", route: false, q: ""}; dReset(); closeModal();
   if (LANG !== "vi") setLang("vi");
