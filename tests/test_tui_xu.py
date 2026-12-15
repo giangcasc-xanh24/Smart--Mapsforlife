@@ -246,6 +246,28 @@ check(csv_r.status_code == 200 and "text/csv" in csv_r.content_type and "Xu tặ
 rc = c.post("/api/admin/xu/recon", headers=ADMIN).json
 check(rc["recon"]["new_alerts"] == 0, "đối soát gồm cả Xu tặng: khớp sổ cái")
 
+# Ví khách: SĐT / email dùng chung cho nhiều tài khoản → admin phải chọn, không lặng lẽ mở tài khoản cũ nhất
+r = c.get("/api/admin/xu/account?q=0912000001", headers=ADMIN).json
+check(r["ok"] and "account" not in r and {m["username"] for m in r["matches"]} == {"anh01", "anh02"} and all("xu_mua" in m for m in r["matches"]),
+      "Ví khách: SĐT trùng 2 tài khoản → liệt kê cả 2 kèm số dư để chọn")
+r = c.get("/api/admin/xu/account?q=anh02", headers=ADMIN).json
+check(r["account"]["id"] == ida2 and [t["username"] for t in r["twins"]] == ["anh01"], "mở theo tên đăng nhập: đúng ví + cảnh báo tài khoản trùng SĐT")
+check(c.get(f"/api/admin/xu/account?q={ida}", headers=ADMIN).json["account"]["username"] == "anh01", "mở theo mã tài khoản")
+check(c.get("/api/admin/xu/account?q=ANH01@example.com", headers=ADMIN).json["account"]["username"] == "anh01", "email không phân biệt hoa thường")
+amb = c.get("/api/admin/xu/ledger?q=0912000001", headers=ADMIN)
+check(amb.status_code == 409 and "anh02" in amb.json["error"], "sổ cái / nạp hộ: SĐT trùng → báo chọn tên đăng nhập, không ghi nhầm ví")
+check(c.post("/api/admin/xu/topups/manual", headers=ADMIN, json={"account": "0912000001", "amount_vnd": 10000, "txn": "PT-AMB1"}).status_code == 409,
+      "nạp hộ bằng SĐT trùng → từ chối")
+with app.app_context():
+    db.ex("INSERT INTO cms_accounts(username,password_hash,role,active,created_at) VALUES('bientap01','x','CONTENT',1,?)", (db.now(),))
+    adm_id = db.q("SELECT id FROM cms_accounts WHERE username='bientap01'", one=True)["id"]
+if True:
+    r = c.get(f"/api/admin/xu/account?q={adm_id}", headers=ADMIN).json
+    check(r["welcomed"] is False and r["welcome_xu"] == 1000, "Ví khách: tài khoản chưa nhận Xu chào mừng (lượt tặng bù chung bỏ qua tài khoản không phải USER)")
+    w1 = c.post(f"/api/admin/xu/welcome/{adm_id}", headers=ADMIN)
+    check(w1.status_code == 200 and w1.json["xu"] == 1000, "nút Tặng Xu chào mừng cho từng khách")
+    check(c.post(f"/api/admin/xu/welcome/{adm_id}", headers=ADMIN).status_code == 409, "mỗi tài khoản chỉ nhận một lần")
+
 g = open(os.path.join(ROOT, "web", "guest", "index.html"), encoding="utf-8").read()
 check("thirstCheck" in g and "/api/xu/gift" in g and "Không sao đâu, Mai vẫn vui" in g and "popup" not in g.split("thirstView")[1][:600],
       "trang Mai: Mai khát nước mời 1 câu trong khung chat (không popup), bỏ qua thì Mai vẫn vui")
@@ -254,5 +276,6 @@ check("maiDrink" in g and all(os.path.exists(os.path.join(ROOT, "web", "sb", "me
 u = open(os.path.join(ROOT, "web", "user", "user.js"), encoding="utf-8").read()
 check("xuView" in u and "/api/xu/redeem" in u, "trang cá nhân: Túi Xu, đổi voucher")
 adm = open(os.path.join(ROOT, "frontend", "src", "features", "admin", "controller", "admin.js"), encoding="utf-8").read()
+check("/api/admin/xu/welcome/" in adm and "r.matches" in adm, "quản trị: chọn tài khoản khi trùng SĐT/email, nút tặng Xu chào mừng từng khách")
 check("PAGES.xu" in adm and "['xu', 'Quản lý tài chính'" in adm and "/api/admin/xu/ledger" in adm, "quản trị (bản React): mục Quản lý tài chính trong menu, có sổ cái")
 print(f"\n{ok} kiểm tra đạt")

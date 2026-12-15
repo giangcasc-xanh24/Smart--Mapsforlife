@@ -1658,16 +1658,33 @@ PAGES.xu = async (tab = 'tong') => {
   if (tab === 'tk') {
     const open = async (qv) => {
       try {
-        const r = await api('/api/admin/xu/account?q=' + encodeURIComponent(qv)), a = r.account, w = r.wallet || { xu_mua: 0, xu_thuong: 0, xu_qua: 0 };
-        $('#xAcc').innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div><div class="name">${esc(a.full_name || a.username)} <span class="sub">#${a.id} · ${esc(a.username)}</span></div><div class="sub">${esc(a.phone || 'chưa có SĐT')} · ${esc(a.email || '')}${r.age != null ? ` · ${r.age} tuổi` : ''}</div></div>
+        const r = await api('/api/admin/xu/account?q=' + encodeURIComponent(qv));
+        const n0 = (v) => Number(v || 0).toLocaleString('vi-VN');
+        const accRow = (m) => `<tr><td><div class="name">${esc(m.full_name || m.username)}</div><div class="sub">#${m.id} · ${esc(m.username)}${m.role && m.role !== 'USER' ? ' · ' + esc(m.role) : ''}${m.active === 0 ? ' · đã khoá' : ''}</div></td>
+          <td>${n0(m.xu_qua)}<div class="sub">Xu tặng</div></td><td>${n0(m.xu_thuong)}<div class="sub">Xu thưởng</div></td><td>${n0(m.xu_mua)}<div class="sub">Xu mua</div></td>
+          <td class="sub">tạo ${m.created_at ? fmtTime(m.created_at) : '—'}<br>đăng nhập ${m.last_login ? fmtTime(m.last_login) : 'chưa'}</td><td><button class="btn sm pri" data-acc="${m.id}">Mở ví</button></td></tr>`;
+        const bindAcc = () => $$('[data-acc]').forEach(b => { b.onclick = () => open(b.dataset.acc); });
+        if (r.matches) {
+          $('#xAcc').innerHTML = `<div class="note warn" style="margin-bottom:10px">Có <b>${r.matches.length} tài khoản</b> dùng chung SĐT / email này. Mỗi tài khoản có ví riêng: chọn đúng tài khoản khách đang đăng nhập (xem tên đăng nhập và lần đăng nhập gần nhất).</div>
+            <table class="tbl"><tbody>${r.matches.map(accRow).join('')}</tbody></table>`;
+          bindAcc();
+          return;
+        }
+        const a = r.account, w = r.wallet || { xu_mua: 0, xu_thuong: 0, xu_qua: 0 };
+        const twins = (r.twins || []).length ? `<div class="note warn" style="margin-bottom:12px">SĐT / email của khách này còn gắn với ${r.twins.length} tài khoản khác. Kiểm tra đúng ví trước khi điều chỉnh:
+            <table class="tbl" style="margin-top:6px"><tbody>${r.twins.map(accRow).join('')}</tbody></table></div>` : '';
+        const wel = r.welcome_xu ? (r.welcomed ? `<span class="tag green">Đã nhận Xu chào mừng</span>` : `<button class="btn sm pri" id="aWel">Tặng ${n0(r.welcome_xu)} Xu chào mừng</button>`) : '';
+        $('#xAcc').innerHTML = twins + `<div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div><div class="name">${esc(a.full_name || a.username)} <span class="sub">#${a.id} · ${esc(a.username)}</span></div><div class="sub">${esc(a.phone || 'chưa có SĐT')} · ${esc(a.email || '')}${r.age != null ? ` · ${r.age} tuổi` : ''}</div></div>
           <div><b style="font-size:1.3rem">${w.xu_qua || 0}</b><div class="sub">Xu tặng</div></div><div><b style="font-size:1.3rem">${w.xu_thuong}</b><div class="sub">Xu thưởng</div></div><div><b style="font-size:1.3rem">${w.xu_mua}</b><div class="sub">Xu mua</div></div>
-          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="aPar"${w.parent_ok ? ' checked' : ''}> Phụ huynh đã xác nhận</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="aLock"${w.locked ? ' checked' : ''}> Khoá ví</label></div>
-          <div class="card" style="margin:14px 0;background:#FAFBFD"><div class="card-b"><b>Điều chỉnh tay</b><div class="row2" style="margin-top:8px"><div class="field"><label>Loại Xu</label><select class="in" id="jB">${opt('thuong', 'Xu thưởng')}${opt('qua', 'Xu tặng (chỉ mời Mai)')}${opt('mua', 'Xu mua')}</select></div><div class="field"><label>Số Xu (âm để trừ)</label><input class="in" id="jA" type="number"></div></div>
-          <div class="field"><label>Lý do (bắt buộc, lưu vào sổ cái và nhật ký)</label><input class="in" id="jR" placeholder="VD: bù Xu do lỗi check-in sự kiện ngày 15/12"></div><button class="btn pri" id="jS">Ghi điều chỉnh</button></div></div>
+          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="aPar"${w.parent_ok ? ' checked' : ''}> Phụ huynh đã xác nhận</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="aLock"${w.locked ? ' checked' : ''}> Khoá ví</label>${wel}</div>
+          <div class="card" style="margin:14px 0;background:#FAFBFD"><div class="card-b"><b>Tặng / điều chỉnh Xu cho khách này</b><p class="muted" style="margin:4px 0 0">Tặng bù: chọn Xu thưởng (dùng được cho voucher) hoặc Xu tặng (chỉ mời Mai), nhập số dương. Trừ: nhập số âm.</p><div class="row2" style="margin-top:8px"><div class="field"><label>Loại Xu</label><select class="in" id="jB">${opt('thuong', 'Xu thưởng')}${opt('qua', 'Xu tặng (chỉ mời Mai)')}${opt('mua', 'Xu mua')}</select></div><div class="field"><label>Số Xu (âm để trừ)</label><input class="in" id="jA" type="number"></div></div>
+          <div class="field"><label>Lý do (bắt buộc, lưu vào sổ cái và nhật ký)</label><input class="in" id="jR" placeholder="VD: bù Xu do lỗi check-in sự kiện ngày 15/12"></div><button class="btn pri" id="jS">Ghi vào ví</button></div></div>
           <b>Sổ cái</b><table class="tbl" style="margin-top:6px"><thead><tr><th>Lúc</th><th>Loại</th><th>Xu</th><th>Số dư sau</th><th>Lý do</th><th>Người làm</th></tr></thead><tbody>${r.ledger.map(x => `<tr><td class="sub">${fmtTime(x.created_at)}</td><td>${esc(XU_KIND[x.kind] || x.kind)} <span class="sub">${esc(XU_BUCKET[x.bucket] || x.bucket)}</span></td><td><b style="color:${x.amount > 0 ? 'var(--green)' : '#D64545'}">${x.amount > 0 ? '+' : ''}${x.amount}</b></td><td>${x.balance_after}</td><td>${esc(x.reason)}</td><td class="sub">${esc(x.actor)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Chưa có</td></tr>'}</tbody></table>
           <b style="display:block;margin-top:12px">Voucher</b><table class="tbl" style="margin-top:6px"><tbody>${r.vouchers.map(v => `<tr><td>${esc(v.code)}</td><td>${esc(v.name)}</td><td>${esc(v.status)}</td><td class="sub">hạn ${fmtTime(v.expires_at)}</td></tr>`).join('') || '<tr><td class="empty">Chưa có</td></tr>'}</tbody></table>`;
         const flags = async () => { try { await api('/api/admin/xu/wallets/' + a.id, { method: 'PUT', body: { parent_ok: $('#aPar').checked, locked: $('#aLock').checked } }); toast('Đã lưu', 'ok'); } catch (e) { fail(e); } };
         $('#aPar').onchange = flags; $('#aLock').onchange = flags;
+        bindAcc();
+        if ($('#aWel')) $('#aWel').onclick = async () => { try { const x = await api('/api/admin/xu/welcome/' + a.id, { method: 'POST' }); toast(`Đã tặng ${n0(x.xu)} Xu chào mừng`, 'ok'); open(String(a.id)); } catch (e) { fail(e); } };
         $('#jS').onclick = async () => { try { await api('/api/admin/xu/adjust', { method: 'POST', body: { account_id: a.id, bucket: $('#jB').value, amount: +$('#jA').value, reason: $('#jR').value } }); toast('Đã ghi điều chỉnh', 'ok'); open(String(a.id)); } catch (e) { fail(e); } };
       } catch (e) { $('#xAcc').innerHTML = `<div class="note warn">${esc(e.message)}</div>`; }
     };
