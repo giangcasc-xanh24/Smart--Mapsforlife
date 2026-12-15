@@ -83,8 +83,8 @@ async function load() {
       ${B.emergency ? `<p><b>${esc(B.emergency.title)}</b><br>${esc(B.emergency.body || "")}</p><button class="btn" id="emOff" ${ro ? "disabled" : ""}>Tắt thông báo khẩn</button>`
         : `<div class="row"><input type="text" id="emT" placeholder="Tiêu đề, VD: Diễn tập PCCC, sơ tán toàn bộ toà nhà"></div><div class="row"><textarea id="emB" placeholder="Nội dung (tuỳ chọn)"></textarea></div>
            <button class="btn d" id="emOn" ${ro ? "disabled" : ""}>Phát lên mọi kiosk của toà nhà</button> <span class="mu">Che toàn bộ quảng cáo, kiosk nhận trong 20 giây.</span>`}</div>
-    <div class="card"><h2>📦 Giao hàng hôm nay <small>· shipper để hàng ở sảnh, lễ tân xác nhận thay người nhận khi chưa có Zalo ZNS / SMS</small></h2><div id="dls" class="mu">…</div></div>
-    <div class="card"><h2>Tính năng <small>· gói ${esc((B.plans || {})[b.plan] || b.plan)} · cấu hình v${B.version}</small></h2>
+    ${(B.features.delivery || {}).on ? `<div class="card"><h2>📦 Giao hàng hôm nay <small>· shipper để hàng ở sảnh, lễ tân xác nhận thay người nhận khi chưa có Zalo ZNS / SMS</small></h2><div id="dls" class="mu">…</div></div>` : ""}
+    <div class="card"><h2>Tính năng <small>· cột "BQL bật" quyết định phím nào hiện trên trang chính kiosk (Tìm đường, Danh bạ, Sự kiện, Thông báo, Lễ tân ảo, Giao hàng) · gói ${esc((B.plans || {})[b.plan] || b.plan)} · cấu hình v${B.version}</small></h2>
       ${s0 ? `<div class="row" style="max-width:420px"><span>Gói dịch vụ</span><select class="in" id="plan" ${ro ? "disabled" : ""}>${Object.entries(B.plans).map(([k, v]) => `<option value="${k}" ${k === b.plan ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>` : ""}
       <table><tr><th>Tính năng</th>${s0 ? "<th>S0: cấp</th><th>S0: khoá bật</th>" : ""}<th>BQL bật</th><th>Hiệu lực</th></tr>
       ${feats.map(([k, f], i) => `${i === 0 || feats[i - 1][1].group !== f.group ? `<tr><th colspan="5" style="padding-top:14px">${esc(f.group)}${f.group === "Go Nâng cao" ? " · trả phí, S0 cấp theo gói của từng toà / đơn vị thuê" : " · đi kèm kiosk"}</th></tr>` : ""}
@@ -153,7 +153,7 @@ async function deliveries() {
   dlT = setTimeout(deliveries, 10000);
 }
 async function lists() {
-  if (!B.enabled) { $("#nts").textContent = "Cần bật XANH24_SB=1."; $("#evs").textContent = "Cần bật XANH24_SB=1."; $("#dls").textContent = "Cần bật XANH24_SB=1."; return; }
+  if (!B.enabled) { $("#nts").textContent = "Cần bật XANH24_SB=1."; $("#evs").textContent = "Cần bật XANH24_SB=1."; if ($("#dls")) $("#dls").textContent = "Cần bật XANH24_SB=1."; return; }
   deliveries();
   const n = await api(`/api/admin/sb/${SLUG}/notices`), now = Date.now() / 1000;
   const act = n.items.filter(x => !x.end_at || x.end_at > now);

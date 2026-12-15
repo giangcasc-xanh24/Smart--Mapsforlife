@@ -89,6 +89,47 @@ header .clk span{font-size:calc(var(--u)*1.7);color:var(--mu)}
 .tile b{font-size:calc(var(--u)*2.8);letter-spacing:-.01em}
 .tile .tx{font-size:calc(var(--u)*1.7);color:var(--mu);line-height:1.3}
 .tile:active{transform:scale(.98)}
+/* ---------- trang chính: Lễ tân ảo = vòng tròn nổi ở giữa (video Mai không tiếng), các phím khác nổi, bám hai mép màn */
+.home .hero:after{top:0;bottom:auto;height:30%;background:linear-gradient(rgba(8,24,48,.62),transparent)}
+.home .hero .cap{top:calc(var(--u)*3);bottom:auto;max-width:70%}
+.home .hero .go3d{top:calc(var(--u)*11.4);bottom:auto;left:calc(var(--u)*3);right:auto}
+.hub{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:calc(var(--u)*1.6);margin:0 calc(var(--u)*-3.2);position:relative;z-index:3}
+.hub .edge{display:flex;flex-direction:column;gap:calc(var(--u)*2.2);min-width:0}
+.eb{--c:#5B6B7C;--cb:#EEF2F6;display:flex;align-items:center;gap:calc(var(--u)*1.6);min-height:calc(var(--u)*15);padding:calc(var(--u)*1.8) calc(var(--u)*2.2) calc(var(--u)*1.8) calc(var(--u)*2.6);
+  background:linear-gradient(180deg,#FFFFFF 0%,#F3F7FA 100%);border-radius:0 calc(var(--u)*5) calc(var(--u)*5) 0;text-align:left;position:relative;
+  box-shadow:0 calc(var(--u)*1.6) calc(var(--u)*3.2) rgba(15,30,46,.16),0 calc(var(--u)*.3) calc(var(--u)*.7) rgba(15,30,46,.08),inset 0 calc(var(--u)*-.5) 0 rgba(15,30,46,.05),inset calc(var(--u)*.9) 0 0 var(--c);
+  animation:ebf 5.5s ease-in-out infinite;will-change:transform}
+.edge.r .eb{flex-direction:row-reverse;text-align:right;border-radius:calc(var(--u)*5) 0 0 calc(var(--u)*5);padding:calc(var(--u)*1.8) calc(var(--u)*2.6) calc(var(--u)*1.8) calc(var(--u)*2.2);
+  box-shadow:0 calc(var(--u)*1.6) calc(var(--u)*3.2) rgba(15,30,46,.16),0 calc(var(--u)*.3) calc(var(--u)*.7) rgba(15,30,46,.08),inset 0 calc(var(--u)*-.5) 0 rgba(15,30,46,.05),inset calc(var(--u)*-.9) 0 0 var(--c)}
+.eb:nth-child(2){animation-delay:-2.7s}.edge.r .eb{animation-delay:-1.3s}.edge.r .eb:nth-child(2){animation-delay:-4.1s}
+@keyframes ebf{0%,100%{transform:translateY(0)}50%{transform:translateY(calc(var(--u)*-.6))}}
+.eb:active{animation:none;transform:scale(.96)}
+.eb .ei{flex:none;width:calc(var(--u)*7.6);height:calc(var(--u)*7.6);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:calc(var(--u)*3.6);
+  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.45),transparent 55%),var(--c);box-shadow:0 calc(var(--u)*.8) calc(var(--u)*1.6) color-mix(in srgb,var(--c) 45%,transparent)}
+.eb .et{min-width:0}
+.eb b{display:block;font-size:calc(var(--u)*2.7);letter-spacing:-.01em;line-height:1.15}
+.eb .tx{display:block;font-size:calc(var(--u)*1.6);color:var(--mu);line-height:1.3;margin-top:calc(var(--u)*.4)}
+.orb{position:relative;width:calc(var(--u)*36);height:calc(var(--u)*36);border-radius:50%;margin-top:calc(var(--u)*-16);display:block;flex:none}
+.orb:before{content:"";position:absolute;inset:calc(var(--u)*-1.3);border-radius:50%;background:conic-gradient(from 0deg,#00BFB0,#2F6FE0,#FF6B2B,#00BFB0);animation:orbspin 7s linear infinite;filter:saturate(1.1)}
+.orb:after{content:"";position:absolute;inset:calc(var(--u)*-1.3);border-radius:50%;box-shadow:0 0 0 0 rgba(0,191,176,.45);animation:orbpulse 2.4s ease-out infinite}
+@keyframes orbspin{to{transform:rotate(360deg)}}
+@keyframes orbpulse{0%{box-shadow:0 0 0 0 rgba(0,191,176,.45)}100%{box-shadow:0 0 0 calc(var(--u)*4) rgba(0,191,176,0)}}
+.orb .ov{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#DDEFEA var(--mai) center 22%/cover;box-shadow:0 0 0 calc(var(--u)*.8) #fff,0 calc(var(--u)*2.4) calc(var(--u)*5) rgba(15,30,46,.3);z-index:1}
+.orb video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block}
+.orb .ol{position:absolute;left:50%;bottom:calc(var(--u)*-3.2);transform:translateX(-50%);z-index:2;white-space:nowrap;display:flex;flex-direction:column;align-items:center;
+  padding:calc(var(--u)*1) calc(var(--u)*3);border-radius:99px;color:#fff;background:linear-gradient(135deg,#00BFB0,#0F8FD0);box-shadow:0 calc(var(--u)*1) calc(var(--u)*2.4) rgba(0,120,140,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.orb .ol b{font-size:calc(var(--u)*2.7);letter-spacing:-.01em;line-height:1.1}
+.orb .ol span{font-size:calc(var(--u)*1.6);opacity:.95;display:flex;align-items:center;gap:calc(var(--u)*.6)}
+.orb .ol i{width:calc(var(--u)*1);height:calc(var(--u)*1);border-radius:50%;background:#fff;animation:mpulse 1.6s infinite}
+.orb:active .ov{transform:scale(.97)}
+.home.hasorb{gap:calc(var(--u)*3)}
+.home.hasorb .hub{padding-bottom:calc(var(--u)*3.6)}
+.hub.noorb{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:calc(var(--u)*3)}
+body.land .home{grid-template-rows:minmax(0,1fr)}
+body.land .hub{margin:0;align-content:center;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:calc(var(--u)*2.4)}
+body.land .hub .orb{grid-column:1/-1;justify-self:center;margin:0 0 calc(var(--u)*4)}
+body.land .hub .edge{display:contents}
+body.land .eb,body.land .edge.r .eb{border-radius:calc(var(--u)*4);flex-direction:row;text-align:left}
 /* ---------- sơ đồ 2.5D + tìm đường: trái 2/3 sơ đồ, phải 1/3 chi tiết tầng */
 .wf{display:grid;grid-template-columns:2fr 1fr;gap:calc(var(--u)*1.6);height:calc(100% - var(--u)*9)}
 .mapbox{position:relative;border-radius:calc(var(--u)*3);background:#fff;box-shadow:var(--sh);overflow:hidden;min-height:0}
@@ -421,7 +462,7 @@ const norm = s => String(s || "").toLowerCase().replace(/đ/g, "d").normalize("N
 
 // ---------------------------------------------------------------- chữ giao diện (dữ liệu toà nhà giữ tiếng Việt)
 const T = {
-  vi: {touch:"Chạm để bắt đầu", directory:"Danh bạ", directoryS:"Công ty, văn phòng trong toà", find:"Tìm đường", findS:"Sơ đồ 2.5D, chỉ đường tới tầng", events:"Sự kiện", eventsS:"Sắp diễn ra tại toà nhà", notices:"Thông báo", noticesS:"Tin từ Ban quản lý", assistant:"Lễ tân ảo", assistantS:"Hỏi Mai bất cứ điều gì", delivery:"Giao hàng", deliveryS:"Shipper giao cho đơn vị trong toà",
+  vi: {touch:"Chạm để bắt đầu", directory:"Danh bạ", directoryS:"Công ty, văn phòng trong toà", find:"Tìm đường", findS:"Sơ đồ 2.5D, chỉ đường tới tầng", events:"Sự kiện", eventsS:"Sắp diễn ra tại toà nhà", notices:"Thông báo", noticesS:"Tin từ Ban quản lý", assistant:"Lễ tân ảo", assistantS:"Hỏi Mai bất cứ điều gì", maiTap:"Chạm để hỏi Mai", delivery:"Giao hàng", deliveryS:"Shipper giao cho đơn vị trong toà",
     about:"Giới thiệu", ads:"Đặt quảng cáo", adsS:"Quét để đặt quảng cáo trên màn hình này", wifi:"Wi-Fi khách", wifiS:"Quét để kết nối",
     searchPh:"Tìm công ty, tầng, dịch vụ…", searchSh:"Tìm công ty…", all:"Tất cả", back:"Quay lại", home:"Trang chính", floor:"Tầng", route:"Chỉ đường", plan:"Xem mặt bằng tầng", you:"Bạn đang ở", hours:"Giờ làm việc", phone:"Điện thoại",
     none:"Không tìm thấy kết quả", noEvents:"Chưa có sự kiện sắp diễn ra", noNotices:"Không có thông báo mới", warnT:"Phiên sắp kết thúc", warnB:"Màn hình sẽ trở về trang chờ và xoá thông tin bạn vừa nhập.", cont:"Tiếp tục", end:"Kết thúc",
@@ -438,7 +479,7 @@ const T = {
     dDrop:"Để hàng tại", dNoUp:"Shipper vui lòng không tự lên tầng khi chưa được đồng ý.", dWait:"Nếu sau 3 phút không ai xác nhận, kiosk sẽ gọi lễ tân.", dQueued:"Đã ghi nhận, sẽ gửi khi có mạng. Bạn không cần nhập lại.", dDone:"Hoàn tất", dTo:"Người nhận",
     dMsg:"Đã gửi tin cho người nhận", dUpGo:"Người nhận đã đồng ý. Mời lên tầng", dUpWait:"Chờ người nhận đồng ý rồi mới lên tầng.",
     errPhone:"Số điện thoại chưa đúng", errReq:"Vui lòng nhập", exit:"Lối thoát gần nhất", emg:"THÔNG BÁO KHẨN · EMERGENCY"},
-  en: {touch:"Touch to start", directory:"Directory", directoryS:"Companies in this building", find:"Wayfinding", findS:"2.5D map, directions to any floor", events:"Events", eventsS:"Coming up in the building", notices:"Notices", noticesS:"From building management", assistant:"Virtual receptionist", assistantS:"Ask Mai anything", delivery:"Delivery", deliveryS:"Couriers delivering to a tenant",
+  en: {touch:"Touch to start", directory:"Directory", directoryS:"Companies in this building", find:"Wayfinding", findS:"2.5D map, directions to any floor", events:"Events", eventsS:"Coming up in the building", notices:"Notices", noticesS:"From building management", assistant:"Virtual receptionist", assistantS:"Ask Mai anything", maiTap:"Tap to ask Mai", delivery:"Delivery", deliveryS:"Couriers delivering to a tenant",
     about:"About", ads:"Advertise here", adsS:"Scan to book this screen", wifi:"Guest Wi-Fi", wifiS:"Scan to connect",
     searchPh:"Search company, floor, service…", searchSh:"Search…", all:"All", back:"Back", home:"Home", floor:"Floor", route:"Directions", plan:"View floor plan", you:"You are at", hours:"Opening hours", phone:"Phone",
     none:"No results", noEvents:"No upcoming events", noNotices:"No new notices", warnT:"Session ending", warnB:"The screen will return to standby and clear what you entered.", cont:"Continue", end:"End",
@@ -694,7 +735,7 @@ const vmin = k => Math.round(Math.min(innerWidth, innerHeight) * k / 100);
 
 
 // ---------------------------------------------------------------- điều hướng: 6 dịch vụ cố định trên trang chính (tính năng chưa bật thì ẩn)
-const MENU = [["find", "wayfinding"], ["delivery", "delivery"], ["directory", "directory"], ["events", "events"], ["notices", "notices"], ["assistant", "assistant"]];
+const MENU = [["find", "wayfinding"], ["directory", "directory"], ["events", "events"], ["notices", "notices"], ["delivery", "delivery"], ["assistant", "assistant"]];
 function menu() { return MENU.filter(m => D.features[m[1]]); }
 function buildNav() {}
 function go(v, arg) { VIEW = [v, arg]; render(); const m = $("#main"); if (m) m.scrollTop = 0; }
@@ -704,6 +745,7 @@ function render() {
   const f = {home, find, directory, events, notices, assistant, delivery, dpick, dform, dwait, about, wifi, ads: ads_}[v] || home;
   $("#main").innerHTML = f(arg) || "";
   if (v === "assistant") chatInit();
+  if (v === "home") homeMai();
   if (v === "dform" || v === "dpick") bindDform();
   if (v === "find") { bindFind(); if (FS.unit && FS.route) loadRouteQr(FS.unit); }
   if (v === "directory") bindDir();
@@ -715,11 +757,24 @@ const subHead = (n, title, to) => `<div class="sub">${MOBILE && !to ? "" : `<but
   <div class="ti">${bub(n)}<div class="h1">${esc(title)}</div></div>${MOBILE ? "" : `<button class="pill ghost" data-go="home">${ic("home")}</button>`}<button class="pill call" data-call="1">${ic("phone")}${t("callB")}</button></div>`;
 
 function home() {
-  const tiles = menu().map(m => `<button class="tile" data-go="${m[0]}">${bub(m[0])}<div><b>${esc(t(m[0]))}</b><br><span class="tx">${esc(t(m[0] + "S"))}</span></div></button>`).join("");
-  return `<div class="home"><button class="hero" data-go="${D.features.wayfinding ? "find" : "directory"}">${vimcSvg({mode: "photo"})}
+  // Lễ tân ảo là vòng tròn ở giữa; các phím còn lại (BQL bật trong /sb/admin) chia hai mép trái / phải
+  const items = menu(), orb = items.some(m => m[0] === "assistant"), rest = items.filter(m => m[0] !== "assistant");
+  const btn = m => { const c = SVC[m[0]] || ["#5B6B7C", "#EEF2F6"]; return `<button class="eb" data-go="${m[0]}" style="--c:${c[0]};--cb:${c[1]}"><span class="ei">${ic(m[0])}</span><span class="et"><b>${esc(t(m[0]))}</b><span class="tx">${esc(t(m[0] + "S"))}</span></span></button>`; };
+  const half = Math.ceil(rest.length / 2), L = rest.slice(0, half).map(btn).join(""), R = rest.slice(half).map(btn).join("");
+  const mai = (D && D.mai) || {};
+  const ob = orb ? `<button class="orb" data-go="assistant" aria-label="${esc(t("assistant"))}"><span class="ov">${mai.video_intro || mai.video_loop ? `<video id="maiH" muted loop playsinline preload="auto"${mai.poster ? ` poster="${esc(mai.poster)}"` : ""}></video>` : ""}</span>
+      <span class="ol"><b>${esc(t("assistant"))}</b><span><i></i>${esc(t("maiTap"))}</span></span></button>` : "";
+  return `<div class="home${orb ? " hasorb" : ""}"><button class="hero" data-go="${D.features.wayfinding ? "find" : "directory"}">${vimcSvg({mode: "photo"})}
       <div class="cap"><b>${esc(D.building.alt_name || D.building.name)}</b><span>${esc(D.building.address || "")}</span></div>
       <span class="pill go3d">${ic("layers")}${t("tapB")}</span></button>
-    <div class="tiles">${tiles}</div></div>`;
+    <div class="hub${orb ? "" : " noorb"}"><div class="edge l">${L}</div>${ob}<div class="edge r">${R}</div></div></div>`;
+}
+// video Mai trong vòng tròn trang chính: luôn tắt tiếng, lặp liên tục để mời khách
+function homeMai() {
+  const v = $("#maiH"), m = (D && D.mai) || {}, u = m.video_loop || m.video_intro; if (!v || !u) return;
+  v.muted = true; v.loop = true; v.src = maiSrc(u);
+  v.onerror = () => { v.onerror = null; v.removeAttribute("src"); v.load(); }; // lỗi video: giữ ảnh Mai làm nền
+  v.play().catch(() => {});
 }
 
 // ---------------------------------------------------------------- sơ đồ 2.5D + tìm đường

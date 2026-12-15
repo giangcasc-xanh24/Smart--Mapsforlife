@@ -33,8 +33,9 @@ check(sum(len(f["units"]) for f in b["floors"]) >= 60, "danh bạ đủ các đ�
 # --- tính năng hiệu lực (công thức 3 lớp)
 fs = sb.feature_state(b)
 on = {k for k, v in fs.items() if v["on"]}
-check({"info", "directory", "notices", "emergency", "wayfinding", "events", "assistant", "ads_idle", "ads_banner", "ads_selfbook", "delivery"} <= on,
-      "Ocean Park bật đủ Go Cơ sở, gồm luồng giao hàng")
+check({"info", "directory", "notices", "emergency", "wayfinding", "events", "assistant", "ads_idle", "ads_banner", "ads_selfbook"} <= on,
+      "Ocean Park bật đủ Go Cơ sở")
+check(not fs["delivery"]["on"] and fs["delivery"]["entitled"] and fs["delivery"]["why"] == "BQL đã tắt", "giao hàng mặc định tắt, BQL tự bật khi toà cần")
 check(not fs["premium_checkin"]["on"] and "gói" in fs["premium_checkin"]["why"], "check-in khách (trả phí) tắt vì không thuộc Go Cơ sở")
 check(all(fs[k]["group"] == "Go Nâng cao" and not fs[k]["on"] for k in ("pass_qr", "lift_code", "id_scan", "photo", "face", "room_booking")),
       "các tính năng Go Nâng cao mặc định tắt")
@@ -134,7 +135,10 @@ r = c.get("/api/public/sb/ocean-park/route-qr?u=" + "Tổng công ty Hàng hải
 check(r.status_code == 200 and r.json["qr"] and "/sb/kiosk/?b=ocean-park&u=tong-cong-ty-hang-hai" in r.json["url"], "QR mở đường đi trên điện thoại")
 check(c.get("/api/public/sb/ocean-park/route-qr?u=khong-co").status_code == 404, "QR đường đi chỉ cho đơn vị có trong danh bạ")
 
-# --- luồng giao hàng
+# --- luồng giao hàng (mặc định tắt → bật trong admin)
+check(c.post("/api/public/sb/ocean-park/delivery", json={"receiver": "x"}).status_code in (403, 404), "chưa bật giao hàng thì kiosk không nhận đơn")
+r = c.put("/api/admin/sb/ocean-park", headers=H, json={"features": {"delivery": {"s1_enabled": True}}})
+check(r.status_code == 200 and c.get("/api/public/sb/ocean-park/bundle").json["features"]["delivery"], "BQL bật giao hàng → kiosk có luồng giao hàng")
 D = {"receiver": "Tổng công ty Hàng hải Việt Nam (VIMC)", "shipper_name": "Nguyễn Văn A", "phone": "0912 345 678", "order_code": "SPX123"}
 r = c.post("/api/public/sb/ocean-park/delivery", json=dict(D, phone=""))
 check(r.status_code == 400 and "phone" in r.json["fields"] and "receiver" not in r.json["fields"], "thiếu SĐT → báo lỗi đúng ô")
