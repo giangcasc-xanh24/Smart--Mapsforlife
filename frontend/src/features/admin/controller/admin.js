@@ -1465,6 +1465,11 @@ PAGES.aicost = async () => {
   const P = $('#page'), b = d.budget || {}, F = d.features || {};
   const setupNote = d.enabled ? '' : `<div class="note warn" style="margin-bottom:16px">Chưa bật ghi chi phí. Để bật: đặt biến <code>XANH24_AI_USAGE=1</code> trên Vercel rồi triển khai lại
     (máy chủ tự tạo bảng <code>ai_usage</code>). Ngân sách và model bên dưới vẫn lưu được ngay.</div>`;
+  const cr = d.credit || {};
+  const creditNote = cr.since ? `<div class="note warn" style="margin-bottom:16px;border-color:#D64545"><b>Tài khoản Anthropic (Claude API) đã hết tiền</b>
+    từ ${new Date(cr.since * 1000).toLocaleString('vi-VN')}: Mai web không trả lời được bằng AI, đọc tài liệu và thu thập sự kiện cũng dừng.
+    Nạp tiền ở <a href="https://console.anthropic.com/settings/billing" target="_blank" rel="noopener">console.anthropic.com → Billing → Buy credits</a>
+    (nên bật Auto-reload). Cảnh báo tự tắt sau lần gọi AI thành công đầu tiên.</div>` : '';
   const lim = +b.monthly_usd || 0, spent = d.month?.usd || 0, pct = lim ? Math.min(100, spent / lim * 100) : 0;
   const bar = lim ? `<div style="height:10px;border-radius:6px;background:#EEF2F7;overflow:hidden;margin-top:8px"><div style="height:100%;width:${pct}%;background:${pct >= 100 ? '#D64545' : pct >= 80 ? '#E39B2B' : '#1F9D6B'}"></div></div>` : '';
   const kpis = d.enabled ? `<div class="grid g4" style="margin-bottom:16px">
@@ -1496,7 +1501,7 @@ PAGES.aicost = async () => {
       <p class="sub" style="margin:10px 0 0">Ngoài ra nên đặt giới hạn chi tiêu và email cảnh báo ngay trên platform.claude.com → Settings → Limits (Anthropic tự chặn khi chạm hạn mức).</p></div></div>`;
   const official = `<div class="card"><div class="card-h"><h3>Số liệu chính thức của Anthropic</h3></div><div class="card-b" id="offB">${d.admin_key ? '<div class="muted">Đang tải…</div>' :
     'Đặt biến <code>ANTHROPIC_ADMIN_KEY</code> (khoá Admin dạng <code>sk-ant-admin…</code>, tạo ở platform.claude.com → Settings → Admin keys) trên Vercel để xem chi phí đúng theo hoá đơn, cập nhật trễ khoảng 4 giờ. Số ở trên là ước tính tức thời theo bảng giá.'}</div></div>`;
-  P.innerHTML = setupNote + kpis + days + groups + form + official;
+  P.innerHTML = creditNote + setupNote + kpis + days + groups + form + official;
   $('#bSave').onclick = async () => {
     const models = {}; $$('[data-mk]').forEach(el => { if (el.value) models[el.dataset.mk] = el.value; });
     const body = { monthly_usd: +$('#bLim').value || 0, warn: $('#bWarn').value.split(/[,;\s]+/).filter(Boolean).map(Number), emails: $('#bMail').value.split(/[,;\s]+/).filter(Boolean),

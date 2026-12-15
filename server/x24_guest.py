@@ -312,6 +312,12 @@ def _ask_general(question, lang, hist):
         res = mai_general.think(question, lang, hist)
     except sb_mai.AIError as e:
         print(f"  (mai web: {e})")
+        try:  # AI không gọi được (hết tiền, lỗi mạng…) → vẫn trả lời từ kho dữ liệu chung đã duyệt nếu có câu khớp
+            kb = sb_mai.answer(sb_mai.GENERAL, question, lang)
+        except Exception:
+            kb = {}
+        if kb.get("kind") in ("answer", "refused"):
+            return {"ok": True, "kind": kb["kind"], "text": kb["text"], "units": [], "links": []}
         return {"ok": True, "kind": "error", "text": "Mai chưa trả lời được lúc này, anh/chị thử lại sau ít phút nhé." if lang == "vi"
                 else "Mai can't answer right now, please try again in a few minutes.", "units": [], "links": []}
     try:  # câu Mai web chưa trả lời được / từ chối → hàng chờ của "Dữ liệu chung" trong /admin để bổ sung kiến thức

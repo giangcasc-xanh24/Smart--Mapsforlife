@@ -841,6 +841,7 @@ def _claude(body, timeout=110):
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 j = json.loads(r.read().decode())
             ai_usage.record(feature, j.get("model") or b.get("model"), j.get("usage"))
+            ai_usage.credit_ok()
             return j
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="replace")[:400]
@@ -849,6 +850,9 @@ def _claude(body, timeout=110):
                 continue
             if e.code in (401, 403):
                 raise AIError("Khoá ANTHROPIC_API_KEY không hợp lệ hoặc không có quyền")
+            if ai_usage.is_credit_error(msg):
+                ai_usage.credit_low(msg)
+                raise AIError("Tài khoản Anthropic hết tiền (credit), cần nạp thêm ở console.anthropic.com → Billing")
             raise AIError(f"Dịch vụ AI lỗi {e.code}: {msg[:200]}")
         except Exception as e:
             raise AIError(f"Không gọi được dịch vụ AI ({type(e).__name__})")
