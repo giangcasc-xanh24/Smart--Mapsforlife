@@ -267,6 +267,24 @@ def _search_commons(query, limit=12):
          "iiurlwidth": "1280", "iiextmetadatafilter": "LicenseShortName|Artist|LicenseUrl|Credit|ObjectName"}
     j = _get_json(COMMONS + "?" + urllib.parse.urlencode(p))
     pages = sorted(((j.get("query") or {}).get("pages") or {}).values(), key=lambda x: x.get("index", 0))
+    return _commons_items(pages, limit)
+
+
+def commons_file(title):
+    """Thông tin một tệp Commons cụ thể (vd. ảnh P18 của Wikidata) nếu có giấy phép hợp lệ, ngược lại None."""
+    title = str(title or "").strip()
+    if not title:
+        return None
+    if not title.lower().startswith("file:"):
+        title = "File:" + title
+    p = {"action": "query", "format": "json", "titles": title, "prop": "imageinfo", "iiprop": "url|extmetadata|mime|size",
+         "iiurlwidth": "1280", "iiextmetadatafilter": "LicenseShortName|Artist|LicenseUrl|Credit|ObjectName"}
+    j = _get_json(COMMONS + "?" + urllib.parse.urlencode(p))
+    items = _commons_items(list(((j.get("query") or {}).get("pages") or {}).values()), 1)
+    return items[0] if items else None
+
+
+def _commons_items(pages, limit):
     out = []
     for pg in pages:
         ii = (pg.get("imageinfo") or [{}])[0]

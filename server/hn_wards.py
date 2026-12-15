@@ -60,7 +60,7 @@ def from_point(lat, lng):
         import json
         from db import q
         from geoutil import point_in_geom
-        for r in q("SELECT name, geometry FROM wards WHERE published=1"):
+        for r in q("SELECT name, geometry FROM wards WHERE published=1 AND geometry IS NOT NULL"):
             if point_in_geom(lng, lat, json.loads(r["geometry"])):
                 return canon(r["name"])
     except Exception as e:  # noqa

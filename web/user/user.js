@@ -170,6 +170,7 @@ async function openPlace(id) {
     state.detail = place;
     renderDetail();
     $('#placeDialog').showModal();
+    loadReviews(id);
   } catch (error) { toast(error.message); }
 }
 // Bài viết địa danh: đoạn cách nhau một dòng trống, dòng "## " là tiêu đề mục, dòng "- " là gạch đầu dòng
@@ -197,12 +198,48 @@ function sources(place) {
   if (!list.length) return '';
   return `<div class="detail-sources"><h3>Nguồn tham khảo</h3><ul>${list.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(s.title || s.url)}</a></li>`).join('')}</ul>${place.extra?.updated ? `<p>Thông tin cập nhật ${esc(place.extra.updated)}. Giờ mở cửa, giá vé có thể thay đổi, nên kiểm tra lại trước khi đi.</p>` : ''}</div>`;
 }
+// Đánh giá của người dùng Xanh24 (server/poi_reviews.py): 1–5 sao + nhận xét
+const rate = n => Number(n || 0).toFixed(1).replace('.', ',');
+const starRow = n => `<span class="rv-stars">${[1, 2, 3, 4, 5].map(i => `<span class="${i <= Math.round(n) ? 'on' : ''}">★</span>`).join('')}</span>`;
+state.reviews = {}; state.rvDraft = {};
+const draftOf = id => (state.rvDraft[id] = state.rvDraft[id] || { stars: state.reviews[id]?.mine?.stars || 0, comment: state.reviews[id]?.mine?.comment || '' });
+async function loadReviews(id) {
+  try { state.reviews[id] = await api(`/api/public/pois/${id}/reviews`, { headers: state.token ? { Authorization: `Bearer ${state.token}` } : {} }); }
+  catch { state.reviews[id] = { enabled: false }; }
+  if (state.detail?.id === id) paintReviews();
+}
+function paintReviews() { const box = $('#rvUser'); if (box && state.detail) box.outerHTML = reviewsBlock(state.detail); }
+function reviewsBlock(place) {
+  const r = state.reviews[place.id];
+  if (!r) return '<div id="rvUser" class="rv-box"><p class="rv-note">Đang tải đánh giá…</p></div>';
+  if (r.enabled === false) return '<div id="rvUser"></div>';
+  const d = draftOf(place.id);
+  const head = r.n ? `<div class="rv-sum"><b>${rate(r.avg)}</b><span>${starRow(r.avg)}<small>${r.n} lượt đánh giá</small></span></div>` : '<p class="rv-note">Chưa có đánh giá nào. Hãy là người đầu tiên chấm sao nơi này!</p>';
+  const form = `<div class="rv-form"><div class="rv-pick">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= d.stars ? 'on' : ''}" data-action="rv-star" data-n="${n}" aria-label="${n} sao">★</button>`).join('')}<small>${r.mine ? 'Đánh giá của bạn' : 'Chạm để chấm sao'}</small></div><textarea id="rvUserText" maxlength="1000" rows="3" placeholder="Chia sẻ trải nghiệm của bạn (không bắt buộc)">${esc(d.comment)}</textarea><div class="rv-btns"><button type="button" class="primary-btn" data-action="rv-send">${r.mine ? 'Cập nhật đánh giá' : 'Gửi đánh giá'}</button>${r.mine ? '<button type="button" class="outline-btn" data-action="rv-del">Xoá</button>' : ''}</div>${r.mine?.status === 'hidden' ? '<p class="rv-note">Nhận xét của bạn đang bị ẩn do chưa phù hợp quy định.</p>' : ''}</div>`;
+  const items = (r.items || []).map(x => `<div class="rv-item"><div class="rv-who"><b>${esc(x.name)}${x.mine ? ' (bạn)' : ''}</b>${starRow(x.stars)}<small>${new Date(x.updated_at * 1000).toLocaleDateString('vi-VN')}</small></div>${x.comment ? `<p>${esc(x.comment)}</p>` : ''}</div>`).join('');
+  return `<div id="rvUser" class="rv-box"><h3>Đánh giá của người dùng Xanh24</h3>${head}${form}${items ? `<div class="rv-list">${items}</div>` : ''}</div>`;
+}
+async function sendReview(del = false) {
+  const place = state.detail; if (!place) return;
+  const d = draftOf(place.id); d.comment = $('#rvUserText')?.value ?? d.comment;
+  if (!del && !d.stars) { toast('Hãy chọn số sao trước'); return; }
+  try {
+    const r = await api(`/api/user/reviews/${place.id}`, del ? { method: 'DELETE' } : { method: 'POST', body: { stars: d.stars, comment: d.comment } });
+    state.reviews[place.id] = r; delete state.rvDraft[place.id];
+    place.rating = r.n ? { avg: r.avg, n: r.n } : null;
+    const card = state.pois.find(x => x.id === place.id); if (card) card.rating = place.rating;
+    renderDetail();
+    toast(del ? 'Đã xoá đánh giá' : 'Cảm ơn bạn đã đánh giá!');
+  } catch (error) { toast(error.message); }
+}
+document.addEventListener('input', event => { if (event.target.id === 'rvUserText' && state.detail) draftOf(state.detail.id).comment = event.target.value; });
+
 function renderDetail() {
   const place = state.detail;
   if (!place) return;
   const website = safeLink(place.website);
   const phone = String(place.phone || '').replace(/[^+\d]/g, '');
-  $('#placeDialog').innerHTML = `${media(place, true)}${credit(place)}<button type="button" class="detail-close" data-action="close-detail" aria-label="Đóng">${icon('close', 20)}</button><div class="detail-body"><div class="place-meta" style="--accent:${color(place.category)}"><span>${esc(category(place.category).name || 'Địa điểm')}</span><span>${esc(place.ward_name || wardName(place.ward_slug) || 'Hà Nội')}</span></div><h2>${esc(place.name)}</h2><p class="detail-address">${esc(place.address || '')}</p><div class="detail-facts">${place.hours ? `<div>${icon('clock', 18)}<span>${esc(place.hours)}</span></div>` : ''}${phone ? `<div>${icon('phone', 18)}<a href="tel:${esc(phone)}">${esc(place.phone)}</a></div>` : ''}${website ? `<div>${icon('globe', 18)}<a href="${esc(website)}" target="_blank" rel="noopener noreferrer">Website địa điểm</a></div>` : ''}${place.extra?.price ? `<div>${icon('info', 18)}<span>${esc(place.extra.price)}</span></div>` : ''}${place.extra?.closed ? `<div>${icon('calendar', 18)}<span>Nghỉ: ${esc(place.extra.closed)}</span></div>` : ''}${place.vr360 ? `<div>${icon('vr', 18)}<span>Có tham quan 360° trên bản đồ</span></div>` : ''}</div>${place.extra?.hn ? `<div class="detail-article">${article(place.description)}</div>${sources(place)}` : place.description ? `<p class="detail-description">${esc(place.description)}</p>` : ''}<div class="detail-actions"><a class="primary-btn" href="${mapUrl(place)}">${icon('map', 18)} Xem trên bản đồ</a><a class="outline-btn" href="${mapUrl(place, true)}">${icon('route', 18)} Chỉ đường</a><button type="button" class="save-button ${state.saved.has(place.id) ? 'saved' : ''}" data-action="save" data-id="${place.id}">${icon('star', 18)} ${state.saved.has(place.id) ? 'Đã lưu' : 'Lưu địa điểm'}</button></div></div>`;
+  $('#placeDialog').innerHTML = `${media(place, true)}${credit(place)}<button type="button" class="detail-close" data-action="close-detail" aria-label="Đóng">${icon('close', 20)}</button><div class="detail-body"><div class="place-meta" style="--accent:${color(place.category)}"><span>${esc(category(place.category).name || 'Địa điểm')}</span><span>${esc(place.ward_name || wardName(place.ward_slug) || 'Hà Nội')}</span></div><h2>${esc(place.name)}</h2>${place.rating ? `<p class="rv-chip">★ ${rate(place.rating.avg)} · ${place.rating.n} đánh giá</p>` : ''}<p class="detail-address">${esc(place.address || '')}</p><div class="detail-facts">${place.hours ? `<div>${icon('clock', 18)}<span>${esc(place.hours)}</span></div>` : ''}${phone ? `<div>${icon('phone', 18)}<a href="tel:${esc(phone)}">${esc(place.phone)}</a></div>` : ''}${website ? `<div>${icon('globe', 18)}<a href="${esc(website)}" target="_blank" rel="noopener noreferrer">Website địa điểm</a></div>` : ''}${place.extra?.price ? `<div>${icon('info', 18)}<span>${esc(place.extra.price)}</span></div>` : ''}${place.extra?.closed ? `<div>${icon('calendar', 18)}<span>Nghỉ: ${esc(place.extra.closed)}</span></div>` : ''}${place.vr360 ? `<div>${icon('vr', 18)}<span>Có tham quan 360° trên bản đồ</span></div>` : ''}</div>${place.extra?.hn || place.extra?.article ? `<div class="detail-article">${article(place.description)}</div>${sources(place)}` : place.description ? `<p class="detail-description">${esc(place.description)}</p>` : ''}${reviewsBlock(place)}<div class="detail-actions"><a class="primary-btn" href="${mapUrl(place)}">${icon('map', 18)} Xem trên bản đồ</a><a class="outline-btn" href="${mapUrl(place, true)}">${icon('route', 18)} Chỉ đường</a><button type="button" class="save-button ${state.saved.has(place.id) ? 'saved' : ''}" data-action="save" data-id="${place.id}">${icon('star', 18)} ${state.saved.has(place.id) ? 'Đã lưu' : 'Lưu địa điểm'}</button></div></div>`;
 }
 
 function updateDays() {
@@ -249,6 +286,9 @@ document.addEventListener('click', event => {
   if (action === 'use-location') useLocation();
   if (action === 'reset-filters') { state.category = ''; state.ward = ''; state.query = ''; render(); }
   if (action === 'close-detail') $('#placeDialog').close();
+  if (action === 'rv-star' && state.detail) { const d = draftOf(state.detail.id); d.comment = $('#rvUserText')?.value ?? d.comment; d.stars = Number(button.dataset.n); paintReviews(); }
+  if (action === 'rv-send') sendReview();
+  if (action === 'rv-del') sendReview(true);
   if (action === 'logout') { localStorage.removeItem('x24_cms_token'); localStorage.removeItem('x24_go_token'); location.assign('/cms/login'); }
 });
 $('#placeDialog').addEventListener('click', event => { if (event.target === $('#placeDialog')) $('#placeDialog').close(); });
