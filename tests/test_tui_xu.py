@@ -31,7 +31,15 @@ check(c.get("/api/admin/xu/overview", headers=ADMIN).json["cfg"]["welcome_xu"] =
 c.put("/api/admin/xu/config", headers=ADMIN, json={"welcome_xu": 0})  # các ca cũ bên dưới: tài khoản không có Xu chào mừng
 UA, ida = user("anh01", "0912000001")
 UB, idb = user("binh01", "0912000002")
-UA2, ida2 = user("anh02", "0912000001")   # cùng số điện thoại với anh01
+r_dup = c.post("/api/cms/register", json={"username": "anh02", "password": "Khach@2026x", "email": "anh02@example.com", "phone": "+84 912 000 001"})
+check(r_dup.status_code == 409 and "điện thoại" in r_dup.json["error"], "đăng ký mới bằng SĐT đã có tài khoản (kể cả viết +84) → chặn")
+r_dup = c.post("/api/cms/register", json={"username": "anh03", "password": "Khach@2026x", "email": "ANH01@example.com", "phone": "0912000003"})
+check(r_dup.status_code == 409 and "Email" in r_dup.json["error"], "đăng ký mới bằng email đã có (khác hoa thường) → chặn")
+UA2, ida2 = user("anh02", "0912000009")
+with app.app_context():   # tài khoản cũ trùng SĐT (có từ trước khi chặn) vẫn phải xử lý đúng
+    db.ex("UPDATE cms_accounts SET phone='0912000001' WHERE id=?", (ida2,))
+check(c.put("/api/cms/profile", headers=UB, json={"email": "binh01@example.com", "phone": "0912000001"}).status_code == 409,
+      "sửa hồ sơ sang SĐT của tài khoản khác → chặn")
 
 M = [f"a{i}00000{i}" for i in range(6)]
 with app.app_context():

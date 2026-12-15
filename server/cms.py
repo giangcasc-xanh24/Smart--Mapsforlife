@@ -61,6 +61,50 @@ def user_details(values):
     return full_name, email, phone, birth_date, gender
 
 
+def phone_key(phone):
+    """SĐT so trùng: chỉ giữ chữ số, +84 / 84 đầu → 0 (0912 345 678 = +84912345678)."""
+    d = re.sub(r"\D", "", str(phone or ""))
+    if d.startswith("84") and len(d) >= 11:
+        d = "0" + d[2:]
+    return d
+
+
+def contact_taken(email, phone, except_id=None):
+    """Email hoặc SĐT đã thuộc một tài khoản khác chưa? Trả câu báo lỗi, hoặc '' nếu chưa.
+    Mỗi email / SĐT chỉ mở MỘT tài khoản Xanh24 (ví Xu, Xu chào mừng, check-in đều gắn theo tài khoản)."""
+    email = str(email or "").strip().lower()
+    if email and q("SELECT 1 FROM cms_accounts WHERE LOWER(email)=? AND id<>?", (email, int(except_id or 0)), one=True):
+        return "Email này đã có tài khoản Xanh24. Bạn đăng nhập bằng tài khoản đó nhé."
+    pk = phone_key(phone)
+    if len(pk) >= 9:
+        for r in q("SELECT phone FROM cms_accounts WHERE phone LIKE ? AND id<>?", ("%" + pk[-9:], int(except_id or 0))):
+            if phone_key(r["phone"]) == pk:
+                return "Số điện thoại này đã có tài khoản Xanh24. Bạn đăng nhập bằng tài khoản đó nhé."
+    return ""
+
+
+def send_opened_mail(row, xu=0):
+    """Thư xác nhận mở tài khoản (gửi tới email vừa đăng ký). Lỗi gửi thư không làm hỏng việc đăng ký."""
+    try:
+        import go_mail
+        if not row["email"] or not go_mail.ready():
+            return False
+        base = go_mail.public_url() or "https://www.xanh24.com"
+        ph = phone_key(row["phone"])
+        ps = [f"Chào {row['full_name'] or row['username']},",
+              "Tài khoản Xanh24 Go! của bạn đã được mở thành công.",
+              f"Tên đăng nhập: {row['username']}" + (f" · Số điện thoại: {ph[:3]}****{ph[-3:]}" if len(ph) >= 9 else ""),
+              *( [f"Quà chào mừng: {xu:,} Xu tặng trong Túi Xu, dùng để mời trợ lý Mai cốc nước.".replace(",", ".")] if xu else []),
+              "Mỗi email và số điện thoại chỉ mở được một tài khoản Xanh24.",
+              "Nếu không phải bạn đăng ký, hãy trả lời thư này để Xanh24 khoá tài khoản giúp bạn."]
+        text, html_body = go_mail.compose("Xác nhận mở tài khoản Xanh24 Go!", ps, ("Vào trang cá nhân", base + "/dashboard/user"))
+        go_mail.deliver(row["email"], "Xác nhận mở tài khoản Xanh24 Go!", text, html_body)
+        return True
+    except Exception as e:
+        print(f"  (thư mở tài khoản: {type(e).__name__}: {e})")
+        return False
+
+
 def account_public(row):
     out = row2dict(row, ("wards",))
     out.pop("password_hash", None)
@@ -221,6 +265,9 @@ def register_user():
         "SELECT 1 FROM users WHERE lower(username)=?", (username,), one=True
     ):
         return error("Tên đăng nhập đã tồn tại")
+    taken = contact_taken(email, phone)
+    if taken:
+        return error(taken, 409)
     try:
         uid = ex("INSERT INTO cms_accounts(username,password_hash,full_name,email,phone,birth_date,gender,role,wards,active,read_only,created_at) "
                  "VALUES(?,?,?,?,?,?,?,'USER','[]',1,0,?)",
@@ -236,7 +283,8 @@ def register_user():
         xu = tui_xu.welcome_safe(uid) if tui_xu.enabled() else 0
     except Exception as e:
         print(f"  (welcome xu: {type(e).__name__}: {e})")
-    return jsonify(ok=True, token=token_for(row), user=account_public(row), xu_welcome=xu), 201
+    mailed = send_opened_mail(row, xu)
+    return jsonify(ok=True, token=token_for(row), user=account_public(row), xu_welcome=xu, mailed=mailed), 201
 
 
 @cms.route("/api/cms/me")
@@ -255,6 +303,12 @@ def update_profile():
         full_name, email, phone, birth_date, gender = user_details(d)
     except ValueError as exc:
         return error(str(exc))
+    cur_ = g.cms_user
+    if email.lower() != str(cur_["email"] or "").lower() or phone_key(phone) != phone_key(cur_["phone"]):
+        taken = contact_taken(email if email.lower() != str(cur_["email"] or "").lower() else "",
+                              phone if phone_key(phone) != phone_key(cur_["phone"]) else "", except_id=cur_["id"])
+        if taken:
+            return error(taken.replace("Bạn đăng nhập bằng tài khoản đó nhé.", "Hãy dùng email / số điện thoại khác."), 409)
     fields = {"full_name": full_name, "email": email, "phone": phone,
               "birth_date": birth_date, "gender": gender}
     if d.get("new_password"):

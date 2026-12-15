@@ -170,6 +170,10 @@ def register(app, ctx):
         if main_q("SELECT 1 FROM cms_accounts WHERE lower(username)=?", (v["username"],), one=True) or main_q(
                 "SELECT 1 FROM users WHERE lower(username)=?", (v["username"],), one=True):
             return err("Tên đăng nhập đã tồn tại")
+        from cms import contact_taken
+        taken = contact_taken(v["email"], v["phone"])
+        if taken:
+            return err(taken, 409)
         login_failed(key)  # mỗi đăng ký tính một lượt: quá 5 lượt/IP sẽ bị giãn cách
         try:
             uid = main_ex("INSERT INTO cms_accounts(username,password_hash,full_name,email,phone,birth_date,gender,role,wards,active,read_only,created_at) "
