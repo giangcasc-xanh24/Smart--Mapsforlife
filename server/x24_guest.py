@@ -312,7 +312,7 @@ def ask(token):
     lang = r["lang"] or "vi"
     if general(r):
         geo = d.get("geo") if isinstance(d.get("geo"), (list, tuple)) and len(d.get("geo")) == 2 else None
-        out = _ask_general(question, lang, hist, geo)
+        out = _ask_general(question, lang, hist, geo, uid)
     elif sb_mai.chat_on():
         out, code = sb_mai.ask_core(r["building"], question, lang, hist, (r["screen"] or None))
         if code != 200:
@@ -321,7 +321,7 @@ def ask(token):
         out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
          "t": now(), "src": "web", "id": secrets.token_hex(4), "k": str(out.get("kind") or "")[:12]}  # id + loại câu: Túi Xu (cảm ơn Mai)
-    for k in ("cards", "tour", "spots", "choices", "drinks", "drink"):
+    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet"):
         if out.get(k):
             m[k] = out[k]
     msgs.append(m)
@@ -330,12 +330,12 @@ def ask(token):
     return jsonify(**out, mid=m["id"], k=m["k"])
 
 
-def _ask_general(question, lang, hist, geo=None):
+def _ask_general(question, lang, hist, geo=None, uid=None):
     import mai_general
     import sb_mai
     try:  # Mai tự làm được (tìm chỗ gần đây, chỉ đường, mở chức năng) → trả thẻ để chọn, không gọi AI
         import mai_actions
-        done = mai_actions.act(question, lang, geo, hist)
+        done = mai_actions.act(question, lang, geo, hist, uid)
     except Exception as e:
         print(f"  (mai actions: {type(e).__name__}: {e})")
         done = None
