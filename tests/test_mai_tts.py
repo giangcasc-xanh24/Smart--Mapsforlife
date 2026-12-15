@@ -5,7 +5,7 @@ tmp = tempfile.mkdtemp()
 os.environ.update({"XANH24_DATA_DIR": tmp, "XANH24_DB": os.path.join(tmp, "t.db"), "XANH24_ADMIN_PASSWORD": "Admin@2026x",
                    "XANH24_AI_USAGE": "1"})
 for k in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY", "AZURE_SPEECH_KEY", "AZURE_SPEECH_REGION", "GOOGLE_TTS_KEY", "MAI_TTS",
-          "MAI_TTS_VOICE", "MAI_TTS_RATE"):
+          "MAI_TTS_VOICE", "MAI_TTS_RATE", "FPT_TTS_KEY", "MAI_TTS_SPEED"):
     os.environ.pop(k, None)
 sys.path.insert(0, os.path.join(ROOT, "server"))
 import db; db.UPLOAD_DIR = os.path.join(tmp, "uploads")
@@ -99,6 +99,52 @@ check(post("Một câu mới khác", ip="6.6.6.6").status_code == 503, "hết ng
 check(post("Giọng khác nhé", ip="6.6.6.6").status_code == 200, "nhưng câu đã có đệm vẫn đọc được")
 os.environ["MAI_TTS"] = "0"
 check(c.get("/api/public/mai/tts").json["server"] is False, "MAI_TTS=0 tắt")
+
+# --- FPT.AI (chỉ có FPT_TTS_KEY)
+for k in ("MAI_TTS", "GOOGLE_TTS_KEY", "MAI_TTS_VOICE"):
+    os.environ.pop(k, None)
+ai_usage.blocked = lambda: False
+os.environ["FPT_TTS_KEY"] = "fpt-test"
+cfg = c.get("/api/public/mai/tts").json
+check(cfg["server"] is True and cfg["voice"] == "banmai", "chỉ có FPT_TTS_KEY → giọng banmai (nữ miền Bắc)")
+import io, urllib.error
+fpt_calls = {"post": [], "get": 0}
+S3 = "https://s3-ap-southeast-1.amazonaws.com/text2speech-v4/female.0.pro.abc.mp3"
+def fpt_open(req, timeout=20):
+    if req.full_url == T.FPT_URL:
+        fpt_calls["post"].append(req)
+        return Resp(json.dumps({"async": S3, "error": 0, "message": "ok", "request_id": "abc"}).encode())
+    fpt_calls["get"] += 1
+    if fpt_calls["get"] < 3:  # file chưa có trong 2 lần đầu
+        raise urllib.error.HTTPError(req.full_url, 404, "nf", {}, io.BytesIO(b""))
+    return Resp(MP3)
+urllib.request.urlopen = fpt_open
+waits = []
+orig = T._synth_fpt
+T.SYNTH["fpt"] = lambda *a: orig(*a, sleep=waits.append)
+r = post("Thang máy ở bên trái sảnh chính.", ip="7.7.7.7")
+req = fpt_calls["post"][-1]
+check(r.status_code == 200 and r.data == MP3 and r.headers["X-Mai-Cache"] == "miss", "FPT: chờ link mp3 sẵn sàng rồi trả âm thanh")
+check(req.headers["Api_key"] == "fpt-test" and req.headers["Voice"] == "banmai" and req.headers["Speed"] == "0"
+      and req.data.decode() == "Thang máy ở bên trái sảnh chính", "FPT: gửi khoá, giọng, tốc độ, chữ trong thân")
+check(fpt_calls["get"] == 3 and len(waits) == 2, "FPT: link 404 lúc đầu thì thử lại")
+n = len(fpt_calls["post"])
+check(post("Thang máy ở bên trái sảnh chính.", ip="7.7.7.7").headers["X-Mai-Cache"] == "hit" and len(fpt_calls["post"]) == n, "FPT: câu lặp lại lấy từ đệm, không trả link S3 cho trang")
+check(post("Where is the lift?", lang="en", ip="7.7.7.7").status_code == 503 and len(fpt_calls["post"]) == n, "FPT không có giọng tiếng Anh → 503, trang dùng giọng máy")
+os.environ["MAI_TTS_VOICE"] = "vi-VN-HoaiMyNeural"
+check(T.voice_for("fpt", "vi") == "banmai", "tên giọng Azure không áp cho FPT")
+os.environ["MAI_TTS_VOICE"] = "thuminh"; os.environ["MAI_TTS_SPEED"] = "-1"
+fpt_calls["get"] = 5
+post("Chào bạn, Mai đây.", ip="7.7.7.7")
+check(fpt_calls["post"][-1].headers["Voice"] == "thuminh" and fpt_calls["post"][-1].headers["Speed"] == "-1", "MAI_TTS_VOICE=thuminh, MAI_TTS_SPEED=-1")
+def fpt_err(req, timeout=20):
+    return Resp(json.dumps({"error": 1, "message": "invalid api key"}).encode())
+urllib.request.urlopen = fpt_err
+check(post("Một câu FPT mới", ip="7.7.7.7").status_code == 502, "FPT báo lỗi (sai khoá) → 502")
+os.environ["AZURE_SPEECH_KEY"] = "az"
+check(T.provider()[0] == "azure", "có cả Azure và FPT → ưu tiên Azure")
+os.environ.pop("AZURE_SPEECH_KEY"); os.environ.pop("MAI_TTS_VOICE")
+urllib.request.urlopen = fake_open
 
 # --- trang
 js = c.get("/js/mai-speak.js")
