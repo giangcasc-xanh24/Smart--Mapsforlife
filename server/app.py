@@ -1772,6 +1772,11 @@ def create_app():
             init_m4l(log=lambda m: print(m))  # after seeding: the pilot area needs ward boundaries
             import hn_places
             hn_places.init(log=lambda m: print(m))  # bài viết địa danh 126 phường/xã + dữ liệu Mai từ tài liệu đào tạo
+            try:
+                import mai_seed
+                mai_seed.seed(log=lambda m: print(m))  # tài liệu đào tạo Mai nạp sẵn từ server/mai_docs/*.json
+            except Exception as e:
+                print(f"  (mai_seed lỗi {type(e).__name__}: {e})")
             from modules import load_plugins
             load_plugins(app)
     finally:
