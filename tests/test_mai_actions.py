@@ -2,7 +2,7 @@
 import os, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tmp = tempfile.mkdtemp()
-os.environ.update({"XANH24_DATA_DIR": tmp, "XANH24_DB": os.path.join(tmp, "t.db"), "XANH24_ADMIN_PASSWORD": "Admin@2026x",
+os.environ.update({"XANH24_DATA_DIR": tmp, "XANH24_DB": os.path.join(tmp, "t.db"), "XANH24_ADMIN_PASSWORD": "Admin@2026x", "XANH24_XU": "1",
                    "XANH24_GUEST": "1", "XANH24_MAI": "1", "ANTHROPIC_API_KEY": "test"})
 for k in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY", "DATABASE_URL", "POSTGRES_URL"):
     os.environ.pop(k, None)
@@ -71,7 +71,24 @@ check(h["msgs"][-1].get("spots"), "kết quả lưu trong lịch sử trò chuy�
 j = c.post(f"/api/public/guest/{st['token']}/ask", json={"q": "ATM gần nhất ở đâu?"}).get_json()
 check(j.get("need_geo"), "API: chưa gửi vị trí thì trả need_geo để trang hiện nút 'Dùng vị trí của tôi'")
 
+# muốn mời Mai nước / hỏi menu nước (chưa tới lúc Mai khát) → menu nước ngay, không để AI "giả vờ" nhận quà
+for t in ("Tặng cốc trà đá nhé", "Mời Mai cà phê nha", "menu nước", "Mai có khát không", "tặng quà cho Mai"):
+    check(A.wants_drink(A._norm(t)), f"muốn mời Mai: “{t}” → menu nước")
+for t in ("trà đá ở đâu ngon", "quán cà phê gần đây", "cho tôi xem menu nhà hàng", "mời bạn đi xem phim"):
+    check(not A.wants_drink(A._norm(t)), f"không phải mời Mai: “{t}”")
+check(A.wants_drink(A._norm("Menu để chọn đâu"), [{"q": "x", "a": "Menu nước mời Mai gồm nước lọc, trà đá 50 Xu Go!"}]),
+      "“Menu để chọn đâu” ngay sau câu Mai nói về mời nước → menu nước")
+j = c.post(f"/api/public/guest/{st['token']}/ask", json={"q": "Tặng cốc trà đá nhé"}).get_json()
+check(j["drinks"] and j["drink"] == "tra_da" and j["k"] == "general" and "Trà đá".lower() in j["text"].lower() and "đã nhận" not in j["text"],
+      "API: trả menu nước (chọn sẵn trà đá), câu Mai không nói đã nhận quà; câu này dùng được để mời (k=general)")
+import mai_general as MG
+ch = MG.choices([{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước"}, {"label": "x"}, {"emoji": "🥗", "label": "Ăn chay", "ask": "Quán chay <b>"},
+                 {"emoji": "🍢", "label": "Ăn vặt", "ask": "Gợi ý ăn vặt"}])
+check([c_["label"] for c_ in ch] == ["Món nước", "Ăn vặt"], "nút chọn tiếp của AI: bỏ nhãn quá ngắn / có thẻ HTML, tối đa 4")
+check(MG.choices([{"emoji": "🍜", "label": "Một nút", "ask": "a b"}]) == [], "chỉ một nút thì không hiện")
+
 g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()
+check("function rcard(" in g and "drinkMenu(j.mid" in g and 'class="chs"' in g, "trang Mai: thẻ ảnh sự kiện/phim/địa điểm, nút chọn tiếp, menu nước khi khách muốn mời")
 check("function spot(" in g and "data-geo" in g and "geo: GEO" in g, "trang Mai: thẻ kết quả + nút Dùng vị trí + gửi vị trí khi hỏi")
 u = open(os.path.join(ROOT, "web/user/user.js"), encoding="utf-8").read()
 check("me-xu" in u and "edit-profile" in u and "pwForm" in u, "trang Cá nhân: Túi Xu đầu trang, thông tin đã lưu thu gọn (bấm Sửa), đổi mật khẩu riêng")

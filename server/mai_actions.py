@@ -229,9 +229,53 @@ def _feature(nq):
     return None
 
 
-def act(question, lang="vi", geo=None):
+# Khách muốn mời Mai nước / hỏi menu nước (không cần chờ Mai "khát"): hiện ngay menu nước có giá Xu Go! trong ô chat.
+DRINK_RE = re.compile(r" (moi|tang|bao|dai|khao|mua) (cho )?(mai|em|co|ban|chi) (\w+ )?(nuoc|tra|ca phe|cafe|coc|ly|uong|do uong|qua) "
+                      r"| (menu|thuc don|bang gia) (nuoc|do uong|moi mai|tang mai|cua mai) | mai (co )?(khat|uong gi|thich uong|muon uong) "
+                      r"| (tang qua|tang nuoc|moi nuoc) (cho )?mai | moi mai | tang mai "
+                      r"| (moi|tang|khao|bao|gui) (\w+ )?(\w+ )?(coc |ly |chai |cai )?(tra da|ca phe|cafe|nuoc loc|tra sua|banh quy|nuoc uong) ")
+DRINK_CTX_RE = re.compile(r" (menu|thuc don|chon|mon nao|o dau|the nao|bang gia) ")
+
+
+def wants_drink(nq, hist=None):
+    if DRINK_RE.search(nq):
+        return True
+    last = _norm((hist or [{}])[-1].get("a") or "") if hist else ""
+    # "Menu để chọn đâu" ngay sau khi Mai nói về mời nước / Xu Go!
+    return bool(DRINK_CTX_RE.search(nq) and re.search(r" (moi mai|xu go|tra da|nuoc loc) ", last))
+
+
+def _drinks(lang):
+    import tui_xu
+    if not tui_xu.enabled():
+        return None
+    gs = tui_xu.gift_catalog()
+    if not gs:
+        return None
+    if lang == "en":
+        txt = "Aww, thank you! Here is the drink menu, pick one below to treat Mai."
+    else:
+        items = ", ".join(f"{g['name'].split(' +')[0].lower()} {'miễn phí' if not g['xu_cost'] else str(g['xu_cost']) + ' Xu Go!'}" for g in gs)
+        txt = f"Mai cảm ơn anh/chị nhiều! Menu nước đây ạ: {items}. Anh/chị chọn một món bên dưới là Mai nhận ngay nhé."
+    return {"kind": "general", "text": txt, "links": [], "drinks": True}
+
+
+DRINK_CODE = ((" tra da ", "tra_da"), (" ca phe ", "ca_phe"), (" cafe ", "ca_phe"), (" nuoc loc ", "nuoc_loc"),
+              (" tra sua ", "tra_sua"), (" banh quy ", "banh_quy"))
+
+
+def act(question, lang="vi", geo=None, hist=None):
     """Trả dict câu trả lời (kind/text/links/spots/need_geo) nếu Mai tự làm được, None để hỏi AI như thường."""
     nq = _norm(question)
+    if wants_drink(nq, hist):
+        try:
+            d = _drinks(lang)
+        except Exception as e:
+            print(f"  (mai drinks: {type(e).__name__}: {e})")
+            d = None
+        if d:
+            code = next((c for w, c in DRINK_CODE if w in nq), "")
+            return dict(d, drink=code) if code else d
     try:
         geo = (float(geo[0]), float(geo[1])) if geo and geo[0] is not None else None
     except (TypeError, ValueError, IndexError):

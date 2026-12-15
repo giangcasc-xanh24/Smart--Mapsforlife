@@ -107,14 +107,17 @@ gcalls = []
 def fake_general(body, timeout=110):
     gcalls.append(body)
     ctx = body["system"][1]["text"]
-    out = {"kind": "answer", "intent": "sự kiện cuối tuần", "text": "Mai gợi ý Hoà nhạc mùa đông ở Nhà hát Lớn.", "events": [f"E{_eid}", "E99999"], "films": ["F1"], "places": []}
+    out = {"kind": "answer", "intent": "sự kiện cuối tuần", "text": "Mai gợi ý Hoà nhạc mùa đông ở Nhà hát Lớn.", "events": [f"E{_eid}", "E99999"], "films": ["F1"], "places": [],
+           "choices": [{"emoji": "🎵", "label": "Hoà nhạc khác", "ask": "Còn hoà nhạc nào nữa?"}, {"emoji": "👨‍👩‍👧", "label": "Đi cùng gia đình", "ask": "Sự kiện cho gia đình"}]}
     return {"model": "claude-opus-5-5", "stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}]}
 M._claude = fake_general
 r = c.post(f"/api/public/guest/{s['token']}/ask", json={"q": "Cuối tuần có sự kiện gì?"}, headers=U).json
 import mai_general as MG
 ctx = gcalls[-1]["system"][1]["text"]; sysp = gcalls[-1]["system"][0]["text"]
-check(r["ok"] and "Hoà nhạc" in r["text"] and r["links"] == [{"kind": "event", "label": "Hoà nhạc mùa đông", "url": f"/events/{_eid}"}],
-      "Mai web trả lời từ sự kiện chung, chỉ giữ id có thật trong dữ liệu (bỏ id bịa)")
+check(r["ok"] and "Hoà nhạc" in r["text"] and [(l["kind"], l["label"], l["url"]) for l in r["links"]] == [("event", "Hoà nhạc mùa đông", f"/events/{_eid}")]
+      and r["links"][0]["title"] == "Hoà nhạc mùa đông" and r["links"][0]["sub"],
+      "Mai web trả lời từ sự kiện chung, chỉ giữ id có thật trong dữ liệu (bỏ id bịa); thẻ có tên + ngày giờ để vẽ")
+check([x["label"] for x in r.get("choices") or []] == ["Hoà nhạc khác", "Đi cùng gia đình"], "Mai đồ hoạ hoá: nút chọn tiếp có emoji")
 check("Hoà nhạc mùa đông" in ctx and "Họp cư dân VIMC" not in ctx and "DANH BẠ THEO TẦNG" not in ctx and "Ocean Park" not in ctx
       and "XANH24 GO!" in ctx and "không bịa" in sysp.lower(), "dữ liệu cho Mai web: sự kiện chung + Go!, không có dữ liệu toà nhà / sự kiện nội bộ")
 check(MG._short("Đêm disco và giao lưu sáng tạo Hà Nội – Bristol tại RIFF, phố Trương Hán Siêu").endswith("…"), "tên dài trên nút được cắt gọn theo từ")

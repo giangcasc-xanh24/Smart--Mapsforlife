@@ -46,14 +46,20 @@ Cách làm:
    (kind = "unknown"), có thể gợi ý một câu hỏi khác mà dữ liệu trả lời được.
 4. Câu xã giao, tâm sự, chia sẻ cảm xúc: đáp ngắn, ấm áp, lắng nghe; có thể gợi ý nhẹ một hoạt động thư giãn có trong dữ liệu.
    Kiến thức phổ thông vô hại, ổn định có thể trả lời ngắn (kind = "general"); không trả lời thời tiết, tỷ giá, tin tức, giá cả bên ngoài.
+5a. Mời / tặng Mai nước, quà, Xu: Mai KHÔNG tự nhận quà, KHÔNG nói đã nhận, đã uống hay đã tặng lại Xu Go!. Việc mời nước chỉ
+   thực hiện qua menu nước trong ô chat (trang tự hiện menu). Chỉ cảm ơn và mời khách chọn món trong menu bên dưới.
 5. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
+6. Đồ hoạ hoá: trang tự vẽ sự kiện / phim / địa điểm có id thành thẻ có ảnh để khách bấm, nên câu chữ chỉ cần giới thiệu ngắn,
+   không liệt kê lại địa chỉ / giờ đã có trong thẻ. Khi khách cần chọn tiếp (khẩu vị, khu vực, ngân sách, ngày, đi với ai, loại hình…)
+   hoặc có vài hướng hỏi tiếp tự nhiên, thêm "choices": 2–4 nút, mỗi nút {"emoji": "một emoji hợp nghĩa", "label": "nhãn ≤ 26 ký tự",
+   "ask": "câu khách sẽ gửi khi bấm, viết như lời khách"}. Không thêm choices cho câu xã giao đơn giản, từ chối hay chưa có dữ liệu.
 
-Văn phong: thân thiện, xưng "Mai", gọi "anh/chị" (tiếng Anh: "you"). Tối đa 4 câu, dưới 90 từ, không markdown, không emoji,
-không đường link. Trả lời bằng ngôn ngữ của người dùng (lang).
+Văn phong: thân thiện, xưng "Mai", gọi "anh/chị" (tiếng Anh: "you"). Tối đa 4 câu, dưới 90 từ, không markdown, không emoji
+trong "text" (emoji chỉ dùng trong choices), không đường link. Trả lời bằng ngôn ngữ của người dùng (lang).
 
 Trả lời CHỈ một đối tượng JSON:
 {"kind": "answer|general|unknown|refuse", "intent": "ý người dùng, 3–8 từ tiếng Việt", "text": "câu trả lời",
- "events": ["E12"], "films": ["F12"], "places": ["P33"]}
+ "events": ["E12"], "films": ["F12"], "places": ["P33"], "choices": [{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước ngon"}]}
 kind: answer = dựa trên dữ liệu; general = xã giao / tâm sự / kiến thức phổ thông."""
 
 
@@ -122,12 +128,48 @@ def places_ctx(question, hist, limit=15):
     for _, r in scored[:limit]:
         out[f"P{r['id']}"] = {"id": f"P{r['id']}", "poi": r["id"], "name": r["name"], "category": r["cat_name"] or r["category"] or "",
                               "address": r["address"] or "", "hours": r["hours"] or "", "phone": r["phone"] or "",
-                              "desc": (r["description"] or "")[:160]}
+                              "desc": (r["description"] or "")[:160], "img": _first_img(r)}
     if not out:
         return "", {}
     lines = ["\nĐỊA ĐIỂM TRÊN BẢN ĐỒ XANH24 (id | tên | loại | địa chỉ | giờ | điện thoại | mô tả):"]
     lines += [f"- [{p['id']}] {p['name']} | {p['category']} | {p['address']} | {p['hours']} | {p['phone']} | {p['desc']}" for p in out.values()]
     return "\n".join(lines), out
+
+
+def _first_img(r):
+    try:
+        ims = json.loads(r["images"] or "[]") if "images" in r.keys() else []
+    except (ValueError, TypeError):
+        ims = []
+    for im in ims if isinstance(ims, list) else []:
+        u = (im.get("thumb") or im.get("url")) if isinstance(im, dict) else im
+        if isinstance(u, str) and u.startswith(("https://", "/")):
+            return u[:500]
+    return ""
+
+
+def _day(ts):
+    if not ts:
+        return ""
+    d = time.gmtime(int(ts) + 7 * 3600)
+    wd = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"][d.tm_wday]
+    return f"{wd} {d.tm_mday:02d}/{d.tm_mon:02d} · {d.tm_hour:02d}:{d.tm_min:02d}"
+
+
+def choices(raw, lang="vi"):
+    """Nút chọn tiếp do AI đề xuất (đồ hoạ hoá câu trả lời): tối đa 4, nhãn ngắn, câu gửi đi đã làm sạch."""
+    out = []
+    for c in raw if isinstance(raw, list) else []:
+        if not isinstance(c, dict):
+            continue
+        label = re.sub(r"\s+", " ", str(c.get("label") or "")).strip()[:30]
+        ask = re.sub(r"\s+", " ", str(c.get("ask") or label)).strip()[:120]
+        emo = str(c.get("emoji") or "").strip()[:4]
+        if len(label) >= 2 and ask and not re.search(r"https?://|<|>", label + ask):
+            out.append({"emoji": emo, "label": label, "ask": ask})
+        if len(out) >= 4:
+            break
+    return out if len(out) >= 2 else []
 
 
 def _short(s, n=46):
@@ -210,17 +252,30 @@ def think(question, lang="vi", hist=None):
     base = _base()
     pick = lambda k, src: [src[x] for x in (out.get(k) or []) if isinstance(x, str) and x in src][:3]
     for e in pick("events", evs):
-        links.append({"kind": "event", "label": _short(e["title"]), "url": f"/events/{e['id']}"})
+        links.append({"kind": "event", "label": _short(e["title"]), "url": f"/events/{e['id']}", "title": e["title"][:90],
+                      "img": e.get("image_url") or "", "sub": _day(e.get("starts_at")), "where": _short(e.get("place") or e.get("address") or "", 60)})
     for f in pick("films", films):
         try:
             import x24_cinema
             url = x24_cinema.film_url(f["id"]).replace(base, "")
         except Exception:
             url = "/events/phim"
-        links.append({"kind": "film", "label": _short(f["title"]), "url": url})
+        times = []
+        for c in (f.get("cinemas") or [])[:2]:
+            ts = [x.get("hm") if isinstance(x, dict) else str(x) for x in (c.get("times") or [])][:3]
+            if ts:
+                times.append(f"{c.get('name') or ''} {' '.join(t for t in ts if t)}".strip())
+        links.append({"kind": "film", "label": _short(f["title"]), "url": url, "title": f["title"][:90], "img": f.get("poster") or "",
+                      "sub": " · ".join(x for x in (f.get("age") or "", f.get("genre") or "", f"{f['minutes']} phút" if f.get("minutes") else "") if x)[:60],
+                      "where": _short(" | ".join(times), 70)})
     for p in pick("places", places):
-        links.append({"kind": "place", "label": _short(p["name"]), "url": f"/?poi={p['poi']}&src=go"})
+        links.append({"kind": "place", "label": _short(p["name"]), "url": f"/?poi={p['poi']}&src=go", "title": p["name"][:90],
+                      "img": p.get("img") or "", "sub": _short(p.get("category") or "", 40), "where": _short(p.get("address") or "", 60),
+                      "route": f"/?mode=web&poi={p['poi']}&dir=driving&locate=1"})
     res = {"kind": kind, "text": text, "links": links, "intent": str(out.get("intent") or "")[:80], "model": j.get("model")}
+    ch = choices(out.get("choices"), lang)
+    if ch:
+        res["choices"] = ch
     if card:
         res["tour"] = mai_cards.public(card, lang)
     if key:
