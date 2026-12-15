@@ -83,7 +83,7 @@ function passwordModal(force = false) {
 // ---------------------------------------------------------------- shell
 const NAV = [
   ['Tổng quan', [['dashboard', 'Bảng điều khiển', 'chart', 'stats.read']]],
-  ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read']]],
+  ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read'], ['reviews', 'Đánh giá & cập nhật tự động', 'star', 'poi.read']]],
   ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['events', 'Sự kiện', 'calendar', 'events'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
   ['Hệ thống', [['users', 'Người dùng', 'user', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['aicost', 'Chi phí AI', 'chart', 'users.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
 ];
@@ -1465,6 +1465,11 @@ PAGES.aicost = async () => {
   const P = $('#page'), b = d.budget || {}, F = d.features || {};
   const setupNote = d.enabled ? '' : `<div class="note warn" style="margin-bottom:16px">Chưa bật ghi chi phí. Để bật: đặt biến <code>XANH24_AI_USAGE=1</code> trên Vercel rồi triển khai lại
     (máy chủ tự tạo bảng <code>ai_usage</code>). Ngân sách và model bên dưới vẫn lưu được ngay.</div>`;
+  const cr = d.credit || {};
+  const creditNote = cr.since ? `<div class="note warn" style="margin-bottom:16px;border-color:#D64545"><b>Tài khoản Anthropic (Claude API) đã hết tiền</b>
+    từ ${new Date(cr.since * 1000).toLocaleString('vi-VN')}: Mai web không trả lời được bằng AI, đọc tài liệu và thu thập sự kiện cũng dừng.
+    Nạp tiền ở <a href="https://console.anthropic.com/settings/billing" target="_blank" rel="noopener">console.anthropic.com → Billing → Buy credits</a>
+    (nên bật Auto-reload). Cảnh báo tự tắt sau lần gọi AI thành công đầu tiên.</div>` : '';
   const lim = +b.monthly_usd || 0, spent = d.month?.usd || 0, pct = lim ? Math.min(100, spent / lim * 100) : 0;
   const bar = lim ? `<div style="height:10px;border-radius:6px;background:#EEF2F7;overflow:hidden;margin-top:8px"><div style="height:100%;width:${pct}%;background:${pct >= 100 ? '#D64545' : pct >= 80 ? '#E39B2B' : '#1F9D6B'}"></div></div>` : '';
   const kpis = d.enabled ? `<div class="grid g4" style="margin-bottom:16px">
@@ -1496,7 +1501,7 @@ PAGES.aicost = async () => {
       <p class="sub" style="margin:10px 0 0">Ngoài ra nên đặt giới hạn chi tiêu và email cảnh báo ngay trên platform.claude.com → Settings → Limits (Anthropic tự chặn khi chạm hạn mức).</p></div></div>`;
   const official = `<div class="card"><div class="card-h"><h3>Số liệu chính thức của Anthropic</h3></div><div class="card-b" id="offB">${d.admin_key ? '<div class="muted">Đang tải…</div>' :
     'Đặt biến <code>ANTHROPIC_ADMIN_KEY</code> (khoá Admin dạng <code>sk-ant-admin…</code>, tạo ở platform.claude.com → Settings → Admin keys) trên Vercel để xem chi phí đúng theo hoá đơn, cập nhật trễ khoảng 4 giờ. Số ở trên là ước tính tức thời theo bảng giá.'}</div></div>`;
-  P.innerHTML = setupNote + kpis + days + groups + form + official;
+  P.innerHTML = creditNote + setupNote + kpis + days + groups + form + official;
   $('#bSave').onclick = async () => {
     const models = {}; $$('[data-mk]').forEach(el => { if (el.value) models[el.dataset.mk] = el.value; });
     const body = { monthly_usd: +$('#bLim').value || 0, warn: $('#bWarn').value.split(/[,;\s]+/).filter(Boolean).map(Number), emails: $('#bMail').value.split(/[,;\s]+/).filter(Boolean),
@@ -1510,4 +1515,28 @@ PAGES.aicost = async () => {
         <table class="tbl"><thead><tr><th>Model</th><th>Chi phí</th></tr></thead><tbody>${(o.by_model || []).map(x => `<tr><td>${esc(x.model)}</td><td><b>${usd(x.usd, 2)}</b></td></tr>`).join('') || '<tr><td colspan="2" class="empty">Chưa có</td></tr>'}</tbody></table>`;
     } catch (e) { $('#offB').innerHTML = `<div class="note warn">${esc(e.message)}</div>`; }
   }
+};
+
+// ---------------------------------------------------------------- đánh giá của người dùng + tool làm giàu dữ liệu 6 tiếng/lần
+PAGES.reviews = async (arg) => {
+  setHead('Đánh giá & cập nhật tự động', 'Chấm sao, nhận xét của người dùng Xanh24 và tool cập nhật địa điểm 6 tiếng/lần');
+  const P = $('#page');
+  const st = arg === 'hidden' ? 'hidden' : '';
+  const [rv, en] = await Promise.all([api('/api/admin/reviews' + (st ? '?status=hidden' : '')), api('/api/admin/poi-enrich').catch(() => null)]);
+  const last = en?.last || {}, run = en?.running || {}, sx = last.stats || {};
+  const LBL = { osm: 'địa điểm OSM quét được', matched: 'khớp địa điểm sẵn có', filled: 'được bổ sung thông tin', added: 'địa điểm mới', article: 'bài viết mới', info: 'cập nhật website', images: 'ảnh mới', image_misses: 'chưa tìm được ảnh' };
+  const enrich = `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Tool cập nhật dữ liệu bản đồ</h3></div><div class="card-b">
+    ${en ? `<p class="muted" style="margin:0 0 8px">${en.enabled ? `Đang bật, ${en.every_hours} tiếng chạy một chu kỳ (chạy kèm cron Go! 15 phút/lần).` : 'Đang tắt (biến POI_ENRICH=0).'}
+      Nguồn: OpenStreetMap, Wikidata, Wikipedia, ảnh Wikimedia Commons / Openverse có giấy phép. Đã thêm tổng cộng <b>${en.added_total}</b> địa điểm.</p>
+      ${run.stage ? `<div class="note" style="margin-bottom:8px">Đang chạy: bước <b>${esc(run.stage)}</b> (bắt đầu ${fmtTime(run.started)})</div>` : ''}
+      ${last.finished ? `<b>Lần chạy gần nhất:</b> ${fmtTime(last.started)} → ${fmtTime(last.finished)}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${Object.entries(LBL).filter(([k]) => sx[k] != null).map(([k, l]) => `<span class="tag">${sx[k]} ${l}</span>`).join('')}</div>${sx.discover_error ? `<div class="note warn" style="margin-top:8px">Quét OSM lỗi: ${esc(sx.discover_error)}</div>` : ''}` : '<span class="muted">Chưa chạy chu kỳ nào.</span>'}` : '<span class="muted">Không đọc được trạng thái.</span>'}</div></div>`;
+  const off = rv.enabled === false ? `<div class="note warn" style="margin-bottom:16px">Chưa bật đánh giá. Để bật: đặt biến <code>XANH24_REVIEWS=1</code> trên Vercel rồi triển khai lại (máy chủ tự tạo bảng <code>poi_reviews</code>), sau đó chạy lại <code>enable_rls.sql</code>.</div>` : '';
+  const rows = (rv.items || []).map(x => `<tr><td><div class="name">${esc(x.poi_name)}</div><div class="sub">#${x.poi_id}</div></td><td style="color:#E0A100;white-space:nowrap">${'★'.repeat(x.stars)}<span style="color:#D5DAE3">${'★'.repeat(5 - x.stars)}</span></td>
+    <td style="max-width:420px;white-space:pre-line">${esc(x.comment || '—')}</td><td><div>${esc(x.name || '')}</div><div class="sub">${esc(x.email || '')}</div></td><td class="sub">${fmtTime(x.updated_at)}</td>
+    <td>${x.status === 'hidden' ? '<span class="tag amber">Đang ẩn</span>' : '<span class="tag green">Hiện</span>'}</td>
+    <td style="white-space:nowrap"><button class="btn sm" data-rv="${x.id}" data-st="${x.status === 'hidden' ? 'published' : 'hidden'}">${x.status === 'hidden' ? 'Hiện lại' : 'Ẩn'}</button> <button class="btn sm danger" data-rvdel="${x.id}">Xoá</button></td></tr>`).join('');
+  P.innerHTML = enrich + off + `<div class="card"><div class="card-h"><h3>Đánh giá của người dùng</h3><div><a class="btn sm${st ? '' : ' pri'}" href="#/reviews">Tất cả</a> <a class="btn sm${st ? ' pri' : ''}" href="#/reviews/hidden">Đang ẩn</a></div></div><div class="card-b">
+    <table class="tbl"><thead><tr><th>Địa điểm</th><th>Sao</th><th>Nhận xét</th><th>Người viết</th><th>Lúc</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="empty">Chưa có đánh giá</td></tr>'}</tbody></table></div></div>`;
+  $$('[data-rv]').forEach(b => { b.onclick = async () => { try { await api('/api/admin/reviews/' + b.dataset.rv, { method: 'POST', body: { status: b.dataset.st } }); toast('Đã cập nhật', 'ok'); PAGES.reviews(arg); } catch (e) { fail(e); } }; });
+  $$('[data-rvdel]').forEach(b => { b.onclick = async () => { if (!(await confirmBox('Xoá hẳn đánh giá này?', 'Không khôi phục được.', { okText: 'Xoá', danger: true }))) return; try { await api('/api/admin/reviews/' + b.dataset.rvdel, { method: 'DELETE' }); toast('Đã xoá', 'ok'); PAGES.reviews(arg); } catch (e) { fail(e); } }; });
 };

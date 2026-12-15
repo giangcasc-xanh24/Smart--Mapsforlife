@@ -311,7 +311,8 @@ function speakMsg(text, btn) {
   if (!window.MaiSpeak || !text) return;
   const lang = (CHAT && CHAT.lang) || "vi";
   const mark = on => { document.querySelectorAll(".say.on").forEach(b => b.classList.remove("on")); const b = btn && btn.isConnected ? btn : null; if (b && on) b.classList.add("on"); };
-  MaiSpeak.say(text, lang, {onStart: () => mark(true), onEnd: () => mark(false)});
+  MaiSpeak.say(text, lang, {onStart: () => mark(true), onEnd: () => mark(false), onNoVoice: () => {
+    const h = $("#vH"); if (h) h.textContent = lang === "en" ? "This browser has no English voice to read aloud." : "Trình duyệt này chưa có giọng đọc tiếng Việt. Thử mở bằng Microsoft Edge hoặc điện thoại."; }});
 }
 function ask(text) {
   text = String(text || "").replace(/\s+/g, " ").trim();

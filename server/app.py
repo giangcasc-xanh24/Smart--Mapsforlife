@@ -100,6 +100,10 @@ from hn_places import hnp as hn_places_bp  # noqa: E402
 app.register_blueprint(hn_places_bp)
 from x24_malls import mb as malls_bp  # noqa: E402
 app.register_blueprint(malls_bp)
+from poi_enrich import pe as poi_enrich_bp  # noqa: E402
+app.register_blueprint(poi_enrich_bp)
+from poi_reviews import rv as poi_reviews_bp, init_reviews  # noqa: E402
+app.register_blueprint(poi_reviews_bp)
 app.register_blueprint(xev)
 app.register_blueprint(xea)
 app.register_blueprint(xcin)
@@ -485,6 +489,13 @@ def _public_poi(r, full=False):
         d.pop("vr360", None)
         d["description"] = (d.get("description") or "")[:180]
         extra = d.pop("extra", {}) or {}
+    try:  # điểm đánh giá của người dùng Xanh24 (server/poi_reviews.py)
+        import poi_reviews
+        rt = poi_reviews.rating_of(d["id"])
+        if rt:
+            d["rating"] = rt
+    except Exception:
+        pass
     return d
 
 
@@ -1764,6 +1775,7 @@ def create_app():
         init_sb(log=lambda m: print(m))  # chỉ tạo bảng sb_* khi XANH24_SB=1
         init_mai(log=lambda m: print(m))  # chỉ tạo bảng sb_mai_* khi XANH24_MAI=1
         init_usage(log=lambda m: print(m))  # bảng ai_usage (chi phí AI) chỉ khi XANH24_AI_USAGE=1
+        init_reviews(log=lambda m: print(m))  # bảng poi_reviews (đánh giá địa điểm) chỉ khi XANH24_REVIEWS=1
         init_events(log=lambda m: print(m))  # chỉ tạo bảng x24_events* khi XANH24_EVENTS=1
         init_auto(log=lambda m: print(m))  # bảng thu thập tự động chỉ khi thêm XANH24_EVENTS_AUTO=1
         init_cinema(log=lambda m: print(m))  # bảng lịch chiếu phim chỉ khi thêm XANH24_CINEMA=1

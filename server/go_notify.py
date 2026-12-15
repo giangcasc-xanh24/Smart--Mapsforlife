@@ -236,7 +236,13 @@ def register(app, ctx, h, refresh):
             return err("Không có quyền", 401)
         try:
             if job == "tick":
-                return jsonify(ok=True, sent=tick())
+                sent = tick()
+                try:  # làm giàu dữ liệu bản đồ: mỗi 6 giờ một chu kỳ, chia lượt nhỏ theo cron 15 phút
+                    import poi_enrich
+                    enrich = poi_enrich.tick(budget=150)
+                except Exception as e:  # noqa
+                    enrich = {"error": f"{type(e).__name__}: {e}"[:200]}
+                return jsonify(ok=True, sent=sent, enrich=enrich)
             if job == "weekly":
                 return jsonify(ok=True, sent=weekly())
             if job == "flush":

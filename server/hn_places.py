@@ -163,6 +163,9 @@ def sync(log=print, force=False):
                   "hours": p.get("hours") or "", "description": description(p), "lat": p["lat"], "lng": p["lng"],
                   "tags": ", ".join(p.get("tags") or []), "featured": 1 if p.get("featured") else 0}
         if r:
+            for k in ("phone", "website"):  # giữ số điện thoại / web do tool làm giàu dữ liệu đã bổ sung
+                if not fields[k]:
+                    fields.pop(k)
             fields["extra"] = json.dumps(_extra(p, _jl(r["extra"], {}) if isinstance(_jl(r["extra"], {}), dict) else {}), ensure_ascii=False)
             sets = ",".join(f"{k}=?" for k in fields)
             ex(f"UPDATE pois SET {sets},status='published',updated_at=?,published_at=?,published_by=?,version=version+1 WHERE id=?",

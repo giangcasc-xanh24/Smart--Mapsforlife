@@ -21,6 +21,9 @@ import mai_general as MG
 import ai_usage as U
 
 app = create_app(); c = app.test_client()
+# bài kiểm tra này dựng Dữ liệu chung từ đầu: bỏ bộ hỏi–đáp mẫu hn_places tự nạp khi khởi động
+db.ex("DELETE FROM sb_mai_questions WHERE building='_chung'"); db.ex("DELETE FROM sb_mai_answers WHERE building='_chung'")
+db.ex("DELETE FROM sb_mai_docs WHERE building='_chung'")
 ok = 0
 def check(cond, msg):
     global ok
@@ -107,6 +110,28 @@ check(o["total"] == 246.9 and len(o["by_day"]) == 2 and o["by_model"][0]["model"
 check("analytics/cost" in seen[0][0] and "group_by%5B%5D=model" in seen[0][0] and
       any(k.lower() == "anthropic-beta" and "analytics-usage-cost" in v for k, v in seen[0][1].items()), "gọi đúng endpoint + beta header")
 urllib.request.urlopen = fake_urlopen
+
+# ------------------------------------------------------------------ tài khoản Anthropic hết tiền (credit)
+import urllib.error
+def fake_nocredit(req, timeout=0):
+    raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(json.dumps({"type": "error", "error": {
+        "type": "invalid_request_error", "message": "Your credit balance is too low to access the Anthropic API. "
+        "Please go to Plans & Billing to upgrade or purchase credits."}}).encode()))
+c.put("/api/admin/ai/budget", headers=H, json={"monthly_usd": 100, "warn": [50], "emails": ["bql@example.com"]})
+n0 = len(os.listdir(os.path.join(tmp, "go-mail-outbox")))
+urllib.request.urlopen = fake_nocredit
+for _ in range(2):
+    try:
+        M._claude({"_feature": "mai_web", "model": "claude-opus-5-5", "messages": []}); check(False, "phải báo lỗi")
+    except M.AIError as e:
+        err = str(e)
+check("hết tiền" in err and "console.anthropic.com" in err, "Anthropic báo hết credit → lỗi rõ ràng, chỉ chỗ nạp tiền")
+check(len(os.listdir(os.path.join(tmp, "go-mail-outbox"))) == n0 + 1, "hết credit → gửi một email (không gửi lặp mỗi câu hỏi)")
+d = c.get("/api/admin/ai/usage", headers=H).json
+check(d["credit"].get("since"), "trang Chi phí AI hiện cảnh báo hết tiền")
+urllib.request.urlopen = fake_urlopen
+M._claude({"_feature": "mai_web", "model": "claude-opus-5-5", "max_tokens": 10, "messages": [{"role": "user", "content": "x"}]})
+check(not c.get("/api/admin/ai/usage", headers=H).json["credit"], "nạp tiền xong, lần gọi AI thành công đầu tiên tự tắt cảnh báo")
 
 # ------------------------------------------------------------------ Dữ liệu chung cho Mai
 check(c.get("/api/admin/mai/state", headers=H).json["buildings"][0]["slug"] == "_chung", "ô chọn toà nhà có mục Dữ liệu chung")
@@ -225,5 +250,14 @@ db.ex("UPDATE sb_mai_questions SET building='ocean-park' WHERE id=?", (qid,))
 r = c.post(f"/api/admin/mai/questions/{qid}/approve", headers=H, json={"answer": "Vé máy bay xem trên trang hãng bay.", "loc": "_chung"})
 check(db.q("SELECT building FROM sb_mai_answers WHERE id=?", (r.json["answer_id"],), one=True)["building"] == "_chung",
       "duyệt câu hỏi từ kiosk nhưng gắn vào Chung để mọi nơi dùng")
+
+# AI lỗi (VD hết credit) → Mai web vẫn trả lời từ kho dữ liệu chung nếu có câu khớp
+import x24_guest
+def boom(*a, **k): raise M.AIError("Tài khoản Anthropic hết tiền")
+MG.think = boom
+o = x24_guest._ask_general("Bánh mì ngon", "vi", [])
+check(o["kind"] == "answer" and "Bánh Mì 25" in o["text"], "AI lỗi → Mai web trả lời từ kho dữ liệu chung đã duyệt")
+o = x24_guest._ask_general("Tuần này có tin mới gì về bóng đá không", "vi", [])
+check(o["kind"] == "error" and "chưa trả lời được" in o["text"], "AI lỗi + kho không có → báo thử lại sau")
 
 print(f"OK {ok} kiểm tra")
