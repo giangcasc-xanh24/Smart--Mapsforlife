@@ -1,0 +1,243 @@
+"""Mai làm thay người dùng trên web/app: tìm chỗ gần đây, chỉ đường tới một địa chỉ / địa điểm, mở đúng chức năng của Xanh24.
+
+Chạy TRƯỚC khi gọi AI (không tốn tiền AI). Trả kết quả dạng thẻ để người dùng chỉ việc chọn rồi bấm "Chỉ đường" / "Xem bản đồ".
+Nguồn: địa điểm trên bản đồ Xanh24 (bảng pois) trước, rồi OpenStreetMap (Overpass cho "gần đây", Nominatim cho địa chỉ).
+Có thể tắt nguồn ngoài bằng env MAI_OSM=0.
+"""
+import json
+import math
+import os
+import re
+import threading
+import time
+import urllib.parse
+import urllib.request
+
+from db import q
+
+UA = "Xanh24-Mai/1.0 (+https://www.xanh24.com)"
+HN = (20.9, 105.65, 21.2, 106.05)  # khung Hà Nội (nam, tây, bắc, đông) để tìm địa chỉ
+_cache, _lock, _last = {}, threading.Lock(), [0.0]
+
+# loại chỗ hay hỏi: từ khoá (không dấu) → (tên hiển thị, thẻ OSM, từ khoá tìm trong địa điểm Xanh24)
+NEAR_KINDS = [
+    (("benh vien", "cap cuu"), "bệnh viện", ['amenity"="hospital'], ("benh vien",)),
+    (("phong kham", "phong mach", "bac si"), "phòng khám", ['amenity"="clinic', 'amenity"="doctors'], ("phong kham",)),
+    (("nha thuoc", "hieu thuoc", "quay thuoc", "mua thuoc"), "nhà thuốc", ['amenity"="pharmacy'], ("nha thuoc", "hieu thuoc")),
+    (("atm", "rut tien"), "cây ATM", ['amenity"="atm'], ("atm",)),
+    (("ngan hang",), "ngân hàng", ['amenity"="bank'], ("ngan hang",)),
+    (("cay xang", "tram xang", "do xang", "bom xang"), "cây xăng", ['amenity"="fuel'], ("xang",)),
+    (("tram sac", "sac xe", "sac dien"), "trạm sạc xe điện", ['amenity"="charging_station'], ("tram sac",)),
+    (("ca phe", "cafe", "cafe", "coffee", "quan nuoc"), "quán cà phê", ['amenity"="cafe'], ("ca phe", "cafe", "coffee")),
+    (("nha hang", "quan an", "an trua", "an toi", "an sang", "an gi", "do an", "an uong"), "quán ăn",
+     ['amenity"="restaurant', 'amenity"="fast_food'], ("nha hang", "quan an", "am thuc")),
+    (("khach san", "nha nghi", "homestay", "cho ngu", "luu tru"), "khách sạn", ['tourism"="hotel', 'tourism"="guest_house'], ("khach san", "homestay")),
+    (("sieu thi", "cua hang tien loi", "tien loi", "circle k", "winmart"), "siêu thị / cửa hàng tiện lợi",
+     ['shop"="supermarket', 'shop"="convenience'], ("sieu thi",)),
+    (("di cho", "cho dan sinh", "cho dem", "cho nao"), "chợ", ['amenity"="marketplace'], (" cho ",)),
+    (("cong an", "dong canh sat"), "công an", ['amenity"="police'], ("cong an",)),
+    (("nha ve sinh", "toilet", "wc", "ve sinh cong cong"), "nhà vệ sinh công cộng", ['amenity"="toilets'], ("ve sinh",)),
+    (("gui xe", "do xe", "bai xe", "bai do"), "chỗ gửi xe", ['amenity"="parking'], ("gui xe", "bai do")),
+    (("cong vien", "vuon hoa"), "công viên", ['leisure"="park'], ("cong vien",)),
+    (("truong hoc",), "trường học", ['amenity"="school'], ("truong",)),
+    (("buu dien",), "bưu điện", ['amenity"="post_office'], ("buu dien",)),
+    (("ngoi chua", "chua nao", "den chua", "dinh den", "di le"), "đình, đền, chùa", ['amenity"="place_of_worship'], ("chua", "den", "dinh")),
+]
+NEAR_RE = re.compile(r"\b(gan (day|nhat|toi|minh|em|cho|khu|ben)|quanh (day|toi|minh|khu)|xung quanh|lan can|o gan|gan nhat)\b")
+DIR_RE = re.compile(r"(chi (giup |dum |ho )?(toi |minh |em |anh |chi )?duong|duong (di )?(toi|den|ra|vao|sang)|"
+                    r"dan (toi |minh |em |anh |chi )?(toi|den|di)|lam (sao|the nao) (de )?(di|toi|den)|cach (di|toi|den)|"
+                    r"\bdi (toi|den|ra) .*(the nao|nhu nao|ra sao|duong nao)|\bdirections?\b|how (do i |to )?get to)")
+TARGET_RE = re.compile(r"(?:tới|đến|ra|vào|sang|qua|to)\s+(.+)$")
+# chức năng của nền tảng: người dùng muốn mở / làm gì → nút mở thẳng trang đó
+FEATURES = [
+    (("tui xu", "xu go", "vi xu", "so xu", "doi voucher", "voucher"), "Túi Xu “Xanh24 Go!”", "/dashboard/user#xu",
+     "Túi Xu của bạn ở đây: xem số Xu Go!, đổi Voucher Xanh24 và lịch sử."),
+    (("dang quang cao", "chay quang cao", "quang cao len man hinh", "tao chien dich"), "Đăng quảng cáo Xanh24 Go!", "/partner",
+     "Bạn đăng quảng cáo lên màn hình Xanh24 Go! ở trang đối tác, Mai mở sẵn cho bạn nhé."),
+    (("su kien da luu", "lich cua toi", "su kien cua toi"), "Sự kiện đã lưu", "/events/?tab=saved", "Đây là các sự kiện bạn đã lưu."),
+    (("dia diem da luu", "noi da luu", "cho da luu"), "Địa điểm đã lưu", "/dashboard/user#saved", "Đây là các địa điểm bạn đã lưu."),
+    (("doi mat khau", "sua ho so", "thong tin ca nhan", "doi so dien thoai", "doi email", "ho so cua toi"), "Trang cá nhân",
+     "/dashboard/user#profile", "Bạn sửa thông tin, đổi mật khẩu ở trang Cá nhân."),
+    (("quet qr", "quet ma", "check in", "checkin"), "Quét QR màn hình", "/scan/", "Bạn bấm nút dưới để mở máy quét QR nhé."),
+    (("lich chieu", "rap phim"), "Lịch chiếu phim Hà Nội", "/events/phim", "Lịch chiếu các rạp ở Hà Nội đây bạn."),
+    (("ban do",), "Bản đồ Xanh24", "/?mode=web", "Mai mở bản đồ Xanh24 cho bạn."),
+    (("ghim doi tac", "dua cua hang len ban do", "dang ky doi tac"), "Ghim đối tác", "/cms/login?partner=1",
+     "Bạn đăng ký ghim cửa hàng lên bản đồ Xanh24 ở đây."),
+]
+OPEN_RE = re.compile(r"^(mo|vao|xem|cho (toi|minh|em) (xem|vao)|dua (toi|minh|em) (toi|den|vao))\b|"
+                     r"(o dau|cho nao|lam sao de|lam the nao de|cach nao de|muon (mo|vao|doi|dang|quet))")
+
+
+def _norm(s):
+    import sb_mai
+    return " " + sb_mai.norm(s) + " "
+
+
+def osm_on():
+    return os.environ.get("MAI_OSM", "1") != "0"
+
+
+def _get(url, params, timeout=8.0, data=None):
+    key = url + json.dumps(params, sort_keys=True) + (data or "")
+    with _lock:
+        c = _cache.get(key)
+        if c and time.time() - c[0] < 3600:
+            return c[1]
+        if "nominatim" in url:  # chính sách Nominatim: tối đa 1 yêu cầu/giây
+            wait = 1.05 - (time.time() - _last[0])
+            if wait > 0:
+                time.sleep(wait)
+            _last[0] = time.time()
+    u = url + ("?" + urllib.parse.urlencode(params) if params else "")
+    req = urllib.request.Request(u, data=data.encode() if data else None, headers={"User-Agent": UA, "Accept-Language": "vi,en"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        out = json.loads(r.read().decode("utf-8"))
+    with _lock:
+        if len(_cache) > 500:
+            _cache.clear()
+        _cache[key] = (time.time(), out)
+    return out
+
+
+def dist_m(a, b):
+    if not a or not b:
+        return None
+    la1, ln1, la2, ln2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((ln2 - ln1) / 2) ** 2
+    return int(6371000 * 2 * math.asin(math.sqrt(h)))
+
+
+def _card(name, address, lat, lng, geo=None, poi=None, kind=""):
+    d = dist_m(geo, (lat, lng)) if geo else None
+    mode = "foot" if d is not None and d <= 1500 else "driving"
+    where = f"poi={poi}" if poi else f"pt={lat:.6f},{lng:.6f}&name={urllib.parse.quote(name)}"
+    return {"name": name, "address": address or "", "kind": kind, "lat": round(lat, 6), "lng": round(lng, 6), "dist": d,
+            "map": f"/?mode=web&{where}", "route": f"/?mode=web&{where}&dir={mode}&locate=1"}
+
+
+def _pois(words, geo=None, radius=None, name_only=False):
+    try:
+        rows = q("SELECT p.id, p.name, p.address, p.lat, p.lng, p.tags, p.description, COALESCE(c.name,'') AS cat "
+                 "FROM pois p LEFT JOIN categories c ON c.id=p.category WHERE p.status='published' AND p.lat IS NOT NULL")
+    except Exception as e:
+        print(f"  (mai actions: pois {type(e).__name__})")
+        return []
+    out = []
+    for r in rows:
+        hay = _norm(r["name"]) if name_only else _norm(" ".join(str(r[k] or "") for k in ("name", "cat", "tags", "address")))
+        if not any(w in hay for w in words):
+            continue
+        d = dist_m(geo, (r["lat"], r["lng"])) if geo else None
+        if radius and (d is None or d > radius):
+            continue
+        out.append((d if d is not None else 0, r))
+    out.sort(key=lambda x: x[0])
+    return [_card(r["name"], r["address"], r["lat"], r["lng"], geo, poi=r["id"], kind=r["cat"]) for _, r in out]
+
+
+def _overpass(tags, geo, radius=2500, limit=8):
+    body = "[out:json][timeout:8];(" + "".join(f'nwr["{t}"](around:{radius},{geo[0]},{geo[1]});' for t in tags) + ");out center 40;"
+    j = _get(os.environ.get("MAI_OVERPASS_URL", "https://overpass-api.de/api/interpreter"), None, timeout=10, data="data=" + urllib.parse.quote(body))
+    out = []
+    for e in j.get("elements") or []:
+        t = e.get("tags") or {}
+        name = t.get("name:vi") or t.get("name")
+        lat, lng = e.get("lat") or (e.get("center") or {}).get("lat"), e.get("lon") or (e.get("center") or {}).get("lon")
+        if not name or lat is None:
+            continue
+        addr = ", ".join(x for x in (" ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x),) if x)
+        out.append(_card(name, addr, lat, lng, geo))
+    out.sort(key=lambda c: c["dist"] if c["dist"] is not None else 1e9)
+    return out[:limit]
+
+
+def geocode(text, limit=3):
+    s, w, n, e = HN
+    j = _get("https://nominatim.openstreetmap.org/search", {"q": text if re.search(r"h[àa] n[ộo]i", text, re.I) else text + ", Hà Nội",
+             "format": "jsonv2", "limit": limit, "countrycodes": "vn", "viewbox": f"{w},{n},{e},{s}", "bounded": 1, "addressdetails": 0})
+    out = []
+    for r in j or []:
+        try:
+            lat, lng = float(r["lat"]), float(r["lon"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        disp = r.get("display_name") or text
+        name = r.get("name") or disp.split(",")[0]
+        out.append((name, ", ".join(disp.split(", ")[:4]), lat, lng))
+    return out
+
+
+def _fmt_d(d):
+    return "" if d is None else (f"{d} m" if d < 1000 else f"{d / 1000:.1f} km".replace(".", ","))
+
+
+def _nearby(nq, geo, lang):
+    kind = next((k for k in NEAR_KINDS if any(w in nq for w in k[0])), None)
+    if not kind:
+        return None
+    label = kind[1]
+    if not geo:
+        return {"kind": "answer", "need_geo": True, "links": [],
+                "text": f"Mai tìm {label} gần bạn ngay. Bạn bấm “Dùng vị trí của tôi” để Mai biết bạn đang ở đâu nhé."}
+    cards = _pois([f" {w}" for w in kind[3]], geo, radius=3000)[:4]
+    if osm_on() and len(cards) < 5:
+        try:
+            seen = {c["name"].lower() for c in cards}
+            cards += [c for c in _overpass(kind[2], geo) if c["name"].lower() not in seen][:6 - len(cards)]
+        except Exception as e:
+            print(f"  (mai actions overpass: {type(e).__name__}: {e})")
+    cards.sort(key=lambda c: c["dist"] if c["dist"] is not None else 1e9)
+    if not cards:
+        return {"kind": "answer", "links": [], "text": f"Mai chưa tìm thấy {label} nào trong khoảng 3 km quanh bạn. Bạn thử mở bản đồ để tìm rộng hơn nhé.",
+                "spots": []}
+    c0 = cards[0]
+    return {"kind": "answer", "links": [], "spots": cards,
+            "text": f"Mai tìm được {len(cards)} {label} gần bạn. Gần nhất là {c0['name']}{' (' + _fmt_d(c0['dist']) + ')' if c0['dist'] is not None else ''}. "
+                    f"Bạn chọn một nơi rồi bấm “Chỉ đường” nhé."}
+
+
+def _directions(question, nq, geo, lang):
+    if not DIR_RE.search(nq):
+        return None
+    m = TARGET_RE.search(re.sub(r"[?!.]+$", "", question.strip()).lower())
+    raw = re.sub(r"\b(the nao|như thế nào|thế nào|như nào|ra sao|đường nào|với|nhé|nha|ạ|giúp|đi)\s*$", "", (m.group(1) if m else "").strip(), flags=re.I).strip(" ,.")
+    if len(raw) < 3:
+        return {"kind": "answer", "links": [], "text": "Bạn muốn Mai chỉ đường tới đâu? Bạn gõ tên địa điểm hoặc số nhà, tên phố nhé."}
+    words = [w for w in _norm(raw).split() if len(w) >= 2]
+    cards = _pois([" " + " ".join(words) + " "], geo, name_only=True)[:3] if words else []
+    if not cards and osm_on():
+        try:
+            cards = [_card(n, a, la, ln, geo) for n, a, la, ln in geocode(raw)]
+        except Exception as e:
+            print(f"  (mai actions nominatim: {type(e).__name__}: {e})")
+    if not cards:
+        return {"kind": "answer", "links": [], "spots": [],
+                "text": f"Mai chưa tìm ra “{raw}” trên bản đồ. Bạn ghi rõ hơn (số nhà, tên phố, phường) giúp Mai nhé."}
+    c0 = cards[0]
+    extra = f", cách bạn khoảng {_fmt_d(c0['dist'])}" if c0["dist"] is not None else ""
+    return {"kind": "answer", "links": [], "spots": cards,
+            "text": f"Mai tìm thấy {c0['name']}{(' – ' + c0['address']) if c0['address'] and c0['address'] != c0['name'] else ''}{extra}. "
+                    f"Bạn bấm “Chỉ đường”, bản đồ sẽ lấy vị trí hiện tại và vẽ đường đi cho bạn."}
+
+
+def _feature(nq):
+    if " la gi " in nq or not OPEN_RE.search(nq.strip()):
+        return None
+    for keys, label, url, text in FEATURES:
+        if any(f" {k} " in nq or f" {k}" in nq for k in keys):
+            return {"kind": "answer", "text": text, "links": [{"kind": "open", "label": label, "url": url}]}
+    return None
+
+
+def act(question, lang="vi", geo=None):
+    """Trả dict câu trả lời (kind/text/links/spots/need_geo) nếu Mai tự làm được, None để hỏi AI như thường."""
+    nq = _norm(question)
+    try:
+        geo = (float(geo[0]), float(geo[1])) if geo and geo[0] is not None else None
+    except (TypeError, ValueError, IndexError):
+        geo = None
+    try:
+        return _directions(question, nq, geo, lang) or (_nearby(nq, geo, lang) if NEAR_RE.search(nq) else None) or _feature(nq)
+    except Exception as e:
+        print(f"  (mai actions: {type(e).__name__}: {e})")
+        return None
