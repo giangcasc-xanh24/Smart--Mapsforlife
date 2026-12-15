@@ -321,9 +321,17 @@ def ask(token):
         out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
          "t": now(), "src": "web", "id": secrets.token_hex(4), "k": str(out.get("kind") or "")[:12]}  # id + loại câu: Túi Xu (cảm ơn Mai)
-    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products"):
+    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn"):
         if out.get(k):
             m[k] = out[k]
+    if out.get("intent"):
+        m["it"] = str(out["intent"])[:60]  # chủ đề khách hay hỏi → Mai ghi nhớ thói quen (mai_shop.prefs)
+    sp = out.pop("shop_spec", None)
+    out.pop("learn", None)
+    if sp:  # Mai đi tìm, lọc, so sánh hàng thật: trang gọi tiếp /shop với phiếu có chữ ký
+        import mai_shop
+        out["shop_job"] = mai_shop.job(sp, token)
+        out["shop_q"] = m["shop_q"] = sp["query"]
     msgs.append(m)
     ex("UPDATE x24_guest_chats SET msgs=?, account_id=COALESCE(account_id, ?), updated_at=? WHERE id=?",
        (json.dumps(msgs[-MAX_MSGS:], ensure_ascii=False), uid, now(), r["id"]))
@@ -338,13 +346,20 @@ def _ask_general(question, lang, hist, geo=None, uid=None):
     except Exception as e:
         print(f"  (mai person: {type(e).__name__}: {e})")
         person = None
-    out = _ask_general0(question, lang, hist, geo, uid, person)
+    pf = None
+    if uid:
+        try:  # thói quen, sở thích Mai ghi nhớ từ các lần trò chuyện trước của chính tài khoản này
+            import mai_shop
+            pf = mai_shop.prefs(uid)
+        except Exception as e:
+            print(f"  (mai prefs: {type(e).__name__}: {e})")
+    out = _ask_general0(question, lang, hist, geo, uid, person, pf)
     if out and out.get("text"):
         out["text"] = mai_person.personalize(out["text"], person)
     return out
 
 
-def _ask_general0(question, lang, hist, geo=None, uid=None, person=None):
+def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None):
     import mai_general
     import sb_mai
     try:  # Mai tự làm được (tìm chỗ gần đây, chỉ đường, mở chức năng) → trả thẻ để chọn, không gọi AI
@@ -359,7 +374,7 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None):
         return {"ok": True, "kind": "unknown", "text": "Mai đang tạm nghỉ, anh/chị quay lại sau ít phút nhé." if lang == "vi"
                 else "Mai is taking a short break, please come back in a few minutes.", "units": [], "links": []}
     try:
-        res = mai_general.think(question, lang, hist, person)
+        res = mai_general.think(question, lang, hist, person, pf)
     except sb_mai.AIError as e:
         print(f"  (mai web: {e})")
         try:  # AI không gọi được (hết tiền, lỗi mạng…) → vẫn trả lời từ kho dữ liệu chung đã duyệt nếu có câu khớp
@@ -378,10 +393,68 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None):
     except Exception as e:
         print(f"  (mai web log: {type(e).__name__}: {e})")
     out = {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
-    for k in ("cards", "tour", "choices", "products"):  # thẻ foodtour có ảnh / hành trình khách đã chọn / nút chọn tiếp / sản phẩm gợi ý
+    for k in ("cards", "tour", "choices", "shop_spec", "learn"):  # thẻ foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
         if res.get(k):
             out[k] = res[k]
     return out
+
+
+@xg.route("/api/public/guest/<token>/shop", methods=["POST"])
+def shop(token):
+    """Mai tìm, lọc, so sánh hàng thật trên mạng cho câu hỏi mua sắm vừa rồi (phiếu tìm do máy chủ ký ở bước /ask)."""
+    if not enabled():
+        return jsonify(ok=False), 404
+    r = _row(token)
+    uid = _account()
+    if not r or not _can_read(r, uid):
+        return jsonify(ok=False, error="Cuộc trò chuyện đã hết hạn"), 403
+    import mai_shop
+    import sb_mai
+    d = request.get_json(silent=True) or {}
+    sp = mai_shop.read_job(d.get("job"), token)
+    mid = str(d.get("mid") or "")[:16]
+    if not sp or not mid:
+        return jsonify(ok=False, error="Phiếu tìm hàng đã hết hạn, anh/chị hỏi lại Mai nhé"), 400
+    if not _rate_ok("gshop|" + (str(uid) if uid else _ip()), limit=6 if uid else 3, per=600):
+        return jsonify(ok=False, error="Mai đang tìm nhiều quá, anh/chị đợi vài phút rồi hỏi lại nhé"), 429
+    if uid and mai_shop.used_today(uid) >= mai_shop.DAY_LIMIT:
+        return jsonify(ok=False, error="Hôm nay Mai đã tìm hàng nhiều lần cho anh/chị, mai Mai tìm tiếp nhé"), 429
+    try:
+        msgs = json.loads(r["msgs"] or "[]")
+    except ValueError:
+        msgs = []
+    m = next((x for x in msgs if isinstance(x, dict) and x.get("id") == mid), None)
+    if not m:
+        return jsonify(ok=False, error="Không tìm thấy câu hỏi"), 404
+    if isinstance(m.get("shop"), dict):  # đã tìm rồi (bấm lại / mở lại trang)
+        return jsonify(ok=True, shop=m["shop"], text=m["a"])
+    import mai_person
+    try:
+        person = mai_person.profile(uid)
+    except Exception:
+        person = None
+    try:
+        pf = mai_shop.prefs(uid) if uid else None
+    except Exception:
+        pf = None
+    try:
+        res = mai_shop.search(sp, person, pf, r["lang"] or "vi")
+    except sb_mai.AIError as e:
+        print(f"  (mai shop: {e})")
+        return jsonify(ok=False, error="Mai chưa tìm được lúc này, anh/chị thử lại sau ít phút nhé"), 503
+    lr = res.pop("learn", None) or []
+    if lr:
+        m["learn"] = list(dict.fromkeys((m.get("learn") or []) + lr))[:5]
+    m["shop"] = res
+    m["a"] = (m["a"] + " " + res["text"]).strip()[:2000]
+    r2 = q("SELECT msgs FROM x24_guest_chats WHERE id=?", (r["id"],), one=True)  # đọc lại: khách có thể đã hỏi tiếp trong lúc tìm
+    try:
+        cur = json.loads(r2["msgs"] or "[]")
+    except (TypeError, ValueError):
+        cur = msgs
+    cur = [m if isinstance(x, dict) and x.get("id") == mid else x for x in cur]
+    ex("UPDATE x24_guest_chats SET msgs=?, updated_at=? WHERE id=?", (json.dumps(cur[-MAX_MSGS:], ensure_ascii=False), now(), r["id"]))
+    return jsonify(ok=True, shop=res, text=m["a"])
 
 
 @xg.route("/api/public/guest/<token>/claim", methods=["POST"])
