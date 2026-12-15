@@ -147,12 +147,37 @@ function numberOptions(start, end, selected, placeholder, descending = false) {
   return `<option value="">${placeholder}</option>` + numbers.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${value}</option>`).join('');
 }
 function daysIn(year, month) { return month ? new Date(year || 2000, month, 0).getDate() : 0; }
-function profile() {
-  const user = state.user;
+/* Trang Cá nhân: thẻ tài khoản gọn (thông tin đã lưu chỉ hiện dạng tóm tắt, bấm Sửa mới mở form),
+   Túi Xu ngay đầu trang, lối tắt các tiện ích, đổi mật khẩu tách riêng. */
+const GENDER = { male: 'Nam', female: 'Nữ', undisclosed: 'Không tiết lộ' };
+function profileForm(user) {
   const [year, month, day] = birthParts();
-  return `<div class="page-title"><div class="eyebrow">Tài khoản cá nhân</div><h1>Góc của ${esc((user.full_name || user.username).split(/\s+/).pop())}</h1><p>Quản lý thông tin cá nhân của bạn.</p></div><div class="profile-layout">
-    <section class="panel"><h2>Thông tin cá nhân</h2><p class="panel-intro">Tên đăng nhập: <b>${esc(user.username)}</b>${missingProfile() ? '<br>Họ tên, ngày sinh, giới tính không bắt buộc. Bổ sung khi bạn muốn để nhận gợi ý phù hợp hơn.' : ''}</p><form id="profileForm"><div class="form-field"><label for="profileName">Họ tên</label><input id="profileName" value="${esc(user.full_name)}" autocomplete="name" placeholder="Chưa nhập"></div><span class="form-label">Ngày sinh</span><div class="birth-row"><div class="form-field"><label for="birthYear">Năm</label><select id="birthYear">${numberOptions(1900, new Date().getFullYear(), year, 'Năm', true)}</select></div><div class="form-field"><label for="birthMonth">Tháng</label><select id="birthMonth">${numberOptions(1, 12, month, 'Tháng')}</select></div><div class="form-field"><label for="birthDay">Ngày</label><select id="birthDay" ${month ? '' : 'disabled'}>${numberOptions(1, daysIn(year, month), day, 'Ngày')}</select></div></div><div class="form-field"><label for="profileGender">Giới tính</label><select id="profileGender"><option value="">Chọn giới tính</option><option value="male" ${user.gender === 'male' ? 'selected' : ''}>Nam</option><option value="female" ${user.gender === 'female' ? 'selected' : ''}>Nữ</option><option value="undisclosed" ${user.gender === 'undisclosed' ? 'selected' : ''}>Không tiết lộ</option></select></div><div class="form-field"><label for="profileEmail">Email</label><input id="profileEmail" type="email" value="${esc(user.email)}" required></div><div class="form-field"><label for="profilePhone">Số điện thoại</label><input id="profilePhone" type="tel" value="${esc(user.phone || '')}" required></div><div class="form-separator"></div><div class="form-field"><label for="currentPassword">Mật khẩu hiện tại</label><input id="currentPassword" type="password" autocomplete="current-password" placeholder="Chỉ nhập khi đổi mật khẩu"></div><div class="form-field"><label for="newPassword">Mật khẩu mới</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="Để trống nếu không đổi"></div><button type="submit" class="primary-btn">Lưu hồ sơ</button></form></section>
-    </div><section class="section"><div class="inline-actions"><a class="outline-btn" href="#saved">Địa điểm đã lưu</a><a class="outline-btn" href="/events/?tab=saved">Sự kiện đã lưu</a><a class="primary-btn" href="/partner">Đăng quảng cáo Xanh24 Go!</a><a class="outline-btn" href="/cms/login?partner=1">Đăng ký ghim đối tác</a><button type="button" class="outline-btn" data-action="logout">Đăng xuất</button></div></section>`;
+  return `<form id="profileForm"><div class="form-field"><label for="profileName">Họ tên</label><input id="profileName" value="${esc(user.full_name)}" autocomplete="name" placeholder="Chưa nhập"></div><span class="form-label">Ngày sinh</span><div class="birth-row"><div class="form-field"><label for="birthYear">Năm</label><select id="birthYear">${numberOptions(1900, new Date().getFullYear(), year, 'Năm', true)}</select></div><div class="form-field"><label for="birthMonth">Tháng</label><select id="birthMonth">${numberOptions(1, 12, month, 'Tháng')}</select></div><div class="form-field"><label for="birthDay">Ngày</label><select id="birthDay" ${month ? '' : 'disabled'}>${numberOptions(1, daysIn(year, month), day, 'Ngày')}</select></div></div><div class="form-field"><label for="profileGender">Giới tính</label><select id="profileGender"><option value="">Chọn giới tính</option>${Object.entries(GENDER).map(([k, v]) => `<option value="${k}" ${user.gender === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div><div class="form-field"><label for="profileEmail">Email</label><input id="profileEmail" type="email" value="${esc(user.email)}" required></div><div class="form-field"><label for="profilePhone">Số điện thoại</label><input id="profilePhone" type="tel" value="${esc(user.phone || '')}" required></div><div class="inline-actions"><button type="submit" class="primary-btn">Lưu hồ sơ</button>${missingProfile() ? '' : '<button type="button" class="outline-btn" data-action="edit-cancel">Huỷ</button>'}</div></form>`;
+}
+function profile() {
+  const user = state.user, w = state.xu;
+  const name = (user.full_name || user.username).trim();
+  const editing = state.editProfile || missingProfile();
+  const [year, month, day] = birthParts();
+  const row = (k, v) => `<div><dt>${k}</dt><dd>${v ? esc(v) : '<span class="subtle">Chưa nhập</span>'}</dd></div>`;
+  const card = `<section class="panel me-card"><div class="me-head"><span class="me-av">${esc(name.charAt(0).toUpperCase())}</span><div class="me-name"><h2>${esc(name)}</h2><p>@${esc(user.username)}</p></div>${editing ? '' : '<button type="button" class="outline-btn" data-action="edit-profile">Sửa</button>'}</div>
+    ${editing ? `${missingProfile() ? '<p class="panel-intro">Họ tên, ngày sinh, giới tính không bắt buộc. Bổ sung để Mai gợi ý hợp với bạn hơn (và nhận Xu Go! thưởng).</p>' : ''}${profileForm(user)}`
+      : `<dl class="me-info">${row('Email', user.email)}${row('Điện thoại', user.phone)}${row('Ngày sinh', year ? `${day}/${month}/${year}` : '')}${row('Giới tính', GENDER[user.gender])}</dl>`}</section>`;
+  const active = w ? (w.vouchers || []).filter(v => v.status === 'ACTIVE').length : 0;
+  const wallet = w ? `<a class="me-xu" href="#xu"><div><small>Túi Xu “Xanh24 Go!”</small><b>${w.xu_mua + w.xu_thuong} <span>Xu Go!</span></b><em>${w.xu_thuong} thưởng · ${w.xu_mua} mua${active ? ` · ${active} voucher dùng được` : ''}</em></div><span class="light-btn">Mở Túi Xu →</span></a>` : '';
+  const links = [
+    ['#saved', 'star', 'Địa điểm đã lưu', `${state.saved.size} nơi`],
+    ['/events/?tab=saved', 'calendar', 'Sự kiện đã lưu', 'Lịch của bạn'],
+    ['/guest/', 'chat', 'Hỏi trợ lý Mai', 'Tìm, chỉ đường, gợi ý'],
+    ['/scan/', 'qr', 'Quét QR màn hình', 'Check-in toà nhà'],
+    ['/partner', 'ad', 'Đăng quảng cáo', 'Lên màn hình Xanh24 Go!'],
+    ['/cms/login?partner=1', 'pin', 'Ghim đối tác', 'Đưa cửa hàng lên bản đồ'],
+  ];
+  return `<div class="page-title"><div class="eyebrow">Tài khoản cá nhân</div><h1>Góc của ${esc(name.split(/\s+/).pop())}</h1></div><div class="profile-layout">
+    ${wallet}${card}
+    <section class="section"><div class="me-links">${links.map(([href, ic, t, s]) => `<a href="${href}"><span class="shortcut-icon">${icon(ic, 20)}</span><span><b>${t}</b><small>${s}</small></span></a>`).join('')}</div></section>
+    <details class="panel me-pw"><summary>Đổi mật khẩu</summary><form id="pwForm"><div class="form-field"><label for="currentPassword">Mật khẩu hiện tại</label><input id="currentPassword" type="password" autocomplete="current-password" required></div><div class="form-field"><label for="newPassword">Mật khẩu mới</label><input id="newPassword" type="password" autocomplete="new-password" required minlength="8"></div><button type="submit" class="primary-btn">Đổi mật khẩu</button></form></details>
+    <button type="button" class="outline-btn me-out" data-action="logout">Đăng xuất</button></div>`;
 }
 
 /* ---------- Túi Xu “Xanh24 Go!” (chỉ hiện khi máy chủ bật XANH24_XU) ----------
@@ -327,6 +352,8 @@ document.addEventListener('click', event => {
   if (action === 'rv-star' && state.detail) { const d = draftOf(state.detail.id); d.comment = $('#rvUserText')?.value ?? d.comment; d.stars = Number(button.dataset.n); paintReviews(); }
   if (action === 'rv-send') sendReview();
   if (action === 'rv-del') sendReview(true);
+  if (action === 'edit-profile') { state.editProfile = true; render(); return; }
+  if (action === 'edit-cancel') { state.editProfile = false; render(); return; }
   if (action === 'xu-redeem') { const b = event.target.closest('[data-action]'); xuRedeem(b.dataset.code, b); return; }
   if (action === 'logout') { localStorage.removeItem('x24_cms_token'); localStorage.removeItem('x24_go_token'); location.assign('/cms/login'); }
 });
@@ -355,14 +382,23 @@ document.addEventListener('submit', async event => {
         full_name: $('#profileName').value,
         birth_date: year ? `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : '',
         gender: $('#profileGender').value, email: $('#profileEmail').value, phone: $('#profilePhone').value,
-        current_password: $('#currentPassword').value, new_password: $('#newPassword').value,
       } });
-      state.user = result.user;
+      state.user = result.user; state.editProfile = false;
       if (result.xu) await loadXu();
       render();
       toast(result.xu ? `Đã lưu hồ sơ. Mai tặng bạn ${result.xu} Xu Go! 💚` : 'Đã lưu hồ sơ');
     } catch (error) { toast(error.message); }
   }
+});
+document.addEventListener('submit', async event => {
+  if (event.target.id !== 'pwForm') return;
+  event.preventDefault();
+  const u = state.user;
+  try {
+    const result = await api('/api/cms/profile', { method: 'PUT', body: { full_name: u.full_name || '', birth_date: u.birth_date || '', gender: u.gender || '', email: u.email, phone: u.phone || '',
+      current_password: $('#currentPassword').value, new_password: $('#newPassword').value } });
+    state.user = result.user; render(); toast('Đã đổi mật khẩu');
+  } catch (error) { toast(error.message); }
 });
 window.addEventListener('hashchange', () => { if (state.user) { render(); window.scrollTo(0, 0); } });
 

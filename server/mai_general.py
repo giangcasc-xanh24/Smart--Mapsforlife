@@ -17,7 +17,7 @@ _cache, _cache_lock = {}, threading.Lock()  # câu hỏi giống hệt (không c
 _STOP = set(("toi minh ban cho hoi muon can biet nao gi la co khong o dau the nay nhe a oi va voi cua tai tren duoi "
              "di den mot nhung cac rat qua thi ma nay kia do nao hay xem tim goi y giup em anh chi ha noi hanoi").split())
 
-SUGGESTED = ["Cuối tuần này Hà Nội có sự kiện gì?", "Tư vấn foodtour Hà Nội", "Tối nay xem phim gì, rạp nào chiếu?", "Có sự kiện miễn phí nào sắp tới?",
+SUGGESTED = ["Cuối tuần này Hà Nội có sự kiện gì?", "Có nhà thuốc nào gần đây?", "Chỉ đường cho tôi tới Hồ Gươm", "Tư vấn foodtour Hà Nội", "Tối nay xem phim gì, rạp nào chiếu?", "Có sự kiện miễn phí nào sắp tới?",
              "Gợi ý chỗ cà phê yên tĩnh", "Làm sao đưa quảng cáo lên màn hình Xanh24 Go!?"]
 SUGGESTED_EN = ["What's on in Hanoi this weekend?", "Hanoi food tour ideas", "Which films are showing tonight?", "Any free events coming up?",
                 "Suggest a quiet café", "How do I advertise on Xanh24 Go! screens?"]

@@ -40,6 +40,12 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .a .u span,.a .u a{font-size:.8rem;background:#E8F8F6;color:#007A70;border-radius:999px;padding:2px 10px;text-decoration:none}
 .a .u a{background:#FFF1EA;color:#C2410C;border:1px solid #FFD9C6;padding:4px 10px}
 /* thẻ foodtour: infographic ngắn gọn có ảnh, khách chọn trước rồi Mai mới lên lịch chi tiết */
+.spots{display:flex;flex-direction:column;gap:8px;max-width:92%;margin:-2px 0 4px}
+.spot{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--ln,#E3EBF2);border-radius:14px;padding:10px 12px}
+.spot>div:first-child{flex:1;min-width:0}.spot b{display:block;font-size:.9rem}.spot small{display:block;color:var(--mu);font-size:.74rem;margin-top:2px}
+.spot .sa{display:flex;gap:6px;flex:none}.spot .sa a{border:1px solid #CDEFEB;border-radius:10px;padding:6px 9px;font-size:.76rem;font-weight:700;color:#006B62;text-decoration:none;white-space:nowrap}
+.spot .sa a.go{background:#00897B;border-color:#00897B;color:#fff}
+.spots .geo{align-self:flex-start;border:0;background:#00897B;color:#fff;border-radius:12px;padding:9px 14px;font:inherit;font-weight:700}
 .tcs{flex:none;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;margin:-2px -2px 0;scrollbar-width:thin}
 .tc{flex:0 0 78%;max-width:300px;scroll-snap-align:start;background:#fff;border:1px solid var(--li);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 6px 20px rgba(15,30,46,.07)}
 .tc .im{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#FFE3D6,#DDF6F3);display:flex;align-items:center;justify-content:center;font-size:3rem}
@@ -299,8 +305,27 @@ function bubble(m, prevSrc, idx) {
   const sayB = m.a && window.MaiSpeak ? `<div><button class="say" data-say="${idx}" aria-label="Nghe Mai đọc câu trả lời">${IC.spk}Nghe</button></div>` : "";
   h.push(`<div class="msg a${t ? " wide" : ""}">${hero}${esc(m.a)}${chips ? `<div class="u">${chips}</div>` : ""}${more}${sayB}</div>`);
   if (m.cards && m.cards.length) h.push(`<div class="tcs">${m.cards.map(tcard).join("")}</div>`);
+  if (m.spots && m.spots.length) h.push(`<div class="spots">${m.spots.map(spot).join("")}</div>`);
+  if (m.need) h.push(`<div class="spots"><button class="geo" data-geo="${esc(m.q)}">${IC.pin || "📍"} Dùng vị trí của tôi</button></div>`);
   return h.join("");
 }
+/* ---------- Mai làm thay: kết quả tìm chỗ gần đây / chỉ đường dạng thẻ, khách chọn rồi bấm đi ---------- */
+let GEO = null;
+const fdist = d => d == null ? "" : d < 1000 ? `${d} m` : `${(d / 1000).toFixed(1).replace(".", ",")} km`;
+function spot(c) {
+  return `<div class="spot"><div><b>${esc(c.name)}</b><small>${[fdist(c.dist), c.kind, c.address].filter(Boolean).map(esc).join(" · ")}</small></div>
+    <div class="sa"><a class="go" href="${esc(c.route)}">Chỉ đường</a><a href="${esc(c.map)}">Bản đồ</a></div></div>`;
+}
+function getGeo() {
+  return new Promise((ok, no) => {
+    if (!navigator.geolocation) return no(new Error("Trình duyệt này không lấy được vị trí."));
+    navigator.geolocation.getCurrentPosition(p => { GEO = [+p.coords.latitude.toFixed(5), +p.coords.longitude.toFixed(5)]; ok(GEO); },
+      () => no(new Error("Bạn chưa cho phép lấy vị trí. Bật quyền vị trí cho trang này rồi thử lại nhé.")), {enableHighAccuracy: true, timeout: 10000, maximumAge: 120000});
+  });
+}
+// đã cho phép vị trí từ trước thì lấy sẵn (không hỏi lại), để "gần đây" trả lời ngay
+try { navigator.permissions && navigator.permissions.query({name: "geolocation"}).then(st => { if (st.state === "granted") getGeo().catch(() => {}); }); } catch (e) {}
+
 /* ---------- Túi Xu “Xanh24 Go!”: mời Mai cốc nước (tài liệu 16/12, chương 3) ----------
    Chỉ khi đã nói chuyện liên tục 10 phút (nghỉ không quá 1 phút), tối đa 1 lần/30 phút. Mai nói MỘT câu, 3 lựa chọn nhỏ
    trong khung chat (không popup), bỏ qua thì Mai không nhắc lại. Mai KHÔNG nói kém đi trước khi được mời. Luôn có nước lọc miễn phí. */
@@ -410,6 +435,8 @@ function chatView() {
     <form class="inp" id="fQ"><input id="qI" maxlength="300" placeholder="Nhập câu hỏi cho Mai…" autocomplete="off" enterkeyhint="send">${window.MaiSpeak ? `<button type="button" class="spk${readOn() ? " on" : ""}" id="qS" aria-pressed="${readOn()}" aria-label="Mai tự đọc câu trả lời" title="Mai tự đọc câu trả lời">${readOn() ? IC.spk : IC.spkOff}</button>` : ""}<button class="mic" id="qM" hidden aria-label="Hỏi Mai bằng giọng nói">${IC.mic}</button><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form><div class="vhint" id="vH" role="status" aria-live="polite"></div></div>`;
   document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => ask(b.dataset.s));
   $("#log").onclick = ev => { touch(); const t = ev.target.closest("[data-cup]"); if (t) { ev.preventDefault(); return cup(t.dataset.cup); }
+    const g = ev.target.closest("[data-geo]"); if (g) { ev.preventDefault(); g.disabled = true; g.textContent = "Đang lấy vị trí…";
+      return getGeo().then(() => ask(g.dataset.geo)).catch(e => { g.disabled = false; g.textContent = e.message; }); }
     const b = ev.target.closest("[data-pick]"); if (b) { ev.preventDefault(); ask(b.dataset.pick); } };
   $("#qI").addEventListener("input", touch);
   const cb = $(".cupbar"); if (cb) cb.onclick = ev => { const t = ev.target.closest("[data-cup]"); if (t) { ev.preventDefault(); cup(t.dataset.cup); } };
@@ -451,8 +478,8 @@ function ask(text) {
   if (!(CHAT && CHAT.msgs && CHAT.msgs.length)) lg.innerHTML = "";
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang trả lời</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qB").disabled = true;
-  ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch(); thirstCheck(); })
+  ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: GEO ? {q: text, geo: GEO} : {q: text}}))
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch(); thirstCheck(); })
     .catch(e => { CHAT && (CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: e.message || "Mai chưa trả lời được, bạn thử lại nhé.", units: [], src: "web"}])); })
     .finally(() => { BUSY = false; chatView();
       const last = (CHAT && CHAT.msgs || []).slice(-1)[0];
