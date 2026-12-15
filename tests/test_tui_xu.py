@@ -187,6 +187,8 @@ check(len(rep) == 2 and rep[0]["ok"] and "X24ABCDEF" in rep[0]["texts"] and not 
 g = open(os.path.join(ROOT, "web", "guest", "index.html"), encoding="utf-8").read()
 check("thirstCheck" in g and "/api/xu/gift" in g and "Không sao đâu, Mai vẫn vui" in g and "popup" not in g.split("thirstView")[1][:600],
       "trang Mai: Mai khát nước mời 1 câu trong khung chat (không popup), bỏ qua thì Mai vẫn vui")
+check("maiDrink" in g and all(os.path.exists(os.path.join(ROOT, "web", "sb", "media", f)) for f in ("mai-thirst.mp4", "mai-tra-da.mp4", "mai-ca-phe.mp4", "tra-da.webp")),
+      "trang Mai: video khát nước + uống trà đá/cà phê (có tiếng), ảnh động ly trà đá")
 u = open(os.path.join(ROOT, "web", "user", "user.js"), encoding="utf-8").read()
 check("xuView" in u and "/api/xu/redeem" in u, "trang cá nhân: Túi Xu, đổi voucher")
 adm = open(os.path.join(ROOT, "frontend", "src", "features", "admin", "controller", "admin.js"), encoding="utf-8").read()
