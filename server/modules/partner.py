@@ -192,6 +192,12 @@ def register(app, ctx):
             go_mail.flush(tx, 5)  # gửi thư chào mừng; lỗi gửi không làm hỏng đăng ký (thư vẫn nằm trong hàng đợi)
         except Exception:
             pass
+        try:  # Túi Xu Go!: quà chào mừng cho tài khoản mới (chỉ dùng mời Mai)
+            import tui_xu
+            if tui_xu.enabled():
+                tui_xu.welcome_safe(uid)
+        except Exception:
+            pass
         row = main_q("SELECT * FROM cms_accounts WHERE id=?", (uid,), one=True)
         return jsonify(ok=True, token=cms_mod.token_for(row), user=cms_mod.account_public(row)), 201
 
