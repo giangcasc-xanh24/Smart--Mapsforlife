@@ -98,6 +98,8 @@ app.register_blueprint(aiu)
 app.register_blueprint(mai_cards_bp)
 from hn_places import hnp as hn_places_bp  # noqa: E402
 app.register_blueprint(hn_places_bp)
+from x24_malls import mb as malls_bp  # noqa: E402
+app.register_blueprint(malls_bp)
 app.register_blueprint(xev)
 app.register_blueprint(xea)
 app.register_blueprint(xcin)

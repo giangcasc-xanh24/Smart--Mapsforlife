@@ -60,6 +60,7 @@ FEATURES = {
     "go_design": "Đọc thiết kế poster (Go!)",
     "mai_voice": "Hỏi Mai bằng giọng nói (dự phòng Whisper)",
     "mai_tts": "Mai đọc câu trả lời (giọng nữ miền Bắc)",
+    "malls": "Viết bài trung tâm thương mại (7 ngày/lần)",
     "": "Khác",
 }
 
