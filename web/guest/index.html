@@ -27,6 +27,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .av i{position:absolute;right:6px;bottom:6px;width:12px;height:12px;border-radius:50%;background:#22C55E;border:2px solid #fff}
 .mai h1{font-size:1.15rem;margin:0}
 .mai p{margin:4px 0 0;color:var(--mu);font-size:.92rem}
+.mai p a{color:#007A70;font-weight:600;white-space:nowrap}
 .tabs{display:flex;gap:6px;margin:12px 0 4px;overflow-x:auto;scrollbar-width:none}
 .tabs button{border:1px solid var(--li);background:#fff;border-radius:999px;padding:7px 14px;font-size:.9rem;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;color:var(--tx)}
 .tabs button.on{background:var(--tx);border-color:var(--tx);color:#fff}
@@ -260,8 +261,12 @@ function maiHead() {
   const v = $("#av video"); v.muted = true; v.play().catch(() => {});
   v.onerror = () => { $("#av").innerHTML = `<img src="${esc(poster)}" alt=""><i></i>`; };
   if (CHAT && CHAT.offer) maiThirsty(true);
-  $("#hT").textContent = isBld() ? `Mai · Lễ tân ảo ${CHAT.building_name || "Xanh24"}` : "Mai · Trợ lý Xanh24";
-  $("#hS").textContent = isBld() ? "Hỏi Mai về toà nhà, dịch vụ, chỗ ăn uống và sự kiện quanh đây." : "Hỏi Mai về sự kiện, phim, địa điểm ở Hà Nội và Xanh24 Go!.";
+  /* Vai của Mai: ở toà nhà (phiên quét QR từ kiosk) là lễ tân; trên web / điện thoại của mình là trợ lý riêng */
+  const nm = USER ? (USER.full_name || USER.username || "").trim().split(" ").slice(-1)[0] : "";
+  $("#hT").textContent = isBld() ? `Mai · Lễ tân ảo ${CHAT.building_name || "Xanh24"}` : (nm ? `Mai · Trợ lý riêng của ${nm}` : "Mai · Trợ lý Xanh24");
+  $("#hS").innerHTML = isBld() ? `Hỏi Mai về toà nhà, dịch vụ, chỗ ăn uống và sự kiện quanh đây.${USER ? ` <a href="#" id="hP">Chuyển sang trợ lý riêng</a>` : ""}`
+    : "Hỏi Mai mọi điều: sự kiện, phim, địa điểm, ăn uống ở Hà Nội và Xanh24 Go!.";
+  if ($("#hP")) $("#hP").onclick = ev => { ev.preventDefault(); personal(); };
   brand();
 }
 
@@ -557,7 +562,17 @@ function open(tok) {
   });
 }
 window.addEventListener("popstate", () => { TAB = "chat"; open(tokenFromUrl()); });
-loadUser().then(() => { acct(); const t = tokenFromUrl() || ls(LAST) || ""; if (t && !tokenFromUrl()) history.replaceState(null, "", "/guest/" + t); return open(t); });
+/* Trợ lý riêng: bắt đầu cuộc trò chuyện chung (cuộc ở toà nhà vẫn còn trong Lịch sử) */
+function personal() { CHAT = null; ls(LAST, null); history.pushState(null, "", "/guest/"); TAB = "chat"; return open(""); }
+/* Mở Mai từ thanh dưới / trang cá nhân (không có mã trong link): chỉ quay lại cuộc ở toà nhà khi còn đang gắn với
+   màn hình kiosk và vừa nói chuyện trong 30 phút; còn lại Mai là trợ lý riêng. */
+function resumable(t) {
+  if (!t) return Promise.resolve("");
+  return api("/api/public/guest/" + t).then(j => j.mode !== "building" || (j.live && Date.now() / 1000 - (j.updated_at || 0) < 1800) ? t : "").catch(() => "");
+}
+loadUser().then(() => { acct(); const u = tokenFromUrl(); return (u ? Promise.resolve(u) : resumable(ls(LAST) || "")).then(t => {
+  if (!u && !t) ls(LAST, null);
+  if (t && !u) history.replaceState(null, "", "/guest/" + t); return open(t); }); });
 </script>
 <script src="/js/x24-tabbar.js" defer></script>
 </body>

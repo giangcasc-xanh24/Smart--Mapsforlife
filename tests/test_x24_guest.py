@@ -152,4 +152,7 @@ g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()
 check('id="brand"' in g and "!USER && isBld()" in g, "đã đăng nhập hoặc vào từ web: tiêu đề Xanh24 Go!, không hiện Guest")
 check("muted loop playsinline" in g and "x24_go_token" in g and "/claim" in g, "trang Khách: video Mai lặp không tiếng, dùng chung tài khoản, gắn phiên khi đăng nhập")
 
+check("function resumable" in g and "j.live" in g and "Trợ lý riêng của" in g and "Chuyển sang trợ lý riêng" in g,
+      "vai của Mai: web/điện thoại là trợ lý riêng, chỉ phiên đang gắn kiosk mới là lễ tân toà nhà")
+
 print(f"OK {ok} kiểm tra")
