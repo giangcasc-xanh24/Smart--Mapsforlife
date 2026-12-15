@@ -50,7 +50,11 @@ VOICES = {  # nhà cung cấp → (giọng tiếng Việt, giọng tiếng Anh, 
     "fpt": ("banmai", "", 13 / 1e6),  # console.fpt.ai: 500.000đ / 1,5 triệu ký tự
     "fptai": ("std_banmai", "", 16.5 / 1e6),  # FPT AI Factory, model FPT.TTS-pro
 }
-FPTAI_URL = "https://mkp-api.fptcloud.com/v1/audio/speech"
+# Khoá tạo ở neo.fpt.ai (FPT AI Factory hiện nay) dùng token-api.fpt.ai; khoá AI Marketplace cũ dùng mkp-api.fptcloud.com.
+# Thử lần lượt, cổng nào nhận khoá thì nhớ lại dùng tiếp. FPT_TTS_URL đặt cứng một địa chỉ nếu cần.
+FPTAI_URLS = ("https://token-api.fpt.ai/v1/audio/speech", "https://mkp-api.fptcloud.com/v1/audio/speech")
+FPTAI_URL = FPTAI_URLS[0]
+_fptai_ok = {}
 FPTAI_MODEL = "FPT.TTS-pro"
 FPT_URL = "https://api.fpt.ai/hmi/tts/v5"
 FPT_WAIT = 25  # giây chờ tối đa link mp3 của FPT sẵn sàng
@@ -175,12 +179,24 @@ def _synth_fptai(key, text, voice, lang):
         text = text + " ."
     body = {"model": FPTAI_MODEL, "input": text, "voice": voice, "response_format": "mp3",
             "speed": round(1 + 0.1 * int(_fpt_speed()), 2)}
-    req = urllib.request.Request(FPTAI_URL, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), method="POST",
-                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
-                                          "User-Agent": "Xanh24-Mai/1.0"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        ctype = (r.headers.get("Content-Type") or "").lower() if getattr(r, "headers", None) else ""
-        data = r.read()
+    fixed = os.environ.get("FPT_TTS_URL", "").strip()
+    urls = [fixed] if fixed else sorted(FPTAI_URLS, key=lambda u: u != _fptai_ok.get(key))
+    payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    for i, url in enumerate(urls):
+        req = urllib.request.Request(url, data=payload, method="POST",
+                                     headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                                              "User-Agent": "Xanh24-Mai/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                ctype = (r.headers.get("Content-Type") or "").lower() if getattr(r, "headers", None) else ""
+                data = r.read()
+            _fptai_ok[key] = url
+            break
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403, 404) and i < len(urls) - 1:  # cổng này không nhận khoá → thử cổng kia
+                print(f"  (mai tts: {url} → HTTP {e.code}, thử cổng khác)")
+                continue
+            raise
     if "json" in ctype or data[:1] == b"{":  # phòng khi trả JSON (link / lỗi) thay vì âm thanh
         j = json.loads(data.decode("utf-8", "replace") or "{}")
         link = str(j.get("url") or j.get("audio_url") or j.get("async") or "")

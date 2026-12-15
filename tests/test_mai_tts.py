@@ -152,7 +152,7 @@ check(T.provider()[0] == "fptai" and c.get("/api/public/mai/tts").json["voice"] 
 sent.clear()
 r = post("Quầy lễ tân ở tầng một.", ip="8.8.8.8")
 req = sent[-1]; body = json.loads(req.data)
-check(r.status_code == 200 and r.data == MP3 and req.full_url == T.FPTAI_URL and req.headers["Authorization"] == "Bearer sk-factory",
+check(r.status_code == 200 and r.data == MP3 and req.full_url == T.FPTAI_URLS[0] and req.headers["Authorization"] == "Bearer sk-factory",
       "FPT AI Factory: gọi /v1/audio/speech với Bearer, nhận mp3")
 check(body["model"] == "FPT.TTS-pro" and body["voice"] == "std_banmai" and body["input"] == "Quầy lễ tân ở tầng một"
       and body["response_format"] == "mp3" and body["speed"] == 1, "FPT AI Factory: model, giọng, chữ, mp3, tốc độ thường")
@@ -161,6 +161,17 @@ for v, want in (("banmai", "std_banmai"), ("thuminh", "std_banmai"), ("fci_phuon
     check(T.voice_for("fptai", "vi") == want, f"MAI_TTS_VOICE={v} → {want}")
 os.environ.pop("MAI_TTS_VOICE")
 check(post("Where is reception?", lang="en", ip="8.8.8.8").status_code == 503, "FPT AI Factory: tiếng Anh → giọng máy")
+urls_hit = []
+def gw(req, timeout=20):
+    urls_hit.append(req.full_url)
+    if "token-api" in req.full_url:
+        raise urllib.error.HTTPError(req.full_url, 401, "no", {}, io.BytesIO(b'{"message":"Access denied"}'))
+    return Resp(MP3)
+urllib.request.urlopen = gw; T._fptai_ok.clear()
+check(post("Thử cổng thứ hai nhé", ip="8.8.8.8").status_code == 200 and urls_hit == list(T.FPTAI_URLS), "token-api từ chối khoá → thử mkp-api")
+urls_hit.clear(); post("Lần sau dùng luôn cổng đúng", ip="8.8.8.8")
+check(urls_hit == [T.FPTAI_URLS[1]], "nhớ cổng đã nhận khoá")
+urllib.request.urlopen = fake_open
 def mkp_401(req, timeout=20):
     raise urllib.error.HTTPError(req.full_url, 401, "no", {}, io.BytesIO(b'{"error":"invalid key"}'))
 urllib.request.urlopen = mkp_401
