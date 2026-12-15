@@ -285,6 +285,35 @@
     "voucher hết hạn"
    ],
    "a": "Voucher Xanh24 đổi từ Xu Go! có hạn 30 ngày và mỗi mã chỉ dùng một lần. Bạn xem mã và hạn dùng trong mục Cá nhân, Túi Xu, phần Voucher của tôi."
+  },
+  {
+   "t": "Túi Xu Xanh24 Go!",
+   "q": "Xu Go! tặng là gì?",
+   "v": [
+    "Tài khoản mới được tặng Xu không",
+    "Đăng ký được bao nhiêu Xu",
+    "1000 Xu chào mừng dùng làm gì"
+   ],
+   "k": [
+    "xu tặng",
+    "xu chào mừng",
+    "quà chào mừng"
+   ],
+   "a": "Mỗi tài khoản mới đăng ký Xanh24 Go! được tặng 1.000 Xu Go! tặng làm quà chào mừng. Xu Go! tặng chỉ dùng để mời Mai cốc nước, không đổi voucher và không mua hàng được. Khi bạn mời Mai, Xu Go! tặng được trừ trước. Bạn xem số Xu ở mục Cá nhân, Túi Xu nhé."
+  },
+  {
+   "t": "Túi Xu Xanh24 Go!",
+   "q": "Nạp Xu Go! thế nào?",
+   "v": [
+    "Mua Xu Go! ở đâu",
+    "Cách nạp Xu",
+    "Chuyển khoản nạp Xu"
+   ],
+   "k": [
+    "nạp xu",
+    "mua xu"
+   ],
+   "a": "Khi Xanh24 mở nạp Xu, bạn vào mục Cá nhân, Túi Xu, chọn gói nạp rồi quét mã QR bằng app ngân hàng (mã đã có sẵn số tiền và nội dung là mã đơn bắt đầu bằng XU). Xu Go! mua được cộng sau khi Xanh24 nhận được tiền. Tỷ giá 100đ = 1 Xu Go!, Xu không đổi lại thành tiền mặt."
   }
  ]
 }

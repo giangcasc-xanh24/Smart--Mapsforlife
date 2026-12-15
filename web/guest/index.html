@@ -332,6 +332,7 @@ try { navigator.permissions && navigator.permissions.query({name: "geolocation"}
 let XW = null, ACT = {start: 0, last: 0};
 const THK = "x24_mai_thirst";
 function xuLoad() { if (!USER) { XW = null; return Promise.resolve(); } if (XW) return Promise.resolve(); return api("/api/xu/me").then(w => { XW = w; }).catch(() => {}); }
+function xuHave() { return (XW.xu_qua || 0) + XW.xu_mua + (XW.gift_thuong ? XW.xu_thuong : 0); }  /* Xu dùng mời Mai: Xu tặng → (Xu thưởng) → Xu mua */
 function thCfg() { return Object.assign({after_min: 10, gap_min: 1, every_min: 30}, (XW && XW.thirst) || {}); }
 function touch() { const n = Date.now(); if (!ACT.last || n - ACT.last > thCfg().gap_min * 60e3) ACT.start = n; ACT.last = n; }
 function thirstMid() {
@@ -348,7 +349,7 @@ function thirstCheck() {
 }
 function thirstView() {
   const o = CHAT && CHAT.offer; if (!o || !XW) return "";
-  const total = XW.xu_mua + (XW.gift_thuong ? XW.xu_thuong : 0);
+  const total = xuHave();
   const cups = (XW.gifts || []).map(g => `<button data-cup="${esc(g.code)}"${o.busy ? " disabled" : ""}>${esc(g.emoji || "")} ${esc(g.name)} <small>${g.xu_cost ? g.xu_cost + " Xu Go!" : "miễn phí"}</small></button>`).join("");
   return `<div class="thirst">Nói chuyện với bạn vui quá, Mai nói nhiều nên hơi khát rồi. Bạn có muốn mời Mai cốc nước không?</div>`;
 }
@@ -360,7 +361,7 @@ function cupMenu() {
   const o = CHAT && CHAT.offer; if (!o || !XW) return "";
   const vnd = n => (n * 100).toLocaleString("vi-VN") + "đ";
   const cups = (XW.gifts || []).map(g => `<button data-cup="${esc(g.code)}"${o.busy ? " disabled" : ""}><i>${CUP_IMG[g.code] ? `<img src="${CUP_IMG[g.code]}" alt="">` : esc(g.emoji || "")}</i><b>${esc(g.name)}</b><small>${g.xu_cost ? `${g.xu_cost} Xu Go! · ~${vnd(g.xu_cost)}` : "Miễn phí"}</small></button>`).join("");
-  return `<div class="cupbar"><div class="cupt">Mời Mai cốc nước <span>Bạn có ${XW.xu_mua + (XW.gift_thuong ? XW.xu_thuong : 0)} Xu Go!</span></div>
+  return `<div class="cupbar"><div class="cupt">Mời Mai cốc nước <span>Bạn có ${xuHave()} Xu Go!</span></div>
     <div class="cups">${cups}</div>${o.err ? `<div class="note">${esc(o.err)}</div>` : ""}<button class="skip" data-cup="">Để lúc khác</button></div>`;
 }
 function maiSays(q, a) { CHAT.msgs = (CHAT.msgs || []).concat([{q, a, units: [], src: "web", t: Date.now() / 1000 | 0}]); }
@@ -368,11 +369,11 @@ function cup(code) {
   const o = CHAT.offer; if (!o || o.busy) return;
   if (!code) { CHAT.offer = null; maiThirsty(false); maiSays("Để lúc khác nhé", "Không sao đâu, Mai vẫn vui vì được nói chuyện với bạn mà."); return chatView(); }
   const g = (XW.gifts || []).find(x => x.code === code) || {};
-  const have = XW.xu_mua + (XW.gift_thuong ? XW.xu_thuong : 0);
+  const have = xuHave();
   if (g.xu_cost > have) { o.err = `Bạn chưa đủ Xu Go! để mời ${g.name}${XW.topup && XW.topup.on ? " (nạp Xu trong Túi Xu)" : " (nạp Xu Go! sắp có)"}. Mời Mai nước lọc cũng được nè!`; return chatView(); }
   o.busy = true; o.err = ""; chatView();
   api("/api/xu/gift", {method: "POST", body: {token: CHAT.token, mid: o.mid, gift: code, board: !!XW.board_ok, idem: "c" + o.mid + code}}).then(j => {
-    CHAT.offer = null; maiDrink(code); XW.xu_mua = j.xu_mua; XW.xu_thuong = j.xu_thuong;
+    CHAT.offer = null; maiDrink(code); XW.xu_mua = j.xu_mua; XW.xu_thuong = j.xu_thuong; XW.xu_qua = j.xu_qua || 0;
     XW.last_gift = {name: j.gift.name, emoji: j.gift.emoji, at: Date.now() / 1000 | 0, paid: !!g.xu_cost};
     CHAT.xu.thanked = Object.assign({}, CHAT.xu.thanked, {[o.mid]: j.gift.emoji || "💚"});
     maiSays(`${j.gift.emoji || ""} Mời Mai ${j.gift.name}`, (j.line || "Cảm ơn bạn nhé!") + (g.xu_cost ? " Bạn tinh tế quá, biết Mai khát lúc nào luôn." : "") + (j.reward ? ` Mai tặng bạn ${j.reward} Xu Go! để cảm ơn bạn nhé.` : ""));

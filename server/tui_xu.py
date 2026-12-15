@@ -1,10 +1,12 @@
 """Túi Xu Go! — ví điểm thưởng nội bộ của Xanh24 Go! (theo tài liệu "Xanh24 Go! / Túi Xu Go!").
 
 Xu KHÔNG phải tiền: không rút, không chuyển cho người khác, không lãi, không hoàn tiền khi đã dùng (trừ lỗi hệ thống).
-Hai số dư tách riêng trong `xu_wallets`:
-- xu_mua    : nạp tiền qua cổng được cấp phép (VNPAY-QR của công ty). Dùng tặng quà cho Mai + đổi voucher.
+Ba số dư tách riêng trong `xu_wallets`:
+- xu_qua    : Xu Go! tặng — quà chào mừng khi đăng ký (mặc định 1.000). CHỈ dùng mời Mai cốc nước, không đổi voucher,
+              không mua hàng; mời Mai bằng Xu tặng thì Mai không tặng lại Xu thưởng (không đổi được Xu tặng thành Xu khác).
+- xu_mua    : nạp tiền (QR chuyển khoản tới tài khoản công ty / VNPAY-QR). Dùng tặng quà cho Mai + đổi voucher.
 - xu_thuong : Mai tặng khi làm việc tốt (cảm ơn Mai, check-in sự kiện…). Chỉ đổi voucher nhỏ, không dùng tặng quà.
-Đổi voucher: trừ Xu thưởng trước, rồi Xu mua.
+Mời Mai: trừ Xu tặng trước, rồi (nếu bật) Xu thưởng, rồi Xu mua. Đổi voucher: trừ Xu thưởng trước, rồi Xu mua.
 
 Nguyên tắc kỹ thuật (mục 12–16 tài liệu):
 - Mọi thay đổi Xu qua máy chủ, trong một transaction; số dư có `version` (khoá lạc quan) và không bao giờ âm.
@@ -44,6 +46,7 @@ CREATE TABLE IF NOT EXISTS xu_wallets(
   account_id INTEGER PRIMARY KEY,
   xu_mua INTEGER NOT NULL DEFAULT 0 CHECK (xu_mua >= 0),
   xu_thuong INTEGER NOT NULL DEFAULT 0 CHECK (xu_thuong >= 0),
+  xu_qua INTEGER NOT NULL DEFAULT 0 CHECK (xu_qua >= 0),
   version INTEGER NOT NULL DEFAULT 0,
   parent_ok INTEGER NOT NULL DEFAULT 0,
   board_ok INTEGER NOT NULL DEFAULT 0,
@@ -179,9 +182,11 @@ CREATE TABLE IF NOT EXISTS xu_alerts(
 """
 
 DEFAULT_CFG = {
+    "welcome_xu": 1000,         # Xu Go! tặng cho mỗi tài khoản mới đăng ký (chỉ dùng mời Mai). 0 = tắt
     "topup_on": False,          # Giai đoạn 2: bật khi đã chốt tỷ lệ, gói nạp, giá quà
     "vnd_per_xu": 100,          # đề xuất 1 Xu = 100đ (chưa chốt)
     "packs": [20000, 50000, 100000, 200000],
+    "bank": {"bank_name": "", "bin": "", "account_no": "", "holder": ""},  # nạp Xu bằng QR chuyển khoản (VietQR) khi chưa có VNPAY
     "topup_day_vnd": 2000000,
     "topup_week_vnd": 5000000,
     "u18_month_vnd": 50000,     # dưới 18 tuổi: tối đa/tháng + phụ huynh xác nhận lần đầu
@@ -235,6 +240,14 @@ def init_xu(log=print):
             if stmt.strip():
                 conn.execute(stmt.strip())
         conn.commit()
+        # bảng đã có từ trước (PR 118): thêm cột Xu tặng
+        if IS_PG:
+            if not conn.execute("SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='xu_wallets' "
+                                "AND column_name='xu_qua'").fetchone():
+                conn.execute("ALTER TABLE xu_wallets ADD COLUMN IF NOT EXISTS xu_qua BIGINT NOT NULL DEFAULT 0 CHECK (xu_qua >= 0)")
+        elif "xu_qua" not in {r[1] for r in conn.execute("PRAGMA table_info(xu_wallets)").fetchall()}:
+            conn.execute("ALTER TABLE xu_wallets ADD COLUMN xu_qua INTEGER NOT NULL DEFAULT 0 CHECK (xu_qua >= 0)")
+            conn.commit()
         if not conn.execute("SELECT 1 FROM xu_gift_catalog LIMIT 1").fetchone():
             for i, (code, name, emo, cost, line, act) in enumerate(DEFAULT_GIFTS):
                 conn.execute("INSERT INTO xu_gift_catalog(code,name,emoji,xu_cost,line,active,sort) VALUES(?,?,?,?,?,?,?)",
@@ -260,6 +273,8 @@ def cfg():
                 for rk, rv in v.items():
                     if isinstance(rv, dict):
                         c["earn"].setdefault(rk, {}).update(rv)
+            elif k == "bank" and isinstance(v, dict):
+                c["bank"].update({f: str(v.get(f) or "") for f in c["bank"] if f in v})
             elif k in c:
                 c[k] = v
     return c
@@ -322,20 +337,22 @@ def _wallet(conn, uid):
     return dict(r)
 
 
-def _apply(conn, uid, mua, thuong, kind, ref_type="", ref_id="", reason="", actor="", op_id=None):
-    """Cộng/trừ số dư trong transaction đang mở, ghi sổ cái. Thiếu Xu → XuError. Khoá lạc quan theo version."""
+def _apply(conn, uid, mua, thuong, kind, ref_type="", ref_id="", reason="", actor="", op_id=None, qua=0):
+    """Cộng/trừ số dư trong transaction đang mở, ghi sổ cái. Thiếu Xu → XuError. Khoá lạc quan theo version.
+    Trả (xu_mua, xu_thuong) sau thay đổi; Xu tặng (`qua`) đọc lại bằng _wallet khi cần."""
     for _ in range(4):
         w = _wallet(conn, uid)
-        if w["locked"] and (mua < 0 or thuong < 0):
+        wq = int(w.get("xu_qua") or 0)
+        if w["locked"] and (mua < 0 or thuong < 0 or qua < 0):
             raise XuError("Túi Xu đang tạm khoá để kiểm tra, vui lòng liên hệ Xanh24", 423)
-        nm, nt = w["xu_mua"] + mua, w["xu_thuong"] + thuong
-        if nm < 0 or nt < 0:
+        nm, nt, nq = w["xu_mua"] + mua, w["xu_thuong"] + thuong, wq + qua
+        if nm < 0 or nt < 0 or nq < 0:
             raise XuError("Không đủ Xu", 409)
-        cur = conn.execute("UPDATE xu_wallets SET xu_mua=?, xu_thuong=?, version=version+1, updated_at=? WHERE account_id=? AND version=?",
-                           (nm, nt, now(), uid, w["version"]))
+        cur = conn.execute("UPDATE xu_wallets SET xu_mua=?, xu_thuong=?, xu_qua=?, version=version+1, updated_at=? WHERE account_id=? AND version=?",
+                           (nm, nt, nq, now(), uid, w["version"]))
         if cur.rowcount == 1:
             t = now()
-            for bucket, amt, before in (("mua", mua, w["xu_mua"]), ("thuong", thuong, w["xu_thuong"])):
+            for bucket, amt, before in (("mua", mua, w["xu_mua"]), ("thuong", thuong, w["xu_thuong"]), ("qua", qua, wq)):
                 if amt:
                     conn.execute("INSERT INTO xu_ledger(account_id,bucket,kind,amount,balance_before,balance_after,ref_type,ref_id,reason,op_id,actor,created_at) "
                                  "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -445,6 +462,51 @@ def earn_safe(uid, rule, ref):
         return 0
 
 
+# ---------------------------------------------------------------- Xu Go! tặng chào mừng (chỉ dùng mời Mai)
+WELCOME_KEY = "welcome-signup"
+
+
+def welcome(uid, actor="system"):
+    """Tặng Xu chào mừng cho tài khoản mới, MỘT lần cho mỗi tài khoản (khoá chống lặp xu_ops). Trả số Xu đã tặng (0 nếu tắt / đã nhận)."""
+    if not enabled() or not uid:
+        return 0
+    amt = int(cfg().get("welcome_xu") or 0)
+    if amt <= 0:
+        return 0
+    if replay(uid, WELCOME_KEY):
+        return 0
+
+    def body(conn, op_id):
+        _apply(conn, uid, 0, 0, "welcome", "welcome", "signup", "Quà chào mừng: Xu Go! tặng để mời Mai cốc nước", actor, op_id, qua=amt)
+        return {"ok": True, "xu": amt}
+
+    res = run_op(uid, WELCOME_KEY, "welcome", body)
+    return 0 if res.get("replay") else int(res.get("xu") or 0)
+
+
+def welcome_safe(uid):
+    """Gọi khi đăng ký: lỗi Túi Xu không bao giờ làm hỏng việc tạo tài khoản."""
+    try:
+        return welcome(uid)
+    except Exception as e:
+        print(f"  (túi xu welcome: {type(e).__name__}: {e})")
+        return 0
+
+
+def welcome_backfill(actor, limit=5000):
+    """Tặng Xu chào mừng cho tài khoản người dùng (USER, đang hoạt động) đăng ký trước khi có chương trình và chưa nhận."""
+    if int(cfg().get("welcome_xu") or 0) <= 0:
+        raise XuError("Đang tắt Xu chào mừng (đặt số Xu > 0 ở Cài đặt)", 409)
+    rows = q("SELECT a.id FROM cms_accounts a WHERE a.role='USER' AND a.active=1 AND NOT EXISTS "
+             "(SELECT 1 FROM xu_ops o WHERE o.account_id=a.id AND o.idem_key=?) ORDER BY a.id LIMIT ?", (WELCOME_KEY, int(limit)))
+    n = total = 0
+    for r in rows:
+        got = welcome(r["id"], actor)
+        if got:
+            n, total = n + 1, total + got
+    return {"accounts": n, "xu": total}
+
+
 # ---------------------------------------------------------------- tặng quà cho Mai
 def gift_catalog(active_only=True, with_paid=True):
     rows = [dict(r) for r in q("SELECT code,name,emoji,xu_cost,line,active,sort FROM xu_gift_catalog ORDER BY sort, id")]
@@ -482,7 +544,8 @@ def thanked(token):
 
 
 def gift(uid, token, mid, gift_code, board, idem):
-    """Luồng 2: người dùng chọn quà sau khi Mai giúp xong. Quà có giá chỉ trừ Xu mua. Mai phản ứng + tặng lại Xu thưởng."""
+    """Luồng 2: người dùng chọn quà sau khi Mai giúp xong. Quà có giá trừ Xu tặng trước, rồi (nếu bật) Xu thưởng, rồi Xu mua.
+    Mai tặng lại Xu thưởng chỉ khi có phần trả bằng Xu thưởng / Xu mua (Xu tặng không đổi được thành Xu khác)."""
     if not enabled():
         raise XuError("Túi Xu chưa bật", 404)
     old = replay(uid, idem)  # gửi trùng: trả lại kết quả cũ trước mọi kiểm tra khác
@@ -508,23 +571,22 @@ def gift(uid, token, mid, gift_code, board, idem):
                 raise XuError("Hôm nay bạn đã mời Mai đủ rồi. Bạn vẫn có thể mời Mai nước lọc nhé!", 409)
 
     def body(conn, op_id):
+        qq = 0
         if cost:
-            if c.get("gift_thuong"):  # trừ Xu thưởng trước, rồi Xu mua
-                w = _wallet(conn, uid)
-                t = min(int(w["xu_thuong"]), cost)
-                _apply(conn, uid, -(cost - t), -t, "gift", "gift", it["code"], f"Mời Mai {it['name']}", "user", op_id)
-            else:
-                _apply(conn, uid, -cost, 0, "gift", "gift", it["code"], f"Mời Mai {it['name']}", "user", op_id)
+            w = _wallet(conn, uid)
+            qq = min(int(w.get("xu_qua") or 0), cost)
+            t = min(int(w["xu_thuong"]), cost - qq) if c.get("gift_thuong") else 0
+            _apply(conn, uid, -(cost - qq - t), -t, "gift", "gift", it["code"], f"Mời Mai {it['name']}", "user", op_id, qua=-qq)
         conn.execute("INSERT INTO xu_gifts(account_id,gift_code,xu_cost,line,chat_token,msg_id,board,created_at) VALUES(?,?,?,?,?,?,?,?)",
                      (uid, it["code"], cost, it["line"], token, mid, 1 if board else 0, now()))
         if board:
             _wallet(conn, uid)
             conn.execute("UPDATE xu_wallets SET board_ok=1 WHERE account_id=?", (uid,))
         # Mai tặng lại Xu Go! chỉ khi được mời đồ có giá (nước lọc miễn phí không kèm Xu, tránh bấm liên tục để kiếm Xu)
-        reward = earn(uid, "mai_thanks", f"{token}:{mid}", conn=conn) if cost else 0
+        reward = earn(uid, "mai_thanks", f"{token}:{mid}", conn=conn) if cost > qq else 0
         w = _wallet(conn, uid)
         return {"ok": True, "gift": {"code": it["code"], "name": it["name"], "emoji": it["emoji"]}, "line": it["line"],
-                "reward": reward, "xu_mua": w["xu_mua"], "xu_thuong": w["xu_thuong"]}
+                "reward": reward, "xu_mua": w["xu_mua"], "xu_thuong": w["xu_thuong"], "xu_qua": int(w.get("xu_qua") or 0)}
 
     return run_op(uid, idem, "gift", body)
 
@@ -697,21 +759,45 @@ def topup_create(uid, amount_vnd, idem):
             raise XuError(f"Bạn dưới 18 tuổi: giới hạn nạp {int(c.get('u18_month_vnd') or 0):,}đ/tháng".replace(",", "."), 409)
     if paid_since(day0) + amount > int(c.get("topup_day_vnd") or 0) or paid_since(t - 7 * 86400) + amount > int(c.get("topup_week_vnd") or 0):
         raise XuError("Vượt giới hạn nạp theo ngày / tuần", 409)
-    qr_cfg = get_setting("vnpay_qr", {}) or {}
-    if not (qr_cfg.get("on") and qr_cfg.get("payload")):
+    provider, pay = pay_channel(c)
+    if not provider:
         raise XuError("Cổng thanh toán chưa sẵn sàng", 503)
+    pending = q("SELECT COUNT(*) n FROM xu_topups WHERE account_id=? AND status='PENDING'", (uid,), one=True)["n"]
+    if int(pending) >= 3:
+        raise XuError("Bạn đang có 3 đơn nạp chờ thanh toán. Hãy chuyển khoản đơn cũ hoặc đợi Xanh24 xử lý.", 409)
 
     def body(conn, op_id):
         code = _code("XU", 7)
         conn.execute("INSERT INTO xu_topups(code,account_id,amount_vnd,xu_amount,provider,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
-                     (code, uid, amount, amount // rate, "vnpayqr", "PENDING", now(), now()))
-        return {"ok": True, "code": code, "amount_vnd": amount, "xu_amount": amount // rate}
+                     (code, uid, amount, amount // rate, provider, "PENDING", now(), now()))
+        return {"ok": True, "code": code, "amount_vnd": amount, "xu_amount": amount // rate, "provider": provider}
 
     res = run_op(uid, idem, "topup", body)
-    import go_qr
-    from partner_payments.vnpayqr import build_dynamic
-    res["qr"] = {"m": go_qr.encode(build_dynamic(qr_cfg["payload"], res["amount_vnd"], res["code"]), max_len=300)}
+    res.update(topup_qr(res.get("provider") or provider, pay, res["amount_vnd"], res["code"]))
     return res
+
+
+def pay_channel(c=None):
+    """Kênh nhận tiền nạp Xu: VNPAY-QR điểm thu (khi đã bật) hoặc QR chuyển khoản VietQR tới tài khoản công ty (Cài đặt → Tài khoản nhận)."""
+    c = c or cfg()
+    v = get_setting("vnpay_qr", {}) or {}
+    if v.get("on") and v.get("payload"):
+        return "vnpayqr", v
+    b = c.get("bank") or {}
+    if b.get("bin") and b.get("account_no"):
+        return "bank", b
+    return "", {}
+
+
+def topup_qr(provider, pay, amount, code):
+    """QR có sẵn số tiền + nội dung = mã đơn (trình duyệt tự vẽ từ ma trận, không gửi số tài khoản ra dịch vụ ngoài)."""
+    import go_qr
+    if provider == "vnpayqr":
+        from partner_payments.vnpayqr import build_dynamic
+        return {"qr": {"m": go_qr.encode(build_dynamic(pay["payload"], amount, code), max_len=300)}, "transfer_content": code}
+    from partner_payments.vietqr import build_payload
+    return {"qr": {"m": go_qr.encode(build_payload(pay["bin"], pay["account_no"], amount, code), max_len=300)}, "transfer_content": code,
+            "bank": {"bank_name": pay.get("bank_name", ""), "account_no": pay.get("account_no", ""), "holder": pay.get("holder", "")}}
 
 
 def settle_topup(code, amount_vnd, txn_id, actor):
@@ -766,10 +852,10 @@ def recon():
     sums = {}
     for r in q("SELECT account_id, bucket, COALESCE(SUM(amount),0) s FROM xu_ledger GROUP BY account_id, bucket"):
         sums[(r["account_id"], r["bucket"])] = int(r["s"])
-    ws = q("SELECT account_id, xu_mua, xu_thuong FROM xu_wallets")
+    ws = q("SELECT account_id, xu_mua, xu_thuong, xu_qua FROM xu_wallets")
     checks["wallets"] = len(ws)
     for w in ws:
-        for b, col in (("mua", "xu_mua"), ("thuong", "xu_thuong")):
+        for b, col in (("mua", "xu_mua"), ("thuong", "xu_thuong"), ("qua", "xu_qua")):
             if sums.get((w["account_id"], b), 0) != int(w[col]):
                 new += _alert(day, "balance_mismatch", f"{w['account_id']}:{b}",
                               f"Tài khoản {w['account_id']}: sổ cái {b} = {sums.get((w['account_id'], b), 0)}, số dư = {w[col]}")
@@ -811,7 +897,7 @@ def last_gift(uid, days=7):
 def me(uid):
     c = cfg()
     w = q("SELECT * FROM xu_wallets WHERE account_id=?", (uid,), one=True)
-    w = dict(w) if w else {"xu_mua": 0, "xu_thuong": 0, "board_ok": 0}
+    w = dict(w) if w else {"xu_mua": 0, "xu_thuong": 0, "xu_qua": 0, "board_ok": 0}
     hist = [dict(r) for r in q("SELECT bucket, kind, amount, balance_after, reason, created_at FROM xu_ledger WHERE account_id=? ORDER BY id DESC LIMIT 40", (uid,))]
     vs = [dict(r) for r in q("SELECT code, name, value_vnd, min_order_vnd, expires_at, status, used_at, created_at FROM xu_vouchers "
                              "WHERE account_id=? ORDER BY id DESC LIMIT 30", (uid,))]
@@ -825,8 +911,11 @@ def me(uid):
     earn_list = [{"rule": k, "label": r.get("label", k), "xu": int(r.get("xu") or 0), "once": bool(r.get("once")),
                   "left": (0 if k in once else 1) if r.get("once") else max(0, int(r.get("day") or 0) - used.get(k, 0))}
                  for k, r in (c.get("earn") or {}).items() if int(r.get("xu") or 0) > 0]
-    paid_on = bool(c.get("topup_on"))
-    return {"ok": True, "xu_mua": int(w["xu_mua"]), "xu_thuong": int(w["xu_thuong"]), "board_ok": bool(w.get("board_ok")),
+    paid_on = bool(c.get("topup_on")) and bool(pay_channel(c)[0])
+    pend = [dict(r) for r in q("SELECT code, amount_vnd, xu_amount, status, created_at, paid_at FROM xu_topups WHERE account_id=? "
+                               "ORDER BY id DESC LIMIT 10", (uid,))]
+    return {"ok": True, "xu_mua": int(w["xu_mua"]), "xu_thuong": int(w["xu_thuong"]), "xu_qua": int(w.get("xu_qua") or 0),
+            "board_ok": bool(w.get("board_ok")), "topups": pend,
             "terms": TERMS, "history": hist, "vouchers": vs, "voucher_catalog": [
                 {k: v[k] for k in ("code", "name", "value_vnd", "min_order_vnd", "xu_cost", "small", "days_valid", "note")}
                 for v in voucher_catalog() if v["stock"] is None or v["stock"] > 0],
@@ -922,8 +1011,17 @@ def api_topup_get(code):
     uid, bad = _need()
     if bad:
         return bad
-    r = q("SELECT code, amount_vnd, xu_amount, status, created_at, paid_at FROM xu_topups WHERE code=? AND account_id=?", (code.upper(), uid), one=True)
-    return (jsonify(ok=True, **dict(r)) if r else (jsonify(ok=False, error="Không tìm thấy đơn nạp"), 404))
+    r = q("SELECT code, amount_vnd, xu_amount, provider, status, created_at, paid_at FROM xu_topups WHERE code=? AND account_id=?", (code.upper(), uid), one=True)
+    if not r:
+        return jsonify(ok=False, error="Không tìm thấy đơn nạp"), 404
+    out = dict(r)
+    if out["status"] == "PENDING":  # mở lại đơn đang chờ: vẽ lại QR theo kênh nhận tiền hiện tại
+        prov, pay = pay_channel()
+        if prov:
+            out.update(topup_qr(prov, pay, out["amount_vnd"], out["code"]))
+    resp = jsonify(ok=True, **out)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @txu.route("/api/public/xu/board")
@@ -973,6 +1071,10 @@ def admin_overview():
         "wallets": one("SELECT COUNT(*) n FROM xu_wallets"),
         "xu_mua": one("SELECT COALESCE(SUM(xu_mua),0) n FROM xu_wallets"),
         "xu_thuong": one("SELECT COALESCE(SUM(xu_thuong),0) n FROM xu_wallets"),
+        "xu_qua": one("SELECT COALESCE(SUM(xu_qua),0) n FROM xu_wallets"),
+        "welcome_accounts": one("SELECT COUNT(*) n FROM xu_ops WHERE idem_key=?", (WELCOME_KEY,)),
+        "welcome_missing": one("SELECT COUNT(*) n FROM cms_accounts a WHERE a.role='USER' AND a.active=1 AND NOT EXISTS "
+                               "(SELECT 1 FROM xu_ops o WHERE o.account_id=a.id AND o.idem_key=?)", (WELCOME_KEY,)),
         "earned_today": one("SELECT COALESCE(SUM(xu),0) n FROM xu_earns WHERE day=?", (today(),)),
         "gifts_7d": one("SELECT COUNT(*) n FROM xu_gifts WHERE created_at>=?", (now() - 7 * 86400,)),
         "vouchers_active": one("SELECT COUNT(*) n FROM xu_vouchers WHERE status='ACTIVE' AND expires_at>?", (now(),)),
@@ -980,7 +1082,27 @@ def admin_overview():
         "topup_paid_vnd": one("SELECT COALESCE(SUM(amount_vnd),0) n FROM xu_topups WHERE status='PAID'"),
     }
     alerts = [dict(r) for r in q("SELECT * FROM xu_alerts WHERE resolved=0 ORDER BY id DESC LIMIT 100")]
-    return jsonify(ok=True, stats=stats, alerts=alerts, cfg=cfg(), recon_last=get_setting("xu_recon_last", None), terms=TERMS)
+    prov = pay_channel()[0]
+    return jsonify(ok=True, stats=stats, alerts=alerts, cfg=cfg(), recon_last=get_setting("xu_recon_last", None), terms=TERMS,
+                   pay_channel=prov, finance=finance())
+
+
+def finance(days=30):
+    """Báo cáo tài chính Túi Xu: phát hành / tiêu theo từng loại Xu (30 ngày + toàn bộ), tiền đã thu, nghĩa vụ còn lại (Xu mua chưa dùng)."""
+    since = now() - int(days) * 86400
+    flows = {}
+    for r in q("SELECT bucket, kind, COALESCE(SUM(CASE WHEN amount>0 THEN amount ELSE 0 END),0) plus, "
+               "COALESCE(SUM(CASE WHEN amount<0 THEN -amount ELSE 0 END),0) minus, "
+               "COALESCE(SUM(CASE WHEN amount>0 AND created_at>=? THEN amount ELSE 0 END),0) plus_d, "
+               "COALESCE(SUM(CASE WHEN amount<0 AND created_at>=? THEN -amount ELSE 0 END),0) minus_d "
+               "FROM xu_ledger GROUP BY bucket, kind", (since, since)):
+        flows.setdefault(r["bucket"], {})[r["kind"]] = {k: int(r[k]) for k in ("plus", "minus", "plus_d", "minus_d")}
+    rate = int(cfg().get("vnd_per_xu") or 100)
+    paid = q("SELECT COALESCE(SUM(amount_vnd),0) s, COUNT(*) n FROM xu_topups WHERE status='PAID'", one=True)
+    paid_d = q("SELECT COALESCE(SUM(amount_vnd),0) s, COUNT(*) n FROM xu_topups WHERE status='PAID' AND paid_at>=?", (since,), one=True)
+    mua = int((q("SELECT COALESCE(SUM(xu_mua),0) n FROM xu_wallets", one=True) or {"n": 0})["n"])
+    return {"days": int(days), "flows": flows, "vnd_per_xu": rate, "topup_paid_vnd": int(paid["s"]), "topup_paid_n": int(paid["n"]),
+            "topup_paid_vnd_d": int(paid_d["s"]), "topup_paid_n_d": int(paid_d["n"]), "liability_vnd": mua * rate}
 
 
 @txu.route("/api/admin/xu/config", methods=["PUT"])
@@ -996,7 +1118,20 @@ def admin_config():
             if k in d:
                 c[k] = max(0, int(d[k]))
         if "packs" in d:
-            c["packs"] = sorted({int(x) for x in d["packs"] if 10000 <= int(x) <= 10000000})[:8]
+            c["packs"] = sorted({int(x) for x in d["packs"] if 1000 <= int(x) <= 10000000})[:8]
+        if "welcome_xu" in d:
+            c["welcome_xu"] = max(0, min(100000, int(d["welcome_xu"])))
+        if isinstance(d.get("bank"), dict):
+            from partner_payments.vietqr import resolve_bin
+            b = d["bank"]
+            acc = re.sub(r"\s", "", str(b.get("account_no") or ""))
+            name = str(b.get("bank_name") or "").strip()[:40]
+            if acc and not re.fullmatch(r"[0-9A-Za-z]{4,19}", acc):
+                return jsonify(ok=False, error="Số tài khoản không hợp lệ"), 400
+            bin_ = resolve_bin(name, str(b.get("bin") or "").strip()) if acc else ""
+            if acc and not bin_:
+                return jsonify(ok=False, error="Không nhận ra ngân hàng: nhập tên viết tắt (BIDV, VCB, MB…) hoặc mã BIN 6 số"), 400
+            c["bank"] = {"bank_name": name, "bin": bin_, "account_no": acc, "holder": re.sub(r"\s+", " ", str(b.get("holder") or "")).strip().upper()[:60]}
         if "topup_on" in d:
             c["topup_on"] = bool(d["topup_on"])
         if "gift_thuong" in d:
@@ -1017,8 +1152,11 @@ def admin_config():
         return jsonify(ok=False, error="Giá trị không hợp lệ"), 400
     if c["topup_on"] and (not c["packs"] or int(c["vnd_per_xu"]) <= 0):
         return jsonify(ok=False, error="Cần tỷ lệ quy đổi và ít nhất một gói nạp trước khi mở nạp Xu"), 400
+    if c["topup_on"] and not pay_channel(c)[0]:
+        return jsonify(ok=False, error="Cần nhập tài khoản ngân hàng nhận tiền (hoặc bật VNPAY-QR) trước khi mở nạp Xu"), 400
     set_setting("xu", c)
-    audit("xu.config", "settings", "xu", {"topup_on": c["topup_on"], "vnd_per_xu": c["vnd_per_xu"]})
+    audit("xu.config", "settings", "xu", {"topup_on": c["topup_on"], "vnd_per_xu": c["vnd_per_xu"], "welcome_xu": c["welcome_xu"],
+                                          "bank": (c["bank"].get("bank_name", "") + " ***" + c["bank"].get("account_no", "")[-4:]) if c["bank"].get("account_no") else ""})
     return jsonify(ok=True, cfg=c)
 
 
@@ -1141,7 +1279,7 @@ def admin_adjust():
         uid, amt = int(d.get("account_id")), int(d.get("amount"))
     except (TypeError, ValueError):
         return jsonify(ok=False, error="Thiếu tài khoản / số Xu"), 400
-    bucket = "mua" if d.get("bucket") == "mua" else "thuong"
+    bucket = d.get("bucket") if d.get("bucket") in ("mua", "qua") else "thuong"
     reason = re.sub(r"\s+", " ", str(d.get("reason") or "")).strip()
     if len(reason) < 10:
         return jsonify(ok=False, error="Ghi rõ lý do (ít nhất 10 ký tự)"), 400
@@ -1153,7 +1291,7 @@ def admin_adjust():
     try:
         res = run_op(uid, d.get("idem") or f"adj-{secrets.token_hex(8)}", "adjust", lambda conn, op: dict(zip(
             ("xu_mua", "xu_thuong"), _apply(conn, uid, amt if bucket == "mua" else 0, amt if bucket == "thuong" else 0,
-                                            "adjust", "admin", admin, reason, admin, op))))
+                                            "adjust", "admin", admin, reason, admin, op, qua=amt if bucket == "qua" else 0))))
     except XuError as e:
         return _fail(e)
     audit("xu.adjust", "xu_wallet", uid, {"bucket": bucket, "amount": amt, "reason": reason})
@@ -1253,3 +1391,113 @@ def admin_alert_resolve(aid):
         conn.execute("UPDATE xu_alerts SET resolved=1 WHERE id=?", (aid,))
     audit("xu.alert_resolve", "xu_alert", aid, {"note": str((request.get_json(silent=True) or {}).get("note") or "")[:200]})
     return jsonify(ok=True)
+
+
+@txu.route("/api/admin/xu/ledger")
+@require("users.manage")
+def admin_ledger():
+    """Sổ cái toàn hệ thống: lọc theo tài khoản / loại / ví / khoảng ngày; ?format=csv để tải về (Excel mở được)."""
+    bad = _admin_guard()
+    if bad:
+        return bad
+    a = request.args
+    where, args = ["1=1"], []
+    if a.get("q"):
+        acc = _find_account(a.get("q"))
+        if not acc:
+            return jsonify(ok=False, error="Không tìm thấy tài khoản"), 404
+        where.append("l.account_id=?")
+        args.append(acc["id"])
+    if a.get("kind"):
+        where.append("l.kind=?")
+        args.append(a.get("kind"))
+    if a.get("bucket") in ("mua", "thuong", "qua"):
+        where.append("l.bucket=?")
+        args.append(a.get("bucket"))
+    for f, op, add in (("from", ">=", 0), ("to", "<", 86400)):
+        if a.get(f):
+            try:
+                d0 = datetime.strptime(a.get(f)[:10], "%Y-%m-%d").replace(tzinfo=ICT)
+            except ValueError:
+                return jsonify(ok=False, error="Ngày không hợp lệ (YYYY-MM-DD)"), 400
+            where.append(f"l.created_at{op}?")
+            args.append(int(d0.timestamp()) + add)
+    csv_out = a.get("format") == "csv"
+    lim = 20000 if csv_out else max(1, min(500, int(a.get("limit") or 200)))
+    rows = [dict(r) for r in q("SELECT l.*, c.username, c.full_name, c.phone FROM xu_ledger l LEFT JOIN cms_accounts c ON c.id=l.account_id "
+                               f"WHERE {' AND '.join(where)} ORDER BY l.id DESC LIMIT ?", (*args, lim))]
+    tot = {}
+    for r in rows:
+        t = tot.setdefault(r["bucket"], {"plus": 0, "minus": 0})
+        t["plus" if r["amount"] > 0 else "minus"] += abs(int(r["amount"]))
+    if not csv_out:
+        return jsonify(ok=True, items=rows, totals=tot, truncated=len(rows) >= lim)
+    import csv
+    import io
+    from flask import Response
+    buf = io.StringIO()
+    buf.write("﻿")
+    w = csv.writer(buf)
+    BUCKET = {"mua": "Xu mua", "thuong": "Xu thưởng", "qua": "Xu tặng"}
+    w.writerow(["Mã dòng", "Thời gian (giờ VN)", "Tài khoản", "Tên đăng nhập", "Họ tên", "Loại Xu", "Nghiệp vụ", "Số Xu", "Số dư trước",
+                "Số dư sau", "Tham chiếu", "Lý do", "Người làm"])
+    for r in rows:
+        w.writerow([r["id"], datetime.fromtimestamp(r["created_at"] or 0, ICT).strftime("%Y-%m-%d %H:%M:%S"), r["account_id"], r["username"] or "",
+                    r["full_name"] or "", BUCKET.get(r["bucket"], r["bucket"]), r["kind"], r["amount"], r["balance_before"], r["balance_after"],
+                    f"{r['ref_type']}:{r['ref_id']}", r["reason"] or "", r["actor"] or ""])
+    audit("xu.ledger_export", "xu_ledger", "", {"rows": len(rows), "filters": {k: a.get(k) for k in ("q", "kind", "bucket", "from", "to") if a.get(k)}})
+    return Response(buf.getvalue(), mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f"attachment; filename=so-cai-xu-{today()}.csv", "Cache-Control": "no-store"})
+
+
+@txu.route("/api/admin/xu/topups/manual", methods=["POST"])
+@require("users.manage")
+def admin_topup_manual():
+    """Nạp Xu hộ khách tại quầy / khi khách chuyển khoản không có mã đơn: tạo đơn rồi xác nhận đã nhận tiền ngay (cần mã GD)."""
+    bad = _admin_guard()
+    if bad:
+        return bad
+    d = request.get_json(silent=True) or {}
+    acc = _find_account(d.get("account"))
+    if not acc:
+        return jsonify(ok=False, error="Không tìm thấy tài khoản"), 404
+    try:
+        amount = int(d.get("amount_vnd"))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error="Cần số tiền đã nhận"), 400
+    rate = int(cfg().get("vnd_per_xu") or 0)
+    if rate <= 0 or amount < rate or amount > 10000000:
+        return jsonify(ok=False, error="Số tiền không hợp lệ (tối đa 10.000.000đ)"), 400
+    ref = re.sub(r"\s+", " ", str(d.get("txn") or "")).strip()[:80]
+    if len(ref) < 4:
+        return jsonify(ok=False, error="Cần mã giao dịch ngân hàng / số phiếu thu để đối soát"), 400
+    note = re.sub(r"\s+", " ", str(d.get("note") or "")).strip()[:200]
+    channel = "cash" if d.get("channel") == "cash" else "bank"
+    if q("SELECT 1 FROM xu_topups WHERE provider_txn_id=?", ("manual:" + ref,), one=True):
+        return jsonify(ok=False, error="Mã giao dịch này đã được dùng"), 409
+    code = _code("XU", 7)
+    with tx() as conn:
+        conn.execute("INSERT INTO xu_topups(code,account_id,amount_vnd,xu_amount,provider,status,note,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                     (code, acc["id"], amount, amount // rate, "manual-" + channel, "PENDING", note, now(), now()))
+    r = settle_topup(code, amount, "manual:" + ref, _admin_name())
+    audit("xu.topup_manual", "xu_topup", code, {"account": acc["id"], "amount_vnd": amount, "txn": ref, "result": r})
+    if r != "ok":
+        with tx() as conn:
+            conn.execute("UPDATE xu_topups SET status='CANCELLED', note=?, updated_at=? WHERE code=? AND status='PENDING'",
+                         (("Lỗi xác nhận: " + r)[:200], now(), code))
+        return jsonify(ok=False, error="Không cộng được Xu (" + r + ")"), 409
+    return jsonify(ok=True, code=code, xu_amount=amount // rate, account=acc)
+
+
+@txu.route("/api/admin/xu/welcome/backfill", methods=["POST"])
+@require("users.manage")
+def admin_welcome_backfill():
+    bad = _admin_guard()
+    if bad:
+        return bad
+    try:
+        res = welcome_backfill(_admin_name())
+    except XuError as e:
+        return _fail(e)
+    audit("xu.welcome_backfill", "xu_wallet", "", res)
+    return jsonify(ok=True, **res)

@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS xu_wallets(
   account_id BIGINT PRIMARY KEY,
   xu_mua BIGINT NOT NULL DEFAULT 0 CHECK (xu_mua >= 0),
   xu_thuong BIGINT NOT NULL DEFAULT 0 CHECK (xu_thuong >= 0),
+  xu_qua BIGINT NOT NULL DEFAULT 0 CHECK (xu_qua >= 0),
   version BIGINT NOT NULL DEFAULT 0,
   parent_ok BIGINT NOT NULL DEFAULT 0,
   board_ok BIGINT NOT NULL DEFAULT 0,

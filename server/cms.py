@@ -230,7 +230,13 @@ def register_user():
             return error("Tên đăng nhập đã tồn tại")
         raise
     row = q("SELECT * FROM cms_accounts WHERE id=?", (uid,), one=True)
-    return jsonify(ok=True, token=token_for(row), user=account_public(row)), 201
+    xu = 0
+    try:  # Túi Xu Go!: quà chào mừng (Xu tặng, chỉ dùng mời Mai), một lần cho mỗi tài khoản
+        import tui_xu
+        xu = tui_xu.welcome_safe(uid) if tui_xu.enabled() else 0
+    except Exception as e:
+        print(f"  (welcome xu: {type(e).__name__}: {e})")
+    return jsonify(ok=True, token=token_for(row), user=account_public(row), xu_welcome=xu), 201
 
 
 @cms.route("/api/cms/me")

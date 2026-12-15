@@ -27,6 +27,8 @@ def user(name, phone, birth="1990-05-01"):
     r = c.post("/api/cms/register", json={"username": name, "password": "Khach@2026x", "email": f"{name}@example.com", "phone": phone}).json
     H = {"Authorization": "Bearer " + r["token"]}
     return H, r["user"]["id"] if "user" in r else c.get("/api/cms/me", headers=H).json["user"]["id"]
+check(c.get("/api/admin/xu/overview", headers=ADMIN).json["cfg"]["welcome_xu"] == 1000, "mặc định tặng 1.000 Xu Go! chào mừng cho tài khoản mới")
+c.put("/api/admin/xu/config", headers=ADMIN, json={"welcome_xu": 0})  # các ca cũ bên dưới: tài khoản không có Xu chào mừng
 UA, ida = user("anh01", "0912000001")
 UB, idb = user("binh01", "0912000002")
 UA2, ida2 = user("anh02", "0912000001")   # cùng số điện thoại với anh01
@@ -123,7 +125,10 @@ check(c.post(f"/api/admin/xu/voucher/{code}/use", headers=ADMIN, json={"order_re
 # --- nạp Xu (luồng 1): tắt mặc định
 check(c.post("/api/xu/topup", headers=UB, json={"amount_vnd": 20000, "idem": "top-b-0001"}).status_code == 404, "nạp Xu đang tắt (Giai đoạn 1)")
 check(c.put("/api/admin/xu/config", headers=ADMIN, json={"topup_on": True, "packs": []}).status_code == 400, "không mở nạp khi chưa có gói")
-c.put("/api/admin/xu/config", headers=ADMIN, json={"topup_on": True, "packs": [20000, 50000], "vnd_per_xu": 100})
+check(c.put("/api/admin/xu/config", headers=ADMIN, json={"topup_on": True, "packs": [20000, 50000], "vnd_per_xu": 100}).status_code == 400,
+      "không mở nạp khi chưa có tài khoản ngân hàng / VNPAY nhận tiền")
+with app.app_context():  # mô phỏng: đã mở nạp rồi kênh nhận tiền bị tắt
+    db.set_setting("xu", dict(X.cfg(), topup_on=True, packs=[20000, 50000], vnd_per_xu=100))
 r = c.post("/api/xu/topup", headers=UB, json={"amount_vnd": 20000, "idem": "top-b-0001"})
 check(r.status_code == 409 and "ngày sinh" in r.json["error"], "nạp lần đầu cần ngày sinh (giới hạn dưới 18 tuổi)")
 c.put("/api/cms/profile", headers=UB, json={"full_name": "Lê Bình", "gender": "male", "birth_date": "2012-01-01", "email": "binh01@example.com", "phone": "0912000002"})
@@ -184,6 +189,63 @@ rows = [["BÁO CÁO CHI TIẾT GIAO DỊCH"], [], ["STT", "Thời gian GD", "Mã
 rep = VQ.parse_report(rows)
 check(len(rep) == 2 and rep[0]["ok"] and "X24ABCDEF" in rep[0]["texts"] and not rep[1]["ok"], "đọc báo cáo giao dịch VNPAY (xlsx) theo tên cột")
 
+# --- Xu Go! tặng chào mừng (chỉ dùng mời Mai) + công cụ tài chính
+c.put("/api/admin/xu/config", headers=ADMIN, json={"welcome_xu": 1000})
+r = c.post("/api/cms/register", json={"username": "cuong01", "password": "Khach@2026x", "email": "cuong01@example.com", "phone": "0912000009"})
+check(r.status_code == 201 and r.json["xu_welcome"] == 1000, "đăng ký mới → tặng 1.000 Xu Go! (Xu tặng)")
+UC = {"Authorization": "Bearer " + r.json["token"]}; idc = r.json["user"]["id"]
+mc = c.get("/api/xu/me", headers=UC).json
+check(mc["xu_qua"] == 1000 and mc["xu_mua"] == 0 and mc["xu_thuong"] == 0 and mc["history"][0]["bucket"] == "qua",
+      "ví mới có 1.000 Xu tặng, Xu mua / Xu thưởng = 0, sổ cái ghi loại Xu tặng")
+with app.app_context():
+    check(X.welcome(idc) == 0, "Xu chào mừng chỉ tặng một lần cho mỗi tài khoản")
+    TC = chat(idc, [{"q": "Chào", "a": "Chào bạn", "k": "general", "id": f"c{i}c{i}c{i}c{i}", "t": db.now()} for i in range(1, 4)])
+g1 = c.post("/api/xu/gift", headers=UC, json={"token": TC, "mid": "c1c1c1c1", "gift": "ca_phe", "idem": "gift-c-0001"}).json
+check(g1["ok"] and g1["xu_qua"] == 900 and g1["reward"] == 0 and g1["xu_thuong"] == 0,
+      "mời Mai cà phê bằng Xu tặng: trừ 100 Xu tặng, Mai không tặng lại Xu (Xu tặng không đổi thành Xu khác)")
+c.post("/api/admin/xu/adjust", headers=ADMIN, json={"account_id": idc, "bucket": "mua", "amount": 100, "reason": "Kiểm thử Xu mua cho tài khoản C"})
+c.post("/api/admin/xu/adjust", headers=ADMIN, json={"account_id": idc, "bucket": "qua", "amount": -880, "reason": "Kiểm thử trừ bớt Xu tặng"})
+g2 = c.post("/api/xu/gift", headers=UC, json={"token": TC, "mid": "c2c2c2c2", "gift": "tra_da", "idem": "gift-c-0002"}).json
+check(g2["ok"] and g2["xu_qua"] == 0 and g2["xu_mua"] == 70 and g2["reward"] == 10,
+      "thiếu Xu tặng: trừ 20 Xu tặng + 30 Xu mua, có phần trả bằng Xu mua nên Mai tặng lại Xu thưởng")
+check(c.post("/api/xu/redeem", headers=UC, json={"code": "big200", "idem": "redeem-c-01"}).status_code == 409, "Xu tặng không dùng đổi voucher")
+ov = c.get("/api/admin/xu/overview", headers=ADMIN).json
+check(ov["stats"]["xu_qua"] == 0 and ov["stats"]["welcome_missing"] == 3 and ov["finance"]["flows"]["qua"]["welcome"]["plus"] == 1000
+      and ov["finance"]["flows"]["qua"]["gift"]["minus"] == 120, "tổng quan tài chính: Xu tặng phát hành / đã mời Mai, tài khoản cũ chưa nhận")
+bf = c.post("/api/admin/xu/welcome/backfill", headers=ADMIN).json
+check(bf["ok"] and bf["accounts"] == 3 and bf["xu"] == 3000 and c.post("/api/admin/xu/welcome/backfill", headers=ADMIN).json["accounts"] == 0,
+      "tặng bù Xu chào mừng cho tài khoản cũ: một lần, bấm lại không tặng thêm")
+check(c.get("/api/xu/me", headers=UA).json["xu_qua"] == 1000, "tài khoản cũ nhận 1.000 Xu tặng")
+# nạp Xu qua QR chuyển khoản (VietQR) khi chưa có VNPAY
+with app.app_context():
+    db.set_setting("vnpay_qr", {"payload": STATIC, "on": False})
+check(c.put("/api/admin/xu/config", headers=ADMIN, json={"bank": {"bank_name": "XYZ", "account_no": "123456789"}}).status_code == 400,
+      "tài khoản nhận tiền: ngân hàng không rõ → báo lỗi")
+cf = c.put("/api/admin/xu/config", headers=ADMIN, json={"bank": {"bank_name": "BIDV", "account_no": "1234 5678 90", "holder": "cong ty xanh24"},
+                                                         "packs": [2000, 20000, 50000]}).json
+check(cf["ok"] and cf["cfg"]["bank"]["bin"] == "970418" and cf["cfg"]["bank"]["account_no"] == "1234567890" and 2000 in cf["cfg"]["packs"],
+      "lưu tài khoản nhận tiền BIDV (tự tra mã BIN), gói thử 2.000đ")
+c.put("/api/cms/profile", headers=UC, json={"full_name": "Trần Cường", "gender": "male", "birth_date": "1991-01-01", "email": "cuong01@example.com", "phone": "0912000009"})
+check(c.get("/api/xu/me", headers=UC).json["topup"]["on"], "người dùng thấy nút nạp Xu")
+t = c.post("/api/xu/topup", headers=UC, json={"amount_vnd": 20000, "idem": "top-c-0001"}).json
+check(t["ok"] and t["provider"] == "bank" and t["bank"]["account_no"] == "1234567890" and t["transfer_content"] == t["code"] and t["qr"]["m"],
+      "tạo đơn nạp: QR chuyển khoản VietQR có số tiền + nội dung = mã đơn")
+tg = c.get(f"/api/xu/topup/{t['code']}", headers=UC).json
+check(tg["status"] == "PENDING" and tg["qr"]["m"] == t["qr"]["m"], "mở lại đơn đang chờ vẫn thấy QR")
+r = c.post(f"/api/admin/xu/topups/{t['code']}/paid", headers=ADMIN, json={"txn": "FT26350001", "amount_vnd": 20000}).json
+check(r["ok"] and c.get("/api/xu/me", headers=UC).json["xu_mua"] == 270, "admin xác nhận đã nhận tiền → +200 Xu mua")
+m = c.post("/api/admin/xu/topups/manual", headers=ADMIN, json={"account": "cuong01", "amount_vnd": 10000, "txn": "PT-0001", "channel": "cash"}).json
+check(m["ok"] and m["xu_amount"] == 100 and c.get("/api/xu/me", headers=UC).json["xu_mua"] == 370, "nạp hộ tại quầy (tiền mặt, có số phiếu thu) → +100 Xu mua")
+check(c.post("/api/admin/xu/topups/manual", headers=ADMIN, json={"account": "cuong01", "amount_vnd": 10000, "txn": "PT-0001"}).status_code == 409,
+      "số phiếu / mã GD đã dùng → không nạp lần 2")
+L = c.get("/api/admin/xu/ledger?q=cuong01", headers=ADMIN).json
+check(L["ok"] and L["totals"]["qua"]["plus"] == 1000 and L["totals"]["mua"]["plus"] == 400 and {"welcome", "topup", "gift", "adjust"} <= {x["kind"] for x in L["items"]},
+      "sổ cái: lọc theo tài khoản, cộng / trừ theo loại Xu")
+csv_r = c.get("/api/admin/xu/ledger?bucket=qua&format=csv", headers=ADMIN)
+check(csv_r.status_code == 200 and "text/csv" in csv_r.content_type and "Xu tặng" in csv_r.get_data(as_text=True), "tải sổ cái CSV (mở bằng Excel)")
+rc = c.post("/api/admin/xu/recon", headers=ADMIN).json
+check(rc["recon"]["new_alerts"] == 0, "đối soát gồm cả Xu tặng: khớp sổ cái")
+
 g = open(os.path.join(ROOT, "web", "guest", "index.html"), encoding="utf-8").read()
 check("thirstCheck" in g and "/api/xu/gift" in g and "Không sao đâu, Mai vẫn vui" in g and "popup" not in g.split("thirstView")[1][:600],
       "trang Mai: Mai khát nước mời 1 câu trong khung chat (không popup), bỏ qua thì Mai vẫn vui")
@@ -192,5 +254,5 @@ check("maiDrink" in g and all(os.path.exists(os.path.join(ROOT, "web", "sb", "me
 u = open(os.path.join(ROOT, "web", "user", "user.js"), encoding="utf-8").read()
 check("xuView" in u and "/api/xu/redeem" in u, "trang cá nhân: Túi Xu, đổi voucher")
 adm = open(os.path.join(ROOT, "frontend", "src", "features", "admin", "controller", "admin.js"), encoding="utf-8").read()
-check("PAGES.xu" in adm and "['xu', 'Túi Xu'" in adm, "quản trị (bản React): trang Túi Xu trong menu")
+check("PAGES.xu" in adm and "['xu', 'Quản lý tài chính'" in adm and "/api/admin/xu/ledger" in adm, "quản trị (bản React): mục Quản lý tài chính trong menu, có sổ cái")
 print(f"\n{ok} kiểm tra đạt")
