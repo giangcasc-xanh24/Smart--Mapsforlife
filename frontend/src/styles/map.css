@@ -595,3 +595,35 @@ body.lite .shimmer{animation:none;color:#8A97AD;background:none}
 }
 
 /* X24 ROUTE UX PATCH END */
+
+/* bài viết địa danh + đánh giá của người dùng Xanh24 */
+.tag.rate{background:#FFF6DB;color:#9A6A00;border-color:#F6E3A6}
+.desc.art{white-space:normal}
+.desc.art h4{margin:14px 0 6px;font-size:.95rem;color:var(--navy)}
+.desc.art p{margin:0 0 10px;white-space:pre-line}
+.desc.art ul{margin:0 0 10px;padding-left:20px}
+.desc.art li{margin:3px 0}
+.srcs{font-size:.75rem;color:var(--muted);margin:-6px 0 14px;line-height:1.5}
+.srcs p{margin:2px 0}
+.srcs a{color:var(--blue)}
+.rv-sum{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.rv-sum>b{font-size:2rem;line-height:1;color:var(--navy)}
+.rv-sum>span{display:flex;flex-direction:column;gap:2px}
+.rv-sum small,.rv-who small,.rv-pick small{color:var(--muted);font-size:.75rem}
+.rv-stars{letter-spacing:1px;color:#D5DAE3}
+.rv-stars .on{color:#F5B301}
+.rv-note{font-size:.85rem;color:var(--muted);margin:0 0 12px}
+.rv-login{display:inline-flex;align-items:center;gap:6px;margin:0 0 14px;padding:9px 14px;border-radius:999px;background:#FFF6DB;color:#7A5300;font-weight:700;font-size:.85rem;text-decoration:none}
+.rv-form{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 14px;background:var(--surface-2)}
+.rv-pick{display:flex;align-items:center;gap:2px;margin-bottom:8px}
+.rv-pick button{border:0;background:none;font-size:1.7rem;line-height:1;padding:0 2px;color:#D5DAE3;cursor:pointer}
+.rv-pick button.on{color:#F5B301}
+.rv-pick small{margin-left:8px}
+.rv-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:.9rem;resize:vertical;background:#fff}
+.rv-btns{display:flex;gap:8px;margin-top:8px}
+.rv-send{border:0;border-radius:999px;padding:8px 16px;background:var(--green);color:#fff;font-weight:700;cursor:pointer}
+.rv-del{border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:#fff;color:var(--muted);font-weight:700;cursor:pointer}
+.rv-list{display:flex;flex-direction:column;gap:10px;margin-bottom:8px}
+.rv-item{border-bottom:1px solid var(--line);padding-bottom:10px}
+.rv-who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.85rem}
+.rv-item p{margin:4px 0 0;font-size:.88rem;line-height:1.5;white-space:pre-line;color:#2B3A57}

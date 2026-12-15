@@ -25,3 +25,16 @@
 .detail-sources{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:.8rem;color:var(--muted)}.detail-sources h3{font-size:.9rem;color:var(--navy);margin:0 0 6px}.detail-sources ul{margin:0 0 8px;padding-left:18px}.detail-sources a{color:var(--blue);word-break:break-word}
 .go-logo{font-weight:800;font-size:1.45rem;color:#0F1E2E;white-space:nowrap;letter-spacing:-.015em;line-height:1}.go-logo i{font-style:normal;color:#FF6B2B}.brand.go-brand span{border:0;padding:0;max-width:none;text-transform:none;letter-spacing:-.015em;font-size:1.45rem}
 @media(max-width:760px){.brand.go-brand span{font-size:1.3rem}}
+/* đánh giá của người dùng Xanh24 */
+.rv-chip{display:inline-block;margin:-4px 0 8px;padding:3px 10px;border-radius:999px;background:#FFF6DB;color:#9A6A00;font-weight:700;font-size:.82rem}
+.rv-box{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.rv-box h3{font-size:.95rem;color:var(--navy);margin:0 0 10px}
+.rv-sum{display:flex;align-items:center;gap:12px;margin:0 0 12px}.rv-sum>b{font-size:2rem;line-height:1;color:var(--navy)}.rv-sum>span{display:flex;flex-direction:column;gap:2px}
+.rv-sum small,.rv-who small,.rv-pick small{color:var(--muted);font-size:.75rem}
+.rv-stars{letter-spacing:1px;color:#D5DAE3}.rv-stars .on{color:#F5B301}
+.rv-note{font-size:.85rem;color:var(--muted);margin:0 0 12px}
+.rv-form{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 14px}
+.rv-pick{display:flex;align-items:center;gap:2px;margin-bottom:8px}.rv-pick button{border:0;background:none;font-size:1.7rem;line-height:1;padding:0 2px;color:#D5DAE3;cursor:pointer}.rv-pick button.on{color:#F5B301}.rv-pick small{margin-left:8px}
+.rv-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:.9rem;resize:vertical}
+.rv-btns{display:flex;gap:8px;margin-top:8px}
+.rv-list{display:flex;flex-direction:column;gap:10px}.rv-item{border-bottom:1px solid var(--line);padding-bottom:10px}
+.rv-who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.85rem}.rv-item p{margin:4px 0 0;font-size:.88rem;line-height:1.5;white-space:pre-line}

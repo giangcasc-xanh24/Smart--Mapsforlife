@@ -480,7 +480,7 @@ function poiItem(p, q = '') {
   return `<button class="item${p.id === S.selPoi ? ' sel' : ''}" data-act="poi" data-id="${p.id}">
     <span class="th" style="--c:${c.color}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : icon(c.icon || 'pin', 28)}</span>
     <span class="ib"><b>${hl(p.name, q)}</b>
-      <span class="meta"><span class="tag tcat" style="--c:${c.color}">${esc(catName(c))}</span>${d != null ? `<span class="tag dist">${fmtDist(d)}</span>` : ''}${p.has_vr ? `<span class="tag vr">VR360</span>` : ''}</span>
+      <span class="meta"><span class="tag tcat" style="--c:${c.color}">${esc(catName(c))}</span>${d != null ? `<span class="tag dist">${fmtDist(d)}</span>` : ''}${p.has_vr ? `<span class="tag vr">VR360</span>` : ''}${p.rating ? `<span class="tag rate">★ ${fmtRate(p.rating.avg)} (${p.rating.n})</span>` : ''}</span>
       ${p.address ? `<span class="addr">${hl(p.address, q)}</span>` : ''}</span></button>`;
 }
 const catName = (c) => (LANG === 'en' && c?.name_en) ? c.name_en : (c?.name || '');
@@ -548,7 +548,7 @@ const VIEWS = {
         <div class="gtop"><button class="round" data-act="back" aria-label="${t('back')}">${icon('back')}</button>${p.vr360 || p.has_vr ? `<button class="round" data-act="vr" data-id="${p.id}" aria-label="VR360" style="color:#6445C9">${icon('vr')}</button>` : '<span></span>'}</div>
       </div>
       <h2 class="d-title">${esc(LANG === 'en' && p.name_en ? p.name_en : p.name)}</h2>
-      <div class="d-meta"><span class="tag tcat" style="--c:${c.color}">${esc(catName(c))}</span>${w ? `<span class="tag">${esc(w.name)}</span>` : ''}${d != null ? `<span class="tag dist">${icon('walk', 14)} ${fmtDist(d)}</span>` : ''}${p.code ? `<span class="tag">${esc(p.code)}</span>` : ''}</div>
+      <div class="d-meta"><span class="tag tcat" style="--c:${c.color}">${esc(catName(c))}</span>${w ? `<span class="tag">${esc(w.name)}</span>` : ''}${d != null ? `<span class="tag dist">${icon('walk', 14)} ${fmtDist(d)}</span>` : ''}${p.code ? `<span class="tag">${esc(p.code)}</span>` : ''}${p.rating ? `<span class="tag rate">★ ${fmtRate(p.rating.avg)} · ${p.rating.n}</span>` : ''}</div>
       <div class="actions">
         <button class="act primary" data-act="route" data-id="${p.id}"><span class="ai">${icon('route', 26)}</span>${t('directions')}</button>
         ${(p.vr360 || p.has_vr) ? `<button class="act vr" data-act="vr" data-id="${p.id}"><span class="ai">${icon('vr', 26)}</span>${t('vr')}</button>` : `<button class="act" data-act="share" data-id="${p.id}"><span class="ai">${icon('qr', 26)}</span>${t('share')}</button>`}
@@ -563,7 +563,8 @@ const VIEWS = {
         ${p.website ? `<div class="row"><span class="ri">${icon('globe', 20)}</span><span>${KIOSK ? esc(p.website) : `<a href="${esc(p.website)}" target="_blank" rel="noopener">${esc(p.website)}</a>`}</span></div>` : ''}
         <div class="row"><span class="ri">${icon('compass', 20)}</span><span>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</span></div>
       </div>
-      ${p.description ? `<p class="desc">${esc(p.description)}</p>` : ''}
+      ${p.description ? (p.extra?.hn || p.extra?.article ? `<div class="desc art">${articleHTML(p.description)}</div>${sourcesHTML(p)}` : `<p class="desc">${esc(p.description)}</p>`) : ''}
+      ${S.reviews[p.id]?.enabled === false ? '' : `<div class="sec"><h3>${LANG === 'vi' ? 'Đánh giá của người dùng Xanh24' : 'Xanh24 user reviews'}</h3></div><div id="rvBox" data-id="${p.id}">${reviewsInner(p.id)}</div>`}
       ${full && p.nearby_stops?.length ? `<div class="sec"><h3>${t('nearbyStops')}</h3></div><div class="list stops">${p.nearby_stops.map(s => stopItem(s, s.distance)).join('')}</div>` : ''}
       <div class="sec"><h3>${t('scanShare')}</h3></div>
       <div class="qrbox"><div class="qr">${qrSVG(`${baseUrl()}/?poi=${p.id}`, { size: 112 })}</div><div><b>${esc(p.name)}</b><small>${t('scanShareSub')}</small></div></div>
@@ -951,6 +952,71 @@ function syncPickMarker(v) {
   pickMarker.getElement().style.display = v.v === 'route' ? 'none' : '';
 }
 
+// ---------------------------------------------------------------- bài viết địa danh + đánh giá của người dùng Xanh24
+// Bài viết: đoạn cách nhau một dòng trống, dòng "## " là tiêu đề mục, dòng "- " là gạch đầu dòng (hn_places / poi_enrich)
+function articleHTML(text) {
+  return String(text || '').split(/\n{2,}/).map(block => {
+    const lines = block.split('\n'); let head = '';
+    if (/^##\s+/.test(lines[0])) head = `<h4>${esc(lines.shift().replace(/^##\s+/, ''))}</h4>`;
+    const items = lines.filter(l => /^-\s+/.test(l));
+    const body = items.length && items.length === lines.length ? `<ul>${items.map(l => `<li>${esc(l.replace(/^-\s+/, ''))}</li>`).join('')}</ul>` : lines.length ? `<p>${esc(lines.join('\n'))}</p>` : '';
+    return head + body;
+  }).join('');
+}
+function sourcesHTML(p) {
+  const list = (p.extra?.sources || []).filter(s => /^https?:\/\//.test(s.url || ''));
+  const c = p.images?.[0]?.credit;
+  const photo = c && (c.author || c.license) ? `<p>${LANG === 'vi' ? 'Ảnh' : 'Photo'}: ${esc(c.author || '')}${c.license ? ` · ${esc(c.license)}` : ''}${c.source ? ` · ${esc(c.source)}` : ''}</p>` : '';
+  if (!list.length && !photo) return '';
+  return `<div class="srcs">${photo}${list.length ? `<p>${LANG === 'vi' ? 'Nguồn' : 'Sources'}: ${list.map(s => KIOSK ? esc(s.title || s.url) : `<a href="${esc(s.url)}" target="_blank" rel="noopener nofollow">${esc(s.title || s.url)}</a>`).join(' · ')}</p>` : ''}</div>`;
+}
+const userToken = () => store.get('x24_go_token') || store.get('x24_cms_token') || '';
+const fmtRate = (n) => Number(n || 0).toFixed(1).replace('.', LANG === 'vi' ? ',' : '.');
+const starsHTML = (n) => [1, 2, 3, 4, 5].map(i => `<span class="${i <= Math.round(n) ? 'on' : ''}">★</span>`).join('');
+S.reviews = {}; S.rvDrafts = {};
+const rvDraft = (id) => (S.rvDrafts[id] = S.rvDrafts[id] || { stars: S.reviews[id]?.mine?.stars || 0, comment: S.reviews[id]?.mine?.comment || '' });
+document.addEventListener('input', (e) => { if (e.target.id === 'rvText') { const id = +e.target.closest('#rvBox')?.dataset.id; if (id) rvDraft(id).comment = e.target.value; } });
+async function loadReviews(id) {
+  try {
+    const tok = userToken();
+    S.reviews[id] = await api(`/api/public/pois/${id}/reviews`, tok ? { headers: { Authorization: 'Bearer ' + tok } } : {});
+  } catch { S.reviews[id] = { enabled: false }; }
+  const cur = S.stack[S.stack.length - 1];
+  if (cur?.v === 'poi' && cur.id === id) { if (S.reviews[id].enabled === false) render(); else paintReviews(id); }
+}
+function paintReviews(id) { const el = document.getElementById('rvBox'); if (el && +el.dataset.id === id) el.innerHTML = reviewsInner(id); }
+function reviewsInner(id) {
+  const r = S.reviews[id]; const vi = LANG === 'vi';
+  if (!r) return `<div class="rv-note">${t('loading')}</div>`;
+  if (r.enabled === false) return '';
+  const head = r.n ? `<div class="rv-sum"><b>${fmtRate(r.avg)}</b><span><span class="rv-stars">${starsHTML(r.avg)}</span><small>${r.n} ${vi ? 'lượt đánh giá' : 'reviews'}</small></span></div>`
+    : `<div class="rv-note">${vi ? 'Chưa có đánh giá nào. Hãy là người đầu tiên chấm sao nơi này!' : 'No reviews yet.'}</div>`;
+  let form = '';
+  if (!KIOSK && !userToken()) form = `<a class="rv-login" href="/events/?login=1&next=${encodeURIComponent('/?poi=' + id)}">${icon('star', 18)} ${vi ? 'Đăng nhập để chấm sao và nhận xét' : 'Log in to rate this place'}</a>`;
+  else if (!KIOSK) {
+    const dr = rvDraft(id);
+    form = `<div class="rv-form"><div class="rv-pick">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= dr.stars ? 'on' : ''}" data-act="rvstar" data-id="${id}" data-n="${n}" aria-label="${n} sao">★</button>`).join('')}<small>${r.mine ? (vi ? 'Đánh giá của bạn' : 'Your review') : (vi ? 'Chạm để chấm sao' : 'Tap to rate')}</small></div>
+      <textarea id="rvText" maxlength="1000" rows="3" placeholder="${vi ? 'Chia sẻ trải nghiệm của bạn (không bắt buộc)' : 'Share your experience (optional)'}">${esc(dr.comment)}</textarea>
+      <div class="rv-btns"><button type="button" class="rv-send" data-act="rvsend" data-id="${id}">${r.mine ? (vi ? 'Cập nhật đánh giá' : 'Update') : (vi ? 'Gửi đánh giá' : 'Submit')}</button>${r.mine ? `<button type="button" class="rv-del" data-act="rvdel" data-id="${id}">${vi ? 'Xoá' : 'Delete'}</button>` : ''}</div>
+      ${r.mine?.status === 'hidden' ? `<div class="rv-note">${vi ? 'Nhận xét của bạn đang bị ẩn do chưa phù hợp quy định.' : 'Your review is hidden by moderators.'}</div>` : ''}</div>`;
+  }
+  const items = (r.items || []).map(x => `<div class="rv-item"><div class="rv-who"><b>${esc(x.name)}${x.mine ? (vi ? ' (bạn)' : ' (you)') : ''}</b><span class="rv-stars">${starsHTML(x.stars)}</span><small>${new Date(x.updated_at * 1000).toLocaleDateString(vi ? 'vi-VN' : 'en-GB')}</small></div>${x.comment ? `<p>${esc(x.comment)}</p>` : ''}</div>`).join('');
+  return head + form + (items ? `<div class="rv-list">${items}</div>` : '');
+}
+async function sendReview(id, del = false) {
+  const tok = userToken(); if (!tok) return;
+  const dr = rvDraft(id); dr.comment = $('#rvText')?.value ?? dr.comment;
+  if (!del && !dr.stars) { toast(LANG === 'vi' ? 'Hãy chọn số sao trước' : 'Pick a star rating first'); return; }
+  try {
+    S.reviews[id] = await api(`/api/user/reviews/${id}`, { method: del ? 'DELETE' : 'POST', headers: { Authorization: 'Bearer ' + tok }, body: del ? undefined : JSON.stringify({ stars: dr.stars, comment: dr.comment }) });
+    delete S.rvDrafts[id];
+    const p = S.detail[id]; if (p) { p.rating = S.reviews[id].n ? { avg: S.reviews[id].avg, n: S.reviews[id].n } : null; if (S.poiMap[id]) S.poiMap[id].rating = p.rating; }
+    render();
+    toast(del ? (LANG === 'vi' ? 'Đã xoá đánh giá' : 'Review deleted') : (LANG === 'vi' ? 'Cảm ơn bạn đã đánh giá!' : 'Thanks for your review!'));
+    if (!del) track('poi_review', { poi_id: id, data: { stars: dr.stars } });
+  } catch (e) { toast(esc(e.message)); }
+}
+
 // ---------------------------------------------------------------- actions
 async function openPoi(id, opts = {}) {
   S.selPoi = id; clearRoute();
@@ -965,6 +1031,7 @@ async function openPoi(id, opts = {}) {
     if (!p) map.flyTo({ center: [d.lng, d.lat], zoom: 16, padding: mapPadding() });
     const now = S.stack[S.stack.length - 1]; if (now.v === 'poi' && now.id === id) render();
     track('poi_view', { poi_id: id, ward: d.ward_slug });
+    loadReviews(id);
     if (opts.dir) startRoute(id, opts.dir);
   } catch (e) { toast(esc(e.message)); }
 }
@@ -1283,6 +1350,9 @@ function initUI() {
     else if (a === 'mode') { const v = S.stack[S.stack.length - 1]; startRoute(v.id, b.dataset.m); }
     else if (a === 'ride') rideModal(b.dataset.p, id);
     else if (a === 'share') shareModal(id);
+    else if (a === 'rvstar') { const dr = rvDraft(id); dr.comment = $('#rvText')?.value ?? dr.comment; dr.stars = +b.dataset.n; paintReviews(id); }
+    else if (a === 'rvsend') sendReview(id);
+    else if (a === 'rvdel') sendReview(id, true);
     else if (a === 'vr') openVR(id);
     else if (a === 'module') openModule(b.dataset.key);
     else if (a === 'transit') { go({ v: 'transit' }); S.showMetro = true; applyOverlays(); const bb = new maplibregl.LngLatBounds(); S.transit.stops.forEach(s => bb.extend([s.lng, s.lat])); if (!bb.isEmpty()) map.fitBounds(bb, { padding: mapPadding(), duration: 700 }); }
