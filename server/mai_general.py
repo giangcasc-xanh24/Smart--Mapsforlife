@@ -47,8 +47,12 @@ B2. Sự kiện, phim, địa điểm, quán ăn, Xanh24 Go!: CHỈ dùng DỮ L
     Câu hỏi rộng ("ăn gì ở Hà Nội") thì gợi ý vài món / quán tiêu biểu trong KIẾN THỨC CHUNG rồi hỏi lại khẩu vị / khu vực.
 B3. Không bịa tên rạp, giờ chiếu, giá vé, địa chỉ, sự kiện. Dữ liệu không có thì nói thẳng là Xanh24 chưa có thông tin đó
     (kind = "unknown") và gợi ý một câu hỏi khác.
-B4. Xã giao, tâm sự: đáp ngắn, ấm áp, lắng nghe; có thể gợi ý nhẹ một hoạt động trong dữ liệu. Kiến thức phổ thông vô hại có thể trả
-    lời ngắn (kind = "general"). Không trả lời thời tiết, tỷ giá, tin tức, giá cả thị trường.
+B4. Xã giao, tâm sự: đáp ngắn, ấm áp, lắng nghe; có thể gợi ý nhẹ một hoạt động trong dữ liệu. Không trả lời thời tiết, tỷ giá,
+    tin tức, giá cả thị trường.
+B4b. KIẾN THỨC CHUNG ỔN ĐỊNH mà DỮ LIỆU không có (văn hoá, lịch sử, phong tục, lễ tết, món ăn và đặc sản Việt Nam nói chung, cách
+    nấu, mẹo đời sống, giải thích khái niệm, đổi đơn vị): trả lời bằng hiểu biết của chính bạn, kind = "general", ngắn gọn, chỉ điều
+    bạn chắc chắn. KHÔNG dùng hiểu biết riêng cho tên quán / cửa hàng cụ thể, địa chỉ, giờ mở cửa, giá, sự kiện, lịch chiếu: những
+    thứ đó chỉ lấy từ DỮ LIỆU (theo B2, B3).
 B5. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
 B6. Chỉ trả lời câu hỏi hiện tại. Không nhắc lại, không "đính chính", không xin lỗi về câu trả lời cũ trừ khi khách hỏi đúng chuyện đó.
 
@@ -248,6 +252,12 @@ def think(question, lang="vi", hist=None, person=None, pf=None):
         if it:
             return {"kind": "answer", "text": (it.get("a_en") if lang == "en" and it.get("a_en") else it["a"]), "links": [],
                     "intent": it.get("t") or "", "model": "kho", "kb": it["id"]}
+    import mai_qa
+    if not hist and not card:
+        # Kho hỏi–đáp: câu cùng nghĩa đã được Mai trả lời trước đó (không phải dữ liệu sống) → trả lại ngay, không gọi AI
+        hit = mai_qa.lookup(mai_qa.GENERAL, question, lang)
+        if hit:
+            return dict(hit[0], cached=True, qa=hit[1])
     etxt, evs = events_ctx()
     gstable, gdyn, _ = sb_mai.general_ctx(question, hist)
     ltxt, locs = sb_mai.located_ctx(question, hist)
@@ -276,7 +286,8 @@ def think(question, lang="vi", hist=None, person=None, pf=None):
     for h in hist:
         msgs += [{"role": "user", "content": str(h["q"])[:sb_mai.MAX_Q]}, {"role": "assistant", "content": str(h["a"])[:600]}]
     msgs.append({"role": "user", "content": f"(lang={lang}) {question}"})
-    body = {"_feature": "mai_web", "model": sb_mai._chat_model(), "max_tokens": 2500 if card else 1500,
+    import ai_provider
+    body = {"_feature": "mai_web", "model": sb_mai._chat_model(ai_provider.is_hard(question, hist, card)), "max_tokens": 2500 if card else 1500,
             "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
             "system": [{"type": "text", "text": SYSTEM},
                        {"type": "text", "text": "DỮ LIỆU:\n" + stable, "cache_control": {"type": "ephemeral"}},
@@ -343,6 +354,8 @@ def think(question, lang="vi", hist=None, person=None, pf=None):
         res["kind"] = "answer"
     if card:
         res["tour"] = mai_cards.public(card, lang)
+    if not card and out.get("kind") != "shop":
+        mai_qa.store(mai_qa.GENERAL, question, lang, res, j.get("model"), ai_usage.cost(j.get("model"), j.get("usage")), person, hist)
     if key:
         with _cache_lock:
             if len(_cache) > 2000:

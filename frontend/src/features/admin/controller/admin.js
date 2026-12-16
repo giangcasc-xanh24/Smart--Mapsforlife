@@ -1514,7 +1514,7 @@ PAGES.audit = async () => {
 const usd = (v, d = 2) => '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ktok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n || 0);
 PAGES.aicost = async () => {
-  setHead('Chi phí AI', 'Claude · Anthropic: theo dõi chi tiết, ngân sách và cảnh báo');
+  setHead('Chi phí AI', 'Claude · Gemini · Groq: theo dõi chi tiết, ngân sách, tự chuyển engine và kho hỏi–đáp');
   const d = await api('/api/admin/ai/usage?days=30');
   const P = $('#page'), b = d.budget || {}, F = d.features || {};
   const setupNote = d.enabled ? '' : `<div class="note warn" style="margin-bottom:16px">Chưa bật ghi chi phí. Để bật: đặt biến <code>XANH24_AI_USAGE=1</code> trên Vercel rồi triển khai lại
@@ -1553,15 +1553,45 @@ PAGES.aicost = async () => {
       <div class="row2">${mods}</div>
       <button class="btn pri" id="bSave">${icon('check', 16)} Lưu</button>
       <p class="sub" style="margin:10px 0 0">Ngoài ra nên đặt giới hạn chi tiêu và email cảnh báo ngay trên platform.claude.com → Settings → Limits (Anthropic tự chặn khi chạm hạn mức).</p></div></div>`;
+  const MC = d.model_choices || [], fbCur = (d.fallback && d.fallback.length ? d.fallback : d.fallback_default || []);
+  const pill = (ok, t) => `<span style="display:inline-block;padding:2px 10px;border-radius:999px;font-size:.8rem;font-weight:600;background:${ok ? '#E9F8F1' : '#F1F3F6'};color:${ok ? '#1F9D6B' : '#6B7280'}">${t}</span>`;
+  const engines = `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Engine AI & tự chuyển khi lỗi</h3></div><div class="card-b">
+      <p class="muted" style="margin:0 0 8px">Model chính của mỗi việc lỗi (hết tiền, quá tải, mất mạng) thì Mai tự thử lần lượt các model dự phòng bên dưới, bỏ qua engine chưa có khoá. Việc cần công cụ riêng của Claude (tìm web, đọc PDF, xem ảnh) chỉ chạy trên Claude. Gemini và Groq cũng chọn được làm model chính ở mục “Model dùng cho từng việc”.</p>
+      <table class="tbl"><thead><tr><th>Engine</th><th>Khoá trên Vercel</th><th>Trạng thái</th><th>Lấy khoá</th></tr></thead><tbody>${(d.engines || []).map(e => `<tr><td><b>${esc(e.name)}</b></td><td><code>${esc(e.env)}</code></td><td>${pill(e.ready, e.ready ? 'Sẵn sàng' : 'Chưa có khoá')}</td><td class="sub">${esc(e.get_key)}</td></tr>`).join('')}</tbody></table>
+      <div class="row2" style="margin-top:12px">${[0, 1, 2].map(i => `<div class="field"><label>Dự phòng ${i + 1}</label><select class="in" data-fb="${i}">${opt('', '— không dùng —', fbCur[i] || '')}${MC.map(([v, t]) => opt(v, t, fbCur[i] || '')).join('')}</select></div>`).join('')}</div>
+      <p class="sub" style="margin:4px 0 0">Đổi dự phòng là lưu ngay.</p></div></div>`;
+  const qa = d.qa || {}, qm = qa.month || {};
+  const qaCard = `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Kho hỏi–đáp: dùng lại câu trả lời cho câu hỏi cùng nghĩa</h3></div><div class="card-b">
+      ${qa.enabled ? '' : '<div class="note warn" style="margin-bottom:10px">Chưa bật. Đặt biến <code>XANH24_QA_CACHE=1</code> trên Vercel rồi triển khai lại (máy chủ tự tạo bảng <code>mai_qa_cache</code>).</div>'}
+      ${qa.enabled ? `<div class="grid g4" style="margin-bottom:12px"><div class="card kpi"><span><b>${qm.hits || 0}</b><small>Lượt trả lời lại tháng này (không gọi AI)</small></span></div>
+        <div class="card kpi"><span><b>${qm.rate || 0}%</b><small>Tỉ lệ câu Mai trả lời từ kho</small></span></div>
+        <div class="card kpi"><span><b>${usd(qm.saved || 0, 3)}</b><small>Tiền AI tiết kiệm tháng này</small></span></div>
+        <div class="card kpi"><span><b>${qa.embed ? 'Theo nghĩa' : 'Gần trùng chữ'}</b><small>${qa.embed ? 'Gemini Embedding' : 'Thêm GEMINI_API_KEY để khớp theo nghĩa'}</small></span></div></div>` : ''}
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0"><input type="checkbox" id="qaOn"${qa.on !== false ? ' checked' : ''}> Bật kho hỏi–đáp (không bao giờ dùng lại câu về thời tiết, sự kiện, phim, giá, ví / tài khoản, mua sắm)</label>
+      <div class="field" style="max-width:380px"><label>Độ giống tối thiểu (0.85–0.99; cao = chắc hơn, ít dùng lại hơn)</label><input class="in" id="qaSim" type="number" min="0.85" max="0.99" step="0.01" value="${esc(qa.sim || 0.93)}"></div>
+      ${qa.enabled ? '<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn" id="qaLoad">Xem câu đã lưu</button><button class="btn" id="qaClear">Xoá hết</button></div><div id="qaList" style="margin-top:10px"></div>' : ''}</div></div>`;
   const official = `<div class="card"><div class="card-h"><h3>Số liệu chính thức của Anthropic</h3></div><div class="card-b" id="offB">${d.admin_key ? '<div class="muted">Đang tải…</div>' :
     'Đặt biến <code>ANTHROPIC_ADMIN_KEY</code> (khoá Admin dạng <code>sk-ant-admin…</code>, tạo ở platform.claude.com → Settings → Admin keys) trên Vercel để xem chi phí đúng theo hoá đơn, cập nhật trễ khoảng 4 giờ. Số ở trên là ước tính tức thời theo bảng giá.'}</div></div>`;
-  P.innerHTML = creditNote + setupNote + kpis + days + groups + form + official;
+  P.innerHTML = creditNote + setupNote + kpis + qaCard + days + groups + form + engines + official;
   $('#bSave').onclick = async () => {
     const models = {}; $$('[data-mk]').forEach(el => { if (el.value) models[el.dataset.mk] = el.value; });
     const body = { monthly_usd: +$('#bLim').value || 0, warn: $('#bWarn').value.split(/[,;\s]+/).filter(Boolean).map(Number), emails: $('#bMail').value.split(/[,;\s]+/).filter(Boolean),
-      hard_stop: $('#bStop').checked, kb_first: $('#bKb').checked, models };
+      hard_stop: $('#bStop').checked, kb_first: $('#bKb').checked, models,
+      fallback: $$('[data-fb]').map(el => el.value).filter(Boolean), qa_cache: $('#qaOn').checked, qa_sim: +$('#qaSim').value || 0.93 };
     try { await api('/api/admin/ai/budget', { method: 'PUT', body }); toast('Đã lưu', 'ok'); PAGES.aicost(); } catch (e) { fail(e); }
   };
+  $$('[data-fb]').forEach(el => { el.onchange = () => $('#bSave').click(); });
+  $('#qaOn').onchange = () => $('#bSave').click();
+  $('#qaSim').onchange = () => $('#bSave').click();
+  const qaShow = async () => {
+    const r = await api('/api/admin/ai/qa');
+    $('#qaList').innerHTML = `<div class="sub" style="margin-bottom:6px">${r.total} câu đang lưu · đã dùng lại ${r.hits} lượt</div><table class="tbl"><thead><tr><th>Câu hỏi</th><th>Câu trả lời</th><th>Phạm vi · loại</th><th>Dùng lại</th><th>Hết hạn</th><th></th></tr></thead><tbody>${(r.items || []).map(x => `<tr><td><b>${esc(x.question)}</b></td><td class="sub" style="max-width:420px">${esc(x.text)}</td><td class="sub">${esc(x.scope === '_chung' ? 'Web / chung' : x.scope)} · ${esc(x.topic)}</td><td>${x.hits}</td><td class="sub">${fmtTime(x.expires_at)}</td><td><button class="btn" data-qadel="${x.id}">Xoá</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Chưa có câu nào</td></tr>'}</tbody></table>`;
+    $$('[data-qadel]').forEach(b => { b.onclick = async () => { try { await api('/api/admin/ai/qa/' + b.dataset.qadel, { method: 'DELETE' }); qaShow(); } catch (e) { fail(e); } }; });
+  };
+  if ($('#qaLoad')) {
+    $('#qaLoad').onclick = () => qaShow().catch(fail);
+    $('#qaClear').onclick = async () => { if (await confirmBox('Xoá hết câu đã lưu', 'Mai sẽ hỏi AI lại từ đầu cho mọi câu. Tiếp tục?', { okText: 'Xoá hết', danger: true }) === null) return; try { await api('/api/admin/ai/qa', { method: 'DELETE' }); toast('Đã xoá', 'ok'); qaShow(); } catch (e) { fail(e); } };
+  }
   if (d.admin_key) {
     try {
       const o = await api('/api/admin/ai/official?days=31');
