@@ -33,7 +33,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .tabs button.on{background:var(--tx);border-color:var(--tx);color:#fff}
 .tabs button .lock{width:14px;height:14px;opacity:.6}
 #log{flex:1;overflow-y:auto;padding:10px 0 8px;display:flex;flex-direction:column;gap:10px}
-.msg{max-width:86%;padding:10px 14px;border-radius:18px;font-size:.97rem;white-space:pre-wrap;word-wrap:break-word}
+.msg{max-width:86%;padding:10px 14px;border-radius:18px;font-size:1.02rem;white-space:pre-wrap;word-wrap:break-word}
 .q{align-self:flex-end;background:var(--tx);color:#fff;border-bottom-right-radius:6px}
 .a{align-self:flex-start;background:#fff;border:1px solid var(--li);border-bottom-left-radius:6px}
 .a .u{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -121,6 +121,23 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .shw header{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--li);font-size:.85rem}
 .shw header button{border:0;border-radius:999px;padding:7px 12px;background:var(--or);color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .shw header span{color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shw iframe{flex:1;border:0;width:100%}
+.mai{position:relative}.mai h1{padding-right:96px}
+.fz{position:absolute;right:8px;top:8px;display:flex;align-items:flex-end;gap:2px;background:#F4F6FA;border:1px solid var(--li);border-radius:999px;padding:3px}
+.fz button{border:0;background:transparent;border-radius:999px;min-width:28px;height:28px;padding:0 6px;font:inherit;font-weight:800;color:var(--mu);cursor:pointer;line-height:1}
+.fz button.on{background:#fff;color:var(--or);box-shadow:0 1px 4px rgba(15,30,46,.15)}.fz button:nth-child(1){font-size:.8rem}.fz button:nth-child(2){font-size:1rem}.fz button:nth-child(3){font-size:1.22rem}
+#log{zoom:var(--fz,1)}
+.ga{align-self:stretch;background:#fff;border:1.5px solid #FFD9C7;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:9px;box-shadow:0 6px 18px rgba(255,107,53,.08)}
+.ga h4{margin:0;font-size:.95rem;display:flex;gap:6px;align-items:center}.ga h4 small{margin-left:auto;font-weight:600;color:var(--mu);font-size:.7rem}
+.ga .tip{background:#FFF8F3;border-radius:12px;padding:7px 10px;font-size:.8rem;line-height:1.45}
+.ga .gs{display:flex;flex-direction:column;gap:3px;font-size:.78rem}.ga .gs span{color:var(--mu)}.ga .gs b{font-weight:700;color:var(--tx)}
+.gp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}@media(max-width:480px){.gp{grid-template-columns:1fr}}
+.gk{border:1.5px solid var(--li);border-radius:14px;padding:12px 10px 10px;position:relative;display:flex;flex-direction:column;gap:3px;background:#fff}
+.gk.best{border-color:var(--or);background:#FFF8F3}.gk.best:before{content:"Mai khuyên";position:absolute;right:10px;top:-9px;background:var(--or);color:#fff;font-size:.64rem;font-weight:700;border-radius:999px;padding:2px 8px}
+.gk b{font-size:.86rem}.gk small{font-size:.72rem;color:var(--mu);line-height:1.35}.gk em{font-style:normal;font-weight:800;color:#C2410C;font-size:1.05rem}
+.gk s{color:var(--mu);font-size:.72rem;margin-left:4px}.gk .off{display:inline-block;background:#0E9F6E;color:#fff;border-radius:6px;padding:1px 6px;font-size:.66rem;font-weight:700;margin-left:4px}
+.gk button{margin-top:auto;border:0;border-radius:999px;padding:7px 10px;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer;background:#EEF2F6;color:var(--tx)}.gk.best button{background:var(--or);color:#fff}
+.ga .gm{border:0;border-radius:14px;padding:11px;font:inherit;font-weight:800;font-size:.95rem;cursor:pointer;background:linear-gradient(135deg,#FF6B35,#FF8F5A);color:#fff}
+.ga .nt{font-size:.7rem;color:var(--mu)}
 .shs .er{color:#B42318;font-size:.84rem;display:flex;gap:8px;align-items:center}.shs .er button{border:0;border-radius:999px;padding:6px 12px;background:#EEF2F6;font:inherit;font-size:.8rem;cursor:pointer}
 .wl .pr{background:linear-gradient(135deg,#FFF1E6,#FFE3D6);border-radius:14px;padding:9px 12px;font-size:.84rem}.wl .pr b{color:#C2410C}
 .wl .ac{display:flex;gap:8px;flex-wrap:wrap}.wl .ac a,.wl .ac button{border:0;border-radius:999px;padding:8px 14px;font-weight:600;font-size:.85rem;text-decoration:none;background:#EEF2F6;color:var(--tx)}
@@ -249,6 +266,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
   <section class="mai">
     <div class="av" id="av"><img src="/sb/media/mai-intro.jpg" alt=""><i></i></div>
     <div><h1 id="hT">Mai · Trợ lý Xanh24</h1><p id="hS">Hỏi Mai về sự kiện, phim, địa điểm ở Hà Nội và Xanh24 Go!.</p></div>
+    <div class="fz" id="fz" role="group" aria-label="Cỡ chữ"><button type="button" data-fz="1" aria-label="Chữ vừa">A</button><button type="button" data-fz="1.15" aria-label="Chữ lớn">A</button><button type="button" data-fz="1.3" aria-label="Chữ rất lớn">A</button></div>
   </section>
   <div id="ndg"></div>
   <div id="kio"></div>
@@ -390,6 +408,7 @@ function bubble(m, prevSrc, idx) {
   if (rich.length) h.push(`<div class="rc">${rich.map(rcard).join("")}</div>`);
   if (m.cards && m.cards.length) h.push(`<div class="tcs">${m.cards.map(tcard).join("")}</div>`);
   if (m.wallet) h.push(wcard(m.wallet, m.id || "i" + idx));
+  if (m.go_ad) h.push(gacard(m.go_ad, m.id || "i" + idx));
   if (m.shop || SHQ[m.id || ""]) h.push(scard(m));
   if (m.choices && m.choices.length && idx === (CHAT.msgs || []).length - 1 && !CHAT.offer)
     h.push(`<div class="chs">${m.choices.map(c => `<button data-pick="${esc(c.ask)}"><span>${esc(c.emoji || "✨")}</span>${esc(c.label)}</button>`).join("")}</div>`);
@@ -470,6 +489,38 @@ function shBuy(k) {
     <iframe src="${esc(url)}" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" title="Trang đặt hàng"></iframe>`;
   w.querySelector("button").onclick = () => w.remove();
   document.body.appendChild(w);
+}
+/* Mai tư vấn quảng cáo Xanh24 Go!: mục tiêu, màn hình, 3 gói có giá thật (máy chủ tính), đặt ngay trong cửa sổ Mai */
+function gacard(g, mid) {
+  const pk = g.packs || [];
+  const sc = (g.screens || []).map(x => `<div>📍 <b>${esc(x.name)}</b>${x.where ? ` <span>· ${esc(x.where)}</span>` : ""}</div>`).join("");
+  const card = (p, i) => `<div class="gk${p.best ? " best" : ""}"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small>
+    <div><em>${vnd(p.pay)}</em>${p.promo ? `<s>${vnd(p.total)}</s><span class="off">-50%</span>` : ""}</div>
+    <small>≈ ${vnd(p.per_day)} mỗi ngày · khung ${esc((p.slots || []).join(", "))}</small>
+    <button type="button" data-gab="${esc(mid)}|${i}">${p.best ? "Chọn gói này" : "Chọn"}</button></div>`;
+  return `<div class="ga"><h4>📺 Kế hoạch quảng cáo · ${esc(g.label)}<small>Xanh24 Go!</small></h4>
+    ${g.tip ? `<div class="tip">💡 Nội dung nên có: ${esc(g.tip)}</div>` : ""}
+    ${sc ? `<div class="gs">${sc}${g.n_screens > 3 ? `<span>… và ${g.n_screens - 3} màn hình khác trong mạng Xanh24 Go!</span>` : ""}</div>` : ""}
+    <div class="gp">${pk.map(card).join("")}</div>
+    <button type="button" class="gm" data-gab="${esc(mid)}|${Math.max(0, pk.findIndex(p => p.best))}">🚀 Đặt quảng cáo ngay</button>
+    <div class="nt">Mai chọn sẵn mẫu, số màn và khung giờ; anh/chị chỉ sửa chữ, ảnh rồi thanh toán. Quảng cáo được duyệt trước khi phát.</div></div>`;
+}
+function gaOpen(k) {
+  const [mid, i] = k.split("|"), m = (CHAT.msgs || []).find((x, j) => (x.id || "i" + j) === mid);
+  const p = m && m.go_ad && (m.go_ad.packs || [])[+i];
+  const url = p && /^\/partner\//.test(p.url) ? p.url : "/partner/";
+  const w = document.createElement("div"); w.className = "shw";
+  w.innerHTML = `<header><button type="button">← Về Mai</button><span>📺 Tạo chiến dịch Xanh24 Go!${p ? " · " + esc(p.name) : ""}</span></header>
+    <iframe src="${esc(url)}" title="Tạo chiến dịch Xanh24 Go!"></iframe>`;
+  w.querySelector("button").onclick = () => w.remove();
+  document.body.appendChild(w);
+}
+/* Cỡ chữ ô chat: Vừa / Lớn / Rất lớn, nhớ trên máy */
+function fzSet(v, save) {
+  v = [1, 1.15, 1.3].includes(+v) ? +v : 1;
+  document.documentElement.style.setProperty("--fz", v);
+  document.querySelectorAll("#fz button").forEach(b => { const on = +b.dataset.fz === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  if (save) try { localStorage.setItem("mai_fz", String(v)); } catch (e) {}
 }
 function shPick(k, ok) {
   const {x} = shItem(k); if (!x) return;
@@ -718,6 +769,7 @@ function chatView() {
     const wg = ev.target.closest("[data-wgo]"); if (wg) { ev.preventDefault(); return wTop(wg.dataset.wgo); }
     const wd = ev.target.closest("[data-wdl]"); if (wd) { ev.preventDefault(); return wDownload(wd.dataset.wdl); }
     const sd = ev.target.closest("[data-shd]"); if (sd) { ev.preventDefault(); return shDetail(sd.dataset.shd); }
+    const ga = ev.target.closest("[data-gab]"); if (ga) { ev.preventDefault(); return gaOpen(ga.dataset.gab); }
     const sb = ev.target.closest("[data-shbuy]"); if (sb) { ev.preventDefault(); return shBuy(sb.dataset.shbuy); }
     const sp = ev.target.closest("[data-shpick]"); if (sp) { ev.preventDefault(); return shPick(sp.dataset.shpick, true); }
     const sn = ev.target.closest("[data-shno]"); if (sn) { ev.preventDefault(); return shPick(sn.dataset.shno, false); }
@@ -768,7 +820,7 @@ function ask(text) {
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang trả lời</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qB").disabled = true;
   ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: GEO ? {q: text, geo: GEO} : {q: text}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, wallet: j.wallet || null, products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, wallet: j.wallet || null, go_ad: j.go_ad || null, products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
       if (j.shop_job) { const mid = j.mid; setTimeout(() => shopRun(mid, j.shop_job), 0); }
       if (j.drinks) return drinkMenu(j.mid, j.drink); thirstCheck(); })
     .catch(e => { CHAT && (CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: e.message || "Mai chưa trả lời được, bạn thử lại nhé.", units: [], src: "web"}])); })
@@ -880,6 +932,8 @@ function open(tok) {
   });
 }
 window.addEventListener("popstate", () => { TAB = "chat"; open(tokenFromUrl()); });
+(function () { let v = 1; try { v = +localStorage.getItem("mai_fz") || 1; } catch (e) {} fzSet(v);
+  const z = document.getElementById("fz"); if (z) z.addEventListener("click", ev => { const b = ev.target.closest("[data-fz]"); if (b) fzSet(b.dataset.fz, true); }); })();
 /* Trợ lý riêng: bắt đầu cuộc trò chuyện chung (cuộc ở toà nhà vẫn còn trong Lịch sử) */
 function personal() { CHAT = null; ls(LAST, null); history.pushState(null, "", "/guest/"); TAB = "chat"; return open(""); }
 /* Mở Mai từ thanh dưới / trang cá nhân (không có mã trong link): chỉ quay lại cuộc ở toà nhà khi còn đang gắn với

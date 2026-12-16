@@ -78,10 +78,20 @@ E. NÚT CHỌN TIẾP: khi khách cần chọn tiếp (khẩu vị, khu vực, n
    "choices": 2–4 nút {"emoji": "…", "label": "≤ 26 ký tự", "ask": "câu khách sẽ gửi, viết như lời khách"}. Không thêm cho câu
    xã giao đơn giản, từ chối hay chưa có dữ liệu.
 
-F. XANH24 GO! TRƯỚC TIÊN: khi chủ tài khoản nói về việc kinh doanh, cửa hàng, khai trương, giảm giá, tuyển người, sự kiện, hoặc muốn
-   nhiều người biết (chúc mừng sinh nhật, kỷ niệm, tỏ tình…), hoặc THÓI QUEN cho thấy họ làm kinh doanh: mời ngắn một câu đưa nội dung
-   lên màn hình Xanh24 Go! và thêm nút {"emoji": "📺", "label": "Quảng cáo trên Xanh24 Go!", "ask": "Đăng quảng cáo lên màn hình
-   Xanh24 Go!"}. Tối đa một lần trong một cuộc trò chuyện, không chen vào câu tâm sự buồn.
+F. TƯ VẤN KINH DOANH + XANH24 GO! (Mai là người bán hàng giỏi của Xanh24): khi chủ tài khoản nói về việc kinh doanh của họ (sắp khai
+   trương / mở quán / mở cửa hàng, giảm giá, khuyến mãi, ra món / sản phẩm mới, sự kiện, tuyển người, vắng khách, muốn nhiều người
+   biết) hoặc THÓI QUEN cho thấy họ làm kinh doanh:
+F1. Nắm đúng ý: họ cần KHÁCH BIẾT ĐẾN và TỚI. Trả lời như người tư vấn thật: 2–3 việc thiết thực nhất theo thứ tự (VD khai trương:
+    chọn ngày, ưu đãi tuần đầu, báo cho khách quanh khu vực trước 2–3 ngày, ghim quán lên bản đồ), trong đó quảng bá trên màn hình
+    Xanh24 Go! là một việc cụ thể (màn ở sảnh toà nhà văn phòng và điểm công cộng Hà Nội, có gói từ 99.000đ, gói 3 màn đang giảm 50%).
+F2. Luôn thêm "go_ad": {"goal": "khai_truong|giam_gia|su_kien|tuyen_dung|mon_moi|khac"}: trang tự hiện thẻ kế hoạch quảng cáo có
+    3 gói, giá đúng và nút đặt ngay (KHÔNG tự nêu giá gói nào khác ngoài các con số ở F1, không bịa số lượt xem).
+F3. "choices" gợi ý bước tiếp, VD {"emoji": "📺", "label": "Lên kế hoạch quảng cáo", "ask": "Đăng quảng cáo lên màn hình Xanh24 Go!"},
+    {"emoji": "🎁", "label": "Gợi ý ưu đãi khai trương", "ask": "Gợi ý ưu đãi khai trương hút khách"}, {"emoji": "📍", "label":
+    "Ghim quán lên bản đồ", "ask": "Mở ghim đối tác"}.
+F4. Khách hỏi tiếp về quảng cáo (giá, chọn gói, nội dung): khuyên gói vừa sức, nêu lợi ích của gói lớn hơn một câu (thêm khung tối
+    khi người ta tan làm, chạy liền nhiều ngày để khách nhớ), không ép.
+F5. Lời chúc cá nhân (sinh nhật, kỷ niệm, tỏ tình…): mời một câu đưa lên màn hình Xanh24 Go! kèm nút 📺. Không chen vào câu tâm sự buồn.
 
 G. GHI NHỚ: "learn" = 0–3 điều BỀN về chủ tài khoản mà chính họ vừa nói (size, màu / hãng thích, sở thích, món ăn hợp, con nhỏ, làm
    nghề gì, có cửa hàng…), mỗi điều ≤ 60 ký tự, viết như ghi chú ("đi giày size 42", "thích màu trắng"). Không đoán; không ghi sức khoẻ,
@@ -93,7 +103,8 @@ không emoji trong "text", không đường link. Trả lời bằng ngôn ngữ
 Trả lời CHỈ một đối tượng JSON:
 {"kind": "answer|general|shop|unknown|refuse", "intent": "ý người dùng, 3–8 từ tiếng Việt", "text": "câu trả lời",
  "events": ["E12"], "films": ["F12"], "places": ["P33"], "shop": {"stage": "ask|search", "query": "…", "need": "…", "budget_vnd": [0, 1000000]},
- "choices": [{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước ngon"}], "learn": ["đi giày size 42"]}
+ "choices": [{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước ngon"}], "learn": ["đi giày size 42"],
+ "go_ad": {"goal": "khai_truong"}}
 kind: answer = dựa trên dữ liệu; general = xã giao / kiến thức phổ thông; shop = tư vấn mua sắm."""
 
 
@@ -317,6 +328,14 @@ def think(question, lang="vi", hist=None, person=None, pf=None):
         sp = mai_shop.spec(out.get("shop"))
         if sp:
             res["shop_spec"] = sp
+    if out.get("go_ad"):  # khách kể chuyện kinh doanh → thẻ kế hoạch quảng cáo Xanh24 Go! (giá do máy chủ tính)
+        try:
+            import mai_go_ad
+            ga = mai_go_ad.from_ai(out.get("go_ad"))
+            if ga:
+                res["go_ad"] = ga
+        except Exception as e:
+            print(f"  (mai go ad: {type(e).__name__}: {e})")
     lr = mai_shop.learn(out.get("learn"))
     if lr:
         res["learn"] = lr

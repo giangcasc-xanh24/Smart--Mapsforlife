@@ -159,7 +159,7 @@ with app.app_context():
 check(not res["items"] and "chưa thấy nơi bán đáng tin" in res["text"], "không tìm thấy nơi bán thật → nói thẳng, không đưa link bịa")
 
 # 6) câu lệnh: hỏi thêm, Xanh24 Go! trước tiên, ghi nhớ; không còn link Google
-check("C2." in MG.SYSTEM and "F. XANH24 GO!" in MG.SYSTEM and "G. GHI NHỚ" in MG.SYSTEM and not hasattr(MG, "_buy_url"), "câu lệnh Mai: hỏi thêm, mời Xanh24 Go!, ghi nhớ")
+check("C2." in MG.SYSTEM and "F. TƯ VẤN KINH DOANH + XANH24 GO!" in MG.SYSTEM and "G. GHI NHỚ" in MG.SYSTEM and not hasattr(MG, "_buy_url"), "câu lệnh Mai: hỏi thêm, mời Xanh24 Go!, ghi nhớ")
 check(S.spec({"stage": "search", "query": "x"}) is None and S.spec({"stage": "ask"}) is None
       and S.spec({"stage": "search", "query": "tai nghe", "budget_vnd": [500000, 100]}) == {"query": "tai nghe", "need": "", "budget_vnd": None},
       "phiếu tìm làm sạch: từ khoá quá ngắn / ngân sách sai bị bỏ")
