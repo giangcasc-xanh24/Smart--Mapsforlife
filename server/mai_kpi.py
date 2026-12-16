@@ -84,7 +84,7 @@ KPIS = [
     ("returning", "close", "Khách quay lại", "%", 30, True, "Tài khoản trò chuyện hôm nay đã từng trò chuyện với Mai trước đó"),
     ("member_share", "close", "Cuộc trò chuyện có tài khoản", "%", 50, True, "Cuộc trò chuyện gắn tài khoản (Mai biết tên, sở thích) / tổng"),
     ("notes", "close", "Điều Mai ghi nhớ về khách", "n", 5, True, "Số ghi chú sở thích / thói quen Mai rút ra từ lời khách"),
-    ("offer_rate", "sale", "Tỉ lệ câu có gợi ý bán hàng", "%", 12, True, "Câu trả lời kèm thẻ quảng cáo Go!, so sánh hàng, foodtour/tour"),
+    ("offer_rate", "sale", "Tỉ lệ câu có gợi ý bán hàng", "%", 12, True, "Câu trả lời kèm thẻ quảng cáo Go!, so sánh hàng, foodtour/tour, bản tin du lịch có tour đối tác"),
     ("offer_ctr", "sale", "Tỉ lệ khách bấm thẻ bán hàng", "%", 15, True, "Lượt bấm thẻ / số thẻ đã hiện"),
     ("mai_orders", "sale", "Đơn quảng cáo Go! tạo từ Mai", "n", 1, True, "Chiến dịch Xanh24 Go! khách tạo sau khi bấm 'Đặt quảng cáo ngay' trong ô chat"),
     ("revenue_vnd", "biz", "Doanh thu qua Mai", "vnd", 500000, True, "Đơn Go! từ Mai đã thanh toán + tiền nạp Xu Go! trong ngày"),
@@ -95,7 +95,7 @@ KPI_KEYS = {k[0] for k in KPIS}
 LESSON_KINDS = {"care": "Chăm sóc & cảm xúc", "sale": "Bán hàng", "learn": "Tìm thông tin", "close": "Gần gũi", "rule": "Quy tắc chung",
                 "knowledge": "Kiến thức (hỏi–đáp)"}
 SCOPES = {"all": "Web + kiosk", "web": "Mai trên web/app", "kiosk": "Mai trên màn hình toà nhà"}
-OFFER_KEYS = ("go_ad", "products", "shop", "tour", "cards")
+OFFER_KEYS = ("go_ad", "products", "shop", "tour", "cards", "travel")
 CLICK_KINDS = ("go_ad", "shop", "tour", "link")
 MAI_FEATURES = ("mai_web", "mai_kiosk", "mai_shop", "mai_embed", "mai_tts", "mai_voice")
 MAX_LESSONS_IN_PROMPT = 20

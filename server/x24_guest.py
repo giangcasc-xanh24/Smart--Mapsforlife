@@ -321,7 +321,7 @@ def ask(token):
         out = sb_mai.weather(r["building"], question, lang) or dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
          "t": now(), "src": "web", "id": secrets.token_hex(4), "k": str(out.get("kind") or "")[:12]}  # id + loại câu: Túi Xu (cảm ơn Mai)
-    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad", "weather"):
+    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad", "weather", "travel"):
         if out.get(k):
             m[k] = out[k]
     if out.get("intent"):
@@ -362,6 +362,14 @@ def _ask_general(question, lang, hist, geo=None, uid=None):
 def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None):
     import mai_general
     import sb_mai
+    if sb_mai.chat_on():
+        try:  # hỏi về một điểm du lịch (Sa Pa, Đà Lạt…) → Mai tư vấn: thời tiết thật, mùa đẹp, đi lại, ảnh, tour đối tác
+            import mai_travel
+            dest = mai_travel.detect(question)
+            if dest:
+                return dict(mai_travel.answer(question, dest, lang, hist, person), ok=True, units=[])
+        except Exception as e:
+            print(f"  (mai travel: {type(e).__name__}: {e})")
     try:  # Mai tự làm được (tìm chỗ gần đây, chỉ đường, mở chức năng) → trả thẻ để chọn, không gọi AI
         import mai_actions
         done = mai_actions.act(question, lang, geo, hist, uid)
@@ -393,7 +401,7 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
     except Exception as e:
         print(f"  (mai web log: {type(e).__name__}: {e})")
     out = {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
-    for k in ("cards", "tour", "choices", "shop_spec", "learn", "go_ad", "weather"):  # thẻ foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
+    for k in ("cards", "tour", "choices", "shop_spec", "learn", "go_ad", "weather", "travel"):  # thẻ foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
         if res.get(k):
             out[k] = res[k]
     return out

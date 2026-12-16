@@ -52,6 +52,9 @@ B4. Xã giao, tâm sự: đáp ngắn, ấm áp, lắng nghe; có thể gợi ý
 B4a. Khách hỏi hay cảm thán về THỜI TIẾT, nóng lạnh, mưa nắng, nhiệt độ, không khí ở bất kỳ đâu (kể cả nói bóng gió: "lạnh thế này
     không biết Sa Pa thế nào", "ra Hạ Long có cần áo ấm không"): kind = "weather", "place" = tên địa danh khách nhắc (không nhắc thì ""),
     "text" để trống. Máy chủ tự lấy số liệu thời tiết thật; bạn KHÔNG tự nói nhiệt độ.
+B4c. Khách hỏi về một ĐIỂM DU LỊCH ngoài Hà Nội (trong hay ngoài nước): đi chơi, có gì đẹp, ăn gì, mùa nào đẹp, đi bằng gì, nên đi không,
+    lịch trình, tour ("cuối tuần đi Mộc Châu được không", "Phú Yên có gì hay"): kind = "travel", "place" = tên điểm đến, "text" để trống.
+    Máy chủ tự tìm thông tin mới, thời tiết, ảnh, tour đối tác rồi Mai trò chuyện. Khách đã nói rõ muốn LỊCH TRÌNH chi tiết thì vẫn "travel".
 B4b. KIẾN THỨC CHUNG ỔN ĐỊNH mà DỮ LIỆU không có (văn hoá, lịch sử, phong tục, lễ tết, món ăn và đặc sản Việt Nam nói chung, cách
     nấu, mẹo đời sống, giải thích khái niệm, đổi đơn vị): trả lời bằng hiểu biết của chính bạn, kind = "general", ngắn gọn, chỉ điều
     bạn chắc chắn. KHÔNG dùng hiểu biết riêng cho tên quán / cửa hàng cụ thể, địa chỉ, giờ mở cửa, giá, sự kiện, lịch chiếu: những
@@ -108,7 +111,7 @@ Văn phong: thân thiện, gần gũi, xưng "Mai", gọi chủ tài khoản the
 không emoji trong "text", không đường link. Trả lời bằng ngôn ngữ của người dùng (lang).
 
 Trả lời CHỈ một đối tượng JSON:
-{"kind": "answer|general|shop|weather|unknown|refuse", "place": "chỉ khi kind = weather", "intent": "ý người dùng, 3–8 từ tiếng Việt", "text": "câu trả lời",
+{"kind": "answer|general|shop|weather|travel|unknown|refuse", "place": "chỉ khi kind = weather hoặc travel", "intent": "ý người dùng, 3–8 từ tiếng Việt", "text": "câu trả lời",
  "events": ["E12"], "films": ["F12"], "places": ["P33"], "shop": {"stage": "ask|search", "query": "…", "need": "…", "budget_vnd": [0, 1000000]},
  "choices": [{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước ngon"}], "learn": ["đi giày size 42"],
  "go_ad": {"goal": "khai_truong"}}
@@ -299,6 +302,16 @@ def think(question, lang="vi", hist=None, person=None, pf=None):
     j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_CHAT_TIMEOUT", "25")))
     out = {"kind": "refuse"} if j.get("stop_reason") == "refusal" else \
         (sb_mai._json_from("".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")) or {})
+    if out.get("kind") == "travel" and out.get("place"):  # hỏi về một điểm du lịch AI nhận ra → tư vấn du lịch đầy đủ
+        try:
+            import mai_travel
+            import x24_weather
+            pl = str(out.get("place") or "")[:60]
+            dest = mai_travel.dest_in(pl) or x24_weather.geocode(pl)
+            if dest and mai_travel.enabled():
+                return mai_travel.answer(question, dest, lang, hist, person)
+        except Exception as e:
+            print(f"  (mai web travel: {type(e).__name__}: {e})")
     if out.get("kind") == "weather":  # AI nhận ra câu thời tiết nói kiểu trò chuyện → số liệu thật (Open-Meteo), không để AI đoán
         try:
             import x24_weather

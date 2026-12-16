@@ -87,6 +87,19 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .wx .dy i{font-style:normal;font-size:1.15rem;text-align:center}.wx .dy .p{color:#1E88E5;font-size:.72rem}.wx .dy .r{text-align:right;font-weight:700;white-space:nowrap}.wx .dy .r span{color:var(--mu);font-weight:500}
 .wx .ft{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--li);padding:7px 14px;font-size:.7rem;color:var(--mu)}.wx .ft a{color:var(--mu)}
 /* Mai trợ lý tài chính: thẻ Túi Xu (số dư 3 loại Xu, lịch sử, các bước, gói nạp, chính sách thưởng) */
+.trv{flex:none;max-width:96%;background:#fff;border:1px solid var(--li);border-radius:20px;overflow:hidden;box-shadow:0 10px 26px rgba(15,30,46,.08);animation:rcIn .35s ease both}
+.trv .im{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#DDF6F3,#E6F0FF);display:flex;align-items:flex-end}
+.trv .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.trv .im div{position:relative;width:100%;padding:30px 14px 10px;background:linear-gradient(transparent,rgba(15,30,46,.85));color:#fff}
+.trv .im b{display:block;font-size:1.15rem}.trv .im small{font-size:.8rem;opacity:.92;line-height:1.35;display:block}
+.trv .bd{padding:10px 14px 12px;display:flex;flex-direction:column;gap:9px;font-size:.86rem}
+.trv h4{margin:0 0 4px;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:#00796B}
+.trv .tg{display:flex;flex-wrap:wrap;gap:6px}.trv .tg span{background:#F1F5F9;border-radius:999px;padding:4px 10px;font-size:.8rem}
+.trv .tr{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-top:1px dashed var(--li)}.trv .tr:first-of-type{border-top:0}
+.trv .tr b{flex:none;font-size:.84rem}.trv .tr small{color:#475569}
+.trv .rd a{display:block;color:inherit;text-decoration:none;padding:5px 0;border-top:1px dashed var(--li)}.trv .rd a:first-of-type{border-top:0}
+.trv .rd a b{font-size:.84rem;font-weight:600}.trv .rd small{display:block;color:#64748B;font-size:.74rem}
+.trv .cr3{font-size:.68rem;color:#94A3B8}.trv .cr3 a{color:inherit}
 .wl{flex:none;max-width:96%;background:#fff;border:1px solid var(--li);border-radius:20px;overflow:hidden;box-shadow:0 10px 26px rgba(15,30,46,.08);animation:rcIn .35s ease both}
 .wl .wh{background:linear-gradient(135deg,#0F2A44,#12466B 60%,#00897B);color:#fff;padding:14px 16px 12px}
 .wl .wh small{opacity:.8;font-size:.76rem;display:block}.wl .wh b{font-size:1.7rem;letter-spacing:-.01em}.wl .wh b span{font-size:.9rem;font-weight:600;opacity:.85;margin-left:4px}
@@ -440,6 +453,7 @@ function bubble(m, prevSrc, idx) {
   h.push(`<div class="msg a${t ? " wide" : ""}">${hero}${esc(m.a)}${chips ? `<div class="u">${chips}</div>` : ""}${more}${sayB}</div>`);
   if (rich.length) h.push(`<div class="rc" data-m="${esc(m.id || "")}" data-c="link">${rich.map(rcard).join("")}</div>`);
   if (m.cards && m.cards.length) h.push(`<div class="tcs" data-m="${esc(m.id || "")}" data-c="tour">${m.cards.map(tcard).join("")}</div>`);
+  if (m.travel) h.push(`<div data-m="${esc(m.id || "")}" data-c="tour">${trcard(m.travel)}</div>`);
   if (m.weather) h.push(wxcard(m.weather));
   if (m.wallet) h.push(wcard(m.wallet, m.id || "i" + idx));
   if (m.go_ad) h.push(`<div data-m="${esc(m.id || "")}" data-c="go_ad">${gacard(m.go_ad, m.id || "i" + idx)}</div>`);
@@ -681,12 +695,12 @@ function wcard(w, mid) {
 }
 /* thẻ có ảnh cho sự kiện / phim / địa điểm Mai gợi ý: khách nhìn là chọn, bấm là mở / chỉ đường */
 const RC = {event: ["Sự kiện", "🎪", "linear-gradient(135deg,#FFE3D6,#FFF4E0)", "#C2410C"], film: ["Phim", "🎬", "linear-gradient(135deg,#E4E1FF,#F3E8FF)", "#5B3FD1"],
-  place: ["Địa điểm", "📍", "linear-gradient(135deg,#D9F3EF,#E6F0FF)", "#00796B"]};
+  place: ["Địa điểm", "📍", "linear-gradient(135deg,#D9F3EF,#E6F0FF)", "#00796B"], offer: ["Ưu đãi đối tác", "🧳", "linear-gradient(135deg,#FFF1C9,#FFE3EC)", "#B45309"]};
 function rcard(l) {
   const [tag, emo, bg, k] = RC[l.kind], img = /^(https:\/\/|\/)/.test(l.img || "") ? l.img : "";
   return `<div class="rcard ${l.kind}" style="--g:${bg};--k:${k}"><div class="im">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${emo}<i>${tag}</i></div>
     <div class="bd"><b>${esc(l.title)}</b>${l.sub ? `<small${l.kind === "event" ? ' class="when"' : ""}>${esc(l.sub)}</small>` : ""}${l.where ? `<small>${esc(l.where)}</small>` : ""}
-    <div class="ac">${l.route ? `<a class="go" href="${esc(l.route)}">Chỉ đường</a>` : ""}<a${l.route ? "" : ' class="go"'} href="${esc(l.url)}">${l.kind === "film" ? "Giờ chiếu" : "Xem chi tiết"}</a></div></div></div>`;
+    <div class="ac">${l.route ? `<a class="go" href="${esc(l.route)}">Chỉ đường</a>` : ""}<a${l.route ? "" : ' class="go"'} href="${esc(l.url)}">${l.kind === "film" ? "Giờ chiếu" : l.kind === "offer" ? "Xem ưu đãi" : "Xem chi tiết"}</a></div></div></div>`;
 }
 document.addEventListener("click", ev => {
   const a = ev.target.closest && ev.target.closest('a[href^="/"]'); if (!a || a.target === "_blank" || window.top === window) return;
@@ -811,6 +825,17 @@ function rememberLine() {
   return ` ${days === 1 ? "Hôm qua" : "Hôm trước"} bạn mời Mai ${String(g.name || "").toLowerCase()}, Mai vẫn nhớ đó. Hôm nay bạn có muốn nói chuyện tiếp không?`;
 }
 function xtoast(t) { const d = document.createElement("div"); d.className = "xtoast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+/* Mai tư vấn du lịch (server/mai_travel.py): ảnh có giấy phép + điều đặc biệt lúc này + điểm chơi + đi lại + bài viết gần đây */
+function trcard(t) {
+  const sec = (title, body) => body ? `<div><h4>${title}</h4>${body}</div>` : "";
+  const tags = a => (a || []).length ? `<div class="tg">${a.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : "";
+  const tr = (t.transport || []).map(x => `<div class="tr"><b>${esc(x.mode)}</b><small>${[x.from && "từ " + x.from, x.time, x.price, x.note].filter(Boolean).map(esc).join(" · ")}</small></div>`).join("");
+  const rd = (t.recent || []).filter(x => /^https:\/\//.test(x.url || "")).map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener nofollow"><b>${esc(x.title)}</b><small>${[x.source, x.date].filter(Boolean).map(esc).join(" · ")}</small></a>`).join("");
+  const img = /^(https:\/\/|\/)/.test(t.image || "") ? t.image : "";
+  return `<div class="trv"><div class="im">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<div><b>🧭 ${esc(t.place)}</b>${t.now ? `<small>${esc(t.now)}</small>` : ""}</div></div>
+    <div class="bd">${t.best_time ? `<div><h4>Mùa đẹp</h4>${esc(t.best_time)}</div>` : ""}${sec("Nên trải nghiệm", tags(t.highlights))}${sec("Món nên thử", tags(t.food))}
+    ${sec("Đi lại", tr)}${sec("Bài viết gần đây", rd ? `<div class="rd">${rd}</div>` : "")}${credit(t, "cr3")}</div></div>`;
+}
 function credit(c, cls) {
   const cr = c && c.credit;
   if (!cr || !cr.author) return "";

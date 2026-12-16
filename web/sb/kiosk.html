@@ -1221,7 +1221,7 @@ function askBot(qs, kid) {
   const hist = CHAT.filter(x => x.q && x.a).slice(-3).map(x => ({q: x.q, a: x.a}));
   maiAsk(qs, hist).then(r => {
     if (r.weather) WX = r.weather.place === (WX || {}).place ? r.weather : WX;
-    m.html = tourHero(r.tour) + esc(r.text).replace(/\n/g, "<br>") + wxCard(r.weather) + tourCards(r.cards) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
+    m.html = tourHero(r.tour) + travelHero(r.travel) + esc(r.text).replace(/\n/g, "<br>") + wxCard(r.weather) + tourCards(r.cards) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
       + maiCards(r) + (r.kind === "unknown" ? `<button data-call="1">${ic("phone")}${t("callB")}</button>` : "");
     if (r.kind === "answer" || r.kind === "general") { m.q = qs; m.a = r.text; }
     (r.films || []).forEach(f => { if (!(D.films || []).some(x => x.id == f.id)) (D.films = D.films || []).push(f); });
@@ -1272,6 +1272,11 @@ function tourCards(cs) {
     <div class="mu">${[c.area && "📍 " + c.area, c.price && "💰 " + c.price].filter(Boolean).map(esc).join(" · ")}</div>
     ${(c.stops || []).length ? `<ol>${c.stops.map(x => `<li>${esc(x.name)}${x.note ? `<small>${esc(x.note)}</small>` : ""}</li>`).join("")}</ol>` : ""}
     <button data-ask="${esc(c.pick)}">${ic("find")}${LANG === "en" ? "Choose this tour" : "Chọn hành trình này"}</button></div></div>`).join("")}</div>`;
+}
+function travelHero(t) {
+  if (!t || !t.image) return "";
+  const tr = (t.transport || [])[0];
+  return `<div class="thero"><img src="${esc(t.image)}" alt=""><div><b>🧭 ${esc(t.place)}</b>${t.now ? `<br>${esc(t.now)}` : ""}${tr ? `<br><small>${esc([tr.mode, tr.time, tr.price].filter(Boolean).join(" · "))}</small>` : ""}${tourCredit(t) ? `<br><small>${tourCredit(t)}</small>` : ""}</div></div>`;
 }
 function tourHero(c) {
   if (!c) return "";
