@@ -121,4 +121,23 @@ check(S.learn(["thích màu trắng", "lương 30 triệu", "https://x.y", "thí
 g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()
 check("function shopRun(" in g and "j.shop_job" in g and "Mai khuyên" in g and 'href="tel:' in g and "Mai chưa mua hộ" in g,
       "trang Mai: thẻ đang tìm → bảng so sánh, nút Đặt tại nơi bán, Gọi")
+check("user_location" not in json.dumps(body["tools"]), "không gửi vị trí VN (công cụ tìm kiếm báo lỗi 400 'Country code VN is not supported')")
+
+# 7) model không nhận công cụ tìm kiếm bản mới → tự dùng bản cơ bản
+calls = []
+def fake2(body, timeout=25):
+    calls.append(body["tools"][0]["type"])
+    if body["tools"][0]["type"] == "web_search_20260318":
+        raise sb_mai.AIError("Dịch vụ AI lỗi 400: tools.0.web_search_20260318: not supported")
+    return fake(body, timeout)
+sb_mai._claude = fake2
+shop_out["items"] = [{"name": "Biti's Hunter Street", "shop": "Biti's", "url": "https://bitis.com.vn/products/hunter-street", "price_vnd": 899000}]
+with app.app_context():
+    res = S.search({"query": "giày thể thao trắng", "need": "", "budget_vnd": None}, None, None)
+check(calls == ["web_search_20260318", "web_search_20250305"] and res["items"], "công cụ bản mới bị từ chối → thử lại bằng bản cơ bản")
+sb_mai._claude = fake
+check(".wl .wqr svg{width:120px;height:120px;display:block;stroke:none}" in g and "function wDownload(" in g and "data-wdl" in g,
+      "mã QR trong ô chat không bị nét viền làm đặc; có nút Tải ảnh QR")
+u = open(os.path.join(ROOT, "web/user/user.js"), encoding="utf-8").read()
+check("function qrDownload(" in u and "xu-topup-dl" in u, "trang Túi Xu: có nút Tải ảnh QR")
 print(f"OK {ok} kiểm tra")

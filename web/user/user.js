@@ -186,6 +186,24 @@ const XU_BK = { qua: 'Xu Go! tặng', thuong: 'Xu Go! thưởng', mua: 'Xu Go! m
 const TST = { PENDING: 'Chờ chuyển tiền', PAID: 'Đã cộng Xu', CANCELLED: 'Đã huỷ' };
 const qrSvg = m => { const n = m.length, q = 4; let d = ''; m.forEach((row, y) => { for (let x = 0; x < n; x++) if (row[x] === '1') d += `M${x + q} ${y + q}h1v1h-1z`; });
   return `<svg viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" shape-rendering="crispEdges" role="img" aria-label="Mã QR chuyển khoản"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#0d2240"/></svg>`; };
+/* Tải ảnh QR chuyển khoản về máy (mở app ngân hàng → quét QR từ ảnh trong thư viện) */
+function qrDownload(p) {
+  if (!p || !p.qr || !p.qr.m) return;
+  const m = p.qr.m, n = m.length, q = 4, W = 720, cell = Math.floor((W - 80) / (n + 2 * q)), size = cell * (n + 2 * q), x0 = (W - size) / 2;
+  const lines = [`${vnd(p.amount_vnd)} → ${Number(p.xu_amount).toLocaleString('vi-VN')} Xu Go!`, `Nội dung: ${p.transfer_content || p.code}`]
+    .concat(p.bank ? [`${p.bank.bank_name} · ${p.bank.account_no}`, p.bank.holder || ''] : []).filter(Boolean);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = 110 + size + 30 + lines.length * 44 + 40;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  g.fillStyle = '#0d2240'; g.font = '700 40px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('Nạp Xu Go! · Xanh24', W / 2, 70);
+  m.forEach((row, y) => { for (let x = 0; x < n; x++) if (row[x] === '1') g.fillRect(x0 + (x + q) * cell, 100 + (y + q) * cell, cell, cell); });
+  g.font = '600 30px system-ui, sans-serif'; lines.forEach((t, i) => { g.fillStyle = i === 1 ? '#C2410C' : '#0d2240'; g.fillText(t, W / 2, 100 + size + 50 + i * 44); });
+  cv.toBlob(b => {
+    if (!b) return toast('Chưa tạo được ảnh, bạn chụp màn hình mã QR nhé.');
+    const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = `xanh24-nap-xu-${p.code || 'qr'}.png`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+    toast('Đã tải ảnh QR. Mở app ngân hàng → Quét QR → chọn ảnh này.');
+  }, 'image/png');
+}
 const XU_KIND = { welcome: 'Quà chào mừng', earn: 'Mai tặng', gift: 'Mời Mai cốc nước', redeem: 'Đổi voucher', topup: 'Nạp Xu', adjust: 'Điều chỉnh', refund: 'Hoàn Xu', expire: 'Hết hạn' };
 const VST = { ACTIVE: 'Dùng được', USING: 'Đang dùng', USED: 'Đã dùng', EXPIRED: 'Hết hạn', CANCELLED: 'Đã huỷ' };
 const vnd = n => `${Number(n || 0).toLocaleString('vi-VN')}đ`;
@@ -201,7 +219,7 @@ function xuView() {
       <div class="xu-code">${esc(pay.transfer_content || pay.code)}</div>
       ${pay.bank ? `<p class="subtle">${esc(pay.bank.bank_name)} · ${esc(pay.bank.account_no)}${pay.bank.holder ? ` · ${esc(pay.bank.holder)}` : ''}</p>` : ''}
       <p class="subtle">Trạng thái: <b>${TST[pay.status || 'PENDING'] || esc(pay.status)}</b>. Xu được cộng sau khi Xanh24 nhận được tiền (thường trong giờ làm việc).</p>
-      <div class="inline-actions"><button type="button" class="primary-btn" data-action="xu-topup-check" data-code="${esc(pay.code)}">Kiểm tra</button><button type="button" class="outline-btn" data-action="xu-topup-close">Đóng</button></div></div></div>` : '';
+      <div class="inline-actions"><button type="button" class="primary-btn" data-action="xu-topup-check" data-code="${esc(pay.code)}">Kiểm tra</button><button type="button" class="outline-btn" data-action="xu-topup-dl">⬇️ Tải ảnh QR</button><button type="button" class="outline-btn" data-action="xu-topup-close">Đóng</button></div></div></div>` : '';
   const orders = (w.topups || []).map(t => `<li><span><b>${vnd(t.amount_vnd)} → ${t.xu_amount} Xu Go!</b><small>Mã ${esc(t.code)} · ${fdt(t.created_at)} · ${TST[t.status] || esc(t.status)}</small></span>${t.status === 'PENDING' ? `<button type="button" class="outline-btn" data-action="xu-topup-open" data-code="${esc(t.code)}">Mở QR</button>` : ''}</li>`).join('');
   const topup = tp.on ? `<section class="panel xu-topup"><h2>Nạp Xu Go!</h2><p class="panel-intro">${Number(tp.vnd_per_xu || 100).toLocaleString('vi-VN')}đ = 1 Xu Go! mua. Xu Go! mua dùng mời Mai và đổi Voucher Xanh24, không đổi lại thành tiền.</p>
       ${tp.promo ? `<p class="xu-promo">🎉 <b>${esc(tp.promo.title || 'Khuyến mại nạp Xu')}</b>: tặng thêm ${tp.promo.bonus_pct}% Xu thưởng${tp.promo.min_vnd ? ` cho đơn từ ${vnd(tp.promo.min_vnd)}` : ''}${tp.promo.until ? `, đến hết ${tp.promo.until.slice(8, 10)}/${tp.promo.until.slice(5, 7)}` : ''}.</p>` : ''}
@@ -400,6 +418,7 @@ document.addEventListener('click', event => {
   if (action === 'xu-topup') { const b = event.target.closest('[data-action]'); xuTopup(+b.dataset.amt, b); return; }
   if (action === 'xu-topup-open' || action === 'xu-topup-check') { xuTopupOpen(event.target.closest('[data-action]').dataset.code, action === 'xu-topup-check'); return; }
   if (action === 'xu-topup-close') { state.xuPay = null; render(); return; }
+  if (action === 'xu-topup-dl') { qrDownload(state.xuPay); return; }
   if (action === 'logout') { localStorage.removeItem('x24_cms_token'); localStorage.removeItem('x24_go_token'); location.assign('/cms/login'); }
 });
 $('#placeDialog').addEventListener('click', event => { if (event.target === $('#placeDialog')) $('#placeDialog').close(); });
