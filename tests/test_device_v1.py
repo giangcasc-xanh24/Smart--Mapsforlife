@@ -195,6 +195,32 @@ check(d2.post("/api/device/v1/heartbeat", {}).json["config"]["display"]["w"] == 
 check(c.put(f"/api/admin/fleet/{d2.id}", headers=H, json={"display": {}}).status_code == 200
       and d2.post("/api/device/v1/heartbeat", {}).json["config"]["display"] == {}, "xoá khung hình → về toàn màn hình")
 
+# --- hẹn giờ bật/tắt màn (đồng bộ hai chiều)
+check("power" not in d2.post("/api/device/v1/heartbeat", {}).json["config"], "chưa đặt lịch: cấu hình không có power")
+check(c.put(f"/api/admin/fleet/{d2.id}", headers=H, json={"power": {"on": True, "rules": [{"days": [1, 2], "on": "25:00", "off": "22:00"}]}}).status_code == 400, "giờ sai bị từ chối")
+check(c.put(f"/api/admin/fleet/{d2.id}", headers=H, json={"power": {"on": True, "rules": [{"days": [], "on": "07:00", "off": "22:00"}]}}).status_code == 400, "khung giờ thiếu ngày bị từ chối")
+pw = {"on": True, "hw": False, "rules": [{"days": [1, 2, 3, 4, 5], "on": "07:00", "off": "21:30"}, {"days": [6, 7], "on": "08:00", "off": "18:00"}]}
+check(c.put(f"/api/admin/fleet/{d2.id}", headers=H, json={"power": pw}).status_code == 200, "admin lưu lịch hẹn giờ")
+cfgp = d2.post("/api/device/v1/heartbeat", {"power": {"rev": 1, "state": "on"}}).json["config"]["power"]
+check(cfgp["rules"] == pw["rules"] and cfgp["on"] and cfgp["rev"] > 0 and cfgp["by"].startswith("admin:"), "màn nhận lịch qua heartbeat, có rev")
+d2.post("/api/device/v1/heartbeat", {"power": {"rev": cfgp["rev"], "state": "off", "next": "bật T2 07:00 22/12", "method": "lock", "x": "lạ"}})
+fl = {i["code"]: i for i in c.get("/api/admin/fleet", headers=H).json["items"]}
+rep = fl["LED-01"]["metrics"]["power"]
+check(rep["rev"] == cfgp["rev"] and rep["state"] == "off" and "x" not in rep, "admin thấy màn đã nhận lịch, đang ngủ (chỉ trường biết trước)")
+check(fl["LED-01"]["power_text"].startswith("T2–T6 bật 07:00 tắt 21:30"), "tóm tắt lịch dễ đọc")
+old = {"on": True, "rules": [{"days": [1], "on": "06:00", "off": "07:00"}], "rev": cfgp["rev"] - 5, "by": "device"}
+r = d2.post("/api/device/v1/power", {"power": old}).json
+check(r["applied"] is False and r["power"]["rev"] == cfgp["rev"], "lịch cũ hơn từ máy không đè lịch mới của admin")
+new = {"on": True, "hw": True, "rules": [{"days": [1, 2, 3, 4, 5, 6, 7], "on": "06:30", "off": "23:00"}], "rev": cfgp["rev"] + 1000, "by": "device"}
+r = d2.post("/api/device/v1/power", {"power": new}).json
+check(r["applied"] is True, "kỹ thuật viên sửa trên máy: máy chủ nhận bản mới hơn")
+cfgp2 = d2.post("/api/device/v1/heartbeat", {}).json["config"]["power"]
+check(cfgp2["rules"][0]["on"] == "06:30" and cfgp2["by"] == "device" and cfgp2["rev"] == new["rev"] and cfgp2["hw"], "lịch sửa trên máy hiện lại ở admin / cấu hình")
+check(c.post("/api/device/v1/power", json={"power": new}).status_code == 401, "đổi lịch từ máy phải có chữ ký")
+check(c.put(f"/api/admin/fleet/{d2.id}", headers=H, json={"power": {}}).status_code == 200, "admin xoá lịch")
+cfgp3 = d2.post("/api/device/v1/heartbeat", {}).json["config"]["power"]
+check(cfgp3["on"] is False and cfgp3["rev"] > new["rev"] - 10**9, "xoá lịch = bản mới (tắt hẹn giờ) để lịch cũ trên máy không thắng lại")
+
 sunk = []
 device_v1.go_play_sink = lambda *a: sunk.append(a)
 plays = [{"ev": "ev-000000001", "ad": a_go, "at": t0 - 100, "ms": 10000, "offline": True},

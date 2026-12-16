@@ -76,6 +76,43 @@ class MainActivity : Activity() {
         KioskService.start(this)
         render(force = true)
         watchNetwork()
+        Power.onChange = { sleep -> applySleep(sleep) }
+        runCatching { Power.apply(this) }
+        if (Power.asleep) applySleep(true)
+    }
+
+    // ---------------------------------------------------------------- hẹn giờ bật/tắt (Power.kt)
+    private var sleepView: View? = null
+
+    /**
+     * Vào / ra giờ ngủ theo lịch. Trang kiosk dừng quảng cáo (x24Power), WebView tạm dừng hẳn (không chạy hẹn giờ JS,
+     * không ghi lượt phát), trình phát LED dừng. Device Owner: Power.kt tắt màn bằng lockNow(); chưa Device Owner:
+     * phủ màn đen, độ sáng tối thiểu, bỏ giữ sáng để Android tự tắt màn nếu có hẹn giờ tắt màn.
+     */
+    private fun applySleep(sleep: Boolean) {
+        val w = web
+        if (sleep) {
+            w?.evaluateJavascript("window.x24Power&&window.x24Power(0)", null)
+            ui.postDelayed({ if (Power.asleep) { web?.onPause(); web?.pauseTimers() } }, 800)
+            player?.stop()
+            if (sleepView == null) {
+                val v = View(this).apply { setBackgroundColor(Color.BLACK); isClickable = true }
+                addContentView(v, android.view.ViewGroup.LayoutParams(-1, -1))
+                sleepView = v
+            }
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            window.attributes = window.attributes.apply { screenBrightness = 0.01f }
+        } else {
+            sleepView?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+            sleepView = null
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            window.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+            w?.resumeTimers(); w?.onResume()
+            w?.evaluateJavascript("window.x24Power&&window.x24Power(1)", null)
+            player?.start()
+            if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
+            ui.postDelayed({ if (Build.VERSION.SDK_INT >= 27 && !Power.asleep) setTurnScreenOn(false) }, 5000)
+        }
     }
 
     override fun onDestroy() {
@@ -84,6 +121,7 @@ class MainActivity : Activity() {
         ui.removeCallbacksAndMessages(null)
         runCatching { tts?.shutdown() }
         tts = null
+        if (Power.onChange != null) Power.onChange = null
         super.onDestroy()
     }
 
@@ -124,7 +162,7 @@ class MainActivity : Activity() {
         ensureLocked()
         KioskService.listener = { ev -> onServiceEvent(ev) }
         render()
-        player?.start()
+        if (Power.asleep) applySleep(true) else { if (sleepView != null) applySleep(false); web?.resumeTimers(); player?.start() }
         ScreenShot.onAdShown = { id -> onAdShown(id) }
         ui.removeCallbacks(shotTick)
         ui.postDelayed(shotTick, 90_000L) // ảnh đầu tiên sau khi màn ổn định
@@ -140,7 +178,7 @@ class MainActivity : Activity() {
      * chụp một ảnh gắn đúng mã quảng cáo, nếu lúc đó nó vẫn đang hiện. Mỗi quảng cáo tối đa một ảnh mỗi proof_every_sec.
      */
     private fun onAdShown(id: Long) {
-        if (id <= 0 || !prefs.paired) return
+        if (id <= 0 || !prefs.paired || Power.asleep) return
         val every = prefs.config()?.optInt("proof_every_sec", 0) ?: 0
         if (every <= 0) return
         val t = System.currentTimeMillis() / 1000
@@ -158,7 +196,7 @@ class MainActivity : Activity() {
     private val shotTick = object : Runnable {
         override fun run() {
             val sec = prefs.config()?.optInt("shot_interval_sec", 0) ?: 0
-            if (sec > 0 && prefs.paired) ScreenShot.capture(this@MainActivity, root, ui, "watch")
+            if (sec > 0 && prefs.paired && !Power.asleep) ScreenShot.capture(this@MainActivity, root, ui, "watch")
             ui.postDelayed(this, (if (sec > 0) sec else 600).coerceAtLeast(300) * 1000L)
         }
     }
@@ -441,6 +479,16 @@ class MainActivity : Activity() {
         fun native(): Boolean = true
 
         @JavascriptInterface
+        /** Trang kiosk có bàn phím ảo riêng: tắt bàn phím Android nếu nó vẫn bật lên (cửa sổ ngang → bàn phím nằm ngang, che màn). */
+        fun hideIme() {
+            ui.post {
+                val w = web ?: return@post
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                imm.hideSoftInputFromWindow(w.windowToken, 0)
+            }
+        }
+
+        @JavascriptInterface
         /**
          * Ảnh/video đã nằm sẵn trên máy chưa. Trang chỉ phát quảng cáo đã tải về (không phát trực tiếp từ mạng)
          * để mạng yếu không làm giật; tệp chưa tải xong thì chờ lượt sau. Link không tải về được (không phải https) → true.
@@ -582,6 +630,7 @@ class MainActivity : Activity() {
         if (!limited) {
             items.add("Tải lại nội dung" to { render(force = true) })
             items.add("Xoay màn hình 180°" to { web?.evaluateJavascript("window.x24Flip&&window.x24Flip()", null) })
+            items.add("Hẹn giờ bật/tắt màn" to { powerDialog() })
             items.add("Kiểm tra cập nhật ngay" to { KioskService.send(this, KioskService.ACTION_CHECK_UPDATE); toast("Đang kiểm tra…") })
             items.add("Huỷ ghép nối màn hình" to {
                 AlertDialog.Builder(this).setMessage("Huỷ ghép nối? Màn hình sẽ cần admin ghép lại.")
@@ -592,6 +641,41 @@ class MainActivity : Activity() {
         items.add("Cài đặt Android (Wi-Fi, giờ)" to { leaveLockTask(); pinAsked = false; startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
         if (!limited) items.add("Thoát ứng dụng" to { KioskService.logLater(this, "security", "app.exit", "Thoát từ menu"); leaveLockTask(); finishAndRemoveTask() })
         AlertDialog.Builder(this).setTitle("Menu kỹ thuật").setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }.show()
+    }
+
+    /**
+     * Sửa lịch hẹn giờ ngay trên máy (đồng bộ ngược lên trang quản trị). Trên máy chỉ đặt kiểu đơn giản: hằng ngày bật / tắt;
+     * lịch theo từng ngày trong tuần đặt ở /admin → Đội màn hình.
+     */
+    private fun powerDialog() {
+        val cur = Power.effective(this)
+        val r0 = cur?.optJSONArray("rules")?.optJSONObject(0)
+        var on = r0?.optString("on")?.ifEmpty { null } ?: "07:00"
+        var off = r0?.optString("off")?.ifEmpty { null } ?: "22:00"
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 24, 48, 0) }
+        val now = TextView(this).apply { textSize = 15f; text = "Đang dùng:\n" + Power.describe(cur) + (if (Power.asleep) "\n(màn đang ngủ)" else "") }
+        val en = android.widget.CheckBox(this).apply { text = "Bật hẹn giờ (hằng ngày)"; textSize = 18f; isChecked = cur?.optBoolean("on") == true }
+        val bOn = android.widget.Button(this)
+        val bOff = android.widget.Button(this)
+        fun lab() { bOn.text = "Giờ bật: $on"; bOff.text = "Giờ tắt: $off" }
+        fun pick(v: String, set: (String) -> Unit) {
+            val p = v.split(":")
+            android.app.TimePickerDialog(this, { _, h, m -> set("%02d:%02d".format(h, m)); lab() }, p[0].toInt(), p[1].toInt(), true).show()
+        }
+        bOn.setOnClickListener { pick(on) { on = it } }
+        bOff.setOnClickListener { pick(off) { off = it } }
+        lab()
+        listOf(now, en, bOn, bOff).forEach { box.addView(it) }
+        AlertDialog.Builder(this).setTitle("Hẹn giờ bật/tắt màn").setView(box)
+            .setPositiveButton("Lưu") { _, _ ->
+                if (en.isChecked && on == off) return@setPositiveButton toast("Giờ bật và giờ tắt phải khác nhau")
+                Power.saveLocal(this, en.isChecked, on, off)
+                KioskService.logLater(this, "info", "power.local", "Kỹ thuật viên đổi hẹn giờ: " + (if (en.isChecked) "bật $on, tắt $off" else "tắt hẹn giờ"))
+                Power.apply(this)
+                KioskService.send(this, KioskService.ACTION_POWER_PUSH)
+                toast("Đã lưu. Lịch được gửi lên trang quản trị khi có mạng")
+            }
+            .setNegativeButton("Huỷ", null).show()
     }
 
     private fun info() {

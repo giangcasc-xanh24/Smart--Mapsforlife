@@ -450,6 +450,35 @@ body.mobile .modes,body.mobile .stp{grid-template-columns:1fr}
 body.mobile #foot{display:none}
 body.mobile{--u:1.3vmin;overflow:auto}
 body.mobile #app{position:static;min-height:100%}
+/* ---------- bàn phím ảo của kiosk: thay bàn phím Android (Android vẽ bàn phím theo cửa sổ ngang, không theo trang đã xoay dọc,
+   và chiếm gần nửa màn 43"). Gắn dưới đáy trang, xoay cùng trang, cỡ vừa phải; gõ tiếng Việt bằng hàng dấu riêng. */
+#vkb{position:fixed;left:50%;bottom:calc(var(--u)*1.6);transform:translate(-50%,calc(100% + var(--u)*4));z-index:45;width:min(calc(var(--u)*84),96%);
+  background:#E9EEF3;border-radius:calc(var(--u)*2.6);box-shadow:0 calc(var(--u)*1) calc(var(--u)*5) rgba(15,30,46,.28),0 0 0 1px rgba(15,30,46,.06);
+  padding:calc(var(--u)*1.2) calc(var(--u)*1.2) calc(var(--u)*1.4);transition:transform .22s ease;touch-action:none;user-select:none;-webkit-user-select:none;visibility:hidden}
+#vkb.on{transform:translate(-50%,0);visibility:visible}
+#vkb .bar{display:flex;align-items:center;gap:calc(var(--u)*1);padding:0 calc(var(--u)*.6) calc(var(--u)*1);font-size:calc(var(--u)*1.7);color:var(--mu)}
+#vkb .bar .pv{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx);font-weight:600;font-size:calc(var(--u)*2.1)}
+#vkb .bar .pv:empty:before{content:attr(data-ph);color:var(--mu);font-weight:400}
+#vkb .bar button{display:inline-flex;align-items:center;gap:calc(var(--u)*.6);padding:calc(var(--u)*.7) calc(var(--u)*1.6);border-radius:99px;background:#fff;font-weight:700;font-size:calc(var(--u)*1.7);color:var(--tx)}
+#vkb .r{display:flex;gap:calc(var(--u)*.7);margin-top:calc(var(--u)*.7);justify-content:center}
+#vkb .k{flex:1 1 0;min-width:0;height:calc(var(--u)*5.6);border-radius:calc(var(--u)*1.2);background:#fff;box-shadow:0 calc(var(--u)*.25) 0 rgba(15,30,46,.16);
+  display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*2.6);font-weight:600;color:var(--tx);line-height:1}
+#vkb .k.n{font-size:calc(var(--u)*2.2);color:#33475B;height:calc(var(--u)*4.6)}
+#vkb .k.vn{background:#F4FBFA;color:#007F77;font-weight:700}
+#vkb .k.tn{background:#FFF4EE;color:#C2410C;font-size:calc(var(--u)*2.8);font-weight:700}
+#vkb .k.tn small{font-size:calc(var(--u)*1.25);font-weight:600;margin-left:calc(var(--u)*.4);color:#9A3412}
+#vkb .k.f{background:#D5DDE5;font-size:calc(var(--u)*1.9);font-weight:700}
+#vkb .k.w15{flex-grow:1.5}#vkb .k.w2{flex-grow:2}#vkb .k.w5{flex-grow:5.2}
+#vkb .k.go{background:linear-gradient(135deg,#FF7A3D,#FF5A1A);color:#fff;font-size:calc(var(--u)*2)}
+#vkb .k.on{background:var(--tx);color:#fff}
+#vkb .k.dn{transform:translateY(calc(var(--u)*.25));box-shadow:none;filter:brightness(.92)}
+#vkb .k .ic{width:calc(var(--u)*2.8);height:calc(var(--u)*2.8)}
+#vkb.num{width:min(calc(var(--u)*46),96%)}
+#vkb.num .k{height:calc(var(--u)*6.4);font-size:calc(var(--u)*3)}
+body.vkb #main{padding-bottom:calc(var(--vkbh,0px) + var(--u)*3)}
+body.vkb #modal{align-items:flex-start;padding-top:calc(var(--u)*4)}
+body.vkb #modal .box{max-height:calc(100% - var(--vkbh,0px) - var(--u)*8);overflow-y:auto}
+body.mobile #vkb{display:none}
 </style>
 </head>
 <body>
@@ -1202,11 +1231,13 @@ function askBot(qs, kid) {
 }
 // ---- thời tiết (server/x24_weather.py, Open-Meteo): góc đồng hồ cập nhật 15 phút/lần; bấm vào → hỏi Mai thời tiết
 const WX_RE = /\b(thoi tiet|du bao|nhiet do|bao nhieu do|may do|do am|chi so uv|tia uv|chat luong khong khi|o nhiem|bui min|aqi|mang o|mang ao mua|mua phun|mua rao|troi (co )?(mua|nang|lanh|nong|ret|am|dep|gio|mat|oi|the nao|ra sao)|ret (dam|hai)|con bao|bao so|weather|forecast|temperature|umbrella|air quality|will it rain)\b|\b(hom nay|bay gio|chieu nay|toi nay|ngay mai|sang mai|toi mai|cuoi tuan|today|tomorrow|tonight)\b.*\b(mua|nang|nong|lanh|ret)\b (khong|ko|k|qua|the nao)\b/;
-let WX = null;
+let WX = null, wxRetry = null;
 function wxLoad() {
   if (MOBILE) return;
   fetch("/api/public/weather?slug=" + encodeURIComponent(SLUG) + "&lang=" + LANG).then(r => r.ok ? r.json() : Promise.reject(r.status))
-    .then(j => { if (j.ok) { WX = j.weather; wxChip(); } }).catch(() => {});
+    .then(j => { if (!j.ok) throw 0; WX = j.weather; wxChip(); })
+    // lỗi mạng / máy chủ lúc mở trang: thử lại sau 1 phút thay vì để trống góc thời tiết tới 15 phút
+    .catch(() => { clearTimeout(wxRetry); wxRetry = setTimeout(wxLoad, 60000); });
 }
 function wxChip() {
   const w = WX, n = (w || {}).now, d = ((w || {}).days || [])[0];
@@ -1455,8 +1486,20 @@ function reportPlay() {
 const FX = ["fade", "slideL", "slideU", "zoomI", "zoomO", "wipe", "iris", "blinds", "flip"]; let lastFx = "";
 // Chọn ngẫu nhiên một hiệu ứng chuyển cảnh, không lặp lại hiệu ứng vừa dùng
 function pickFx() { let f; do f = FX[Math.floor(Math.random() * FX.length)]; while (f === lastFx); return (lastFx = f); }
+// Hẹn giờ bật/tắt màn (app Power.kt): giờ ngủ → dừng quảng cáo, không tính lượt phát; giờ bật → chạy lại màn chờ
+let POWER_OFF = false;
+window.x24Power = on => {
+  POWER_OFF = !+on;
+  if (POWER_OFF) {
+    if (inSession) goIdle();
+    clearTimeout(slideTimer); slideTimer = null; reportPlay();
+    document.querySelectorAll("video").forEach(v => { v.muted = true; v.pause(); });
+    if (NATIVE && X24Go.showing) { try { X24Go.showing("0"); } catch (e) {} }
+  } else if ($("#idle").classList.contains("on")) { si = -1; nextSlide(); }
+};
 function nextSlide() {
   clearTimeout(slideTimer); reportPlay();
+  if (POWER_OFF) return;
   if (maybeReload()) return;
   if (!$("#idle").classList.contains("on") || !SL.length) return;
   si = (si + 1) % SL.length;
@@ -1728,6 +1771,7 @@ function flushQueue() {
 
 // ---------------------------------------------------------------- phiên: 30 giây không chạm → cảnh báo 5 giây → xoá dữ liệu → màn chờ
 function goIdle() {
+  vkbHide();
   guestSync(true); GUEST = null; WHO = null; clearTimeout(whoT);
   if (window.MaiSpeak) MaiSpeak.stop();
   inSession = false; CHAT = []; MAI_SEEN = false; maiStop(); VIEW = ["home"]; WHEEL = false; FS = {fl: "", unit: "", route: false, q: ""}; dReset(); closeModal();
@@ -1759,6 +1803,13 @@ function tick() {
   const d = new Date(), hm = d.toTimeString().slice(0, 5);
   $("#clk").textContent = hm; $("#iClk").textContent = hm;
   $("#dt").textContent = (LANG === "vi" ? ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])[d.getDay()] + ", " + d.getDate() + "/" + (d.getMonth() + 1);
+  // Có bản trang mới (deploy): tải lại khi màn đang chờ, hoặc khi phiên bị treo (không ai chạm 3 phút).
+  // Trước đây chỉ kiểm tra lúc đổi slide quảng cáo → màn OP-01 chạy mã cũ nhiều giờ, không nhận các bản sửa (vd. góc thời tiết).
+  if (RELOAD && !MOBILE && Date.now() - lastTouch > (inSession ? 180e3 : 15e3)) {
+    RELOAD = false;
+    if (NATIVE && X24Go.log) { try { X24Go.log("reload", "Trang kiosk có bản mới, tự tải lại"); } catch (e) {} }
+    location.reload(); return;
+  }
   if (!inSession || !D) return;
   if (MOBILE) return;
   const ss = D.session || {}, waiting = VIEW[0] === "dwait" && DV.visit && ["waiting", "escalated"].includes(DV.visit.status);
@@ -1777,6 +1828,189 @@ function emergency() {
   $("#emgX").innerHTML = ic("exit") + " " + esc(t("exit") + ": " + ((e && e.exit_route) || (D.screen && D.screen.exit) || "Đi theo biển EXIT gần nhất"));
   if (e) { closeModal(); $("#emgT").textContent = e.title; $("#emgB").textContent = e.body || ""; clearTimeout(slideTimer); slideTimer = null; reportPlay(); document.querySelectorAll("video").forEach(v => v.pause()); }
   else if ($("#idle").classList.contains("on") && !slideTimer) nextSlide();
+}
+
+// ---------------------------------------------------------------- bàn phím ảo (thay bàn phím Android trên kiosk)
+// Android vẽ bàn phím theo cửa sổ: màn OP-01 báo cửa sổ ngang, trang tự xoay dọc → bàn phím hệ thống hiện nằm ngang ở cạnh phải
+// và che gần hết màn. Kiosk dùng bàn phím riêng nằm trong trang (xoay cùng trang, gắn dưới đáy, rộng ~84% chiều ngang),
+// ô nhập đặt inputmode="none" để Android không bật bàn phím của nó. Gõ tiếng Việt: hàng chữ có mũ (ă â đ ê ô ơ ư)
+// + hàng 5 dấu thanh tự đặt đúng nguyên âm của từ vừa gõ (bấm lại cùng dấu để bỏ dấu). Điện thoại (MOBILE) giữ bàn phím máy.
+const VKB_ON = !MOBILE;
+const VN_TONES = {  // nguyên âm → [không dấu, sắc, huyền, hỏi, ngã, nặng]
+  a: "aáàảãạ", "ă": "ăắằẳẵặ", "â": "âấầẩẫậ", e: "eéèẻẽẹ", "ê": "êếềểễệ", i: "iíìỉĩị", o: "oóòỏõọ", "ô": "ôốồổỗộ", "ơ": "ơớờởỡợ",
+  u: "uúùủũụ", "ư": "ưứừửữự", y: "yýỳỷỹỵ"};
+const VN_OF = {}; // ký tự có dấu → [nguyên âm gốc, chỉ số dấu]
+Object.keys(VN_TONES).forEach(b => [...VN_TONES[b]].forEach((c, i) => { VN_OF[c] = [b, i]; VN_OF[c.toUpperCase()] = [b.toUpperCase(), i]; }));
+const vnTone = (base, i) => { const lo = base.toLowerCase(), f = [...VN_TONES[lo]][i]; return base === lo ? f : f.toUpperCase(); };
+// Đặt dấu thanh cho một từ (kiểu mới, như chữ trên kiosk: "toà", "thuỷ"). Trả null nếu từ không có nguyên âm.
+function vnApplyTone(word, tone) {
+  const ch = [...word], info = ch.map(c => VN_OF[c] || null);
+  const cur = info.find(x => x && x[1]) ? info.find(x => x && x[1])[1] : 0;
+  const t = cur === tone ? 0 : tone; // bấm lại đúng dấu đang có → bỏ dấu
+  const base = ch.map((c, i) => info[i] ? info[i][0] : c);
+  const lo = base.map(c => c.toLowerCase());
+  const isV = i => !!VN_TONES[lo[i]];
+  let s = 0; while (s < lo.length && !isV(s)) s++;
+  if (s >= lo.length) return null;
+  // "qu", "gi" + nguyên âm: u / i thuộc phụ âm đầu
+  if ((lo[s] === "u" && s > 0 && lo[s - 1] === "q") || (lo[s] === "i" && s > 0 && lo[s - 1] === "g" && s + 1 < lo.length && isV(s + 1))) s++;
+  let e = s; while (e + 1 < lo.length && isV(e + 1)) e++;
+  if (s > e || !isV(s)) return null;
+  let pos = -1;
+  for (let i = s; i <= e; i++) if ("ăâêôơư".includes(lo[i])) pos = i;      // nguyên âm có mũ / móc (ươ → ơ)
+  if (pos < 0) {
+    const cl = lo.slice(s, e + 1).join(""), closed = e + 1 < lo.length;
+    if (cl.length === 1) pos = s;
+    else if (closed) pos = e;                                             // "toán", "khoảng"
+    else if (cl.length >= 3) pos = s + 1;                                 // "ngoái", "khuya"
+    else pos = ["oa", "oe", "uy"].includes(cl) ? e : s;                   // "hoà", "thuỷ" / "mái", "cáo"
+  }
+  return base.map((c, i) => i === pos ? vnTone(c, t) : c).join("");
+}
+const VKB = {el: null, inp: null, id: "", shift: false, caps: false, mode: "abc", rep: null};
+const VKB_ROWS = {
+  abc: [["1","2","3","4","5","6","7","8","9","0"], ["q","w","e","r","t","y","u","i","o","p"], ["a","s","d","f","g","h","j","k","l"],
+        ["⇧","z","x","c","v","b","n","m","⌫"], ["ă","â","đ","ê","ô","ơ","ư"], ["T1","T2","T3","T4","T5"], ["?123","-","␣",".","⏎"]],
+  sym: [["1","2","3","4","5","6","7","8","9","0"], ["@","#","&","*","(",")","/",":",";","\""], ["+","=","_","%","!","?","'",","],
+        ["abc","-","␣",".","⌫","⏎"]],
+  num: [["1","2","3"], ["4","5","6"], ["7","8","9"], ["+","0","⌫"], ["⏎"]]};
+const VKB_TONE = {T1: ["á", 1, "sắc"], T2: ["à", 2, "huyền"], T3: ["ả", 3, "hỏi"], T4: ["ã", 4, "ngã"], T5: ["ạ", 5, "nặng"]};
+function vkbKey(k) {
+  const up = VKB.shift || VKB.caps;
+  if (VKB_TONE[k]) { const [g, , n] = VKB_TONE[k]; return `<button class="k tn" data-k="${k}">${g}<small>${n}</small></button>`; }
+  const f = {"⇧": `<button class="k f w15${VKB.caps ? " on" : VKB.shift ? " on" : ""}" data-k="⇧">⇧</button>`,
+    "⌫": `<button class="k f w15" data-k="⌫">⌫</button>`, "␣": `<button class="k w5" data-k="␣">${LANG === "en" ? "space" : "dấu cách"}</button>`,
+    "?123": `<button class="k f w2" data-k="?123">?123</button>`, "abc": `<button class="k f w2" data-k="abc">ABC</button>`,
+    "⏎": `<button class="k go w2" data-k="⏎">${esc(vkbGoLabel())}</button>`}[k];
+  if (f) return f;
+  const vn = "ăâđêôơư".includes(k), lab = up ? k.toUpperCase() : k;
+  return `<button class="k${/^\d$/.test(k) && VKB.mode === "abc" ? " n" : ""}${vn ? " vn" : ""}" data-k="${esc(k)}">${esc(lab)}</button>`;
+}
+function vkbGoLabel() {
+  const i = VKB.inp, en = LANG === "en";
+  if (!i) return en ? "Done" : "Xong";
+  if (i.id === "ask") return en ? "Send" : "Gửi";
+  if (/^(q|fq|dq)$/.test(i.id)) return en ? "Search" : "Tìm";
+  return i.form && i.form.id !== "askF" ? (en ? "Next" : "Tiếp") : (en ? "Done" : "Xong");
+}
+function vkbDraw() {
+  const el = VKB.el; if (!el) return;
+  const rows = VKB_ROWS[VKB.mode], en = LANG === "en";
+  el.classList.toggle("num", VKB.mode === "num");
+  const v = VKB.inp ? VKB.inp.value : "";
+  el.innerHTML = `<div class="bar"><span class="pv" data-ph="${esc(VKB.inp ? VKB.inp.placeholder || "" : "")}">${esc(v)}</span>
+    <button data-k="hide">${ic("close")}${en ? "Close" : "Ẩn bàn phím"}</button></div>`
+    + rows.filter(r => !(en && r[0] === "T1") && !(en && r[0] === "ă")).map(r => `<div class="r">${r.map(vkbKey).join("")}</div>`).join("");
+  document.body.style.setProperty("--vkbh", el.offsetHeight + "px");
+}
+function vkbPreview() { const p = VKB.el && VKB.el.querySelector(".pv"); if (p && VKB.inp) p.textContent = VKB.inp.value; }
+function vkbInput() {
+  // Trang hay vẽ lại phần kết quả khi gõ; nếu chính ô nhập bị thay mới thì bám theo ô mới cùng id
+  if (VKB.inp && !VKB.inp.isConnected && VKB.id) { const n = document.getElementById(VKB.id); if (n) VKB.inp = n; }
+  return VKB.inp && VKB.inp.isConnected ? VKB.inp : null;
+}
+function vkbEmit(i) { i.dispatchEvent(new Event("input", {bubbles: true})); lastTouch = Date.now(); vkbInput(); vkbPreview(); }
+function vkbType(txt) {
+  const i = vkbInput(); if (!i) return;
+  const a = i.selectionStart == null ? i.value.length : i.selectionStart, b = i.selectionEnd == null ? a : i.selectionEnd;
+  const max = i.maxLength > 0 ? i.maxLength : 500; if (i.value.length - (b - a) + txt.length > max) return;
+  i.value = i.value.slice(0, a) + txt + i.value.slice(b);
+  try { i.setSelectionRange(a + txt.length, a + txt.length); } catch (e) {}
+  vkbEmit(i);
+}
+function vkbBack() {
+  const i = vkbInput(); if (!i) return;
+  let a = i.selectionStart == null ? i.value.length : i.selectionStart; const b = i.selectionEnd == null ? a : i.selectionEnd;
+  if (a === b) { if (!a) return; a--; }
+  i.value = i.value.slice(0, a) + i.value.slice(b);
+  try { i.setSelectionRange(a, a); } catch (e) {}
+  vkbEmit(i);
+}
+function vkbTone(n) {
+  const i = vkbInput(); if (!i) return;
+  const c = i.selectionStart == null ? i.value.length : i.selectionStart, pre = i.value.slice(0, c);
+  const m = pre.match(/[A-Za-zÀ-ỹĐđ]+$/); if (!m) return;
+  const w = vnApplyTone(m[0], n); if (!w || w === m[0]) return;
+  const a = c - m[0].length;
+  i.value = i.value.slice(0, a) + w + i.value.slice(c);
+  try { i.setSelectionRange(a + w.length, a + w.length); } catch (e) {}
+  vkbEmit(i);
+}
+function vkbEnter() {
+  const i = vkbInput(); if (!i) return vkbHide();
+  if (i.form) {
+    // ô tiếp theo trong cùng biểu mẫu (check-in, giao hàng); hết ô thì gửi
+    const f = [...i.form.querySelectorAll("input:not([type=hidden]),textarea")], nx = f[f.indexOf(i) + 1];
+    if (nx && i.form.id !== "askF") { nx.focus(); return; }
+    if (i.form.requestSubmit) i.form.requestSubmit(); else i.form.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
+    if (i.id === "ask") { setTimeout(() => { vkbInput(); vkbPreview(); }, 0); return; } // chat: giữ bàn phím để hỏi tiếp
+    return vkbHide();
+  }
+  i.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+  vkbHide();
+}
+function vkbPress(k) {
+  if (k === "hide") return vkbHide();
+  if (k === "⌫") return vkbBack();
+  if (k === "⏎") return vkbEnter();
+  if (k === "␣") return vkbType(" ");
+  if (k === "?123") { VKB.mode = "sym"; return vkbDraw(); }
+  if (k === "abc") { VKB.mode = "abc"; return vkbDraw(); }
+  if (k === "⇧") { if (VKB.caps) { VKB.caps = VKB.shift = false; } else if (VKB.shift) { VKB.caps = true; } else VKB.shift = true; return vkbDraw(); }
+  if (VKB_TONE[k]) return vkbTone(VKB_TONE[k][1]);
+  vkbType(VKB.shift || VKB.caps ? k.toUpperCase() : k);
+  if (VKB.shift && !VKB.caps) { VKB.shift = false; vkbDraw(); }
+}
+function vkbShow(i) {
+  if (!VKB_ON) return;
+  const same = VKB.inp === i;
+  VKB.inp = i; VKB.id = i.id || "";
+  const numeric = /^(tel|number)$/.test(i.type) || /^(tel|numeric|decimal)$/.test(i.dataset.im || "");
+  if (!same) { VKB.mode = numeric ? "num" : "abc"; VKB.shift = !numeric && !i.value && /^(ciN|f_name|f_sender|f_receiver)$/.test(i.id); VKB.caps = false; }
+  vkbDraw();
+  VKB.el.classList.add("on"); document.body.classList.add("vkb");
+  if (NATIVE && X24Go.hideIme) { try { X24Go.hideIme(); } catch (e) {} } // app mới: chắc chắn tắt bàn phím Android nếu nó vẫn bật
+  requestAnimationFrame(() => { document.body.style.setProperty("--vkbh", VKB.el.offsetHeight + "px"); try { i.scrollIntoView({block: "center", behavior: "smooth"}); } catch (e) {} });
+}
+function vkbHide() {
+  if (!VKB.el) return;
+  VKB.el.classList.remove("on"); document.body.classList.remove("vkb");
+  const i = VKB.inp; VKB.inp = null; VKB.id = "";
+  if (i && document.activeElement === i) i.blur();
+}
+// mọi ô nhập của kiosk: không cho Android bật bàn phím (giữ kiểu số ở data-im để chọn bàn phím số)
+function vkbPrep(root) {
+  if (!VKB_ON) return;
+  (root || document).querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea").forEach(i => {
+    if (i.dataset.vkb) return;
+    i.dataset.vkb = "1"; i.dataset.im = i.getAttribute("inputmode") || ""; i.setAttribute("inputmode", "none");
+  });
+}
+if (VKB_ON) {
+  VKB.el = document.createElement("div"); VKB.el.id = "vkb"; document.body.appendChild(VKB.el);
+  vkbPrep();
+  new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) { vkbPrep(); if (VKB.inp && !VKB.inp.isConnected) { const n = vkbInput(); if (n && n !== document.activeElement) n.focus(); else if (!n) vkbHide(); } } })
+    .observe(document.body, {childList: true, subtree: true});
+  document.addEventListener("focusin", e => { const i = e.target; if (i && i.matches && i.matches("input[data-vkb],textarea[data-vkb]")) vkbShow(i); });
+  // giữ focus ở ô nhập khi bấm phím (pointerdown + preventDefault), giữ ⌫ để xoá liên tục
+  VKB.el.addEventListener("pointerdown", e => {
+    const b = e.target.closest("[data-k]"); e.preventDefault(); e.stopPropagation(); lastTouch = Date.now();
+    if (!b) return;
+    b.classList.add("dn"); const k = b.dataset.k;
+    vkbPress(k);
+    clearTimeout(VKB.rep); clearInterval(VKB.rep);
+    if (k === "⌫") VKB.rep = setTimeout(() => { VKB.rep = setInterval(vkbBack, 70); }, 450);
+  });
+  const up = () => { clearTimeout(VKB.rep); clearInterval(VKB.rep); VKB.el.querySelectorAll(".dn").forEach(x => x.classList.remove("dn")); };
+  VKB.el.addEventListener("pointerup", up); VKB.el.addEventListener("pointercancel", up); VKB.el.addEventListener("pointerleave", up);
+  VKB.el.addEventListener("click", e => e.stopPropagation()); // không để click lọt xuống trang (mở mục / đóng hộp thoại)
+  // chạm ra ngoài ô nhập và bàn phím → ẩn bàn phím
+  document.addEventListener("pointerdown", e => {
+    if (!VKB.el.classList.contains("on")) return;
+    if (e.target.closest("#vkb") || (e.target.matches && e.target.matches("input,textarea"))) return;
+    if (e.target.closest("form") && VKB.inp && e.target.closest("form") === VKB.inp.form) return; // nút Gửi của chính biểu mẫu
+    vkbHide();
+  }, true);
 }
 
 // ---------------------------------------------------------------- chạm

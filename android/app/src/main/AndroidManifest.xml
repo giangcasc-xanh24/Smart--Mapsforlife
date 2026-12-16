@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Cập nhật app: im lặng khi là Device Owner, nếu không thì hệ thống hỏi xác nhận -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Hẹn giờ bật/tắt màn đúng phút (Power.kt). Android 12: xin quyền; Android 13+: USE_EXACT_ALARM được cấp sẵn -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -68,6 +71,10 @@
 
         <receiver
             android:name=".UpdateReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".PowerReceiver"
             android:exported="false" />
 
         <!-- Quản trị thiết bị: `adb shell dpm set-device-owner com.xanh24.go.kiosk/.AdminReceiver`
