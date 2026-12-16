@@ -108,6 +108,8 @@ def speakable(text, lang="vi"):
         import vi_number
         t = vi_number.spoken_money(t)
     t = t.replace("Xanh24", "Xanh hai tư" if lang != "en" else "Xanh twenty-four")
+    if lang != "en":  # "Xanh24 Go!": giọng Việt đọc "Go" thành "gô"; viết theo âm tiếng Anh /ɡoʊ/
+        t = re.sub(r"\bGo\b", "Gâu", t)
     t = re.sub(r"\s+", " ", t).strip(" .")
     t = re.sub(r"(\.\s*){2,}", ". ", t)
     return t[:MAX_CHARS]

@@ -134,6 +134,7 @@ body.land .eb,body.land .edge.r .eb{border-radius:calc(var(--u)*4);flex-directio
 .wf{display:grid;grid-template-columns:2fr 1fr;gap:calc(var(--u)*1.6);height:calc(100% - var(--u)*9)}
 .mapbox{position:relative;border-radius:calc(var(--u)*3);background:#fff;box-shadow:var(--sh);overflow:hidden;min-height:0}
 .mapbox .bph{background:#DCEAF7}
+.bph .phimg{position:absolute;left:0;top:0;width:100%;height:100%;background:var(--vimc) 0 0/100% 100% no-repeat;pointer-events:none}
 /* màn dọc: ảnh toà nhà rộng trọn chiều ngang, hướng dẫn + thang máy xuống dưới chân ảnh (2 cột) */
 body:not(.land):not(.mobile) .wf{grid-template-columns:1fr;grid-template-rows:minmax(0,64fr) minmax(0,36fr)}
 body:not(.land):not(.mobile) .side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;gap:calc(var(--u)*1.2)}
@@ -680,8 +681,17 @@ function vimcSvg(o) {
       <circle cx="${x + 16}" cy="${y.toFixed(1)}" r="6" fill="${on ? "#FFFFFF" : c}"/><text x="${x + 46}" y="${(y + 7.5).toFixed(1)}" text-anchor="middle" font-size="22" font-weight="800" fill="${on ? "#FFFFFF" : "#0F1E2E"}">${esc(L.id)}</text></g>`;
   });
   // ảnh nằm trong SVG (không phải nền CSS) để lớp số hoá luôn khớp ảnh dù khung rộng / hẹp; khung nhìn cắt sẵn quanh toà nhà
-  const img = vimcUrl() ? `<image href="${vimcUrl()}" x="0" y="0" width="${PH.W}" height="${PH.H}" preserveAspectRatio="none" pointer-events="none"/>` : "";
-  return `<div class="bph map"><svg class="b3d map${sel ? " sel" : ""}" viewBox="${PH.view}" preserveAspectRatio="xMidYMid meet" style="overflow:visible" role="img" aria-label="${esc(D.building.name)}">${img}${g}</svg></div>`;
+  // Ảnh toà nhà là lớp HTML (nền CSS --vimc) đặt đúng vị trí ảnh trong khung SVG: WebView của màn OP-01 không vẽ <image> data-URI trong SVG
+  // (ra nền xanh trơn). fitPh() tính lại khi đổi kích thước / xoay màn.
+  return `<div class="bph map"><div class="phimg"></div><svg class="b3d map${sel ? " sel" : ""}" viewBox="${PH.view}" preserveAspectRatio="xMidYMid meet" style="overflow:visible" role="img" aria-label="${esc(D.building.name)}">${g}</svg></div>`;
+}
+function fitPh() {
+  const v = PH.view.split(/\s+/).map(Number);
+  document.querySelectorAll(".bph.map").forEach(box => {
+    const im = box.querySelector(".phimg"), W = box.clientWidth, H = box.clientHeight; if (!im || !W || !H) return;
+    const k = Math.min(W / v[2], H / v[3]), ox = (W - v[2] * k) / 2 - v[0] * k, oy = (H - v[3] * k) / 2 - v[1] * k;
+    im.style.cssText = `left:${ox.toFixed(1)}px;top:${oy.toFixed(1)}px;width:${(PH.W * k).toFixed(1)}px;height:${(PH.H * k).toFixed(1)}px`;
+  });
 }
 function load() {
   if (window.SB_BUNDLE) { apply(window.SB_BUNDLE, true); return; }
@@ -753,7 +763,7 @@ function render() {
   if (v === "assistant") chatInit();
   if (v === "home") homeMai();
   if (v === "dform" || v === "dpick") bindDform();
-  if (v === "find") { bindFind(); if (FS.unit && FS.route) loadRouteQr(FS.unit); }
+  if (v === "find") { fitPh(); requestAnimationFrame(fitPh); bindFind(); if (FS.unit && FS.route) loadRouteQr(FS.unit); }
   if (v === "directory") bindDir();
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
   ads.banner();
@@ -1671,7 +1681,10 @@ function goIdle() {
   si = -1; nextSlide();
 }
 // Lời chào khi khách bắt đầu: app đọc bằng giọng Android (TextToSpeech, tiếng Việt); trình duyệt thì dùng speechSynthesis nếu có
+// Tên thương hiệu "Xanh24 Go!": giọng tiếng Việt đọc "Go" theo kiểu Việt ("gô") → viết lại theo âm tiếng Anh /ɡoʊ/
+const spokenBrand = (txt, lang) => lang === "en" ? txt : String(txt || "").replace(/\bXanh24\b/g, "Xanh hai tư").replace(/\bGo\b/g, "Gâu");
 function say(txt) {
+  txt = spokenBrand(txt, LANG);
   if (!txt || MOBILE || (D.session || {}).welcome_voice === 0) return;
   // Giọng nữ miền Bắc trên máy chủ (cùng giọng với Mai trên web, có lưu đệm); máy chủ chưa bật thì giọng Android / trình duyệt như cũ
   if (window.MaiSpeak) { MaiSpeak.say(txt, LANG === "vi" ? "vi" : "en"); return; }
@@ -1783,6 +1796,7 @@ function orient(ev) {
 }
 window.x24Flip = () => { try { localStorage.setItem(ROT_KEY, (+(localStorage.getItem(ROT_KEY) || 0) + 180) % 360); } catch (er) {} orient(); };
 addEventListener("resize", orient);
+addEventListener("resize", () => requestAnimationFrame(fitPh));
 document.body ? orient() : 0;
 setInterval(tick, 1000); tick();
 load();

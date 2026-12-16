@@ -114,6 +114,8 @@
       });
     } catch (e) { return text; }
   }
+  // "Xanh24 Go!": giọng tiếng Việt đọc "Go" thành "gô" → viết theo âm tiếng Anh /ɡoʊ/ ("Gâu"); "Xanh24" → "Xanh hai tư"
+  function spokenBrand(t) { return String(t).replace(/\bXanh24\b/g, "Xanh hai tư").replace(/\bGo\b/g, "Gâu"); }
   function plain(text) {
     var d = document.createElement("div"); d.innerHTML = String(text || "");
     return (d.textContent || "").replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim();
@@ -123,7 +125,7 @@
   function say(text, lang, opts) {
     opts = opts || {};
     var t = plain(text);
-    if (!/^en/i.test(lang || "vi")) t = spokenMoney(t);
+    if (!/^en/i.test(lang || "vi")) t = spokenBrand(spokenMoney(t));
     t = t.slice(0, 1200);
     stop();
     if (!t) return Promise.resolve(false);
