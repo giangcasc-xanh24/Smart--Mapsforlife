@@ -63,6 +63,8 @@ FEATURES = {
     "mai_shop": "Mai tìm & so sánh hàng cho khách (tìm web)",
     "malls": "Viết bài trung tâm thương mại (7 ngày/lần)",
     "poi_enrich": "Viết bài địa điểm bản đồ (6 tiếng/lần)",
+    "mai_cache": "Kho hỏi–đáp: trả lời lại câu tương tự (không gọi AI)",
+    "mai_embed": "Kho hỏi–đáp: tính nghĩa câu hỏi (Gemini Embedding)",
     "": "Khác",
 }
 
@@ -77,11 +79,26 @@ PRICES = {
     "claude-sonnet-4-6": (3.0, 15.0, 0.30, 3.75),
     "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125),
     "claude-haiku-4-5": (1.0, 5.0, 0.10, 1.25),
+    # Engine khác (server/ai_provider.py), giá bậc trả phí 12/2026; Gemini có bậc miễn phí nhưng vẫn tính theo giá trả phí cho an toàn
+    "gemini/gemini-3.5-flash-lite": (0.30, 2.50, 0.03, 0.0),
+    "gemini/gemini-3.1-flash-lite": (0.25, 1.50, 0.025, 0.0),
+    "gemini/gemini-3.8-flash": (1.50, 7.50, 0.15, 0.0),
+    "gemini/gemini-embedding-001": (0.15, 0.0, 0.0, 0.0),
+    "gemini/": (1.50, 7.50, 0.15, 0.0),
+    "groq/openai/gpt-oss-120b": (0.15, 0.60, 0.075, 0.0),
+    "groq/openai/gpt-oss-20b": (0.075, 0.30, 0.0375, 0.0),
+    "groq/": (0.80, 4.00, 0.40, 0.0),
+    "qa-cache": (0.0, 0.0, 0.0, 0.0),
 }
 WEB_SEARCH_USD = 10.0 / 1000
 MODELS = [("claude-haiku-5-5", "Haiku 5.5 — rẻ nhất ($0.10 / $0.50)"), ("claude-sonnet-5-5", "Sonnet 5.5 — cân bằng ($2 / $10)"),
           ("claude-opus-5-5", "Opus 5.5 — mạnh nhất ($4 / $20)")]
-MODEL_KEYS = {"chat": "Mai trả lời (web + kiosk)", "doc": "Đọc tài liệu & soạn nháp", "events": "Thu thập sự kiện", "images": "Duyệt ảnh thẻ foodtour",
+try:
+    from ai_provider import EXTRA_MODELS as _EXTRA
+    MODELS = MODELS + list(_EXTRA)
+except Exception:  # pragma: no cover
+    pass
+MODEL_KEYS = {"chat": "Mai trả lời (web + kiosk)", "chat_hard": "Mai câu khó (lịch trình, so sánh, giải thích, nhiều lượt)", "doc": "Đọc tài liệu & soạn nháp", "events": "Thu thập sự kiện", "images": "Duyệt ảnh thẻ foodtour",
               "shop": "Mai tìm & so sánh hàng (có tìm web)"}
 
 
@@ -125,7 +142,8 @@ def cost(model, usage):
 _cfg = {"t": 0, "budget": {}, "models": {}}
 _lock = threading.Lock()
 
-DEFAULT_BUDGET = {"monthly_usd": 0, "warn": [50, 80, 100], "emails": [], "hard_stop": False, "kb_first": False}
+DEFAULT_BUDGET = {"monthly_usd": 0, "warn": [50, 80, 100], "emails": [], "hard_stop": False, "kb_first": False,
+                  "qa_cache": True, "qa_sim": 0.93}
 
 
 def _load(force=False):
@@ -133,11 +151,12 @@ def _load(force=False):
         try:
             b = get_setting("ai_budget", {}) or {}
             m = get_setting("ai_models", {}) or {}
+            fb = get_setting("ai_fallback", []) or []
         except Exception:
-            b, m = {}, {}
+            b, m, fb = {}, {}, []
         with _lock:
             _cfg.update(t=time.time(), budget=dict(DEFAULT_BUDGET, **(b if isinstance(b, dict) else {})),
-                        models=m if isinstance(m, dict) else {})
+                        models=m if isinstance(m, dict) else {}, fallback=[x for x in fb if x in dict(MODELS)] if isinstance(fb, list) else [])
     return _cfg
 
 
@@ -149,6 +168,11 @@ def model_for(key, default):
     """Model cho một nhóm chức năng: cài trong /admin (settings.ai_models) > mặc định truyền vào (biến môi trường)."""
     m = (_load()["models"] or {}).get(key)
     return m if m in dict(MODELS) else default
+
+
+def fallback_order():
+    """Thứ tự model dự phòng khi model chính lỗi (settings.ai_fallback). [] = mặc định ai_provider.FALLBACK_DEFAULT."""
+    return list(_load().get("fallback") or [])
 
 
 # ------------------------------------------------------------------ ghi nhận + ngân sách
@@ -370,7 +394,15 @@ def admin_usage():
                         "doc": os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
                         "events": os.environ.get("EVENTS_AI_MODEL") or os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
                         "images": os.environ.get("MAI_IMG_MODEL") or "claude-haiku-5-5",
-                        "shop": "giống Mai trả lời"}}
+                        "shop": "giống Mai trả lời", "chat_hard": "giống Mai trả lời"}}
+    try:
+        import ai_provider
+        import mai_qa
+        out.update(engines=ai_provider.status(), fallback=_cfg.get("fallback") or [], fallback_default=ai_provider.FALLBACK_DEFAULT,
+                   qa={"enabled": mai_qa.enabled(), "on": bool(b.get("qa_cache", True)), "sim": float(b.get("qa_sim") or 0.93),
+                       "embed": bool(ai_provider.key_of("gemini"))})
+    except Exception as e:
+        print(f"  (chi phí AI: {type(e).__name__}: {e})")
     if not enabled():
         return jsonify(out)
     days = max(1, min(90, int(request.args.get("days") or 30)))
@@ -405,6 +437,11 @@ def admin_usage():
                recent=[{"at": r["at"], "feature": r["feature"], "model": r["model"], "in": r["input_tokens"], "out": r["output_tokens"],
                         "cache_read": r["cache_read"], "usd": round(r["usd"] or 0, 5), "ok": r["ok"]} for r in rows[-40:][::-1]],
                blocked=blocked(), state=get_setting("ai_budget_state", {}) or {})
+    try:
+        import mai_qa
+        out["qa"].update(month=mai_qa.stats(ms), today=mai_qa.stats(ds))
+    except Exception as e:
+        print(f"  (chi phí AI: thống kê kho hỏi–đáp: {type(e).__name__}: {e})")
     return jsonify(out)
 
 
@@ -424,9 +461,21 @@ def admin_budget():
         return jsonify(error="Ngân sách không hợp lệ"), 400
     warn = sorted({int(x) for x in (d.get("warn") or []) if str(x).strip().isdigit() and 1 <= int(x) <= 200})
     emails = [e.strip() for e in (d.get("emails") or []) if isinstance(e, str) and "@" in e and len(e) < 120][:5]
+    old_b = budget()
+    try:
+        sim = float(d.get("qa_sim", old_b.get("qa_sim") or 0.93))
+    except (TypeError, ValueError):
+        sim = 0.93
     b = {"monthly_usd": lim, "warn": warn or [50, 80, 100], "emails": emails, "hard_stop": bool(d.get("hard_stop")),
-         "kb_first": bool(d.get("kb_first"))}
+         "kb_first": bool(d.get("kb_first")), "qa_cache": bool(d.get("qa_cache", old_b.get("qa_cache", True))),
+         "qa_sim": round(max(0.85, min(0.99, sim)), 3)}
     set_setting("ai_budget", b)
+    if "fallback" in d:
+        fb = []
+        for m in d.get("fallback") or []:
+            if m in dict(MODELS) and m not in fb:
+                fb.append(m)
+        set_setting("ai_fallback", fb[:5])
     if "models" in d:
         models = {k: v for k, v in (d.get("models") or {}).items() if k in MODEL_KEYS and v in dict(MODELS)}
         set_setting("ai_models", models)
@@ -438,5 +487,5 @@ def admin_budget():
         old["sent"] = [p for p in old.get("sent") or [] if lim > 0 and spent / lim * 100 >= p]
         set_setting("ai_budget_state", old)
     _load(force=True)
-    audit("ai.budget", "settings", "ai_budget", dict(b, models=models))
-    return jsonify(ok=True, budget=b, models=models)
+    audit("ai.budget", "settings", "ai_budget", dict(b, models=models, fallback=_cfg.get("fallback")))
+    return jsonify(ok=True, budget=b, models=models, fallback=_cfg.get("fallback"))

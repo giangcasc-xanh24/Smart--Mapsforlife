@@ -437,9 +437,11 @@ def chat_on():
     return bool(ai_key()) and os.environ.get("MAI_CHAT", "1") != "0"
 
 
-def _chat_model():
+def _chat_model(hard=False):
+    """Model Mai trả lời. hard=True (câu khó, xem ai_provider.is_hard) → model "Mai câu khó" nếu đã chọn, không thì như thường."""
     import ai_usage
-    return ai_usage.model_for("chat", os.environ.get("MAI_CHAT_MODEL") or os.environ.get("MAI_AI_MODEL", "claude-opus-5-5"))
+    base = ai_usage.model_for("chat", os.environ.get("MAI_CHAT_MODEL") or os.environ.get("MAI_AI_MODEL", "claude-opus-5-5"))
+    return ai_usage.model_for("chat_hard", base) if hard else base
 
 
 def directory(slug):
@@ -583,8 +585,9 @@ Cách làm:
    + mã QR xem đủ lịch chiếu trên điện thoại). Giờ chiếu chỉ lấy đúng từ dữ liệu.
 3. Mọi thông tin về toà nhà (tầng, giờ, giá, số điện thoại, đơn vị thuê, dịch vụ) CHỈ được lấy từ DỮ LIỆU. Tuyệt đối không bịa,
    không đoán tầng hay giá. Dữ liệu không có thì không nói như thể có.
-4. Câu xã giao (chào, cảm ơn, khen) thì đáp tự nhiên, thân thiện. Câu hỏi kiến thức phổ thông vô hại, ổn định, không liên quan toà nhà
-   (VD đổi đơn vị, nghĩa của một từ) có thể trả lời ngắn; không trả lời thời tiết, tỷ giá, tin tức, giá cả bên ngoài (dễ sai thời điểm).
+4. Câu xã giao (chào, cảm ơn, khen) thì đáp tự nhiên, thân thiện. Câu hỏi kiến thức chung ổn định, không liên quan toà nhà (VD đổi
+   đơn vị, nghĩa của một từ, văn hoá, lịch sử, phong tục, món ăn đặc sản Việt Nam nói chung) mà DỮ LIỆU không có: trả lời ngắn bằng hiểu
+   biết của bạn, kind = "general", chỉ điều chắc chắn. Không trả lời thời tiết, tỷ giá, tin tức, giá cả bên ngoài (dễ sai thời điểm).
 5. Không đủ dữ liệu để trả lời chắc: kind = "unknown" (máy sẽ tự nói câu xin lỗi chuẩn).
 6. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
 7. Mai trên kiosk là LỄ TÂN, nói ở nơi công cộng, ai đứng sau cũng nghe được. Khách hỏi chuyện riêng (tiền bạc, sức khoẻ, gia đình,
@@ -646,6 +649,12 @@ def think(slug, question, lang="vi", hist=None, screen=None):
         except Exception as e:
             print(f"  (mai: không đọc được lịch chiếu: {type(e).__name__}: {e})")
     hist = [h for h in (hist or []) if isinstance(h, dict) and h.get("q") and h.get("a")][-3:]
+    import mai_qa
+    if not hist and not card:
+        # Kho hỏi–đáp của toà nhà: câu cùng nghĩa đã trả lời (không phải dữ liệu sống) → trả lại ngay, không gọi AI
+        hit = mai_qa.lookup(slug, question, lang)
+        if hit:
+            return dict({"units": [], "ids": [], "ads": [], "places": [], "films": []}, **hit[0], cached=True, qa=hit[1])
     key = (slug, lang, mnorm(question), hash(ctx)) if not hist else None
     if key:
         with _chat_lock:
@@ -656,7 +665,8 @@ def think(slug, question, lang="vi", hist=None, screen=None):
     for h in hist:
         msgs += [{"role": "user", "content": str(h["q"])[:MAX_Q]}, {"role": "assistant", "content": str(h["a"])[:600]}]
     msgs.append({"role": "user", "content": f"(lang={lang}) {question}"})
-    body = {"_feature": "mai_kiosk", "model": _chat_model(), "max_tokens": 2500 if card else 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
+    import ai_provider
+    body = {"_feature": "mai_kiosk", "model": _chat_model(ai_provider.is_hard(question, hist, card)), "max_tokens": 2500 if card else 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
             "system": [{"type": "text", "text": CHAT_SYSTEM},
                        {"type": "text", "text": "DỮ LIỆU TOÀ NHÀ:\n" + ctx, "cache_control": {"type": "ephemeral"}}]
             + ([{"type": "text", "text": gdyn}] if gdyn else []),
@@ -691,6 +701,9 @@ def think(slug, question, lang="vi", hist=None, screen=None):
         res["text"] = text
         if card:
             res["tour"] = mai_cards.public(card, lang)
+    if not card:
+        import ai_usage
+        mai_qa.store(slug, question, lang, res, j.get("model"), ai_usage.cost(j.get("model"), j.get("usage")), hist=hist)
     if key:
         with _chat_lock:
             if len(_chat_cache) > 2000:
@@ -830,7 +843,13 @@ def _q_public(r):
 
 # ------------------------------------------------------------------ AI: tìm trên internet + soạn nháp
 def ai_key():
-    return (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("GO_AI_KEY") or "").strip()
+    """Có ít nhất một khoá AI (Anthropic, Gemini hoặc Groq). Trả khoá đầu tiên tìm thấy (chỉ dùng như cờ bật/tắt)."""
+    import ai_provider
+    for e in ai_provider.ENGINES:
+        k = ai_provider.key_of(e)
+        if k:
+            return k
+    return ""
 
 
 class AIError(Exception):
@@ -838,46 +857,20 @@ class AIError(Exception):
 
 
 def _claude(body, timeout=110):
-    """Gọi Claude Messages API. body["_feature"] (tuỳ chọn) = tên chức năng để ghi chi phí (server/ai_usage.py)."""
+    """Gọi AI (định dạng Claude Messages API). body["_feature"] (tuỳ chọn) = tên chức năng để ghi chi phí (server/ai_usage.py).
+    Model "gemini/…" hoặc "groq/…" chạy trên engine đó; model chính lỗi (hết tiền, quá tải, mất mạng) thì tự chuyển sang
+    model dự phòng (server/ai_provider.py, cài ở /admin → Chi phí AI)."""
+    import ai_provider
     import ai_usage
-    key = ai_key()
-    if not key:
-        raise AIError("Chưa cấu hình ANTHROPIC_API_KEY trên máy chủ")
-    body = dict(body)
-    feature = body.pop("_feature", "")
+    if not ai_provider.any_key():
+        raise AIError("Chưa cấu hình khoá AI (ANTHROPIC_API_KEY / GEMINI_API_KEY / GROQ_API_KEY) trên máy chủ")
+    feature = body.get("_feature", "")
     if ai_usage.blocked():
         raise AIError("Đã dùng hết ngân sách AI tháng này (cài trong /admin → Chi phí AI)")
-    url = os.environ.get("GO_AI_URL", "https://api.anthropic.com/v1/messages")
-    hdr = {"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
-    use_fb = os.environ.get("MAI_AI_FALLBACKS", "1") != "0"
-    for attempt in range(2):
-        b = dict(body)
-        h = dict(hdr)
-        if use_fb:
-            # model dự phòng phía máy chủ khi model chính từ chối (refusal)
-            b["fallbacks"] = "default"
-            h["anthropic-beta"] = "server-side-fallback-2026-07-01"
-        req = urllib.request.Request(url, data=json.dumps(b).encode(), headers=h, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                j = json.loads(r.read().decode())
-            ai_usage.record(feature, j.get("model") or b.get("model"), j.get("usage"))
-            ai_usage.credit_ok()
-            return j
-        except urllib.error.HTTPError as e:
-            msg = e.read().decode(errors="replace")[:400]
-            if e.code == 400 and use_fb and "fallback" in msg.lower() and attempt == 0:
-                use_fb = False
-                continue
-            if e.code in (401, 403):
-                raise AIError("Khoá ANTHROPIC_API_KEY không hợp lệ hoặc không có quyền")
-            if ai_usage.is_credit_error(msg):
-                ai_usage.credit_low(msg)
-                raise AIError("Tài khoản Anthropic hết tiền (credit), cần nạp thêm ở console.anthropic.com → Billing")
-            raise AIError(f"Dịch vụ AI lỗi {e.code}: {msg[:200]}")
-        except Exception as e:
-            raise AIError(f"Không gọi được dịch vụ AI ({type(e).__name__})")
-    raise AIError("Không gọi được dịch vụ AI")
+    try:
+        return ai_provider.call(body, feature, timeout)
+    except ai_provider.ProviderError as e:
+        raise AIError(str(e))
 
 
 def _model():
@@ -1074,7 +1067,17 @@ def save_answer(slug, questions, keywords, text, text_en="", topic="", source=""
     for r in q("SELECT id, question FROM sb_mai_questions WHERE building=? AND kind IN ('unanswered','ai') AND status IN ('new','drafted')", (slug,)):
         if score(r["question"], item)[0]:
             ex("UPDATE sb_mai_questions SET status='covered', answer_id=?, updated_at=?, updated_by=? WHERE id=?", (aid, t, actor, r["id"]))
+    _qa_changed(slug)
     return aid
+
+
+def _qa_changed(slug):
+    """Kiến thức đã duyệt vừa đổi → bỏ các câu AI đã lưu trong kho hỏi–đáp của phạm vi đó (server/mai_qa.py)."""
+    try:
+        import mai_qa
+        mai_qa.invalidate(slug)
+    except Exception as e:
+        print(f"  (kho hỏi–đáp: {type(e).__name__}: {e})")
 
 
 @mai.route("/api/admin/mai/questions/<int:qid>/approve", methods=["POST"])
@@ -1178,6 +1181,7 @@ def admin_answer_set(aid):
     if request.method == "DELETE":
         ex("DELETE FROM sb_mai_answers WHERE id=?", (aid,))
         audit("mai.answer.delete", "sb_mai_answers", aid, {"answer": r["answer"][:200]})
+        _qa_changed(r["building"])
         return jsonify(ok=True)
     d = request.get_json(silent=True) or {}
     qs = _clean_list(d.get("questions")) or _jl(r["questions"], [])
@@ -1187,6 +1191,7 @@ def admin_answer_set(aid):
         text, str(d.get("answer_en", r["answer_en"]) or "")[:800], str(d.get("topic", r["topic"]) or "")[:60],
         1 if d.get("active", r["active"]) else 0, now(), g.user["username"], aid))
     audit("mai.answer.update", "sb_mai_answers", aid, {})
+    _qa_changed(r["building"])
     return jsonify(ok=True)
 
 
@@ -1387,6 +1392,8 @@ def admin_doc_delete(did):
     ex("DELETE FROM sb_mai_questions WHERE doc_id=? AND kind='doc'", (did,))
     ex("DELETE FROM sb_mai_docs WHERE id=?", (did,))
     audit("mai.doc.delete", "sb_mai_docs", did, {"name": r["name"], "building": r["building"], "answers_deleted": n})
+    if n:
+        _qa_changed(r["building"])
     return jsonify(ok=True, answers_deleted=n)
 
 
@@ -1409,4 +1416,6 @@ def admin_doc_scope(did):
     ex("UPDATE sb_mai_questions SET building=? WHERE doc_id=?", (to, did))
     ex("UPDATE sb_mai_docs SET building=? WHERE id=?", (to, did))
     audit("mai.doc.scope", "sb_mai_docs", did, {"name": r["name"], "from": r["building"], "to": to, "answers": len(ids)})
+    _qa_changed(r["building"])
+    _qa_changed(to)
     return jsonify(ok=True, answers=len(ids))
