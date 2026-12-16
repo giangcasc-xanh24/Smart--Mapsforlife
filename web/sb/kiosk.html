@@ -1116,7 +1116,7 @@ function guestSync(end) {
 }
 // Chiều 2: khách đã đăng nhập Xanh24 quét QR (camera điện thoại / nút Quét QR trên xanh24.com) → máy chủ gắn tài khoản vào phiên.
 // Kiosk hỏi mỗi 3 giây; có khách thì Mai chào tên, khách check-in xong thì Mai xác nhận + nút chỉ đường.
-// Màn công cộng chỉ hiện tên gọi ngắn và đơn vị đến gặp. Đang chờ khách điền check-in trên điện thoại: phiên không tự hết.
+// Màn công cộng chỉ hiện tên gọi ngắn và đơn vị đến gặp. Đang chờ khách điền check-in trên điện thoại: phiên chờ 2 phút rồi mới hết.
 let WHO = null, whoT = null;
 const fillN = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => k === "N" ? (o.n || "").charAt(0).toUpperCase() + (o.n || "").slice(1) : (o[k] == null ? "" : o[k]));
 function whoPoll() {
@@ -1134,7 +1134,10 @@ function whoPoll() {
       CHAT.push({bot: true, html: `<span class="ci">${ic("check")}${esc(w.code)}</span>${esc(a)}<br>${esc(b)}` + (D.features.wayfinding ? `<button data-route="${esc(w.unit)}">${ic("find")}${t("showRoute")}</button>` : "")});
       drawChat(); maiSay(a + " " + b);
     }
-    WHO = w; lastTouch = Date.now();
+    // Chỉ tính là "có tương tác" khi có tin mới (khách vừa quét / vừa check-in). Trước đây mỗi lần hỏi 3 giây đều
+    // đặt lại lastTouch → sau khi có người quét, kiosk không bao giờ tự hết phiên về màn hình chờ.
+    if (!prev.greet || w.status !== prev.status) lastTouch = Date.now();
+    WHO = w;
   }).catch(() => {}).finally(() => { if (GUEST === g && inSession) whoT = setTimeout(whoPoll, WHO && WHO.status === "checked_in" ? 8000 : 3000); });
 }
 function chatInit() {
@@ -1689,7 +1692,8 @@ function tick() {
   if (!inSession || !D) return;
   if (MOBILE) return;
   const ss = D.session || {}, waiting = VIEW[0] === "dwait" && DV.visit && ["waiting", "escalated"].includes(DV.visit.status);
-  const idle = (waiting ? 240 : (ss.timeout_seconds || D.building.idle_timeout || 30)) * 1000, warn = (ss.warn_seconds || D.building.warn_sec || 5) * 1000, el = Date.now() - lastTouch;
+  const ciWait = !!(WHO && GUEST && GUEST.checkin && WHO.status !== "checked_in"); // khách đang điền check-in trên điện thoại: chờ tối đa 2 phút
+  const idle = (waiting ? 240 : ciWait ? 120 : (ss.timeout_seconds || D.building.idle_timeout || 30)) * 1000, warn = (ss.warn_seconds || D.building.warn_sec || 5) * 1000, el = Date.now() - lastTouch;
   if (el > idle && !$("#warn").classList.contains("on")) {
     $("#warn").classList.add("on");
     let n = Math.round(warn / 1000); $("#warnN").textContent = n;
