@@ -335,7 +335,7 @@ function login(why, tab) {
   $("#mod").innerHTML = `<div class="modal"><div class="box"><button class="x" id="mX" aria-label="Đóng">${IC.x}</button>
     <h3 style="margin:0 0 4px">Tài khoản Xanh24</h3><p style="margin:0 0 6px;color:var(--mu);font-size:.9rem">${esc(why || "")}</p>
     <div class="tabs2"><button data-tb="up" class="${tab === "up" ? "on" : ""}">Đăng ký</button><button data-tb="in" class="${tab === "in" ? "on" : ""}">Đăng nhập</button></div>
-    <form id="fL">${tab === "in" ? `<label>Tên đăng nhập</label><input name="username" required autocomplete="username"><label>Mật khẩu</label><input name="password" type="password" required autocomplete="current-password">`
+    <form id="fL">${tab === "in" ? `<label>Tên đăng nhập</label><input name="username" required autocomplete="username"><label>Mật khẩu</label><input name="password" type="password" required autocomplete="current-password"><p style="margin:10px 0 0;text-align:right;font-size:.86rem"><a href="/quen-mat-khau?next=${encodeURIComponent(location.pathname + location.search)}">Quên mật khẩu?</a></p>`
       : `<label>Tên đăng nhập</label><input name="username" required pattern="[a-zA-Z0-9._-]{3,40}" title="3–40 ký tự a-z, 0-9, . _ -" autocomplete="username" autocapitalize="none">
          <div class="two"><div><label>Điện thoại</label><input name="phone" type="tel" required inputmode="tel" autocomplete="tel"></div><div><label>Email</label><input name="email" type="email" required autocomplete="email"></div></div>
          <label>Mật khẩu</label><input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="Từ 8 ký tự: chữ hoa, chữ thường, số">

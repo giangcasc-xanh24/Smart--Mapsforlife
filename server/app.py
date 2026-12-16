@@ -33,6 +33,7 @@ import importer  # noqa: E402
 import routing  # noqa: E402
 from cms import cms, seed_plans  # noqa: E402
 from cms_applications import applications  # noqa: E402
+from cms_password import password as cms_password  # noqa: E402
 from user_discovery import discovery  # noqa: E402
 from m4l import init_m4l, m4l  # noqa: E402
 from m4l_demo import demo as m4l_demo  # noqa: E402
@@ -90,6 +91,7 @@ def _db_down(e):
     raise e
 app.register_blueprint(cms)
 app.register_blueprint(applications)
+app.register_blueprint(cms_password)
 app.register_blueprint(discovery)
 app.register_blueprint(m4l)
 app.register_blueprint(m4l_demo)
@@ -380,6 +382,16 @@ def cms_portal_page():
 def partner_portal_page():
     response = send_from_directory(os.path.join(LEGACY_WEB_DIR, "go"), "app.html")
     response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Robots-Tag"] = "noindex"
+    return response
+
+
+@app.route("/quen-mat-khau")
+@app.route("/quen-mat-khau/")
+def forgot_password_page():
+    response = send_from_directory(os.path.join(LEGACY_WEB_DIR, "quen-mat-khau"), "index.html")
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"  # link có token: không gửi sang trang khác
     response.headers["X-Robots-Tag"] = "noindex"
     return response
 
