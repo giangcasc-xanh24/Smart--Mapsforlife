@@ -59,7 +59,7 @@ check(r.status_code == 200 and r.mimetype == "audio/mpeg" and r.data == MP3 and 
 req = sent[-1]; ssml = req.data.decode()
 check(req.full_url == "https://southeastasia.tts.speech.microsoft.com/cognitiveservices/v1" and req.headers["Ocp-apim-subscription-key"] == "az-test", "gọi Azure vùng Đông Nam Á với khoá")
 check("name='vi-VN-HoaiMyNeural'" in ssml and "xml:lang='vi-VN'" in ssml and "rate='-4%'" in ssml, "SSML giọng HoaiMy, tiếng Việt, đọc chậm lại chút")
-check("B1 &amp; B2, giá &lt; 50k" in ssml, "ký tự đặc biệt được thoát trong SSML")
+check("B1 &amp; B2, giá &lt; năm mươi ngàn" in ssml, "ký tự đặc biệt được thoát trong SSML; 50k đọc thành chữ")
 
 n = len(sent)
 r2 = post("Bãi gửi xe ở tầng hầm B1 & B2, giá < 50k cạnh thang máy.")
