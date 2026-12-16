@@ -39,6 +39,8 @@ check(V.words(0) == "không" and V.words(110) == "một trăm mười" and V.wor
 check("một trăm ba mươi lăm ngàn đồng" in mai_tts.speakable("Áo sơ mi giá **135.000₫** tại 5S Fashion") and
       "0243 123 456" in mai_tts.speakable("Gọi 0243123456"), "giọng đọc máy chủ dùng công thức; số điện thoại vẫn đọc từng cụm")
 check(mai_tts.speakable("Price 135.000₫", "en").find("135") >= 0, "tiếng Anh không đổi")
+check(mai_tts.speakable("Chào mừng đến Xanh24 Go!") == "Chào mừng đến Xanh hai tư Gâu!" and "Go!" in mai_tts.speakable("Xanh24 Go!", "en")
+      and "Gò Vấp" in mai_tts.speakable("Gò Vấp"), "giọng Việt đọc \"Go!\" theo âm tiếng Anh, không đụng chữ Việt")
 
 js = r"""
 global.window = {}; global.document = {createElement(){return {set innerHTML(v){this.textContent=v.replace(/<[^>]+>/g,'')}}}};
