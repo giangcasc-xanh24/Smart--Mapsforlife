@@ -69,6 +69,51 @@
     u.onend = u.onerror = function () { if (id === cur) done(); };
     SS.cancel(); SS.speak(u);
   }
+  /* Giá tiền / Xu đọc thành chữ (cùng công thức server/vi_number.py): "135.000₫" → "một trăm ba mươi lăm ngàn đồng",
+     "2.000 Xu" → "hai ngàn Xu", "500k" → "năm trăm ngàn". Số không có dấu phân cách và không kèm đơn vị thì giữ nguyên. */
+  var VD = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"], VS = ["", "ngàn", "triệu", "tỷ"];
+  function three(n, full) {
+    var h = Math.floor(n / 100), t = Math.floor(n / 10) % 10, u = n % 10, w = [];
+    if (h || full) w.push(VD[h], "trăm");
+    if (t === 0) { if (u && (h || full)) w.push("linh"); } else if (t === 1) w.push("mười"); else w.push(VD[t], "mươi");
+    if (u) w.push(u === 1 && t >= 2 ? "mốt" : u === 5 && t >= 1 ? "lăm" : u === 4 && t >= 2 ? "tư" : VD[u]);
+    return w;
+  }
+  function words(n) {
+    if (!n) return "không";
+    if (n >= 1e12) { var hi = Math.floor(n / 1e9), lo = n % 1e9; return words(hi) + " tỷ" + (lo ? " " + rest(lo) : ""); }
+    var g = []; while (n) { g.push(n % 1000); n = Math.floor(n / 1000); }
+    var out = [], started = false;
+    for (var i = g.length - 1; i >= 0; i--) { if (!g[i]) continue; out = out.concat(three(g[i], started)); if (VS[i]) out.push(VS[i]); started = true; }
+    return out.join(" ");
+  }
+  function rest(n) {
+    var parts = [[Math.floor(n / 1e6) % 1000, "triệu"], [Math.floor(n / 1000) % 1000, "ngàn"], [n % 1000, ""]], out = [];
+    parts.forEach(function (p) { if (p[0]) { out = out.concat(three(p[0], true)); if (p[1]) out.push(p[1]); } });
+    return out.join(" ");
+  }
+  var SEP = "\\d{1,3}(?:\\.\\d{3})+|\\d{1,3}(?:,\\d{3})+(?![.,]\\d)";
+  var MONEY = new RegExp("(?<![\\p{L}\\p{N}_.,])(" + SEP + "|\\d+(?:[.,]\\d+)?)(?:\\s*(₫|đồng|vnđ|vnd|đ|k|nghìn|ngàn|triệu|tr|tỷ|tỉ|xu)(?![\\p{L}\\p{N}_]))?(?![\\p{L}\\p{N}_]|[.,]\\d)", "giu");
+  function unitWord(u) {
+    u = (u || "").toLowerCase();
+    return /^(₫|đ|đồng|vnđ|vnd)$/.test(u) ? "đồng" : /^(k|nghìn|ngàn)$/.test(u) ? "ngàn" : /^(tr|triệu)$/.test(u) ? "triệu" : /^(tỷ|tỉ)$/.test(u) ? "tỷ" : u === "xu" ? "Xu" : "";
+  }
+  function spokenMoney(text) {
+    try {
+      return String(text).replace(MONEY, function (all, raw, u) {
+        var sep = new RegExp("^(?:" + SEP + ")$").test(raw), say;
+        if (!u && !sep) return all;
+        if (sep) say = words(parseInt(raw.replace(/[.,]/g, ""), 10));
+        else if (/[.,]/.test(raw)) {
+          var uw0 = unitWord(u); if (uw0 === "đồng" || uw0 === "Xu") return all;
+          var ab = raw.split(/[.,]/), f = ab[1];
+          say = words(parseInt(ab[0], 10)) + " phẩy " + (f.length > 2 || f[0] === "0" ? f.split("").map(function (c) { return VD[+c]; }).join(" ") : words(parseInt(f, 10)));
+        } else { if (raw.length > 15) return all; say = words(parseInt(raw, 10)); }
+        var uw = unitWord(u);
+        return say + (uw ? " " + uw : "");
+      });
+    } catch (e) { return text; }
+  }
   function plain(text) {
     var d = document.createElement("div"); d.innerHTML = String(text || "");
     return (d.textContent || "").replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim();
@@ -77,7 +122,9 @@
    *  Trả về Promise (xong khi bắt đầu đọc; false khi không đọc được). */
   function say(text, lang, opts) {
     opts = opts || {};
-    var t = plain(text).slice(0, 1200);
+    var t = plain(text);
+    if (!/^en/i.test(lang || "vi")) t = spokenMoney(t);
+    t = t.slice(0, 1200);
     stop();
     if (!t) return Promise.resolve(false);
     var id = cur;
@@ -116,5 +163,5 @@
       return voicesReady().then(function () { return !!pickVoice(lang || "vi"); });
     });
   }
-  W.MaiSpeak = {say: say, stop: stop, prime: prime, available: available, server: server};
+  W.MaiSpeak = {spokenMoney: spokenMoney, say: say, stop: stop, prime: prime, available: available, server: server};
 })();

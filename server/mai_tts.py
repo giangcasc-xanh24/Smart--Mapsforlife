@@ -104,6 +104,9 @@ def speakable(text, lang="vi"):
     t = re.sub(r"^\s*[-•·]\s*", "", t, flags=re.M)               # gạch đầu dòng
     t = re.sub(r"\s*\n+\s*", ". ", t)                              # xuống dòng → ngắt câu
     t = re.sub(r"\b(0\d{2,3})[ .]?(\d{3,4})[ .]?(\d{3,4})\b", r"\1 \2 \3", t)  # 0243 xxx xxx
+    if lang != "en":  # giá tiền / Xu đọc thành chữ: 135.000₫ → "một trăm ba mươi lăm ngàn đồng"
+        import vi_number
+        t = vi_number.spoken_money(t)
     t = t.replace("Xanh24", "Xanh hai tư" if lang != "en" else "Xanh twenty-four")
     t = re.sub(r"\s+", " ", t).strip(" .")
     t = re.sub(r"(\.\s*){2,}", ". ", t)
