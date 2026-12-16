@@ -112,6 +112,8 @@ app.register_blueprint(xcin)
 app.register_blueprint(xg)
 app.register_blueprint(xc)
 app.register_blueprint(txu)
+from bank_apps import bank_apps as bank_apps_bp  # noqa: E402
+app.register_blueprint(bank_apps_bp)
 app.register_blueprint(mai_voice_bp)
 app.register_blueprint(mai_tts_bp)
 app.register_blueprint(play_report)
