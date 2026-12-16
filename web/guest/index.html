@@ -117,6 +117,13 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .shd .pr{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:.78rem;color:var(--mu)}.shd .pr em{font-style:normal;font-weight:800;color:#C2410C;font-size:1rem}
 .shd .pr .in{color:#0E9F6E;font-weight:700}.shd .pr .out{color:#B42318;font-weight:700}.shd p{margin:0;font-size:.78rem;line-height:1.45;color:var(--tx)}
 .shd .er{font-size:.78rem}
+.shm{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:2px 0 4px}
+.shm>div{flex:0 0 46%;max-width:180px;border:1px solid var(--li);border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column;scroll-snap-align:start}
+.shm img{width:100%;aspect-ratio:1;object-fit:cover;background:#F4F6FA}.shm b{font-size:.74rem;font-weight:600;line-height:1.3;padding:5px 7px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.shm em{font-style:normal;font-weight:800;color:#C2410C;font-size:.8rem;padding:2px 7px}.shm .mb{display:flex;gap:4px;padding:4px 6px 7px;margin-top:auto}
+.shm .mb button,.shm .mb a{flex:1;border:0;border-radius:999px;padding:5px 6px;font:inherit;font-size:.7rem;font-weight:700;cursor:pointer;text-align:center;text-decoration:none;background:#0E9F6E;color:#fff}
+.shm .mb a{background:#EEF2F6;color:var(--tx);flex:0 0 auto}.shmh{font-size:.76rem;font-weight:700;color:var(--tx)}
+.shi .thumb{float:right;width:64px;height:64px;border-radius:10px;object-fit:cover;margin:0 0 4px 8px;background:#F4F6FA}
 .shw{position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column}
 .shw header{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--li);font-size:.85rem}
 .shw header button{border:0;border-radius:999px;padding:7px 12px;background:var(--or);color:#fff;font:inherit;font-weight:700;cursor:pointer}
@@ -436,12 +443,12 @@ function scard(m) {
   }
   const it = sh.items || [];
   if (!it.length) return "";
-  const row = (x, i) => `<div class="shi${i === sh.best ? " best" : ""}"><b>${esc(x.name)}</b>
+  const row = (x, i) => `<div class="shi${i === sh.best ? " best" : ""}">${x.img && !x.detail ? `<img class="thumb" src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<b>${esc(x.name)}</b>
     <div class="sm">${x.price_vnd ? `<em>${vnd(x.price_vnd)}</em>` : "<span>Xem giá tại nơi bán</span>"}<span>🏬 ${esc(x.shop)}</span>${x.rating ? `<span>⭐ ${esc(x.rating)}</span>` : ""}</div>
     ${(x.pros || []).length || (x.cons || []).length ? `<ul>${(x.pros || []).map(t => `<li class="p">${esc(t)}</li>`).join("")}${(x.cons || []).map(t => `<li class="c">${esc(t)}</li>`).join("")}</ul>` : ""}
     ${sdet(mid, i, x)}</div>`;
   return `<div class="shs" id="sh-${esc(mid)}"><h4>🛍️ Mai đã so sánh ${it.length} lựa chọn<small>Giá tham khảo</small></h4>${it.map(row).join("")}
-    ${sh.tip ? `<div class="tip">💡 ${esc(sh.tip)}</div>` : ""}<div class="nt">Bấm “Xem chi tiết” để xem ảnh, video, giá ngay tại đây. Mai chưa mua hộ được: anh/chị đặt hàng trực tiếp với nơi bán. Giá và tình trạng hàng có thể thay đổi.</div></div>`;
+    ${sh.tip ? `<div class="tip">💡 ${esc(sh.tip)}</div>` : ""}<div class="nt">Vuốt ảnh để xem mẫu, bấm “Chọn” để Mai tư vấn tiếp. Mai chưa mua hộ được: anh/chị đặt hàng trực tiếp với nơi bán. Giá và tình trạng hàng có thể thay đổi.</div></div>`;
 }
 /* Xem chi tiết ngay trong ô chat: ảnh, video, giá, còn hàng, đánh giá (máy chủ đọc trang bán) → Chọn mẫu này / Chưa ưng, tư vấn tiếp / Đặt mua
    (trang đặt hàng mở trong khung ngay trong cửa sổ Mai nếu nơi bán cho phép; không thì mới mở tab mới). */
@@ -449,20 +456,24 @@ const SHD = {};
 function sdet(mid, i, x) {
   const k = mid + "|" + i, st = SHD[k] || {}, d = x.detail;
   const tel = x.phone ? `<a class="tel" href="tel:${esc(x.phone.replace(/[^\d+]/g, ""))}">📞 ${esc(x.phone)}</a>` : "";
-  if (!st.open) return `<div class="ac"><button data-shd="${esc(k)}">👀 Xem chi tiết</button>${tel}</div>`;
+  if (!d && !st.open) return `<div class="ac"><button data-shd="${esc(k)}">👀 Xem ảnh, chi tiết</button>${tel}</div>`;
   if (st.busy) return `<div class="shd busy"><i></i>Mai đang mở trang ${esc(x.host || x.shop)} để lấy ảnh, giá…</div>`;
   const acts = `<div class="ac"><button class="ok" data-shpick="${esc(k)}">✅ Chọn mẫu này</button><button class="sec" data-shno="${esc(k)}">🙅 Chưa ưng, tư vấn tiếp</button>
-    <button data-shbuy="${esc(k)}">🛒 Đặt mua${d && d.frame ? "" : ` tại ${esc(x.host || x.shop)} ↗`}</button>${tel}<button class="sec" data-shd="${esc(k)}">Thu gọn</button></div>`;
-  if (st.err || !d) return `<div class="shd"><div class="er">${esc(st.err || "Chưa xem được trang này.")}</div>${acts}</div>`;
+    <button data-shbuy="${esc(k)}">🛒 Đặt mua${d && d.frame ? "" : ` tại ${esc(x.host || x.shop)} ↗`}</button>${tel}${d && d.desc ? `<button class="sec" data-shd="${esc(k)}">${st.open ? "Thu gọn" : "📄 Mô tả"}</button>` : ""}</div>`;
+  if (!d || (st.err && !(d.images || []).length)) return `<div class="shd"><div class="er">${esc(st.err || "Chưa xem được trang này.")}</div>${acts}</div>`;
   const imgs = (d.images || []).map(u => `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`).join("");
   const vid = (d.videos || []).slice(0, 1).map(v => v.yt
     ? `<iframe class="shv" src="https://www.youtube-nocookie.com/embed/${esc(v.yt)}?playsinline=1&rel=0" title="Video sản phẩm" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`
     : `<video class="shv" src="${esc(v.src)}" controls playsinline preload="metadata"></video>`).join("");
-  const price = d.price_vnd || x.price_vnd;
-  return `<div class="shd">${imgs ? `<div class="shg">${imgs}</div>` : ""}${vid}
-    <div class="pr">${price ? `<em>${vnd(price)}</em>` : "<span>Giá xem khi đặt</span>"}${d.in_stock === true ? `<span class="in">● Còn hàng</span>` : d.in_stock === false ? `<span class="out">● Hết hàng</span>` : ""}
-    ${d.rating ? `<span>⭐ ${esc(String(d.rating.value).replace(".", ","))}${d.rating.count ? ` (${nX(d.rating.count)} đánh giá)` : ""}</span>` : ""}${d.brand ? `<span>${esc(d.brand)}</span>` : ""}</div>
-    ${d.desc ? `<p>${esc(d.desc)}</p>` : ""}${d.error ? `<div class="er">${esc(d.error)}</div>` : ""}${acts}</div>`;
+  const ms = d.models || [];
+  const models = ms.length ? `<div class="shmh">🧩 ${ms.length} mẫu tại ${esc(x.host || x.shop)}, vuốt để xem</div><div class="shm">${ms.map((m, j) =>
+    `<div><img src="${esc(m.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('div').remove()"><b>${esc(m.name)}</b>${m.price_vnd ? `<em>${vnd(m.price_vnd)}</em>` : ""}
+     <div class="mb"><button data-shmp="${esc(k)}|${j}">Chọn</button><a href="${esc(m.url)}" target="_blank" rel="noopener nofollow">Xem ↗</a></div></div>`).join("")}</div>` : "";
+  const price = d.price_vnd && d.price_vnd !== x.price_vnd ? d.price_vnd : 0;  // giá đã hiện ở đầu thẻ thì không nhắc lại
+  const info = (price || d.in_stock != null || d.rating || d.brand) ? `<div class="pr">${price ? `<em>${vnd(price)}</em>` : ""}${d.in_stock === true ? `<span class="in">● Còn hàng</span>` : d.in_stock === false ? `<span class="out">● Hết hàng</span>` : ""}
+    ${d.rating ? `<span>⭐ ${esc(String(d.rating.value).replace(".", ","))}${d.rating.count ? ` (${nX(d.rating.count)} đánh giá)` : ""}</span>` : ""}${d.brand ? `<span>${esc(d.brand)}</span>` : ""}</div>` : "";
+  return `<div class="shd">${imgs && !ms.length ? `<div class="shg">${imgs}</div>` : ""}${vid}${models}${info}
+    ${st.open && d.desc ? `<p>${esc(d.desc)}</p>` : ""}${d.error && !imgs ? `<div class="er">${esc(d.error)}</div>` : ""}${acts}</div>`;
 }
 function shItem(k) {
   const [mid, si] = k.split("|"), m = (CHAT.msgs || []).find(x => (x.id || "") === mid);
@@ -482,7 +493,8 @@ function shDetail(k) {
 }
 function shBuy(k) {
   const {x} = shItem(k); if (!x) return;
-  const d = x.detail || {}, url = d.buy_url || x.url;
+  const d = x.detail || {}, hn = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+  const url = d.buy_url && /^https:\/\//.test(d.buy_url) && hn(d.buy_url) === hn(x.url) ? d.buy_url : x.url;
   if (!d.frame) { window.open(url, "_blank", "noopener"); return; }
   const w = document.createElement("div"); w.className = "shw";
   w.innerHTML = `<header><button type="button">← Về Mai</button><span>🛒 ${esc(x.host || x.shop)} · đặt hàng trực tiếp với nơi bán</span></header>
@@ -521,6 +533,10 @@ function fzSet(v, save) {
   document.documentElement.style.setProperty("--fz", v);
   document.querySelectorAll("#fz button").forEach(b => { const on = +b.dataset.fz === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
   if (save) try { localStorage.setItem("mai_fz", String(v)); } catch (e) {}
+}
+function shModel(v) {
+  const p = v.split("|"), {x} = shItem(p[0] + "|" + p[1]), m = x && x.detail && (x.detail.models || [])[+p[2]];
+  if (m) ask(`Mình chọn mẫu “${m.name}” ở ${x.shop}${m.price_vnd ? ` giá ${vnd(m.price_vnd)}` : ""}.`);
 }
 function shPick(k, ok) {
   const {x} = shItem(k); if (!x) return;
@@ -771,6 +787,7 @@ function chatView() {
     const sd = ev.target.closest("[data-shd]"); if (sd) { ev.preventDefault(); return shDetail(sd.dataset.shd); }
     const ga = ev.target.closest("[data-gab]"); if (ga) { ev.preventDefault(); return gaOpen(ga.dataset.gab); }
     const sb = ev.target.closest("[data-shbuy]"); if (sb) { ev.preventDefault(); return shBuy(sb.dataset.shbuy); }
+    const smp = ev.target.closest("[data-shmp]"); if (smp) { ev.preventDefault(); return shModel(smp.dataset.shmp); }
     const sp = ev.target.closest("[data-shpick]"); if (sp) { ev.preventDefault(); return shPick(sp.dataset.shpick, true); }
     const sn = ev.target.closest("[data-shno]"); if (sn) { ev.preventDefault(); return shPick(sn.dataset.shno, false); }
     const wpn = ev.target.closest("[data-wpn]"); if (wpn) { ev.preventDefault(); return wPayNow(wpn.dataset.wpn); }

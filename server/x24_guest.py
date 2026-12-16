@@ -488,8 +488,6 @@ def shop_item(token):
         return jsonify(ok=False, error="Anh/chị xem nhanh quá, đợi một chút rồi bấm lại nhé"), 429
     import shop_page
     det = shop_page.detail(it["url"])
-    if det.get("error") and not det.get("images"):
-        det = {"error": det["error"], "buy_url": it["url"], "frame": False}
     it["detail"] = det
     r2 = q("SELECT msgs FROM x24_guest_chats WHERE id=?", (r["id"],), one=True)  # đọc lại rồi chỉ gắn chi tiết vào đúng sản phẩm
     try:

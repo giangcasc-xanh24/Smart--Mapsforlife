@@ -75,7 +75,8 @@ check(c.post(f"/api/public/guest/{st}/shop", json={"job": job[:-2] + "xx", "mid"
 st2 = c.post("/api/public/guest/start", json={}, headers=H).get_json()["token"]
 check(c.post(f"/api/public/guest/{st2}/shop", json={"job": job, "mid": mid}, headers=H).status_code == 400, "phiếu của cuộc trò chuyện khác → từ chối")
 
-# 3) tìm, lọc, so sánh
+# 3) tìm, lọc, so sánh (phần mở trang lấy ảnh sẵn được kiểm ở test_mai_shop_anh.py)
+os.environ["MAI_SHOP_PREVIEW"] = "0"
 j = c.post(f"/api/public/guest/{st}/shop", json={"job": job, "mid": mid}, headers=H).get_json()
 sh = j["shop"]; names = [x["name"] for x in sh["items"]]
 body = [b for b in sent if b.get("_feature") == "mai_shop"][-1]
@@ -122,7 +123,12 @@ for bad in ("http://127.0.0.1/x", "http://localhost:5000/", "file:///etc/passwd"
     check("error" in SP.detail(bad), f"chặn đọc địa chỉ nội bộ: {bad}")
 seen = []
 real_fetch = SP.fetch
-SP.fetch = lambda u: (seen.append(u) or (PAGE, {"X-Frame-Options": "DENY"}, u))
+def _ff(u, want="html"):
+    if want == "json":
+        raise SP.FetchError("không phải Shopify")
+    seen.append(u)
+    return PAGE, {"X-Frame-Options": "DENY"}, u
+SP.fetch = _ff
 r1 = c.post(f"/api/public/guest/{st}/shop/item", json={"mid": mid, "i": 0}, headers=H).get_json()
 check(r1["ok"] and r1["detail"]["price_vnd"] == 899000 and not r1["detail"]["frame"] and seen == ["https://bitis.com.vn/products/hunter-street"],
       "bấm Xem chi tiết → máy chủ đọc đúng link đã lưu, trả ảnh/giá; trang cấm khung thì không nhúng")

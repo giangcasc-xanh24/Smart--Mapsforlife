@@ -30,9 +30,11 @@ tìm NƠI BÁN THẬT đang bán sản phẩm khách cần, có giá: sàn TMĐT
 (Thế Giới Di Động, FPT Shop, Điện Máy Xanh, CellphoneS, Hasaki, Guardian, Fahasa…), cửa hàng uy tín ở Hà Nội.
 
 Cách làm:
-1. Tìm 2–3 lần với từ khoá tiếng Việt khác nhau (thêm "giá", tên dòng sản phẩm, "chính hãng"). Ưu tiên trang sản phẩm cụ thể có giá,
-   trong ngân sách của khách, hợp giới tính / tuổi / sở thích đã biết.
-2. Chọn 3–5 lựa chọn KHÁC NHAU (khác mẫu hoặc khác nơi bán), lọc bỏ hàng nghi giả, trang không rõ nguồn, giá vô lý.
+1. Tìm 2–3 lần với từ khoá tiếng Việt khác nhau (thêm "giá", tên dòng sản phẩm, "chính hãng"). Khách mua bằng MẮT: luôn ưu tiên
+   TRANG MỘT SẢN PHẨM CỤ THỂ (đường link có /products/, /p/, mã sản phẩm, .html của đúng món) có ảnh và giá, trong ngân sách, hợp
+   giới tính / tuổi / sở thích đã biết. Trang danh mục / bộ sưu tập (nhiều món) chỉ dùng khi không có trang sản phẩm, tối đa 1 trang.
+2. Chọn 4–6 lựa chọn KHÁC NHAU về kiểu dáng, màu sắc, chất liệu, tầm giá hoặc nơi bán (để khách có nhiều mẫu mà chọn), lọc bỏ hàng
+   nghi giả, trang không rõ nguồn, giá vô lý, trang tuyển dụng / tin tức / bài viết.
 3. So sánh ngắn: điểm mạnh, điểm yếu, ai hợp. Chọn MỘT món Mai khuyên nhất và nói vì sao.
 
 Quy tắc bắt buộc:
@@ -248,7 +250,7 @@ def clean(out, found, cited, budget=None):
                       "url": url, "host": _host(url).removeprefix("www."), "price_vnd": price,
                       "rating": re.sub(r"\s+", " ", str(it.get("rating") or "")).strip()[:40],
                       "phone": _phone_ok(str(it.get("phone") or ""), cited), "pros": lst("pros", 2), "cons": lst("cons", 1)})
-        if len(items) >= 5:
+        if len(items) >= 6:
             break
     try:
         best = keep_idx.get(int(best_old), 0)
@@ -271,6 +273,39 @@ def closing(person, has_phone, lang="vi"):
     call = (person or {}).get("call") or "anh/chị"
     return f"Hiện Mai chưa kích hoạt tính năng mua hộ, nên {call} vui lòng đặt hàng trực tiếp tại link" + \
         ("/số điện thoại" if has_phone else "") + " của nơi bán bên dưới nhé."
+
+
+def enrich(items, workers=6, budget=18.0):
+    """Mở song song trang của từng lựa chọn để lấy ảnh thật, video, giá, các mẫu khác (trang danh mục) → hiện ngay trong ô chat.
+    Lựa chọn có ảnh lên trước. Trả lại thứ tự mới (danh sách chỉ số cũ) để giữ đúng món "Mai khuyên"."""
+    import concurrent.futures as cf
+    import shop_page
+    if not items:
+        return []
+    ex = cf.ThreadPoolExecutor(max_workers=min(workers, len(items)))
+    futs = {ex.submit(shop_page.detail, it["url"]): i for i, it in enumerate(items)}
+    try:
+        for f in cf.as_completed(futs, timeout=budget):
+            i = futs[f]
+            try:
+                d = f.result()
+            except Exception as e:
+                d = {"error": f"Không mở được trang ({type(e).__name__})", "buy_url": items[i]["url"], "images": [], "models": []}
+            items[i]["detail"] = d
+    except cf.TimeoutError:
+        pass
+    ex.shutdown(wait=False, cancel_futures=True)
+    for it in items:
+        d = it.get("detail") or {}
+        imgs = d.get("images") or []
+        if imgs:
+            it["img"] = imgs[0]
+        if not it.get("price_vnd") and d.get("price_vnd"):
+            it["price_vnd"] = d["price_vnd"]
+        if len(d.get("models") or []) >= 2:
+            it["models"] = len(d["models"])
+    order = sorted(range(len(items)), key=lambda i: (0 if items[i].get("img") else 1, i))
+    return order
 
 
 _cache = {}
@@ -319,6 +354,21 @@ def search(sp, person=None, pf=None, lang="vi"):
             res = {"items": [], "best": None, "best_why": "", "compare": "", "tip": "", "learn": [], "refused": True}
         else:
             res = clean(sb_mai._json_from(text) or {}, found, cited, sp.get("budget_vnd"))
+        if res["items"] and os.environ.get("MAI_SHOP_PREVIEW", "1") != "0":
+            try:
+                order = enrich(res["items"])
+                if order:
+                    best_item = res["items"][res["best"]] if res["best"] is not None else None
+                    res["items"] = [res["items"][i] for i in order]
+                    if best_item is not None and not best_item.get("img"):  # "Mai khuyên" phải là món khách nhìn thấy được
+                        nb = next((i for i, x in enumerate(res["items"]) if x.get("img")), res["items"].index(best_item))
+                        if res["items"][nb] is not best_item:
+                            res["best_why"] = ""
+                        res["best"] = nb
+                    elif best_item is not None:
+                        res["best"] = res["items"].index(best_item)
+            except Exception as e:
+                print(f"  (mai shop enrich: {type(e).__name__}: {e})")
         if res["items"]:
             if len(_cache) > 500:
                 _cache.clear()
