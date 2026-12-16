@@ -33,6 +33,7 @@ class KioskService : Service() {
         const val ACTION_CHECK_UPDATE = "com.xanh24.go.kiosk.CHECK_UPDATE"
         const val ACTION_UNPAIR = "com.xanh24.go.kiosk.UNPAIR"
         const val ACTION_SHOT = "com.xanh24.go.kiosk.SHOT"
+        const val ACTION_POWER_PUSH = "com.xanh24.go.kiosk.POWER_PUSH"
 
         /** Activity đăng ký để nhận sự kiện: "pairing", "paired", "config", "revoked", "status:<chữ>". */
         @Volatile var listener: ((String) -> Unit)? = null
@@ -100,6 +101,7 @@ class KioskService : Service() {
             ACTION_CHECK_UPDATE -> worker.post { runUpdate("menu") }
             ACTION_UNPAIR -> worker.post { forget("unpair") }
             ACTION_SHOT -> worker.post { prefs.deviceUid?.let { uid -> runCatching { ScreenShot.upload(api, uid) } } }
+            ACTION_POWER_PUSH -> worker.post { prefs.deviceUid?.let { uid -> runCatching { pushPower(uid) } } }
         }
         return START_STICKY
     }
@@ -204,6 +206,7 @@ class KioskService : Service() {
                 prefs.configJson = cfg.toString()
                 emit("config")
             }
+            runCatching { pushPower(uid) }
             emit("status:Trực tuyến")
             // Lệnh từ quản trị (vd. "Chụp ngay")
             r.json.optJSONArray("commands")?.let { arr ->
@@ -214,9 +217,18 @@ class KioskService : Service() {
             runCatching { syncPlaylist(uid) }.onFailure { logLater(this, "warn", "playlist.sync", it.javaClass.simpleName) }
             runCatching { while (PlayLog.flush(this, api, uid) > 0 && PlayLog.count(this) > 0) Unit }
         }
+        runCatching { Power.apply(this) } // hẹn giờ bật/tắt: kiểm tra lại mỗi heartbeat (kể cả khi mất mạng)
         maybeDailyUpdate()
         val hb = prefs.config()?.optInt("heartbeat_sec", 60) ?: 60
         return hb.coerceIn(20, 600) * 1000L
+    }
+
+    /** Lịch hẹn giờ kỹ thuật viên sửa trên máy chưa có trên máy chủ: gửi lên (máy chủ nhận nếu mới hơn bản đang lưu). */
+    private fun pushPower(uid: String) {
+        if (!Power.pendingPush(this)) return
+        val loc = Power.local(this) ?: return
+        val r = api.postSigned("/api/device/v1/power", JSONObject().put("power", loc), uid)
+        if (r.ok) logLater(this, "info", "power.push", if (r.json.optBoolean("applied")) "Đã gửi lịch hẹn giờ sửa trên máy" else "Máy chủ có lịch mới hơn")
     }
 
     private fun maybeDailyUpdate() {
@@ -296,5 +308,6 @@ class KioskService : Service() {
             .put("lock_task", am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE)
             .put("now_playing", nowPlaying.ifEmpty { if (prefs.profile() == "lcd" || prefs.profile() == "sb") "kiosk-web" else "standby" })
             .put("plays_pending", PlayLog.count(this))
+            .put("power", Power.report(this))
     }
 }

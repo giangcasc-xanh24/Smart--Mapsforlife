@@ -25,6 +25,7 @@ from flask import Blueprint, g, jsonify, request
 
 from auth import audit, has_perm, login_failed, login_throttled, require
 from db import connect, ex, now, q, row2dict
+import device_power as device_power_mod
 
 device_v1 = Blueprint("device_v1", __name__)
 
@@ -298,6 +299,10 @@ def _config(dv):
         cfg["partner_qr"] = None
     if dv["profile"] == "led":
         cfg["display"] = device_display(dev)
+    # Hẹn giờ bật/tắt màn (server/device_power.py); chỉ gửi khi đã đặt, để màn chưa đặt lịch không bị đổi cấu hình
+    pw = device_power(dev)
+    if pw:
+        cfg["power"] = pw
     if dv["profile"] == "lcd":
         cfg["kiosk_url"] = f"{base}/?device={dv['device_code']}&mode=kiosk" if base else f"/?device={dv['device_code']}&mode=kiosk"
         cfg["idle_timeout"] = (dev["idle_timeout"] if dev and dev["idle_timeout"] else None)
@@ -412,6 +417,9 @@ def device_heartbeat():
             m[k] = int(v)
     m["device_owner"] = bool(d.get("device_owner"))
     m["lock_task"] = bool(d.get("lock_task"))
+    pw = device_power_mod.clean_report(d.get("power"))
+    if pw:
+        m["power"] = pw  # lịch hẹn giờ máy đang áp dụng + đang bật/ngủ
     ex("UPDATE dv_devices SET last_seen=?, last_ip=?, metrics=? WHERE uid=?", (t, _ip(), json.dumps(m, ensure_ascii=False), dv["uid"]))
     # Giữ trang /admin cũ và cổng Go! hiển thị đúng trạng thái trực tuyến
     ex("UPDATE devices SET last_seen=?, last_ip=?, user_agent=?, screen=? WHERE code=?",
@@ -568,6 +576,48 @@ def clean_display(raw):
     return out
 
 
+def device_power(dev):
+    try:
+        conf = json.loads((dev["config"] if dev else None) or "{}") or {}
+    except Exception:
+        return {}
+    return device_power_mod.from_config(conf)
+
+
+def save_power(code, power):
+    dev = _device_row(code)
+    try:
+        conf = json.loads((dev["config"] if dev else None) or "{}") or {}
+    except Exception:
+        conf = {}
+    if power:
+        conf["power"] = power
+    else:
+        conf.pop("power", None)
+    ex("UPDATE devices SET config=? WHERE code=?", (json.dumps(conf, ensure_ascii=False), code))
+
+
+@device_v1.route("/api/device/v1/power", methods=["POST"])
+@signed_device
+def device_power_push():
+    """Kỹ thuật viên đổi lịch hẹn giờ ngay trên máy (Menu kỹ thuật): lưu nếu mới hơn bản trên máy chủ (rev lớn hơn)."""
+    d = _json() or {}
+    p = device_power_mod.clean_power(d.get("power"))
+    if isinstance(p, str):
+        return _err(p)
+    code = g.dv["device_code"]
+    cur = device_power(_device_row(code))
+    rev = int(p.get("rev") or 0) if p else int(d.get("rev") or 0)
+    if rev <= int(cur.get("rev") or 0):
+        return jsonify(ok=True, applied=False, power=cur)  # bản trên máy chủ mới hơn: app lấy bản này
+    p = dict(p or {"on": False, "rules": [], "hw": False}, rev=rev, by="device")
+    save_power(code, p)
+    audit("device.power", "device", code, {"uid": g.dv["uid"], "by": "device", "power": device_power_mod.summary(p)})
+    ex("INSERT INTO dv_logs(device_uid, at, level, type, message) VALUES(?,?,?,?,?)",
+       (g.dv["uid"], now(), "info", "power.edit", ("Đổi hẹn giờ trên máy: " + device_power_mod.summary(p))[:300]))
+    return jsonify(ok=True, applied=True, power=p)
+
+
 def device_display(dev):
     try:
         d = (json.loads((dev["config"] if dev else None) or "{}") or {}).get("display")
@@ -687,6 +737,8 @@ def _fleet_item(dev, dv, t):
                     online=bool(dv["last_seen"] and t - dv["last_seen"] < ONLINE_SEC), metrics=metrics["metrics"],
                     info=metrics["info"], paired_at=dv["paired_at"], paired_by=dv["paired_by"], has_pin=bool(dv["pin_hash"]))
     item["display"] = device_display(dev)
+    item["power"] = device_power(dev)
+    item["power_text"] = device_power_mod.summary(item["power"])
     return item
 
 
@@ -785,6 +837,17 @@ def fleet_update(uid):
             conf.pop("display", None)
         ex("UPDATE devices SET config=? WHERE code=?", (json.dumps(conf, ensure_ascii=False), dv["device_code"]))
         changed["display"] = disp
+    if "power" in d:
+        pw = device_power_mod.clean_power(d.get("power"))
+        if isinstance(pw, str):
+            return _err(pw)
+        if not pw:  # xoá lịch cũng là một lần sửa (rev mới), để lịch cũ trên máy không "thắng" lại
+            pw = {"on": False, "rules": [], "hw": False}
+        if pw:
+            pw["rev"] = int(time.time() * 1000)
+            pw["by"] = "admin:" + str(g.user["username"])[:40]
+        save_power(dv["device_code"], pw)
+        changed["power"] = device_power_mod.summary(pw)
     audit("device.update", "device", dv["device_code"], {"uid": uid, **changed})
     return jsonify(ok=True)
 

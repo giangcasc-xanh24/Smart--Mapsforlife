@@ -489,6 +489,38 @@ const ledDisplayForm = (v) => {
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fd_test" ${d.test ? 'checked' : ''}> Hiện khung căn chỉnh (lưới + kích thước) thay cho quảng cáo</label></div></div>
     <button class="btn sec sm" id="fd_full" type="button">Dùng toàn màn hình</button></div>`;
 };
+// Hẹn giờ bật/tắt màn (server/device_power.py): mỗi dòng là một khung BẬT trong các ngày đã chọn, ngoài khung là màn ngủ.
+// Đồng bộ hai chiều: admin sửa ở đây → màn nhận trong ≤ 1 phút; kỹ thuật viên sửa trong Menu kỹ thuật trên máy → hiện lại ở đây.
+const PW_DAYS = [[1, 'T2'], [2, 'T3'], [3, 'T4'], [4, 'T5'], [5, 'T6'], [6, 'T7'], [7, 'CN']];
+const pwRow = (r = { days: [1, 2, 3, 4, 5, 6, 7], on: '07:00', off: '22:00' }) => `<div class="pwr" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid #eef2f6">
+  <span style="display:flex;gap:4px;flex-wrap:wrap">${PW_DAYS.map(([n, l]) => `<label style="display:inline-flex;align-items:center;gap:3px;font-weight:600;font-size:.85rem;padding:4px 8px;border:1px solid #d9e2ec;border-radius:99px"><input type="checkbox" data-pwd="${n}" ${r.days.includes(n) ? 'checked' : ''}>${l}</label>`).join('')}</span>
+  <span>Bật <input class="in" type="time" data-pwon value="${esc(r.on)}" style="width:auto;display:inline-block"></span>
+  <span>Tắt <input class="in" type="time" data-pwoff value="${esc(r.off)}" style="width:auto;display:inline-block"></span>
+  <button type="button" class="btn sec sm" data-pwdel title="Xoá khung giờ">${icon('close', 14)}</button></div>`;
+const powerForm = (v) => {
+  const p = v.power || {}, rep = (v.metrics || {}).power, rules = (p.rules && p.rules.length) ? p.rules : [undefined];
+  const synced = rep && p.rev && rep.rev === p.rev, devOld = v.paired && !rep;
+  const st = !v.paired ? '' : devOld ? '<span style="color:#b42318">Ứng dụng trên màn chưa hỗ trợ hẹn giờ — cập nhật app (SB 0.2.8 / Kiosk 0.5.0 trở lên)</span>'
+    : `${rep.state === 'off' ? '🌙 Màn đang <b>ngủ</b> theo lịch' : '☀️ Màn đang <b>bật</b>'}${rep.next ? ` · lần đổi tới: ${esc(rep.next)}` : ''}${rep.method ? ` · cách tắt: ${esc({ lock: 'tắt màn (Device Owner)', overlay: 'màn đen + giảm sáng (chưa Device Owner)' }[rep.method] || rep.method)}` : ''}
+      <br>${!p.rev ? 'Chưa đặt lịch' : synced ? '✅ Màn đã nhận lịch này' : '⏳ Đang chờ màn nhận lịch mới (≤ 1 phút khi màn trực tuyến)'}${p.by === 'device' ? ' · lịch được sửa trên máy (Menu kỹ thuật)' : ''}${rep.hw ? ` · bo mạch: ${esc(rep.hw)}` : ''}`;
+  return `<div class="field" id="pw_box" style="border:1px solid #e3e8ef;border-radius:14px;padding:12px 14px;margin-top:6px">
+    <label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="pw_on" ${p.on ? 'checked' : ''}> Hẹn giờ bật/tắt màn hình (giờ Việt Nam)</label>
+    <div class="sub" style="margin:4px 0 6px">Mỗi dòng là một khung <b>bật</b>; ngoài các khung, màn ngủ (tắt màn, ngừng phát quảng cáo, không tính lượt phát). Giờ tắt nhỏ hơn giờ bật = bật qua đêm.</div>
+    <div id="pw_rules">${rules.map(r => pwRow(r)).join('')}</div>
+    <button type="button" class="btn sec sm" id="pw_add" style="margin-top:6px">${icon('plus', 14)} Thêm khung giờ</button>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:.9rem"><input type="checkbox" id="pw_hw" ${p.hw ? 'checked' : ''}> Thử gửi lệnh hẹn giờ <b>tắt/bật nguồn</b> cho bo mạch (chỉ một số bo màn quảng cáo hỗ trợ; không hỗ trợ thì màn chỉ ngủ)</label>
+    ${st ? `<div class="sub" style="margin-top:8px">${st}</div>` : ''}</div>`;
+};
+const powerBind = () => {
+  const bindDel = () => $$('[data-pwdel]').forEach(b => b.onclick = () => { b.closest('.pwr').remove(); });
+  $('#pw_add') && ($('#pw_add').onclick = () => { $('#pw_rules').insertAdjacentHTML('beforeend', pwRow()); bindDel(); });
+  bindDel();
+};
+const powerRead = () => ({
+  on: $('#pw_on').checked, hw: $('#pw_hw').checked,
+  rules: $$('#pw_rules .pwr').map(r => ({ days: [...r.querySelectorAll('[data-pwd]')].filter(x => x.checked).map(x => +x.dataset.pwd), on: r.querySelector('[data-pwon]').value, off: r.querySelector('[data-pwoff]').value })).filter(r => r.on && r.off),
+});
+const powerChanged = (pw, old) => JSON.stringify([pw.on, pw.hw, pw.rules]) !== JSON.stringify([!!old.on, !!old.hw, old.rules || []]);
 const ledDisplayRead = () => {
   const v = id => { const s = $('#' + id).value.trim(); return s === '' ? null : +s; };
   return { base_w: v('fd_bw'), base_h: v('fd_bh'), x: v('fd_x'), y: v('fd_y'), w: v('fd_w'), h: v('fd_h'), fit: $('#fd_fit').value, rotate: +$('#fd_rot').value, qr: $('#fd_qr').checked, test: $('#fd_test').checked };
@@ -553,15 +585,20 @@ PAGES.fleet = async () => {
       <div class="field"><label>Kênh cập nhật</label><select class="in" id="fm_ch"><option value="stable" ${v.channel !== 'pilot' ? 'selected' : ''}>Chính thức</option><option value="pilot" ${v.channel === 'pilot' ? 'selected' : ''}>Thử nghiệm (nhận bản mới trước)</option></select></div></div>
       <div class="field"><label>PIN menu kỹ thuật (6–8 số, để trống nếu không đổi)</label><input class="in" id="fm_pin" inputmode="numeric" maxlength="8" autocomplete="off"></div>
       ${v.profile === 'led' ? ledDisplayForm(v) : ''}
+      ${powerForm(v)}
       <p class="sub">Ghép lúc ${fmtTime(v.paired_at)} bởi ${esc(v.paired_by || '')} · mã thiết bị ${esc(v.uid)}</p>
       <div id="fm_logs" class="sub">Đang tải nhật ký…</div></div>
       <div class="mf"><button class="btn no" id="fm_rev" style="margin-right:auto">Thu hồi</button><button class="btn sec" data-close>Đóng</button><button class="btn pri" id="fm_save">Lưu</button></div>`, { wide: true });
+    powerBind();
     $('#fd_full') && ($('#fd_full').onclick = () => { ['fd_x', 'fd_y', 'fd_w', 'fd_h'].forEach(k => { $('#' + k).value = ''; }); });
     api(`/api/admin/fleet/${encodeURIComponent(v.uid)}/logs`).then(r => { $('#fm_logs').innerHTML = r.items.length ? `<b>Nhật ký gần đây</b><br>${r.items.slice(0, 20).map(l => `${fmtTime(l.at)} · ${esc(l.level)} · ${esc(l.type)} ${esc(l.message || '')}`).join('<br>')}` : 'Chưa có nhật ký'; }).catch(() => { $('#fm_logs').textContent = ''; });
     $('#fm_save').onclick = async () => {
       try {
         const body = { profile: $('#fm_prof').value }; if ($('#fm_pin').value) body.pin = $('#fm_pin').value;
         if ($('#fd_box')) body.display = ledDisplayRead();
+        const pw = powerRead();
+        if (pw.on && !pw.rules.length) return toast('Thêm ít nhất một khung giờ bật (chọn ngày, giờ bật, giờ tắt)', 'err');
+        if (powerChanged(pw, v.power || {})) body.power = pw;
         await api(`/api/admin/fleet/${encodeURIComponent(v.uid)}`, { method: 'PUT', body });
         if ($('#fm_ch').value !== (v.channel || 'stable')) await api(`/api/admin/fleet/${encodeURIComponent(v.uid)}/channel`, { method: 'PUT', body: { channel: $('#fm_ch').value } });
         closeModal(); toast('Đã lưu', 'ok'); PAGES.fleet();

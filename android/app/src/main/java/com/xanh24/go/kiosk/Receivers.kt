@@ -9,6 +9,7 @@ import android.content.Intent
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         KioskService.start(context)
+        runCatching { Power.apply(context) } // khởi động trong giờ ngủ: tắt màn lại, hẹn chuông giờ bật
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             KioskService.logLater(context, "info", "update.done", "Đã cập nhật lên ${BuildConfig.VERSION_NAME}")
         }

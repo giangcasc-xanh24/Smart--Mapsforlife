@@ -116,8 +116,19 @@ def on_shot(dv, rel, jpeg, ad_id):
         print(f"  (watch: phân tích ảnh {dv.get('device_code')} lỗi: {type(e).__name__}: {str(e)[:200]})")
 
 
+def _asleep(dv):
+    """Màn đang trong giờ tắt theo lịch hẹn giờ (app báo trong heartbeat): ảnh đen lúc này là bình thường."""
+    try:
+        r = q("SELECT metrics FROM dv_devices WHERE uid=?", (dv["uid"],), one=True)
+        return ((json.loads((r["metrics"] if r else None) or "{}") or {}).get("power") or {}).get("state") == "off"
+    except Exception:
+        return False
+
+
 def _on_shot(dv, rel, jpeg, ad_id):
     code = dv["device_code"]
+    if _asleep(dv):
+        return
     a = analyze(jpeg)
     if not a:
         return
