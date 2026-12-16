@@ -15,5 +15,13 @@
       "src": "/(.*)",
       "dest": "/api/index.py?__p=/$1"
     }
-  ]
+  ],
+  "schedules": {
+    "mai-kpi-daily": {
+      "schedule": "0 6 * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/public/mai/kpi/cron",
+      "requestMethod": "GET"
+    }
+  }
 }

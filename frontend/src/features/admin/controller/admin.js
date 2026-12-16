@@ -1689,7 +1689,7 @@ PAGES.maikpi = async (arg = '') => {
       <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0"><input type="checkbox" id="kAi"${d.cfg.ai ? ' checked' : ''}> AI viết phân tích, bài học và kiến thức đề xuất (tắt: chỉ có số liệu)</label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0 14px"><input type="checkbox" id="kAuto"${d.cfg.auto_lessons ? ' checked' : ''}> Tự áp dụng bài học AI đề xuất, không chờ duyệt (kiến thức hỏi–đáp vẫn luôn chờ duyệt)</label>
       <button class="btn pri" id="kSave">${icon('check', 16)} Lưu</button>
-      <p class="sub" style="margin:10px 0 0">Báo cáo hôm qua tự lập khi cron <code>/api/public/mai/kpi/cron</code> (hoặc <code>/api/public/mai/cron</code>) chạy, hoặc khi mở trang này. Nên đặt cron-job.org gọi lúc 6:00 sáng với khoá <code>CRON_SECRET</code>.</p></div></div>`;
+      <p class="sub" style="margin:10px 0 0">Báo cáo hôm qua tự lập khi cron <code>/api/public/mai/kpi/cron</code> (hoặc <code>/api/public/mai/cron</code>) chạy, hoặc khi mở trang này. Vercel Schedules tự gọi lúc 6:00 sáng (giờ Hà Nội) mỗi ngày (lịch <code>mai-kpi-daily</code> trong <code>vercel.json</code>).</p></div></div>`;
     $('#kSave').onclick = async () => { const targets = {}; $$('[data-kt]').forEach(el => { if (el.value !== '') targets[el.dataset.kt] = +el.value; });
       try { await api('/api/admin/mai/kpi/cfg', { method: 'PUT', body: { targets, emails: $('#kMail').value, ai: $('#kAi').checked, auto_lessons: $('#kAuto').checked } }); toast('Đã lưu', 'ok'); PAGES.maikpi('cai-dat'); } catch (e) { fail(e); } };
     return;
