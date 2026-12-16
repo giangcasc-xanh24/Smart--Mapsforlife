@@ -146,6 +146,9 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .shw header button{border:0;border-radius:999px;padding:7px 12px;background:var(--or);color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .shw header span{color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shw iframe{flex:1;border:0;width:100%}
 .mai{position:relative}.mai h1{padding-right:96px}
+/* Nút Quét QR neo cố định trong thẻ Mai: hiện cả khi mở trang /guest lẫn ô Mai bật lên (embed ẩn thanh trên cùng) */
+.scq{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 12px;border-radius:999px;background:#E6F7F5;border:1px solid #9FDCD4;color:#006B62;font-weight:700;font-size:.9rem;text-decoration:none;white-space:nowrap}
+.scq svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .fz{position:absolute;right:8px;top:8px;display:flex;align-items:flex-end;gap:2px;background:#F4F6FA;border:1px solid var(--li);border-radius:999px;padding:3px}
 .fz button{border:0;background:transparent;border-radius:999px;min-width:28px;height:28px;padding:0 6px;font:inherit;font-weight:800;color:var(--mu);cursor:pointer;line-height:1}
 .fz button.on{background:#fff;color:var(--or);box-shadow:0 1px 4px rgba(15,30,46,.15)}.fz button:nth-child(1){font-size:.8rem}.fz button:nth-child(2){font-size:1rem}.fz button:nth-child(3){font-size:1.22rem}
@@ -289,7 +292,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 <main>
   <section class="mai">
     <div class="av" id="av"><img src="/sb/media/mai-intro.jpg" alt=""><i></i></div>
-    <div><h1 id="hT">Mai · Trợ lý Xanh24</h1><p id="hS">Hỏi Mai về sự kiện, phim, địa điểm ở Hà Nội và Xanh24 Go!.</p></div>
+    <div><h1 id="hT">Mai · Trợ lý Xanh24</h1><p id="hS">Hỏi Mai về sự kiện, phim, địa điểm ở Hà Nội và Xanh24 Go!.</p><a class="scq" href="/scan/" title="Quét mã QR trên màn hình toà nhà để Mai nhận ra bạn"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10"/></svg>Quét QR màn hình</a></div>
     <div class="fz" id="fz" role="group" aria-label="Cỡ chữ"><button type="button" data-fz="1" aria-label="Chữ vừa">A</button><button type="button" data-fz="1.15" aria-label="Chữ lớn">A</button><button type="button" data-fz="1.3" aria-label="Chữ rất lớn">A</button></div>
   </section>
   <div id="ndg"></div>
