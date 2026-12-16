@@ -20,6 +20,8 @@ from html.parser import HTMLParser
 MAXB = 1_500_000
 UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 MAX_IMG = 8
+MAX_MODELS = 12
+PRICE_RE = re.compile(r"(\d{1,3}(?:[.,]\d{3})+|\d{4,9})\s*(?:đ|₫|vnđ|vnd|d\b)", re.I)
 
 
 class FetchError(Exception):
@@ -43,15 +45,16 @@ class _NoRedir(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def fetch(url):
-    """→ (html, headers, url cuối). Tự theo chuyển hướng, kiểm tra từng chặng."""
+def fetch(url, want="html"):
+    """→ (html, headers, url cuối). Tự theo chuyển hướng, kiểm tra từng chặng. want="json" để đọc API JSON công khai."""
     op = urllib.request.build_opener(_NoRedir)
     for _ in range(6):
         pu = urllib.parse.urlparse(url)
         if pu.scheme not in ("http", "https") or not pu.hostname:
             raise FetchError("Link không hợp lệ")
         _check_host(pu.hostname, pu.port or (443 if pu.scheme == "https" else 80))
-        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "vi,en;q=0.8", "Accept": "text/html,*/*;q=0.5"})
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.6",
+                                                   "Accept": "application/json" if want == "json" else "text/html,*/*;q=0.5"})
         try:
             r = op.open(req, timeout=8)
         except urllib.error.HTTPError as e:
@@ -63,7 +66,10 @@ def fetch(url):
             raise FetchError("Không mở được trang (%s)" % type(e).__name__)
         data = r.read(MAXB)
         ct = r.headers.get("Content-Type", "")
-        if "html" not in ct.lower() and not data.lstrip()[:20].lower().startswith((b"<!doctype", b"<html")):
+        if want == "json":
+            if "json" not in ct.lower() and not data.lstrip()[:1] in (b"{", b"["):
+                raise FetchError("Không phải dữ liệu JSON")
+        elif "html" not in ct.lower() and not data.lstrip()[:20].lower().startswith((b"<!doctype", b"<html")):
             raise FetchError("Không phải trang web")
         m = re.search(r"charset=([\w-]+)", ct, re.I)
         try:
@@ -79,6 +85,7 @@ class _P(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.meta, self.metas, self.title, self.ld = {}, [], "", []
         self.videos, self.iframes, self.imgs = [], [], []
+        self.cards, self._a = [], []  # ô sản phẩm trong trang danh mục: <a href> có ảnh + tên + giá
         self._t = self._ld = False
 
     def handle_starttag(self, tag, attrs):
@@ -98,17 +105,32 @@ class _P(HTMLParser):
         elif tag == "iframe" and a.get("src"):
             self.iframes.append(a["src"])
         elif tag == "img" and len(self.imgs) < 60:
-            src = a.get("data-src") or a.get("src") or ""
+            src = a.get("data-src") or a.get("data-original") or a.get("data-lazy-src") or a.get("src") or ""
             if src and not src.startswith("data:"):
                 self.imgs.append((src, a.get("alt", ""), a.get("width", ""), a.get("class", "")))
+        if tag == "img" and self._a:
+            src = a.get("data-src") or a.get("data-original") or a.get("data-lazy-src") or a.get("src") or ""
+            cur = self._a[-1]
+            if src and not src.startswith("data:") and not cur["img"]:
+                cur["img"], cur["alt"] = src, a.get("alt", "")
+        if tag == "a" and len(self.cards) < 200:
+            self._a.append({"href": a.get("href", ""), "img": "", "alt": "", "text": "", "title": a.get("title", "")})
 
     def handle_endtag(self, tag):
+        if tag == "a" and self._a:
+            c = self._a.pop()
+            if c["img"] and c["href"]:
+                self.cards.append(c)
+            if self._a:  # chữ của thẻ con thuộc cả thẻ cha
+                self._a[-1]["text"] += " " + c["text"]
         if tag == "title":
             self._t = False
         elif tag == "script":
             self._ld = False
 
     def handle_data(self, d):
+        if self._a and len(self._a[-1]["text"]) < 400 and not self._ld:
+            self._a[-1]["text"] += d
         if self._t and len(self.title) < 300:
             self.title += d
         if self._ld and self.ld and len(self.ld[-1]) < 400_000:
@@ -188,14 +210,22 @@ def parse(text, base, headers=None):
         pass
     meta = p.meta
     prod, offer, rating = None, None, None
+    prods = []
     for blob in p.ld:
         try:
             o = json.loads(blob.strip().rstrip(";"))
         except ValueError:
             continue
         for d in _walk(o):
-            if _is_type(d, "Product") and not prod:
-                prod = d
+            if _is_type(d, "Product"):
+                prods.append(d)
+                if not prod:
+                    prod = d
+    models = _models_ld(prods, base) if len(prods) > 1 else []
+    if len(models) < 2:
+        models = _models_cards(p.cards, base)
+    if len(models) >= 2 and len(prods) > 1:
+        prod = None  # trang danh mục: không coi sản phẩm đầu là sản phẩm của trang
     if prod:
         off = prod.get("offers")
         offs = off if isinstance(off, list) else [off] if off else []
@@ -284,7 +314,105 @@ def parse(text, base, headers=None):
     return {"name": name, "desc": desc, "images": images[:MAX_IMG], "videos": videos[:2], "price_vnd": int(price) if price else None,
             "in_stock": stock, "rating": rv, "brand": _txt(brand, 60) if isinstance(brand, str) else "",
             "buy_url": buy, "frame": bool(headers is not None and frameable(headers) and buy.startswith("https://")),
-            "site": _txt(meta.get("og:site_name"), 60)}
+            "site": _txt(meta.get("og:site_name"), 60), "models": models}
+
+
+def _site(host):
+    """Tên miền chính (bỏ www., giữ 2 nhãn cuối; 3 nhãn với .com.vn / .net.vn …)."""
+    h = (host or "").lower().removeprefix("www.")
+    parts = h.split(".")
+    n = 3 if len(parts) >= 3 and parts[-2] in ("com", "net", "org", "edu", "gov", "co") else 2
+    return ".".join(parts[-n:])
+
+
+def same_site(a, b):
+    try:
+        return _site(urllib.parse.urlsplit(a).hostname) == _site(urllib.parse.urlsplit(b).hostname)
+    except ValueError:
+        return False
+
+
+def _price_vnd(v, cur=None):
+    if cur and str(cur).upper() not in ("VND", "VNĐ", "Đ"):
+        return None
+    n = _num(v)
+    return int(n) if n and 1000 <= n <= 2e9 else None
+
+
+def _models_ld(prods, base):
+    out, seen = [], set()
+    for d in prods:
+        name = _txt(d.get("name"), 90)
+        im = d.get("image")
+        im = im[0] if isinstance(im, list) and im else im
+        img = _abs(base, im if isinstance(im, str) else (im or {}).get("url") if isinstance(im, dict) else "")
+        off = d.get("offers")
+        off = off[0] if isinstance(off, list) and off else off
+        off = off if isinstance(off, dict) else {}
+        url = _abs(base, d.get("url") or off.get("url") or "")
+        if not (name and img and url) or url in seen or not same_site(url, base):
+            continue
+        seen.add(url)
+        out.append({"name": name, "img": img, "url": url,
+                    "price_vnd": _price_vnd(off.get("price") or off.get("lowPrice"), off.get("priceCurrency"))})
+        if len(out) >= MAX_MODELS:
+            break
+    return out
+
+
+def _models_cards(cards, base):
+    """Lưới sản phẩm ở trang danh mục: thẻ <a> dẫn tới trang khác cùng cửa hàng, có ảnh và tên."""
+    out, seen = [], {base.split("#")[0].rstrip("/")}
+    for c in cards:
+        url = _abs(base, c["href"]).split("#")[0]
+        img = _abs(base, c["img"])
+        if not url or not img or url.rstrip("/") in seen or not same_site(url, base):
+            continue
+        path = urllib.parse.urlsplit(url).path
+        if path.count("/") < 1 or len(path) < 6 or re.search(r"/(collections?|categor|danh-muc|cart|gio-hang|account|login|blog|tin-tuc|page)(/|$)", path, re.I) \
+                and not re.search(r"/products?/", path, re.I):
+            continue
+        if re.search(r"(logo|icon|sprite|avatar|banner|placeholder)", img, re.I):
+            continue
+        text = _txt(c["text"], 300)
+        name = _txt(c["title"] or c["alt"] or re.sub(PRICE_RE, "", text), 90)
+        if len(name) < 6:
+            continue
+        m = PRICE_RE.search(text)
+        seen.add(url.rstrip("/"))
+        out.append({"name": name, "img": img, "url": url, "price_vnd": _price_vnd(m.group(1)) if m else None})
+        if len(out) >= MAX_MODELS:
+            break
+    return out if len(out) >= 2 else []
+
+
+def _shopify(url):
+    """Cửa hàng Shopify / Haravan (rất nhiều shop Việt): /collections/<x>/products.json và /products/<x>.js trả ảnh, giá thật."""
+    path = urllib.parse.urlsplit(url).path.rstrip("/")
+    base = urllib.parse.urlsplit(url)._replace(query="", fragment="")
+    try:
+        if re.search(r"/collections/[^/]+$", path):
+            txt, _, final = fetch(base._replace(path=path + "/products.json").geturl() + "?limit=12", want="json")
+            out = []
+            for pr in (json.loads(txt).get("products") or [])[:MAX_MODELS]:
+                ims = [i.get("src") for i in pr.get("images") or [] if isinstance(i, dict)]
+                v = (pr.get("variants") or [{}])[0]
+                img = _abs(final, ims[0] if ims else "")
+                if img and pr.get("handle"):
+                    out.append({"name": _txt(pr.get("title"), 90), "img": img, "url": base._replace(path="/products/" + pr["handle"]).geturl(),
+                                "price_vnd": _price_vnd(v.get("price"))})
+            return {"models": out} if len(out) >= 2 else {}
+        m = re.search(r"/products/[^/]+$", path)
+        if m:
+            txt, _, final = fetch(base._replace(path=path + ".js").geturl(), want="json")
+            pr = json.loads(txt)
+            ims = [_abs(final, u if isinstance(u, str) else (u or {}).get("src")) for u in pr.get("images") or []]
+            pr_v = pr.get("price")
+            price = int(pr_v / 100) if isinstance(pr_v, int) and pr_v > 100000 else _price_vnd(pr_v)
+            return {"images": [u for u in ims if u][:MAX_IMG], "price_vnd": price if price and 1000 <= price <= 2e9 else None}
+    except (FetchError, ValueError, AttributeError, TypeError):
+        return {}
+    return {}
 
 
 def detail(url):
@@ -292,8 +420,27 @@ def detail(url):
     try:
         text, headers, final = fetch(url)
     except FetchError as e:
-        return {"error": str(e)}
+        return {"error": str(e), "buy_url": url, "images": [], "models": []}
+    # trang bán đẩy Mai sang chỗ khác (trang tuyển dụng, trang chủ, đăng nhập, trang của nước khác…): không lấy nội dung đó,
+    # nút Đặt mua vẫn mở đúng trang sản phẩm gốc
+    op, fp = urllib.parse.urlsplit(url).path.rstrip("/"), urllib.parse.urlsplit(final).path.rstrip("/")
+    if not same_site(final, url) or (op and not fp) or re.search(r"/(careers?|login|signin|dang-nhap|404|not-found)(/|$|\?)", final, re.I):
+        return {"error": "Trang bán chặn xem trước, anh/chị bấm Đặt mua để mở trang gốc.", "buy_url": url, "images": [], "models": [],
+                "frame": False}
     d = parse(text, final, headers)
+    if not same_site(d.get("buy_url") or "", url):
+        d["buy_url"] = url
+    if len(d["images"]) < 2 or len(d["models"]) < 2:
+        extra = _shopify(final)
+        for u in extra.get("images") or []:
+            if u not in d["images"] and len(d["images"]) < MAX_IMG:
+                d["images"].append(u)
+        if not d["price_vnd"] and extra.get("price_vnd"):
+            d["price_vnd"] = extra["price_vnd"]
+        if len(d["models"]) < 2 and extra.get("models"):
+            d["models"] = extra["models"]
+    if not d["images"] and d["models"]:  # trang danh mục: ảnh đại diện là ảnh các mẫu
+        d["images"] = [m["img"] for m in d["models"][:MAX_IMG]]
     if not d["images"] and not d["price_vnd"] and not d["desc"]:
         d["error"] = "Trang bán không cho Mai xem trước nội dung"
     return d
