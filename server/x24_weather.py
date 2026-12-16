@@ -275,9 +275,19 @@ WX_SHORT_RE = re.compile(r" (hom nay|bay gio|luc nay|sang nay|trua nay|chieu nay
                          r"|^ (troi )?(co )?(mua|lanh|ret) (khong|ko|k) $")
 
 
+# cảm thán thời tiết lúc này: "lạnh thế này", "rét quá", "nóng ghê"
+WX_FEEL_RE = re.compile(r" (lanh|ret|nong|oi buc|oi a|buc) (the nay|qua|ghe|vay|the) ")
+# nhắc một địa danh + từ thời tiết: "trên Sa Pa có lạnh không", "Đà Lạt mấy độ", "Sa Pa có tuyết không"
+WX_PLACE_WORD_RE = re.compile(r" (lanh|ret|nong|tuyet|bang gia|suong muoi|suong mu|do am|may do|bao nhieu do|mua (khong|ko|to|nhieu|rao|phun))")
+
+
+def _city_in(n):
+    return any(f" {k} " in n for keys, _l, _a, _b in CITIES for k in keys)
+
+
 def is_weather(q):
     n = _norm(q)
-    return bool(WX_RE.search(n) or WX_SHORT_RE.search(n))
+    return bool(WX_RE.search(n) or WX_SHORT_RE.search(n) or WX_FEEL_RE.search(n) or (_city_in(n) and WX_PLACE_WORD_RE.search(n)))
 
 
 def _when(n, today):
@@ -362,13 +372,14 @@ def _aqi_txt(a, lang="vi"):
     return f" Không khí: {a['label']} (AQI {a['v']}).{tip}"
 
 
-def answer(question, lang="vi", geo=None, default=None):
+def answer(question, lang="vi", geo=None, default=None, place=None, force=False):
     """Câu hỏi thời tiết → {kind, text, weather} (thẻ đồ hoạ) hoặc None nếu không phải câu thời tiết.
-    geo = (lat, lng) của khách (web) ; default = (tên, lat, lng) của toà nhà/kiosk. Không có gì thì lấy Hà Nội."""
-    if not enabled() or not is_weather(question):
+    geo = (lat, lng) của khách (web) ; default = (tên, lat, lng) của toà nhà/kiosk. Không có gì thì lấy Hà Nội.
+    place = tên địa danh AI đã nhận ra; force=True khi AI đã nhận ra câu thời tiết (câu kiểu nói chuyện mà bộ lọc chữ không bắt được)."""
+    if not enabled() or not (force or place or is_weather(question)):
         return None
     lang = "en" if lang == "en" else "vi"
-    pl = _place(question)
+    pl = (geocode(place) if place and _norm(place).strip() not in ("", "day", "o day", "here") else None) or _place(question)
     if pl:
         name, la, ln = pl
     elif default:

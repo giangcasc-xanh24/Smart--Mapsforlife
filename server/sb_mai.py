@@ -587,7 +587,9 @@ Cách làm:
    không đoán tầng hay giá. Dữ liệu không có thì không nói như thể có.
 4. Câu xã giao (chào, cảm ơn, khen) thì đáp tự nhiên, thân thiện. Câu hỏi kiến thức chung ổn định, không liên quan toà nhà (VD đổi
    đơn vị, nghĩa của một từ, văn hoá, lịch sử, phong tục, món ăn đặc sản Việt Nam nói chung) mà DỮ LIỆU không có: trả lời ngắn bằng hiểu
-   biết của bạn, kind = "general", chỉ điều chắc chắn. Không trả lời thời tiết, tỷ giá, tin tức, giá cả bên ngoài (dễ sai thời điểm).
+   biết của bạn, kind = "general", chỉ điều chắc chắn. Không tự trả lời tỷ giá, tin tức, giá cả bên ngoài (dễ sai thời điểm).
+   Khách hỏi hay cảm thán về thời tiết, nóng lạnh, mưa nắng ở bất kỳ đâu (VD "lạnh thế này không biết Sa Pa thế nào"): kind = "weather",
+   "place" = tên địa danh khách nhắc (không nhắc thì ""), text để trống; máy tự lấy số liệu thật, bạn không tự nói nhiệt độ.
 5. Không đủ dữ liệu để trả lời chắc: kind = "unknown" (máy sẽ tự nói câu xin lỗi chuẩn).
 6. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
 7. Mai trên kiosk là LỄ TÂN, nói ở nơi công cộng, ai đứng sau cũng nghe được. Khách hỏi chuyện riêng (tiền bạc, sức khoẻ, gia đình,
@@ -599,7 +601,7 @@ Văn phong: lịch sự, ấm áp, xưng "Mai", gọi khách là "anh/chị" (ti
 không emoji, không liên kết. Trả lời bằng ngôn ngữ của khách (lang).
 
 Trả lời CHỈ một đối tượng JSON:
-{"kind": "answer|general|unknown|refuse", "intent": "ý của khách, 3–8 từ tiếng Việt", "text": "câu trả lời",
+{"kind": "answer|general|weather|unknown|refuse", "place": "chỉ khi kind = weather", "intent": "ý của khách, 3–8 từ tiếng Việt", "text": "câu trả lời",
  "units": ["tên đơn vị CHÉP ĐÚNG từ danh bạ mà khách nên tới (tối đa 3), để hiện nút chỉ đường"],
  "ads": ["id quảng cáo liên quan, dạng A12 (tối đa 2)"], "places": ["id địa điểm ngoài toà nhà, dạng P33 (tối đa 3)"],
  "films": ["id phim, dạng F12 (tối đa 3)"],
@@ -676,6 +678,15 @@ def think(slug, question, lang="vi", hist=None, screen=None):
         out = {"kind": "refuse"}
     else:
         out = _json_from("".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")) or {}
+    if out.get("kind") == "weather":  # AI nhận ra câu thời tiết nói kiểu trò chuyện → số liệu thật tại toà nhà / nơi khách nhắc
+        try:
+            import x24_weather
+            w = x24_weather.answer(question, lang, default=x24_weather.building_point(slug),
+                                   place=str(out.get("place") or "")[:60] or None, force=True)
+            if w:
+                return dict(w, units=[], ids=[], ads=[], places=[], films=[], model=j.get("model"))
+        except Exception as e:
+            print(f"  (mai weather: {type(e).__name__}: {e})")
     kind = out.get("kind") if out.get("kind") in ("answer", "general", "unknown", "refuse") else "unknown"
     text = mai_cards.clean_text(out.get("text")) if card else re.sub(r"\s+", " ", str(out.get("text") or "")).strip()[:700]
     if kind in ("answer", "general") and len(text) < 2:
@@ -778,7 +789,7 @@ def ask_core(slug, question, lang="vi", hist=None, screen=None):
             log_question(slug, question, "warning", d.get("screen"), lang, res.get("reason") or "")
         elif res["kind"] == "unknown":
             log_question(slug, question, "unanswered", d.get("screen"), lang)
-        elif not res.get("cached") and not res.get("cards") and not res.get("tour"):
+        elif not res.get("cached") and not res.get("cards") and not res.get("tour") and not res.get("weather"):
             log_ai(slug, question, res, d.get("screen"), lang)
     except Exception as e:
         print(f"  (mai ask log: {type(e).__name__}: {e})")
@@ -786,7 +797,7 @@ def ask_core(slug, question, lang="vi", hist=None, screen=None):
     out["ads"] = [{k: a[k] for k in ("id", "title", "kind", "url")} | {"place": _with_qr(a.get("place"))} for a in res.get("ads") or []]
     out["places"] = [_with_qr(p) for p in res.get("places") or []]
     out["films"] = res.get("films") or []
-    for k in ("cards", "tour"):  # thẻ foodtour / hành trình khách đã chọn (server/mai_cards.py)
+    for k in ("cards", "tour", "weather"):  # thẻ foodtour / hành trình khách đã chọn (server/mai_cards.py), thẻ thời tiết
         if res.get(k):
             out[k] = res[k]
     out["ok"] = True

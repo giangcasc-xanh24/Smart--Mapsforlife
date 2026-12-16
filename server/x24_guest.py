@@ -393,7 +393,7 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
     except Exception as e:
         print(f"  (mai web log: {type(e).__name__}: {e})")
     out = {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
-    for k in ("cards", "tour", "choices", "shop_spec", "learn", "go_ad"):  # thẻ foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
+    for k in ("cards", "tour", "choices", "shop_spec", "learn", "go_ad", "weather"):  # thẻ foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
         if res.get(k):
             out[k] = res[k]
     return out
