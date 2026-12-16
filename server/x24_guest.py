@@ -318,10 +318,10 @@ def ask(token):
         if code != 200:
             out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     else:
-        out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
+        out = sb_mai.weather(r["building"], question, lang) or dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
          "t": now(), "src": "web", "id": secrets.token_hex(4), "k": str(out.get("kind") or "")[:12]}  # id + loại câu: Túi Xu (cảm ơn Mai)
-    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad"):
+    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad", "weather"):
         if out.get(k):
             m[k] = out[k]
     if out.get("intent"):

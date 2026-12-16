@@ -44,6 +44,11 @@ img{display:block;max-width:100%}
 .topbar-right{display:flex;align-items:center;gap:12px;flex:none}
 .top-bar-login{min-height:40px;padding:8px 14px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:var(--navy);color:#fff;text-align:center;text-decoration:none;font-size:.82rem;font-weight:700;line-height:1.2;white-space:nowrap}
 .top-bar-login:hover,.top-bar-login:focus-visible{background:var(--blue);color:#fff}
+/* thời tiết cạnh đồng hồ (server/x24_weather.py, nguồn Open-Meteo) */
+.wxb{display:flex;align-items:center;gap:6px;margin-right:12px;line-height:1.1}.wxb:empty{display:none}
+.wxb i{font-style:normal;font-size:1.6rem}.wxb b{display:block;font-size:1.2rem;color:var(--navy);font-weight:700}.wxb span{font-size:.72rem;color:var(--muted);white-space:nowrap}
+.wxb u{text-decoration:none;color:#fff;border-radius:99px;padding:0 6px;font-size:.66rem;font-weight:700;margin-left:4px}
+.idle-wx{font-size:1.5rem;font-weight:700}.idle-wx:empty{display:none}.idle-wx u{text-decoration:none;color:#fff;border-radius:99px;padding:1px 8px;font-size:.8rem;margin-left:6px;vertical-align:middle}
 .clock{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
 .clock b{font-size:1.35rem;color:var(--navy);font-weight:700;font-variant-numeric:tabular-nums}
 .clock span{font-size:.72rem;color:var(--muted)}
@@ -364,7 +369,7 @@ mark{background:#FFF2B8;color:inherit;border-radius:3px;padding:0 1px}
   :root{--top-h:64px;--foot-h:26px;font-size:15px}
   .topbar{gap:10px;padding:0 12px}
   .brand{height:40px}
-  .topbar-title,.clock{display:none}
+  .topbar-title,.clock,.wxb{display:none}
   .searchbox{height:44px;padding-left:12px}
   .chip-btn.lang{height:36px;min-width:40px}
   .topbar-right{gap:6px}
