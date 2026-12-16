@@ -168,6 +168,7 @@ function renderLogin(message = '') {
     ${registering ? `${field('Nhập lại mật khẩu', 'registerConfirm', '', 'password', true)}<p class="cms-login-note">Họ tên, ngày sinh, giới tính… bạn có thể bổ sung sau trong mục Cá nhân.</p>` : ''}
     <button class="btn pri" style="width:100%">${registering ? 'Tạo tài khoản' : 'Đăng nhập'}</button>
     ${portal === 'cms' && state.section === 'user' ? `<p class="cms-register-link"><button type="button" class="cms-auth-link" id="toggleRegister">${registering ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng ký'}</button></p>` : ''}
+    ${!registering && (state.section === 'user' || state.section === 'kiosk') ? '<p class="cms-register-link"><a class="cms-auth-link" href="/quen-mat-khau">Quên mật khẩu?</a></p>' : ''}
     ${!registering && state.section === 'kiosk' ? '<p class="cms-register-link"><button type="button" class="cms-auth-link" id="openPartnerRegister">Đăng ký làm đối tác</button></p>' : ''}
     <p class="login-foot"><a href="/">Mở bản đồ công khai</a></p></form></div></div>`;
   $$('[data-section]').forEach(button => button.onclick = () => { state.section = button.dataset.section; state.registering = false; sessionStorage.setItem(sectionKey, state.section); renderLogin(); });

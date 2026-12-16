@@ -1528,7 +1528,7 @@ function authGate(){return new Promise(res=>{
   <label class="lb" for="a_pass">Mật khẩu</label><input id="a_pass" type="password" required autocomplete="${tab==="reg"?"new-password":"current-password"}">
   <div id="agm" class="sm" role="alert" style="color:${/^Đã /.test(msg||"")?"#7be0b0":"#ff9aa8"};min-height:20px;margin-top:8px">${esc(msg||"")}</div>
   <button class="btn p" style="width:100%;margin-top:6px" id="agb">${tab==="reg"?"Tạo tài khoản":"Đăng nhập"}</button>${tab==="log"?`<button type="button" class="btn g s" id="fgt" style="margin-top:10px;width:100%">Quên mật khẩu?</button>`:""}</form></div>`;
-  if($("fgt"))$("fgt").onclick=()=>{tab="forgot";draw()};
+  if($("fgt"))$("fgt").onclick=()=>{location.href="/quen-mat-khau?next="+encodeURIComponent(location.pathname)};
   if(tab==="reg"&&$("a_user")){let tm=0,seq=0;const hint=(t,ok)=>{const h=$("a_uh");if(h){h.textContent=t;h.style.color=ok?"#7be0b0":"#ff9aa8"}};
    $("a_user").addEventListener("input",()=>{clearTimeout(tm);const v=$("a_user").value.trim();if(!v){hint("",1);return}
     tm=setTimeout(()=>{const my=++seq;fetch("/api/public/go/username?u="+encodeURIComponent(v)).then(r=>r.json()).then(j=>{if(my!==seq||!j||j.available===undefined)return;hint(j.message||"",j.available)}).catch(()=>{})},500)})}

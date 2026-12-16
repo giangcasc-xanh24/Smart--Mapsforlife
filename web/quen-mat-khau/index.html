@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#12396b">
+  <title>Quên mật khẩu · Xanh24 Go!</title>
+  <link rel="icon" href="/assets/favicon.png">
+  <style>
+    :root { --pri: #12396b; --acc: #ff7a2f; --mu: #5b6575; --line: #dfe4ec; --bg: #f4f6fa; --err: #c62828; --ok: #1b7a3d; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font-family: "Be Vietnam Pro", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: var(--bg); color: #1d2430;
+      display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .card { width: 100%; max-width: 420px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 28px 24px; box-shadow: 0 8px 30px rgba(18, 57, 107, .08); }
+    .logo { display: block; height: 40px; margin: 0 auto 18px; }
+    h1 { margin: 0 0 6px; font-size: 1.35rem; color: var(--pri); }
+    p.sub { margin: 0 0 18px; color: var(--mu); font-size: .93rem; line-height: 1.5; }
+    label { display: block; font-weight: 600; font-size: .88rem; margin: 14px 0 6px; }
+    input { width: 100%; font: inherit; font-size: 1rem; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; outline: none; background: #fff; }
+    input:focus { border-color: var(--pri); box-shadow: 0 0 0 3px rgba(18, 57, 107, .12); }
+    input.code { letter-spacing: .5em; font-size: 1.3rem; text-align: center; font-weight: 700; }
+    .btn { display: block; width: 100%; margin-top: 18px; padding: 13px; border: 0; border-radius: 12px; background: var(--acc); color: #111; font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
+    .btn:disabled { opacity: .6; cursor: wait; }
+    .link { background: none; border: 0; color: var(--pri); font: inherit; font-size: .9rem; text-decoration: underline; cursor: pointer; padding: 0; }
+    .row { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+    .msg { margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: .9rem; line-height: 1.5; }
+    .msg.err { background: #fdecec; color: var(--err); }
+    .msg.ok { background: #e8f5ec; color: var(--ok); }
+    .hint { font-size: .8rem; color: var(--mu); margin: 6px 0 0; }
+    .eye { position: relative; } .eye button { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--mu); cursor: pointer; font-size: .82rem; }
+  </style>
+</head>
+<body>
+  <main class="card" id="app" aria-live="polite"></main>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const qs = new URLSearchParams(location.search);
+  const TOKEN = qs.get("token") || "";
+  const NEXT = (n => n && n.startsWith("/") && !n.startsWith("//") ? n : "")(qs.get("next") || "");
+  if (TOKEN) history.replaceState(null, "", location.pathname + (NEXT ? "?next=" + encodeURIComponent(NEXT) : "")); // không để token nằm trên thanh địa chỉ
+  let ident = sessionStorage.getItem("x24_pw_ident") || "";
+
+  const api = (url, body) => fetch(url, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {})
+    .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok) throw new Error(j.error || "Có lỗi, vui lòng thử lại"); return j; }));
+  const head = (title, sub) => `<a href="/"><img class="logo" src="/assets/logo.png" alt="Xanh24 Go!"></a><h1>${title}</h1><p class="sub">${sub}</p>`;
+  const back = `<div class="row"><a class="link" href="${esc(NEXT || "/cms/login")}">← Quay lại đăng nhập</a></div>`;
+  const pwFields = `<label for="pw">Mật khẩu mới</label><div class="eye"><input id="pw" type="password" required minlength="8" autocomplete="new-password" placeholder="Từ 8 ký tự: chữ hoa, chữ thường, số"><button type="button" id="see">Hiện</button></div>
+    <label for="pw2">Nhập lại mật khẩu mới</label><input id="pw2" type="password" required minlength="8" autocomplete="new-password">`;
+  const say = (text, ok) => { const m = $("#msg"); m.className = "msg " + (ok ? "ok" : "err"); m.textContent = text; m.hidden = false; };
+  const busy = (on) => { const b = $("#go"); if (b) b.disabled = on; };
+  const wireEye = () => { const s = $("#see"); if (s) s.onclick = () => { const t = $("#pw").type === "password"; $("#pw").type = $("#pw2").type = t ? "text" : "password"; s.textContent = t ? "Ẩn" : "Hiện"; }; };
+  const pwCheck = () => { if ($("#pw").value !== $("#pw2").value) { say("Hai mật khẩu chưa khớp"); return false; } return true; };
+
+  function done(j) {
+    try { localStorage.setItem("x24_cms_token", j.token); localStorage.setItem("x24_go_token", j.token); } catch (e) {} // dùng chung cho bản đồ, Sự kiện, Mai, Xanh24 Go!
+    sessionStorage.removeItem("x24_pw_ident");
+    const home = j.user && j.user.role === "OWNER" ? "/dashboard/kiosk" : "/dashboard/user";
+    $("#app").innerHTML = head("Đã đặt mật khẩu mới", `Chào <b>${esc(j.user && (j.user.full_name || j.user.username))}</b>, bạn đã vào lại tài khoản. Đang chuyển trang…`);
+    setTimeout(() => location.assign(NEXT || home), 1200);
+  }
+
+  function ask() {
+    $("#app").innerHTML = head("Quên mật khẩu?", "Nhập tên đăng nhập, email hoặc số điện thoại của tài khoản. Chúng tôi sẽ gửi link và mã 6 số tới email của bạn để đặt mật khẩu mới.") +
+      `<form id="f"><label for="id">Tên đăng nhập, email hoặc số điện thoại</label><input id="id" required autocomplete="username" autocapitalize="none" value="${esc(ident)}">
+       <div class="msg" id="msg" hidden></div><button class="btn" id="go">Gửi link và mã</button></form>
+       <div class="row"><a class="link" href="${esc(NEXT || "/cms/login")}">← Quay lại đăng nhập</a><button class="link" id="have">Tôi đã có mã</button></div>`;
+    $("#have").onclick = () => { ident = $("#id").value.trim(); enterCode(); };
+    $("#f").onsubmit = e => {
+      e.preventDefault(); ident = $("#id").value.trim(); busy(true);
+      api("/api/cms/password/forgot", {identifier: ident, next: NEXT}).then(j => { sessionStorage.setItem("x24_pw_ident", ident); enterCode(j.message); })
+        .catch(err => { say(err.message); busy(false); });
+    };
+  }
+
+  function enterCode(note) {
+    $("#app").innerHTML = head("Nhập mã xác nhận", "Mở email “Đặt lại mật khẩu Xanh24”, bấm nút trong thư, hoặc nhập mã 6 số ở đây.") +
+      (note ? `<div class="msg ok">${esc(note)}</div>` : "") +
+      `<form id="f"><label for="id">Tên đăng nhập, email hoặc số điện thoại</label><input id="id" required autocapitalize="none" value="${esc(ident)}">
+       <label for="code">Mã 6 số trong email</label><input id="code" class="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\\d{6}">
+       <p class="hint">Email gắn nhiều tài khoản thì mỗi tài khoản có một mã riêng: nhập mã của tài khoản bạn muốn vào.</p>
+       ${pwFields}<div class="msg" id="msg" hidden></div><button class="btn" id="go">Đặt mật khẩu mới và đăng nhập</button></form>
+       <div class="row"><button class="link" id="again">Gửi lại mã</button><a class="link" href="${esc(NEXT || "/cms/login")}">Quay lại đăng nhập</a></div>`;
+    wireEye();
+    $("#again").onclick = ask;
+    $("#f").onsubmit = e => {
+      e.preventDefault(); if (!pwCheck()) return; busy(true);
+      api("/api/cms/password/reset", {identifier: $("#id").value.trim(), code: $("#code").value.trim(), password: $("#pw").value}).then(done)
+        .catch(err => { say(err.message); busy(false); });
+    };
+  }
+
+  function byLink() {
+    $("#app").innerHTML = head("Đặt mật khẩu mới", "Đang kiểm tra link…");
+    api("/api/cms/password/link?token=" + encodeURIComponent(TOKEN)).then(j => {
+      $("#app").innerHTML = head("Đặt mật khẩu mới", `Tài khoản: <b>${esc(j.username)}</b>`) +
+        `<form id="f"><input type="text" autocomplete="username" value="${esc(j.username)}" hidden>${pwFields}<div class="msg" id="msg" hidden></div>
+         <button class="btn" id="go">Lưu mật khẩu và đăng nhập</button></form>` + back;
+      wireEye();
+      $("#f").onsubmit = e => {
+        e.preventDefault(); if (!pwCheck()) return; busy(true);
+        api("/api/cms/password/reset", {token: TOKEN, password: $("#pw").value}).then(done).catch(err => { say(err.message); busy(false); });
+      };
+    }).catch(err => {
+      $("#app").innerHTML = head("Link không dùng được", esc(err.message)) + `<button class="btn" id="go">Gửi link mới</button>` + back;
+      $("#go").onclick = ask;
+    });
+  }
+
+  TOKEN ? byLink() : ask();
+})();
+</script>
+</body>
+</html>
