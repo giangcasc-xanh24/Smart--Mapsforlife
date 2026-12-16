@@ -535,6 +535,7 @@ function videoMai(){const o=modal(`<h2 style="font-size:22px;margin-bottom:12px"
 VIEWS.studio=function(arg){
  if(arg&&arg.startsWith("d:")){const c=ST.camps.find(x=>x.id===arg.slice(2));S=c&&c.s?JSON.parse(JSON.stringify(c.s)):newS(1);S.camp=c?c.id:null}
  else if(arg){S=newS(+arg)}else if(!S){S=newS(1)}
+ maiApply();
  const t0=T(S.tid);
  $("view").innerHTML=`<div class="sth"><h1>Tạo chiến dịch</h1><div class="vb2">Chưa rõ? <button id="sv60">▶ Xem Mai hướng dẫn</button></div></div>
  <ol class="stp4" id="stp4"><li class="ok">1. Chọn mẫu</li><li class="on">2. Soạn nội dung</li><li data-go="b3" tabindex="0" role="button">3. Chọn trạm và giờ</li><li data-go="pay" tabindex="0" role="button">4. Thanh toán</li></ol>
@@ -1458,6 +1459,11 @@ let BSC=[];const BID={};const codeOf=id=>id>=1000?((BSC.find(x=>x.id===id)||{}).
 const scrName=c=>{const s=LS[c];return s?s.name.replace(" — Công viên Cầu Giấy",""):c};
 const scrAddr=c=>{const s=LS[c];return s?s.address:""};
 const SCRN=id=>{if(id>=1000){const b=BSC.find(x=>x.id===id);return b?(b.web?"Nền tảng Xanh24 Go! (web)":b.name):"Màn toà nhà"}const s=LS[codeOf(id)];return s?("Điểm "+pad(id)+" ("+s.address.replace(/^Khu vực /,"")+")"):"Điểm "+pad(id)};
+/* Mai (ô chat) mở trang này với gói đã chọn sẵn: ?from=mai&mau=Khai trương&n=3&days=3&dur=15&slots=sang,toi */
+let MAI_PRE=null;(function(){try{const sp=new URLSearchParams(location.search);if(sp.get("from")!=="mai")return;const n=+sp.get("n")||0,d=+sp.get("days")||0,du=+sp.get("dur")||0;
+ MAI_PRE={n:Math.min(Math.max(n,0),PINS.length),days:[1,3,7,14].includes(d)?d:0,dur:[15,30,60].includes(du)?du:0,slots:(sp.get("slots")||"").split(",").filter(k=>["som","sang","trua","chieu","toi"].includes(k)),mau:(sp.get("mau")||"").slice(0,40)}}catch(e){}})();
+function maiTid(){if(!MAI_PRE||!MAI_PRE.mau)return 0;const bi=BASE.findIndex(b=>b[0]===MAI_PRE.mau),t=bi>=0&&TPLS.find(x=>x.base===bi&&x.v===0);return t?t.id:0}
+function maiApply(){if(!MAI_PRE||MAI_PRE.done||!S)return;MAI_PRE.done=1;if(MAI_PRE.days)S.days=MAI_PRE.days;if(MAI_PRE.dur)S.dur=MAI_PRE.dur;if(MAI_PRE.slots.length)S.slots=MAI_PRE.slots.slice();if(MAI_PRE.n>1)S.pts=topPts(MAI_PRE.n)}
 let PRESEL=8,PRESEL_CODE="";
 (function(){try{const q=new URLSearchParams(location.search).get("screen");if(q&&/^CG-\d{2}$/.test(q))PRESEL=idOf(q);else if(q&&/^[A-Z0-9_-]{2,20}$/i.test(q))PRESEL_CODE=q.toUpperCase();const k=new URLSearchParams(location.search).get("src")}catch(e){}})();
 
@@ -1736,7 +1742,7 @@ function playMode(){document.body.classList.add("playm");document.body.innerHTML
 
 /* ---------- khởi động ---------- */
 function liveBoot(){if(PLAY){playMode();return}
- authGate().then(loadScreens).then(loadDbTpls).then(()=>{renderWallet();seed();if(!location.hash)location.hash="#/home";route()})}
+ authGate().then(loadScreens).then(loadDbTpls).then(()=>{renderWallet();seed();if(!location.hash)location.hash=MAI_PRE?"#/studio"+(maiTid()?"/"+maiTid():""):"#/home";route()})}
 
 
 /* ---------- Mã QR ở góc phải dưới quảng cáo ---------- */

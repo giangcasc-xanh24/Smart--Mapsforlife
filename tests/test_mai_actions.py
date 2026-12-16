@@ -54,7 +54,7 @@ with app.app_context():
     r = A.act("Mở túi xu của tôi")
     check(r and r["links"][0]["url"] == "/dashboard/user#xu", "mở chức năng: Túi Xu")
     r = A.act("Muốn đăng quảng cáo lên màn hình thì vào đâu?")
-    check(r and r["links"][0]["url"] == "/partner", "mở chức năng: đăng quảng cáo")
+    check(r and r.get("go_ad") and r["go_ad"]["packs"][1]["url"].startswith("/partner/?"), "đăng quảng cáo: thẻ kế hoạch + nút đặt ngay (mở /partner)")
     check(A.act("Túi Xu là gì?")["kind"] == "wallet", "Túi Xu là gì → thẻ chính sách Xu (không cần AI)")
     check(A.act("Tối nay xem phim gì?") is None and A.act("Cuối tuần này Hà Nội có sự kiện gì?") is None,
           "câu hỏi thường (là gì, xem phim gì, sự kiện) vẫn để Mai AI trả lời")

@@ -291,6 +291,12 @@ def act(question, lang="vi", geo=None, hist=None, uid=None):
         if d:
             code = next((c for w, c in DRINK_CODE if w in nq), "")
             return dict(d, drink=code) if code else d
+    try:  # muốn đăng / chạy quảng cáo → thẻ tư vấn Xanh24 Go! (mục tiêu, màn hình, 3 gói có giá, nút đặt ngay)
+        import mai_go_ad
+        if mai_go_ad.wants_ad(nq):
+            return mai_go_ad.answer(nq, hist, lang)
+    except Exception as e:
+        print(f"  (mai go ad: {type(e).__name__}: {e})")
     try:
         geo = (float(geo[0]), float(geo[1])) if geo and geo[0] is not None else None
     except (TypeError, ValueError, IndexError):
