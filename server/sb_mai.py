@@ -906,8 +906,7 @@ def draft(slug, question):
     """Tìm trên internet và soạn nháp. Trả về dict meta (answer, variants, keywords, sources, confidence, inappropriate, note)."""
     msgs = [{"role": "user", "content": f"{_building_brief(slug)}\n\nCâu hỏi của khách: «{question}»"}]
     body = {"_feature": "mai_draft", "model": _model(), "max_tokens": 4000, "system": DRAFT_SYSTEM, "messages": msgs,
-            "tools": [{"type": "web_search_20260318", "name": "web_search", "max_uses": 4,
-                       "user_location": {"type": "approximate", "city": "Hanoi", "country": "VN", "timezone": "Asia/Ho_Chi_Minh"}}]}
+            "tools": [{"type": "web_search_20260318", "name": "web_search", "max_uses": 4}]}
     found, text, j = [], "", None
     for _ in range(4):
         j = _claude(body)

@@ -296,11 +296,18 @@ def search(sp, person=None, pf=None, lang="vi"):
         msgs = [{"role": "user", "content": user}]
         body = {"_feature": "mai_shop", "model": ai_usage.model_for("shop", sb_mai._chat_model()), "max_tokens": 6000,
                 "output_config": {"effort": os.environ.get("MAI_SHOP_EFFORT", "low")}, "system": SHOP_SYSTEM, "messages": msgs,
-                "tools": [{"type": "web_search_20260318", "name": "web_search", "max_uses": int(os.environ.get("MAI_SHOP_SEARCHES", "4")),
-                           "user_location": {"type": "approximate", "city": "Hanoi", "country": "VN", "timezone": "Asia/Ho_Chi_Minh"}}]}
+                # Không gửi user_location: công cụ tìm kiếm báo "Country code VN is not supported" (lỗi 400). Từ khoá tiếng Việt
+                # + câu lệnh "ở Việt Nam" đủ để ra nơi bán trong nước.
+                "tools": [{"type": "web_search_20260318", "name": "web_search", "max_uses": int(os.environ.get("MAI_SHOP_SEARCHES", "4"))}]}
         found, cited, text, j = {}, [], "", None
         for _ in range(4):
-            j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_SHOP_TIMEOUT", "120")))
+            try:
+                j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_SHOP_TIMEOUT", "120")))
+            except sb_mai.AIError as e:  # model không nhận bản công cụ mới → dùng bản cơ bản
+                if "web_search_20260318" not in str(e) or body["tools"][0]["type"] != "web_search_20260318":
+                    raise
+                body = dict(body, tools=[dict(body["tools"][0], type="web_search_20250305")])
+                j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_SHOP_TIMEOUT", "120")))
             content = j.get("content") or []
             _collect(content, found, cited)
             text = "".join(blk.get("text") or "" for blk in content if blk.get("type") == "text")
