@@ -292,7 +292,7 @@ def think(question, lang="vi", hist=None, person=None, pf=None):
     import ai_provider
     body = {"_feature": "mai_web", "model": sb_mai._chat_model(ai_provider.is_hard(question, hist, card)), "max_tokens": 2500 if card else 1500,
             "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
-            "system": [{"type": "text", "text": SYSTEM},
+            "system": [{"type": "text", "text": SYSTEM + sb_mai._lessons("web")},
                        {"type": "text", "text": "DỮ LIỆU:\n" + stable, "cache_control": {"type": "ephemeral"}},
                        {"type": "text", "text": dyn}],
             "messages": msgs}

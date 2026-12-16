@@ -42,6 +42,7 @@ from sb import init_sb, sb  # noqa: E402
 from sb_mai import init_mai, mai  # noqa: E402
 from ai_usage import aiu, init_usage  # noqa: E402
 from mai_qa import qa as mai_qa_bp, init_qa  # noqa: E402
+from mai_kpi import kpi as mai_kpi_bp, init_kpi  # noqa: E402
 from mai_cards import mc as mai_cards_bp  # noqa: E402
 from x24_events import init_events, xev  # noqa: E402
 from x24_events_auto import init_auto, xea  # noqa: E402
@@ -101,6 +102,7 @@ app.register_blueprint(sb)
 app.register_blueprint(mai)
 app.register_blueprint(aiu)
 app.register_blueprint(mai_qa_bp)
+app.register_blueprint(mai_kpi_bp)
 app.register_blueprint(mai_cards_bp)
 from hn_places import hnp as hn_places_bp  # noqa: E402
 app.register_blueprint(hn_places_bp)
@@ -1801,6 +1803,7 @@ def create_app():
         init_mai(log=lambda m: print(m))  # chỉ tạo bảng sb_mai_* khi XANH24_MAI=1
         init_usage(log=lambda m: print(m))  # bảng ai_usage (chi phí AI) chỉ khi XANH24_AI_USAGE=1
         init_qa(log=lambda m: print(m))  # kho hỏi–đáp theo nghĩa của Mai chỉ khi XANH24_QA_CACHE=1
+        init_kpi(log=lambda m: print(m))  # KPI + báo cáo hằng ngày của Mai (mai_reports, mai_lessons) chỉ khi XANH24_MAI_KPI=1
         init_reviews(log=lambda m: print(m))  # bảng poi_reviews (đánh giá địa điểm) chỉ khi XANH24_REVIEWS=1
         init_events(log=lambda m: print(m))  # chỉ tạo bảng x24_events* khi XANH24_EVENTS=1
         init_auto(log=lambda m: print(m))  # bảng thu thập tự động chỉ khi thêm XANH24_EVENTS_AUTO=1

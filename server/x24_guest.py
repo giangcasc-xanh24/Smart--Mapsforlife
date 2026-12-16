@@ -399,6 +399,42 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
     return out
 
 
+@xg.route("/api/public/guest/<token>/fb", methods=["POST"])
+def feedback(token):
+    """Khách chấm câu trả lời của Mai (👍 / 👎) hoặc bấm thẻ bán hàng (quảng cáo Go!, so sánh hàng, foodtour, thẻ địa điểm / sự kiện).
+    Ghi thẳng vào tin nhắn (msgs[i].fb / msgs[i].clk) để báo cáo KPI hằng ngày (server/mai_kpi.py) tính hài lòng và tỉ lệ bấm."""
+    if not enabled():
+        return jsonify(ok=False, error="Chưa bật mục Khách"), 404
+    r = _row(token)
+    if not r or not _can_read(r, _account()):
+        return jsonify(ok=False, error="Cuộc trò chuyện đã hết hạn"), 403
+    if not _rate_ok("gfb|" + _ip(), limit=60):
+        return jsonify(ok=False, error="Thao tác nhanh quá"), 429
+    d = request.get_json(silent=True) or {}
+    mid = str(d.get("mid") or "")[:16]
+    try:
+        msgs = json.loads(r["msgs"] or "[]")
+    except ValueError:
+        msgs = []
+    m = next((x for x in msgs if isinstance(x, dict) and mid and x.get("id") == mid), None)
+    if not m:
+        return jsonify(ok=False, error="Không tìm thấy câu trả lời"), 404
+    if "v" in d:
+        try:
+            v = int(d.get("v"))
+        except (TypeError, ValueError):
+            v = 0
+        if v in (1, -1):
+            m["fb"] = v
+        else:
+            m.pop("fb", None)
+    clk = d.get("click")
+    if clk in ("go_ad", "shop", "tour", "link"):
+        m["clk"] = sorted(set((m.get("clk") or []) + [clk]))[:6]
+    ex("UPDATE x24_guest_chats SET msgs=? WHERE id=?", (json.dumps(msgs, ensure_ascii=False), r["id"]))
+    return jsonify(ok=True, fb=m.get("fb", 0), clk=m.get("clk") or [])
+
+
 @xg.route("/api/public/guest/<token>/shop", methods=["POST"])
 def shop(token):
     """Mai tìm, lọc, so sánh hàng thật trên mạng cho câu hỏi mua sắm vừa rồi (phiếu tìm do máy chủ ký ở bước /ask)."""

@@ -84,7 +84,7 @@ function passwordModal(force = false) {
 const NAV = [
   ['Tổng quan', [['dashboard', 'Bảng điều khiển', 'chart', 'stats.read']]],
   ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read'], ['reviews', 'Đánh giá & cập nhật tự động', 'star', 'poi.read']]],
-  ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['events', 'Sự kiện', 'calendar', 'events'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
+  ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['maikpi', 'KPI & báo cáo Mai', 'chart', 'users.manage'], ['events', 'Sự kiện', 'calendar', 'events'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
   ['Tài chính', [['xu', 'Quản lý tài chính', 'star', 'users.manage']]],
   ['Hệ thống', [['users', 'Người dùng', 'user', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['aicost', 'Chi phí AI', 'chart', 'users.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
 ];
@@ -1600,6 +1600,152 @@ PAGES.aicost = async () => {
     } catch (e) { $('#offB').innerHTML = `<div class="note warn">${esc(e.message)}</div>`; }
   }
 };
+
+// ---------------------------------------------------------------- KPI & báo cáo hằng ngày của Mai (server/mai_kpi.py)
+const KPI_TABS = [['', 'Tổng quan'], ['bai-hoc', 'Bài học của Mai'], ['cai-dat', 'Mục tiêu & cài đặt']];
+const kpiColor = (s) => s == null ? '#9AA4B2' : s >= 90 ? '#1F9D6B' : s >= 60 ? '#E39B2B' : '#D64545';
+const kpiVal = (unit, v) => v == null ? '—' : unit === '%' ? v + '%' : unit === 'vnd' ? Number(v).toLocaleString('vi-VN') + 'đ' : unit === 'usd' ? usd(v, 4) : String(v);
+const kpiBar = (s) => `<div style="height:8px;border-radius:5px;background:#EEF2F7;overflow:hidden;min-width:80px"><div style="height:100%;width:${s ?? 0}%;background:${kpiColor(s)}"></div></div>`;
+const kpiHead = (tab) => `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">${KPI_TABS.map(([k, l]) => `<a class="btn sm${k === tab ? ' pri' : ''}" href="#/maikpi${k ? '/' + k : ''}">${l}</a>`).join('')}</div>`;
+const LSTAT = { proposed: '<span class="tag amber">Chờ duyệt</span>', approved: '<span class="tag green">Đang áp dụng</span>', rejected: '<span class="tag red">Đã bỏ</span>', retired: '<span class="tag">Ngừng áp dụng</span>' };
+function kpiPillars(meta, sc) {
+  return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px">
+    <div class="card kpi"><span><b style="color:${kpiColor(sc.total)};font-size:1.8rem">${sc.total ?? '—'}</b><small>Điểm KPI tổng / 100</small></span></div>
+    ${meta.pillars.map(p => { const s = (sc.pillars || {})[p.key]; return `<div class="card kpi" title="${esc(p.desc)}"><span style="width:100%"><b style="color:${kpiColor(s)}">${s ?? '—'}</b><small>${esc(p.name)}</small>${kpiBar(s)}</span></div>`; }).join('')}</div>`;
+}
+function kpiTable(meta, m, targets, prev) {
+  const sc = m.score || {};
+  return `<table class="tbl"><thead><tr><th>KPI</th><th>Kết quả</th>${prev ? '<th>Hôm trước</th>' : ''}<th>Mục tiêu</th><th style="width:160px">Điểm</th></tr></thead><tbody>
+    ${meta.pillars.map(p => `<tr><td colspan="${prev ? 5 : 4}" style="background:var(--surface-2)"><b>${esc(p.name)}</b> <span class="sub">· ${esc(p.desc)}</span></td></tr>` +
+      meta.kpis.filter(k => k.pillar === p.key).map(k => { const s = (sc.kpi || {})[k.key]; return `<tr><td><div class="name">${esc(k.label)}</div><div class="sub">${esc(k.how)}</div></td>
+        <td><b>${kpiVal(k.unit, (m.kpi || {})[k.key])}</b></td>${prev ? `<td class="sub">${kpiVal(k.unit, (prev.kpi || {})[k.key])}</td>` : ''}
+        <td class="sub">${k.higher ? '≥' : '≤'} ${kpiVal(k.unit, targets[k.key])}</td><td>${s == null ? '<span class="sub">chưa có số liệu</span>' : `<div style="display:flex;gap:8px;align-items:center">${kpiBar(s)}<b>${s}</b></div>`}</td></tr>`; }).join('')).join('')}</tbody></table>`;
+}
+function lessonRow(x, meta) {
+  const kn = x.kind === 'knowledge';
+  const kinds = Object.entries(meta.lesson_kinds).filter(([k]) => (k === 'knowledge') === kn);
+  return `<div class="card" style="margin-bottom:10px" data-lid="${x.id}"><div class="card-b">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">${LSTAT[x.status] || ''}
+      ${kn ? '<span class="tag blue">Kiến thức (hỏi–đáp)</span>' : `<select class="in" data-lk style="width:auto;height:32px">${kinds.map(([k, l]) => opt(k, l, x.kind)).join('')}</select>
+      <select class="in" data-ls style="width:auto;height:32px">${Object.entries(meta.scopes).map(([k, l]) => opt(k, l, x.scope)).join('')}</select>`}
+      <span class="sub">${esc(x.day || '')}${x.updated_by ? ' · ' + esc(x.updated_by) : ''}</span></div>
+    ${kn ? `<div class="field"><label>Câu hỏi</label><input class="in" data-lq value="${esc(x.q)}"></div><div class="field"><label>Câu trả lời (Mai sẽ dùng nguyên văn; kiểm tra đúng sai trước khi duyệt)</label><textarea class="in" data-la rows="3">${esc(x.a)}</textarea></div>`
+      : `<textarea class="in" data-lt rows="2">${esc(x.text)}</textarea>`}
+    ${x.why ? `<div class="sub" style="margin:6px 0">Lý do: ${esc(x.why)}</div>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      ${x.status !== 'approved' ? `<button class="btn pri sm" data-lact="approved">${icon('check', 14)} Duyệt${kn ? ' vào kho Dữ liệu chung' : ' & áp dụng cho Mai'}</button>` : `<button class="btn sm" data-lact="save">Lưu sửa đổi</button><button class="btn sm" data-lact="retired">Ngừng áp dụng</button>`}
+      ${x.status === 'proposed' ? '<button class="btn sm" data-lact="rejected">Bỏ</button>' : ''}${x.status === 'rejected' || x.status === 'retired' ? '<button class="btn sm" data-lact="proposed">Đưa về chờ duyệt</button>' : ''}</div></div></div>`;
+}
+function bindLessons(root, reload) {
+  $$('[data-lid]', root).forEach(card => {
+    $$('[data-lact]', card).forEach(b => { b.onclick = async () => {
+      const body = {}; const v = (s) => $(s, card)?.value;
+      if ($('[data-lt]', card)) body.text = v('[data-lt]');
+      if ($('[data-lk]', card)) body.kind = v('[data-lk]');
+      if ($('[data-ls]', card)) body.scope = v('[data-ls]');
+      if ($('[data-lq]', card)) { body.q = v('[data-lq]'); body.a = v('[data-la]'); }
+      if (b.dataset.lact !== 'save') body.status = b.dataset.lact;
+      try { await api('/api/admin/mai/kpi/lessons/' + card.dataset.lid, { method: 'PUT', body }); toast(b.dataset.lact === 'approved' ? 'Đã duyệt, Mai áp dụng từ câu hỏi kế tiếp' : 'Đã lưu', 'ok'); reload(); } catch (e) { fail(e); }
+    }; });
+  });
+}
+PAGES.maikpi = async (arg = '') => {
+  setHead('KPI & báo cáo của Mai', 'Đo hằng ngày: học hỏi, chăm sóc, gần gũi, bán hàng, hiệu quả kinh tế · bài học đã duyệt được nạp vào Mai');
+  const P = $('#page');
+  P.innerHTML = '<div class="empty">Đang tải số liệu (lần đầu trong ngày Mai lập báo cáo hôm qua, có thể mất ~1 phút)…</div>';
+  const d = await api('/api/admin/mai/kpi');
+  const meta = d.meta, T = d.cfg.targets;
+  const off = d.enabled ? '' : `<div class="note warn" style="margin-bottom:16px">Chưa bật lưu báo cáo và bài học. Đặt biến <code>XANH24_MAI_KPI=1</code> trên Vercel rồi triển khai lại
+    (máy chủ tự tạo bảng <code>mai_reports</code>, <code>mai_lessons</code>, xem <code>server/migrations_main/0015_mai_kpi.sql</code>), sau đó chạy lại <code>enable_rls.sql</code>. Số liệu trực tiếp của hôm nay vẫn xem được bên dưới.</div>`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(arg)) return kpiReport(arg, d);
+  if (arg === 'bai-hoc') {
+    if (!d.enabled) { P.innerHTML = kpiHead(arg) + off; return; }
+    const st = A.kpiLs || 'approved';
+    const r = await api('/api/admin/mai/kpi/lessons' + (st === 'all' ? '' : '?status=' + st));
+    P.innerHTML = kpiHead(arg) + `<div class="grid" style="grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px">
+      <div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${[['approved', 'Đang áp dụng'], ['proposed', 'Chờ duyệt'], ['retired', 'Ngừng áp dụng'], ['rejected', 'Đã bỏ'], ['all', 'Tất cả']].map(([k, l]) => `<button class="btn sm${k === st ? ' pri' : ''}" data-lf="${k}">${l}${d.lessons?.[k] ? ` (${d.lessons[k]})` : ''}</button>`).join('')}</div>
+        ${(r.items || []).map(x => lessonRow(x, meta)).join('') || '<div class="empty">Chưa có bài học nào</div>'}</div>
+      <div><div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Thêm bài học</h3></div><div class="card-b">
+        <div class="row2"><div class="field"><label>Loại</label><select class="in" id="nlK">${Object.entries(meta.lesson_kinds).map(([k, l]) => opt(k, l, 'care')).join('')}</select></div>
+        <div class="field"><label>Áp dụng cho</label><select class="in" id="nlS">${Object.entries(meta.scopes).map(([k, l]) => opt(k, l, 'all')).join('')}</select></div></div>
+        <div id="nlBody"></div><button class="btn pri" id="nlAdd">${icon('check', 16)} Thêm & áp dụng</button></div></div>
+        <div class="card"><div class="card-h"><h3>Mai đang nhận được</h3></div><div class="card-b"><p class="muted" style="margin:0 0 8px">Khối chữ này được thêm vào cuối hướng dẫn của Mai (tối đa 20 bài học mới nhất mỗi nơi).</p>
+          <b>Web/app</b><pre style="white-space:pre-wrap;font-size:.8rem;background:var(--surface-2);padding:10px;border-radius:8px">${esc(r.prompt_web || '(chưa có)')}</pre>
+          <b>Kiosk toà nhà</b><pre style="white-space:pre-wrap;font-size:.8rem;background:var(--surface-2);padding:10px;border-radius:8px">${esc(r.prompt_kiosk || '(chưa có)')}</pre></div></div></div></div>`;
+    $$('[data-lf]').forEach(b => { b.onclick = () => { A.kpiLs = b.dataset.lf; PAGES.maikpi('bai-hoc'); }; });
+    const nlBody = () => { $('#nlBody').innerHTML = $('#nlK').value === 'knowledge' ? '<div class="field"><label>Câu hỏi</label><input class="in" id="nlQ"></div><div class="field"><label>Câu trả lời</label><textarea class="in" id="nlA" rows="3"></textarea></div>'
+      : '<div class="field"><label>Lời dặn cho Mai (cụ thể, làm được ngay)</label><textarea class="in" id="nlT" rows="3" placeholder="VD: Khi khách hỏi đi Sa Pa, gợi ý mùa đẹp và một tour 2 ngày của đối tác."></textarea></div>'; };
+    $('#nlK').onchange = nlBody; nlBody();
+    $('#nlAdd').onclick = async () => { const k = $('#nlK').value; const body = { kind: k, scope: $('#nlS').value, text: $('#nlT')?.value, q: $('#nlQ')?.value, a: $('#nlA')?.value };
+      try { await api('/api/admin/mai/kpi/lessons', { method: 'POST', body }); toast('Đã thêm', 'ok'); PAGES.maikpi('bai-hoc'); } catch (e) { fail(e); } };
+    bindLessons(P, () => PAGES.maikpi('bai-hoc'));
+    return;
+  }
+  if (arg === 'cai-dat') {
+    P.innerHTML = kpiHead(arg) + off + `<div class="card"><div class="card-h"><h3>Mục tiêu KPI mỗi ngày</h3></div><div class="card-b">
+      <p class="muted" style="margin:0 0 10px">Điểm mỗi KPI = kết quả so với mục tiêu (tối đa 100). Nâng mục tiêu dần khi Mai đạt đều để luôn có áp lực tiến bộ.</p>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">${meta.kpis.map(k => `<div class="field"><label>${esc(k.label)} (${k.higher ? 'tối thiểu' : 'tối đa'}${k.unit === '%' ? ', %' : k.unit === 'vnd' ? ', đồng' : k.unit === 'usd' ? ', USD' : ''})</label><input class="in" type="number" min="0" step="any" data-kt="${k.key}" value="${esc(T[k.key])}"></div>`).join('')}</div>
+      <div class="field"><label>Email nhận thông báo khi có báo cáo mới (tối đa 5, cách nhau dấu phẩy)</label><input class="in" id="kMail" value="${esc((d.cfg.emails || []).join(', '))}"></div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0"><input type="checkbox" id="kAi"${d.cfg.ai ? ' checked' : ''}> AI viết phân tích, bài học và kiến thức đề xuất (tắt: chỉ có số liệu)</label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0 14px"><input type="checkbox" id="kAuto"${d.cfg.auto_lessons ? ' checked' : ''}> Tự áp dụng bài học AI đề xuất, không chờ duyệt (kiến thức hỏi–đáp vẫn luôn chờ duyệt)</label>
+      <button class="btn pri" id="kSave">${icon('check', 16)} Lưu</button>
+      <p class="sub" style="margin:10px 0 0">Báo cáo hôm qua tự lập khi cron <code>/api/public/mai/kpi/cron</code> (hoặc <code>/api/public/mai/cron</code>) chạy, hoặc khi mở trang này. Nên đặt cron-job.org gọi lúc 6:00 sáng với khoá <code>CRON_SECRET</code>.</p></div></div>`;
+    $('#kSave').onclick = async () => { const targets = {}; $$('[data-kt]').forEach(el => { if (el.value !== '') targets[el.dataset.kt] = +el.value; });
+      try { await api('/api/admin/mai/kpi/cfg', { method: 'PUT', body: { targets, emails: $('#kMail').value, ai: $('#kAi').checked, auto_lessons: $('#kAuto').checked } }); toast('Đã lưu', 'ok'); PAGES.maikpi('cai-dat'); } catch (e) { fail(e); } };
+    return;
+  }
+  const rs = d.reports || [];
+  const pend = d.lessons?.proposed || 0;
+  P.innerHTML = kpiHead('') + off + (d.auto_error ? `<div class="note warn" style="margin-bottom:16px">Chưa lập được báo cáo hôm qua: ${esc(d.auto_error)}</div>` : '')
+    + (pend ? `<div class="note" style="margin-bottom:16px"><b>${pend} bài học / kiến thức đang chờ duyệt.</b> Mở báo cáo ngày để xem và duyệt, hoặc vào <a href="#/maikpi/bai-hoc" data-kpip>Bài học của Mai</a>.</div>` : '')
+    + `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Hôm nay (trực tiếp, tính đến giờ)</h3><span class="sub">${esc(d.today.day)} · ${d.today.raw.questions} câu hỏi · ${d.today.raw.conversations} cuộc trò chuyện</span></div><div class="card-b">${kpiPillars(meta, d.today.score)}
+      <details><summary style="cursor:pointer;font-weight:600">Xem 15 KPI hôm nay</summary><div style="margin-top:10px">${kpiTable(meta, d.today, T)}</div></details></div></div>
+    <div class="card"><div class="card-h"><h3>Báo cáo hằng ngày</h3></div><div class="card-b" style="overflow:auto">
+      ${rs.length ? `<table class="tbl"><thead><tr><th>Ngày</th><th>Điểm</th>${meta.pillars.map(p => `<th>${esc(p.name)}</th>`).join('')}<th>Câu hỏi</th><th>Doanh thu qua Mai</th><th>👍 / 👎</th><th>Trạng thái</th></tr></thead><tbody>
+      ${rs.map(r => `<tr style="cursor:pointer" data-kday="${r.day}"><td><b>${esc(r.day)}</b><div class="sub" style="max-width:340px">${esc(r.summary)}</div></td>
+        <td><b style="color:${kpiColor(r.score)};font-size:1.2rem">${r.score}</b></td>${meta.pillars.map(p => `<td style="color:${kpiColor(r.pillars[p.key])};font-weight:700">${r.pillars[p.key] ?? '—'}</td>`).join('')}
+        <td>${r.raw.questions ?? 0}</td><td>${kpiVal('vnd', r.kpi.revenue_vnd)}</td><td>${r.raw.fb_up ?? 0} / ${r.raw.fb_down ?? 0}</td>
+        <td>${r.status === 'reviewed' ? `<span class="tag green">Đã xem</span><div class="sub">${esc(r.reviewed_by)}</div>` : '<span class="tag amber">Chờ xem</span>'}</td></tr>`).join('')}</tbody></table>`
+      : `<div class="empty">${d.enabled ? 'Chưa có báo cáo nào' : 'Bật XANH24_MAI_KPI để lưu báo cáo hằng ngày'}</div>`}</div></div>`;  $$('[data-kday]').forEach(tr => { tr.onclick = () => { location.hash = '#/maikpi/' + tr.dataset.kday; }; });
+  $('[data-kpip]')?.addEventListener('click', () => { A.kpiLs = 'proposed'; });
+};
+async function kpiReport(day, d) {
+  const P = $('#page'), meta = d.meta;
+  const r = await api('/api/admin/mai/kpi/report/' + day);
+  const rep = r.report, b = rep.body || {}, m = rep.metrics || {}, sc = m.score || {};
+  const ls = r.lessons || [];
+  setHead('Báo cáo của Mai · ' + day, `Điểm KPI ${rep.score}/100 · ${rep.status === 'reviewed' ? 'đã xem bởi ' + (rep.reviewed_by || '') : 'chờ xem'}${rep.model ? ' · viết bởi ' + rep.model : ''}`,
+    `<a class="btn sec" href="#/maikpi">← Tổng quan</a><button class="btn sec" id="rpBuild">Lập lại báo cáo</button>`);
+  const raw = m.raw || {};
+  P.innerHTML = kpiPillars(meta, sc) + (b.ai_error ? `<div class="note warn" style="margin-bottom:16px">AI chưa viết được phân tích (${esc(b.ai_error)}); báo cáo chỉ có số liệu.</div>` : '')
+    + `<div class="grid" style="grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;margin-bottom:16px">
+      <div class="card"><div class="card-h"><h3>Báo cáo kinh doanh</h3></div><div class="card-b">
+        <div class="field"><label>Tóm tắt</label><textarea class="in" id="rpSum" rows="5">${esc(b.summary || '')}</textarea></div>
+        ${(b.wins || []).length ? `<b>Điểm làm tốt</b><ul style="margin:6px 0 12px">${b.wins.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+        <b>Vấn đề cần rút kinh nghiệm</b>${(b.issues || []).map(i => `<div style="border-left:3px solid #E39B2B;padding:6px 10px;margin:8px 0;background:var(--surface-2);border-radius:6px"><b>${esc(i.title)}</b><div class="sub">${esc(i.detail)}</div>${i.example ? `<div class="sub"><i>“${esc(i.example)}”</i></div>` : ''}</div>`).join('') || '<div class="sub" style="margin:6px 0">Không có</div>'}
+        <div class="field" style="margin-top:10px"><label>Việc ưu tiên ngày mai</label><textarea class="in" id="rpFocus" rows="2">${esc(b.focus || '')}</textarea></div>
+        <div class="field"><label>Ghi chú của quản trị viên</label><textarea class="in" id="rpNote" rows="2">${esc(rep.note || '')}</textarea></div>
+        <div style="display:flex;gap:8px"><button class="btn" id="rpSave">Lưu</button><button class="btn pri" id="rpOk">${icon('check', 16)} Lưu & đánh dấu đã xem</button></div></div></div>
+      <div class="card"><div class="card-h"><h3>Số liệu trong ngày</h3></div><div class="card-b"><table class="tbl"><tbody>
+        ${[['Câu hỏi ghi lại (web + kiosk mang sang điện thoại)', raw.questions], ['Lượt Mai kiosk gọi AI', raw.kiosk_ai_calls], ['Cuộc trò chuyện', raw.conversations], ['Tài khoản / quay lại', `${raw.accounts ?? 0} / ${raw.returning_accounts ?? 0}`],
+           ['Chưa có dữ liệu / từ chối / lỗi', `${raw.unknown ?? 0} / ${raw.refused ?? 0} / ${raw.errors ?? 0}`], ['👍 / 👎', `${raw.fb_up ?? 0} / ${raw.fb_down ?? 0}`],
+           ['Thẻ bán hàng hiện / bấm', `${raw.offers ?? 0} / ${raw.offer_clicks ?? 0}`], ['Thẻ quảng cáo Go! hiện / bấm', `${raw.go_ad_shown ?? 0} / ${raw.go_ad_clicks ?? 0}`],
+           ['Đơn Go! từ Mai / đã trả', `${raw.mai_orders ?? 0} / ${raw.mai_orders_paid ?? 0}${raw.orders_on ? '' : ' (chưa nối CSDL đối tác)'}`], ['Tiền đơn Go! từ Mai', kpiVal('vnd', raw.mai_orders_vnd)],
+           ['Nạp Xu Go!', `${raw.topups ?? 0} đơn · ${kpiVal('vnd', raw.topup_vnd)}`], ['Mời Mai nước', `${raw.gifts ?? 0} lượt · ${raw.gift_xu ?? 0} Xu`],
+           ['Chi phí AI của Mai', usd(raw.ai_usd, 3)], ['Dùng lại kho hỏi–đáp', raw.cache_hits], ['Kiến thức mới / câu chờ đã giải', `${raw.answers_added ?? 0} / ${raw.unanswered_closed ?? 0}`]]
+          .map(([k, v]) => `<tr><td class="sub">${k}</td><td><b>${v ?? 0}</b></td></tr>`).join('')}</tbody></table>
+        ${(m.top_unanswered || []).length ? `<b style="display:block;margin-top:12px">Khách hỏi mà Mai chưa trả lời được</b><ul style="margin:6px 0">${m.top_unanswered.map(x => `<li>${esc(x.question)} <span class="sub">(${x.hits} lượt)</span></li>`).join('')}</ul><a class="btn sm" href="#/mai">Mở Kho dữ liệu trợ lý</a>` : ''}</div></div></div>
+    <div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Bài học & kiến thức đề xuất (${ls.length})</h3></div><div class="card-b">
+      <p class="muted" style="margin:0 0 10px">Sửa chữ cho đúng ý rồi bấm Duyệt: bài học vào hướng dẫn của Mai từ câu hỏi kế tiếp; kiến thức vào kho Dữ liệu chung.</p>
+      ${ls.map(x => lessonRow(x, meta)).join('') || '<div class="empty">Không có đề xuất</div>'}</div></div>
+    <div class="card"><div class="card-h"><h3>15 KPI so với mục tiêu</h3></div><div class="card-b" style="overflow:auto">${kpiTable(meta, m, d.cfg.targets, r.prev)}</div></div>`;
+  const save = async (status) => { try { await api('/api/admin/mai/kpi/report/' + day, { method: 'PUT', body: { summary: $('#rpSum').value, focus: $('#rpFocus').value, note: $('#rpNote').value, ...(status ? { status } : {}) } }); toast('Đã lưu', 'ok'); kpiReport(day, d); } catch (e) { fail(e); } };
+  $('#rpSave').onclick = () => save();
+  $('#rpOk').onclick = () => save('reviewed');
+  $('#rpBuild').onclick = async () => { if (await confirmBox('Lập lại báo cáo', 'Tính lại số liệu và để AI viết lại. Đề xuất chưa duyệt của ngày này sẽ được thay; bài học đã duyệt giữ nguyên.', { okText: 'Lập lại' }) === null) return;
+    $('#rpBuild').disabled = true; toast('Đang lập lại báo cáo…'); try { await api('/api/admin/mai/kpi/report/' + day + '/build', { method: 'POST' }); kpiReport(day, d); } catch (e) { fail(e); $('#rpBuild').disabled = false; } };
+  bindLessons(P, () => kpiReport(day, d));
+}
 
 // ---------------------------------------------------------------- Túi Xu Go! (Xu là điểm thưởng nội bộ, KHÔNG phải tiền)
 const XU_ALERT = { balance_mismatch: 'Số dư lệch sổ cái', topup_mismatch: 'Đơn nạp lệch số Xu', topup_unpaid_credit: 'Cộng Xu cho đơn chưa thanh toán', topup_orphan: 'Dòng nạp không có đơn', voucher_stuck: 'Voucher kẹt ở Đang dùng' };

@@ -1564,7 +1564,7 @@ async function pay(){if(PAYING)return;if(S.bad){toast("Nội dung có số đi�
  const pq=pricing(S);if(pq.err){toast(pq.err);return}
  if(isPersonal(T(S.tid))&&S.pts.some(i=>i>=1000)){toast("Màn toà nhà văn phòng chỉ nhận quảng cáo doanh nghiệp. Hãy chọn mẫu doanh nghiệp hoặc bỏ màn toà nhà ở Block 3");return}
  PAYING=true;const f=$("flo"),sg=$("sgo");[f,sg].forEach(x=>x&&(x.disabled=true));
- try{const body=await buildBody(),j=await API("/api/go/campaigns",{method:"POST",body});if(S.camp){const i=ST.camps.findIndex(x=>x.id===S.camp);if(i>-1){ST.camps.splice(i,1);save()}S.camp=null}Prof.act(T(S.tid),6);payModal(j.campaign)}
+ try{const body=await buildBody();if(MAI_PRE)body.src="mai";const j=await API("/api/go/campaigns",{method:"POST",body});if(S.camp){const i=ST.camps.findIndex(x=>x.id===S.camp);if(i>-1){ST.camps.splice(i,1);save()}S.camp=null}Prof.act(T(S.tid),6);payModal(j.campaign)}
  catch(e){toast(e.message)}finally{PAYING=false;[f,sg].forEach(x=>x&&(x.disabled=false))}}
 async function payModal(c){let poll=0,gone=false;const oid=c.order.id;
  const o=modal(`<h2 style="font-size:22px;margin-bottom:6px">Thanh toán đơn hàng</h2><p class="mu" style="margin-bottom:12px">${esc(c.name)}</p>
