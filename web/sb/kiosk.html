@@ -230,6 +230,27 @@ body:not(.land):not(.mobile) .side>.search,body:not(.land):not(.mobile) .side>.r
 .msg.bot{background:#fff;box-shadow:var(--sh);border-top-left-radius:calc(var(--u)*.5)}
 .msg.me{background:var(--tx);color:#fff;align-self:flex-end;border-top-right-radius:calc(var(--u)*.5);font-weight:600}
 .msg button{color:var(--or);font-weight:800;margin-top:calc(var(--u)*1);display:flex;align-items:center;gap:calc(var(--u)*.6)}
+/* thời tiết: góc đồng hồ (header + màn chờ) và thẻ Mai trả lời (server/x24_weather.py, nguồn Open-Meteo) */
+header .wxc{display:flex;align-items:center;gap:calc(var(--u)*.8);border:0;background:#F1F7FD;border-radius:calc(var(--u)*1.6);padding:calc(var(--u)*.6) calc(var(--u)*1.4);font:inherit;color:inherit;line-height:1.05;text-align:left}
+header .wxc:empty{display:none}
+header .wxc i{font-style:normal;font-size:calc(var(--u)*4)}header .wxc b{display:block;font-size:calc(var(--u)*3.2);font-variant-numeric:tabular-nums}
+header .wxc span{font-size:calc(var(--u)*1.6);color:var(--mu);white-space:nowrap}header .wxc u{text-decoration:none;color:#fff;border-radius:99px;padding:0 calc(var(--u)*.7);font-size:calc(var(--u)*1.4);font-weight:700;margin-left:calc(var(--u)*.4)}
+#idle .top .r .wxi{display:inline-flex;align-items:center;gap:calc(var(--u)*.5);margin-right:calc(var(--u)*1.6);font-size:calc(var(--u)*3);font-weight:800;vertical-align:middle}
+.wxk{margin-top:calc(var(--u)*1.2);border-radius:calc(var(--u)*2);overflow:hidden;border:1px solid #E3E8EE;background:#fff;color:#0F1E2E}
+.wxk .wh{color:#fff;padding:calc(var(--u)*1.6) calc(var(--u)*2);background:linear-gradient(135deg,#1E88E5,#4FC3F7)}
+.wxk .wh.rain{background:linear-gradient(135deg,#37474F,#607D8B)}.wxk .wh.cloud{background:linear-gradient(135deg,#5C7A99,#90A4AE)}.wxk .wh.night{background:linear-gradient(135deg,#0F1F3D,#283E6B)}
+.wxk .wh small{display:block;font-size:calc(var(--u)*1.6);opacity:.85}
+.wxk .wn{display:flex;align-items:center;gap:calc(var(--u)*1.6);margin-top:calc(var(--u)*.4)}.wxk .wn i{font-style:normal;font-size:calc(var(--u)*7);line-height:1}
+.wxk .wn b{font-size:calc(var(--u)*6.4);line-height:1;letter-spacing:-.02em}.wxk .wn span{display:block;font-size:calc(var(--u)*2.3);font-weight:700}.wxk .wn em{font-style:normal;font-size:calc(var(--u)*1.7);opacity:.9}
+.wxk .aq{display:inline-flex;align-items:center;gap:calc(var(--u)*.8);margin-top:calc(var(--u)*1);background:rgba(255,255,255,.18);border-radius:99px;padding:calc(var(--u)*.3) calc(var(--u)*1.2) calc(var(--u)*.3) calc(var(--u)*.4);font-size:calc(var(--u)*1.7);font-weight:700}
+.wxk .aq u{text-decoration:none;color:#fff;border-radius:99px;padding:0 calc(var(--u)*1)}
+.wxk .hs{display:flex;padding:calc(var(--u)*1.2) calc(var(--u)*1)}.wxk .hs div{flex:1;text-align:center;font-size:calc(var(--u)*1.6);color:var(--mu);display:flex;flex-direction:column;gap:calc(var(--u)*.3)}
+.wxk .hs i{font-style:normal;font-size:calc(var(--u)*3)}.wxk .hs b{color:#0F1E2E;font-size:calc(var(--u)*2.1)}.wxk .hs small{color:#1E88E5;font-size:calc(var(--u)*1.4);min-height:1em}
+.wxk .ds{padding:0 calc(var(--u)*1) calc(var(--u)*1)}
+.wxk .dy{display:grid;grid-template-columns:calc(var(--u)*11) calc(var(--u)*4.5) 1fr calc(var(--u)*11);align-items:center;gap:calc(var(--u)*1);padding:calc(var(--u)*.7) calc(var(--u)*1);border-radius:calc(var(--u)*1.2);font-size:calc(var(--u)*1.9)}
+.wxk .dy.on{background:#E3F2FD}.wxk .dy small{display:block;color:var(--mu);font-size:calc(var(--u)*1.5)}.wxk .dy i{font-style:normal;font-size:calc(var(--u)*3);text-align:center}
+.wxk .dy .p{color:#1E88E5}.wxk .dy .r{text-align:right;font-weight:800}.wxk .dy .r span{color:var(--mu);font-weight:500}
+.wxk .ft{border-top:1px solid #E3E8EE;padding:calc(var(--u)*.8) calc(var(--u)*2);font-size:calc(var(--u)*1.4);color:var(--mu);display:flex;justify-content:space-between}
 .maic{display:flex;gap:calc(var(--u)*1.4);align-items:center;margin-top:calc(var(--u)*1.2);padding:calc(var(--u)*1);border:1px solid #E3E8EE;border-radius:calc(var(--u)*1.6);background:#F7F9FB}
 .maic img,.maic video{width:calc(var(--u)*16);height:calc(var(--u)*16);object-fit:cover;border-radius:calc(var(--u)*1.2);flex:none;background:#0F1E2E}
 /* thẻ foodtour: khách chạm "Chọn hành trình này" → Mai lên lịch chi tiết (server/mai_cards.py) */
@@ -434,12 +455,12 @@ body.mobile #app{position:static;min-height:100%}
 <body>
 <div id="app">
   <header><div class="logo"><span class="mk" id="hMk"></span>Xanh24 <b>Go!</b></div><div class="sep"></div><div class="bn" id="hName">Smart Building</div>
-    <div class="clk"><b id="clk">--:--</b><span id="dt"></span></div></header>
+    <button class="wxc" id="hWx" data-wx="1" aria-label="Thời tiết"></button><div class="clk"><b id="clk">--:--</b><span id="dt"></span></div></header>
   <main id="main"></main>
   <div id="foot"><button class="lang" id="lang"><span class="on">VI</span><span>EN</span></button><div id="spon"></div></div>
 </div>
 <div id="idle"><div class="stage" id="stage"></div>
-  <div class="top"><div class="logo"><span class="mk" id="iMk"></span>Xanh24 <b>Go!</b></div><div class="r"><b id="iClk">--:--</b><div id="iName"></div></div></div>
+  <div class="top"><div class="logo"><span class="mk" id="iMk"></span>Xanh24 <b>Go!</b></div><div class="r"><span class="wxi" id="iWx"></span><b id="iClk">--:--</b><div id="iName"></div></div></div>
   <div class="dots" id="dots"></div>
   <div class="dock"><div class="maib" id="iMai"></div>
     <button class="touch" id="iTouch"><span class="sw"></span><span id="iTouchIc"></span><span data-t="touch"></span></button><div class="qrc" id="iQr"></div></div></div>
@@ -698,6 +719,7 @@ function load() {
   try { const c = localStorage.getItem(CACHE); if (c) apply(JSON.parse(c), true); } catch (e) {}
   refresh();
   setInterval(refresh, 20000);
+  wxLoad(); setInterval(wxLoad, 15 * 60000);
 }
 // Trang kiosk mới được deploy: tải lại khi đang ở màn chờ (không ngắt khách đang dùng). Mã cũ chạy cả ngày trong WebView
 // nếu không tự tải lại → các bản sửa phát quảng cáo không tới được màn hình.
@@ -1162,18 +1184,53 @@ function drawChat() { const c = $("#chat"); if (!c) return; c.innerHTML = CHAT.m
 function askBot(qs, kid) {
   CHAT.push({bot: false, html: esc(qs)});
   const n = " " + norm(qs) + " ", kb = D.mai_kb || {};
-  const local = kid || maiBad(qs) || /su kien|event|hoi thao/.test(n) || unitHits(qs, true).length;
-  if (local || !kb.ai || navigator.onLine === false) { const h = botAnswer(qs, kid), x = {bot: true, html: h, gq: qs, ga: htmlText(h), t: Math.floor(Date.now() / 1000)}; CHAT.push(x); drawChat(); guestSync(); return; }
+  const wxq = !kid && WX_RE.test(n);  // hỏi thời tiết: máy chủ trả số liệu thật (không cần AI); mất mạng thì dùng số liệu đã tải gần nhất
+  const local = !wxq && (kid || maiBad(qs) || /su kien|event|hoi thao/.test(n) || unitHits(qs, true).length);
+  if (wxq && navigator.onLine === false && WX) { const x = {bot: true, html: wxLocal(), gq: qs, t: Math.floor(Date.now() / 1000)}; x.ga = htmlText(x.html); CHAT.push(x); drawChat(); guestSync(); return; }
+  if (local || (!kb.ai && !wxq) || navigator.onLine === false) { const h = botAnswer(qs, kid), x = {bot: true, html: h, gq: qs, ga: htmlText(h), t: Math.floor(Date.now() / 1000)}; CHAT.push(x); drawChat(); guestSync(); return; }
   const m = {bot: true, html: `<span class="mu">${esc(t("thinking"))}</span>`}; CHAT.push(m); drawChat();
   const hist = CHAT.filter(x => x.q && x.a).slice(-3).map(x => ({q: x.q, a: x.a}));
   maiAsk(qs, hist).then(r => {
-    m.html = tourHero(r.tour) + esc(r.text).replace(/\n/g, "<br>") + tourCards(r.cards) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
+    if (r.weather) WX = r.weather.place === (WX || {}).place ? r.weather : WX;
+    m.html = tourHero(r.tour) + esc(r.text).replace(/\n/g, "<br>") + wxCard(r.weather) + tourCards(r.cards) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
       + maiCards(r) + (r.kind === "unknown" ? `<button data-call="1">${ic("phone")}${t("callB")}</button>` : "");
     if (r.kind === "answer" || r.kind === "general") { m.q = qs; m.a = r.text; }
     (r.films || []).forEach(f => { if (!(D.films || []).some(x => x.id == f.id)) (D.films = D.films || []).push(f); });
     m.gq = qs; m.ga = r.text; m.units = r.units || []; m.t = Math.floor(Date.now() / 1000); guestSync();
     if (CHAT.includes(m) && $("#chat")) maiSay(r.text);
-  }).catch(() => { m.html = botAnswer(qs); m.gq = qs; m.ga = htmlText(m.html); guestSync(); }).finally(drawChat);
+  }).catch(() => { m.html = wxq && WX ? wxLocal() : botAnswer(qs); m.gq = qs; m.ga = htmlText(m.html); guestSync(); }).finally(drawChat);
+}
+// ---- thời tiết (server/x24_weather.py, Open-Meteo): góc đồng hồ cập nhật 15 phút/lần; bấm vào → hỏi Mai thời tiết
+const WX_RE = /\b(thoi tiet|du bao|nhiet do|bao nhieu do|may do|do am|chi so uv|tia uv|chat luong khong khi|o nhiem|bui min|aqi|mang o|mang ao mua|mua phun|mua rao|troi (co )?(mua|nang|lanh|nong|ret|am|dep|gio|mat|oi|the nao|ra sao)|ret (dam|hai)|con bao|bao so|weather|forecast|temperature|umbrella|air quality|will it rain)\b|\b(hom nay|bay gio|chieu nay|toi nay|ngay mai|sang mai|toi mai|cuoi tuan|today|tomorrow|tonight)\b.*\b(mua|nang|nong|lanh|ret)\b (khong|ko|k|qua|the nao)\b/;
+let WX = null;
+function wxLoad() {
+  if (MOBILE) return;
+  fetch("/api/public/weather?slug=" + encodeURIComponent(SLUG) + "&lang=" + LANG).then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(j => { if (j.ok) { WX = j.weather; wxChip(); } }).catch(() => {});
+}
+function wxChip() {
+  const w = WX, n = (w || {}).now, d = ((w || {}).days || [])[0];
+  if (!n || n.t == null) { $("#hWx").innerHTML = ""; $("#iWx").innerHTML = ""; return; }
+  const aq = w.aqi ? `<u style="background:${esc(w.aqi.color)}">AQI ${w.aqi.v}</u>` : "";
+  $("#hWx").innerHTML = `<i>${esc(n.icon)}</i><div><b>${n.t}°</b><span>${d ? `${d.lo}°–${d.hi}°` : esc(n.desc)}${aq}</span></div>`;
+  $("#iWx").innerHTML = `<span>${esc(n.icon)}</span>${n.t}°`;
+}
+function wxSky(n) { const c = +((n || {}).code); return !n ? "" : c >= 51 ? "rain" : !n.day ? "night" : c >= 2 ? "cloud" : ""; }
+function wxCard(w) {
+  if (!w || !w.now) return "";
+  const n = w.now, days = (w.days || []).slice(0, 7), f = w.focus == null ? 0 : w.focus, en = LANG === "en";
+  const aq = w.aqi ? `<div class="aq"><u style="background:${esc(w.aqi.color)}">AQI ${w.aqi.v}</u>${en ? "Air" : "Không khí"} ${esc(String(w.aqi.label).toLowerCase())}${w.aqi.pm25 != null ? ` · PM2.5 ${w.aqi.pm25}` : ""}</div>` : "";
+  const hs = (w.hours || []).slice(0, 8).map((x, i) => `<div><span>${i ? esc(x.h) : en ? "Now" : "Bây giờ"}</span><i>${esc(x.icon)}</i><b>${x.t}°</b><small>${x.p >= 20 ? "💧" + x.p + "%" : ""}</small></div>`).join("");
+  const ds = days.map((d, i) => `<div class="dy${i === f || i === w.focus2 ? " on" : ""}"><div><b>${i ? esc(d.d) : en ? "Today" : "Hôm nay"}</b><small>${esc(d.dm)}</small></div><i>${esc(d.icon)}</i><div>${esc(d.desc)}${d.p ? `<span class="p"> · 💧${d.p}%</span>` : ""}</div><div class="r">${d.hi}°<span> / ${d.lo}°</span></div></div>`).join("");
+  return `<div class="wxk"><div class="wh ${wxSky(n)}"><small>📍 ${esc(w.place || "")}${w.at ? ` · ${en ? "updated" : "cập nhật"} ${esc(w.at.slice(11, 16))}` : ""}</small>
+    <div class="wn"><i>${esc(n.icon)}</i><b>${n.t}°</b><div><span>${esc(n.desc)}</span><em>${en ? "Feels" : "Cảm giác"} ${n.feel}° · ${en ? "Humidity" : "Ẩm"} ${n.hum}% · ${en ? "Wind" : "Gió"} ${n.wind} km/h</em></div></div>${aq}</div>
+    ${hs ? `<div class="hs">${hs}</div>` : ""}<div class="ds">${ds}</div><div class="ft"><span>${days[0] && days[0].sunrise ? `🌅 ${esc(days[0].sunrise)} · 🌇 ${esc(days[0].sunset)}` : ""}</span><span>${en ? "Data" : "Dữ liệu"}: ${esc(w.src || "Open-Meteo.com")}</span></div></div>`;
+}
+// mất mạng: trả lời từ số liệu tải lần gần nhất (ghi rõ giờ cập nhật)
+function wxLocal() {
+  const n = WX.now, d = (WX.days || [])[0] || {}, en = LANG === "en";
+  return esc(en ? `${WX.place}: ${n.t}°C, ${String(n.desc).toLowerCase()}. Today ${d.lo}–${d.hi}°C, ${d.p || 0}% chance of rain (updated ${(WX.at || "").slice(11, 16)}).`
+    : `${WX.place} ${n.t}°C, ${String(n.desc).toLowerCase()}. Hôm nay ${d.lo}–${d.hi}°C, khả năng mưa ${d.p || 0}% (cập nhật lúc ${(WX.at || "").slice(11, 16)}).`) + wxCard(WX);
 }
 // Thẻ foodtour có ảnh (ảnh có giấy phép, luôn ghi công) và ảnh đầu hành trình khách đã chọn
 function tourCredit(c) { const r = c && c.credit; return r && r.author ? `Ảnh: ${esc(r.author)}${r.license ? " · " + esc(r.license) : ""}` : ""; }
@@ -1731,7 +1788,7 @@ document.addEventListener("click", e => {
   if (e.target.closest("#modal")) {
     if (e.target.id === "modal" || e.target.closest("[data-close]")) { closeModal(); return; }
   }
-  const g = e.target.closest("[data-go],[data-pop],[data-route],[data-outp],[data-ci],[data-ev],[data-film],[data-pick],[data-fl],[data-cat],[data-ask],[data-wheel],[data-call],[data-recv],[data-act],[data-dmode]");
+  const g = e.target.closest("[data-go],[data-pop],[data-route],[data-outp],[data-ci],[data-ev],[data-film],[data-pick],[data-fl],[data-cat],[data-ask],[data-wx],[data-wheel],[data-call],[data-recv],[data-act],[data-dmode]");
   if (!g) return;
   if (g.dataset.wheel) { WHEEL = !WHEEL; return render(); }
   if (g.dataset.call) { closeModal(); return callDesk(); }
@@ -1749,6 +1806,7 @@ document.addEventListener("click", e => {
   if (g.dataset.pick) return pickUnit(g.dataset.pick, g.dataset.fl2);
   if (g.dataset.fl) return pickFloor(g.dataset.fl);
   if (g.dataset.ask) return askBot(g.dataset.ask, g.dataset.kid);
+  if (g.dataset.wx) { closeModal(); if (VIEW[0] !== "assistant") go("assistant"); return askBot(LANG === "en" ? "What's the weather today?" : "Thời tiết hôm nay thế nào?"); }
   if (g.dataset.cat !== undefined) { VIEW[1] = Object.assign({}, VIEW[1] || {}, {cat: g.dataset.cat}); return render(); }
   closeModal(); go(g.dataset.go);
 });

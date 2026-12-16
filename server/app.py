@@ -121,6 +121,8 @@ app.register_blueprint(screen_shots)
 app.register_blueprint(screen_watch)
 from web_ads import web_ads as web_ads_bp  # noqa: E402
 app.register_blueprint(web_ads_bp)
+from x24_weather import wx as weather_bp  # noqa: E402
+app.register_blueprint(weather_bp)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
 app.json.ensure_ascii = False
 app.json.sort_keys = False

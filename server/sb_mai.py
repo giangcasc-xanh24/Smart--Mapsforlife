@@ -728,15 +728,32 @@ def public_ask(slug):
     ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
     if not _rate_ok("ask|" + ip + "|" + slug, limit=20):
         return jsonify(ok=False, error="Quá nhiều yêu cầu"), 429
-    if not chat_on():
-        return jsonify(ok=False, error="AI chưa bật"), 503
+    if not chat_on():  # AI tắt: câu thời tiết vẫn trả lời được (không cần AI)
+        w = weather(slug, question, "en" if d.get("lang") == "en" else "vi")
+        return (jsonify(**w), 200) if w else (jsonify(ok=False, error="AI chưa bật"), 503)
     out, code = ask_core(slug, question, "en" if d.get("lang") == "en" else "vi",
                          d.get("hist") if isinstance(d.get("hist"), list) else None, str(d.get("screen") or "")[:20] or None)
     return jsonify(**out), code
 
 
+def weather(slug, question, lang="vi"):
+    """Câu hỏi thời tiết trên kiosk / trang Khách của toà nhà → số liệu thật tại toạ độ toà nhà + thẻ (không gọi AI). None nếu không phải."""
+    try:
+        import x24_weather
+        if not x24_weather.is_weather(question):
+            return None
+        w = x24_weather.answer(question, lang, default=x24_weather.building_point(slug))
+    except Exception as e:
+        print(f"  (mai weather: {type(e).__name__}: {e})")
+        return None
+    return dict(w, ok=True, units=[], ads=[], places=[], films=[]) if w else None
+
+
 def ask_core(slug, question, lang="vi", hist=None, screen=None):
     """Hỏi Mai (AI) + ghi nhật ký. Dùng chung cho kiosk và trang Khách (server/x24_guest.py). Trả (dict, mã HTTP)."""
+    w = weather(slug, question, lang)
+    if w:
+        return w, 200
     d = {"screen": screen}
     try:
         res = think(slug, question, lang, hist, screen)

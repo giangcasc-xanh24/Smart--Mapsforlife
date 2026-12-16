@@ -301,6 +301,13 @@ def act(question, lang="vi", geo=None, hist=None, uid=None):
         geo = (float(geo[0]), float(geo[1])) if geo and geo[0] is not None else None
     except (TypeError, ValueError, IndexError):
         geo = None
+    try:  # hỏi thời tiết → số liệu thật (Open-Meteo) + thẻ đồ hoạ, không gọi AI
+        import x24_weather
+        w = x24_weather.answer(question, lang, geo)
+        if w:
+            return w
+    except Exception as e:
+        print(f"  (mai weather: {type(e).__name__}: {e})")
     try:
         return _directions(question, nq, geo, lang) or (_nearby(nq, geo, lang) if NEAR_RE.search(nq) else None) or _feature(nq)
     except Exception as e:

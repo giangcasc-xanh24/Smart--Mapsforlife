@@ -1422,6 +1422,15 @@ function initUI() {
   // clock
   const tick = () => { const d = new Date(); const tm = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); const ds = d.toLocaleDateString(LANG === 'vi' ? 'vi-VN' : 'en-GB', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }); $('#clockTime').textContent = tm; $('#clockDate').textContent = ds; $('#idleTime').textContent = tm; $('#idleDate').textContent = ds; };
   tick(); setInterval(tick, 10000);
+  // thời tiết tại vị trí kiosk (toạ độ máy trong /admin, không có thì Hà Nội), 15 phút/lần
+  const wx = () => api('/api/public/weather' + (S.device?.lat ? `?lat=${S.device.lat}&lng=${S.device.lng}` : '')).then(j => {
+    const n = j.weather?.now, d = j.weather?.days?.[0], a = j.weather?.aqi; if (!n || n.t == null) return;
+    const aq = a ? `<u style="background:${esc(a.color)}" title="${esc(a.label)}">AQI ${a.v}</u>` : '';
+    $('#wxTop').innerHTML = `<i>${esc(n.icon)}</i><div><b>${n.t}°C</b><span>${d ? `${d.lo}°–${d.hi}° · ` : ''}${esc(n.desc)}${aq}</span></div>`;
+    $('#wxTop').title = `${j.weather.place} · Dữ liệu: Open-Meteo.com`;
+    $('#idleWx').innerHTML = `${esc(n.icon)} ${n.t}°C${aq}`;
+  }).catch(() => { });
+  wx(); setInterval(wx, 15 * 60000);
   window.addEventListener('popstate', () => { if (S.stack.length > 1) back(); });
 }
 function setSheet(state) {
