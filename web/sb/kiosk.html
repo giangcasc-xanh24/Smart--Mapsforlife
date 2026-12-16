@@ -267,6 +267,7 @@ header .wxc span{font-size:calc(var(--u)*1.6);color:var(--mu);white-space:nowrap
 .tcd ol small{display:block;color:#5B6B7C;font-size:calc(var(--u)*1.4)}
 .tcd button{margin-top:auto;justify-content:center}
 .thero{position:relative;height:calc(var(--u)*20);border-radius:calc(var(--u)*1.4);overflow:hidden;margin-bottom:calc(var(--u)*1);background:linear-gradient(135deg,#FFE3D6,#DDF6F3);display:flex;align-items:flex-end}
+.tstay{border-radius:calc(var(--u)*1.4);margin-bottom:calc(var(--u)*1);padding:calc(var(--u)*1.2) calc(var(--u)*1.4);background:linear-gradient(135deg,#FFF4EC,#E9FAF8);font-size:calc(var(--u)*1.6);line-height:1.45}.tstay b{display:block;font-size:calc(var(--u)*2)}
 .thero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .thero div{position:relative;width:100%;padding:calc(var(--u)*3) calc(var(--u)*1.4) calc(var(--u)*1);background:linear-gradient(transparent,rgba(15,30,46,.82));color:#fff;font-size:calc(var(--u)*1.6)}
 .thero div b{display:block;font-size:calc(var(--u)*2.3)}
@@ -1221,7 +1222,7 @@ function askBot(qs, kid) {
   const hist = CHAT.filter(x => x.q && x.a).slice(-3).map(x => ({q: x.q, a: x.a}));
   maiAsk(qs, hist).then(r => {
     if (r.weather) WX = r.weather.place === (WX || {}).place ? r.weather : WX;
-    m.html = tourHero(r.tour) + travelHero(r.travel) + esc(r.text).replace(/\n/g, "<br>") + wxCard(r.weather) + tourCards(r.cards) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
+    m.html = tourHero(r.tour) + travelHero(r.travel) + stayKiosk(r.stay) + esc(r.text).replace(/\n/g, "<br>") + wxCard(r.weather) + tourCards(r.cards) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
       + maiCards(r) + (r.kind === "unknown" ? `<button data-call="1">${ic("phone")}${t("callB")}</button>` : "");
     if (r.kind === "answer" || r.kind === "general") { m.q = qs; m.a = r.text; }
     (r.films || []).forEach(f => { if (!(D.films || []).some(x => x.id == f.id)) (D.films = D.films || []).push(f); });
@@ -1277,6 +1278,15 @@ function travelHero(t) {
   if (!t || !t.image) return "";
   const tr = (t.transport || [])[0];
   return `<div class="thero"><img src="${esc(t.image)}" alt=""><div><b>🧭 ${esc(t.place)}</b>${t.now ? `<br>${esc(t.now)}` : ""}${tr ? `<br><small>${esc([tr.mode, tr.time, tr.price].filter(Boolean).join(" · "))}</small>` : ""}${tourCredit(t) ? `<br><small>${tourCredit(t)}</small>` : ""}</div></div>`;
+}
+// Khách sạn (Agoda) + tour (Viator) Mai tìm (server/mai_stay.py): trên màn công cộng chỉ tóm tắt, đặt trên điện thoại qua mã QR "tiếp tục"
+function stayKiosk(st) {
+  if (!st || !((st.hotels || []).length || (st.tours || []).length || st.plan)) return "";
+  const vn = v => Number(v || 0).toLocaleString("vi-VN"), pr = (v, c) => c === "VND" ? vn(v) + "đ" : (c || "") + " " + vn(v);
+  const li = [...(st.hotels || []).slice(0, 2).map(h => `🏨 ${esc(h.name)} · ${pr(h.price, h.currency)}/đêm`),
+              ...(st.tours || []).slice(0, 2).map(x => `🎒 ${esc(x.title)}${x.price ? " · từ " + pr(x.price, x.currency) : ""}`)];
+  const pl = st.plan ? `🗓️ ${esc(st.plan.title || "Lịch trình")}: ${st.plan.days.length} ngày` : "";
+  return `<div class="tstay"><b>${st.demo ? "[Dữ liệu mẫu] " : ""}${esc(st.place)} · ${esc(st.trip)}</b>${li.concat(pl ? [pl] : []).map(x => `<br><small>${x}</small>`).join("")}<br><small>📱 Quét mã “tiếp tục trên điện thoại” để xem chi tiết và đặt</small></div>`;
 }
 function tourHero(c) {
   if (!c) return "";

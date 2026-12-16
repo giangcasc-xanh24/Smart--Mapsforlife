@@ -53,6 +53,7 @@ FEATURES = {
     "mai_web": "Mai trên web/app (xanh24.com/guest)",
     "mai_travel": "Mai tư vấn du lịch (điểm đến)",
     "mai_travel_brief": "Bản tin điểm đến du lịch (tìm web, lưu 3 ngày)",
+    "mai_stay_plan": "Mai lên lịch trình du lịch (khách sạn + tour)",
     "mai_kiosk": "Mai trên màn hình toà nhà",
     "mai_draft": "Soạn nháp câu chưa trả lời (tìm web)",
     "mai_doc": "Đọc tài liệu đào tạo",

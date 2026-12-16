@@ -808,7 +808,7 @@ def ask_core(slug, question, lang="vi", hist=None, screen=None):
     if chat_on():
         try:  # hỏi về điểm du lịch (Sa Pa, Đà Lạt…) → tư vấn ngắn + ảnh + tour đối tác
             import mai_travel
-            dest = mai_travel.detect(question)
+            dest = mai_travel.detect(question, hist)
             if dest:
                 t = mai_travel.answer(question, dest, lang, hist, kiosk=True)
                 ads = [{k: a[k] for k in ("id", "title", "kind", "url")} | {"place": _with_qr(a.get("place"))} for a in offer_ads(t)]
