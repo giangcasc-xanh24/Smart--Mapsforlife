@@ -590,6 +590,7 @@ Cách làm:
    biết của bạn, kind = "general", chỉ điều chắc chắn. Không tự trả lời tỷ giá, tin tức, giá cả bên ngoài (dễ sai thời điểm).
    Khách hỏi hay cảm thán về thời tiết, nóng lạnh, mưa nắng ở bất kỳ đâu (VD "lạnh thế này không biết Sa Pa thế nào"): kind = "weather",
    "place" = tên địa danh khách nhắc (không nhắc thì ""), text để trống; máy tự lấy số liệu thật, bạn không tự nói nhiệt độ.
+   Khách hỏi về một điểm du lịch ngoài Hà Nội (đi chơi, có gì đẹp, đi bằng gì, tour): kind = "travel", "place" = tên điểm đến, text để trống.
 5. Không đủ dữ liệu để trả lời chắc: kind = "unknown" (máy sẽ tự nói câu xin lỗi chuẩn).
 6. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
 7. Mai trên kiosk là LỄ TÂN, nói ở nơi công cộng, ai đứng sau cũng nghe được. Khách hỏi chuyện riêng (tiền bạc, sức khoẻ, gia đình,
@@ -601,7 +602,7 @@ Văn phong: lịch sự, ấm áp, xưng "Mai", gọi khách là "anh/chị" (ti
 không emoji, không liên kết. Trả lời bằng ngôn ngữ của khách (lang).
 
 Trả lời CHỈ một đối tượng JSON:
-{"kind": "answer|general|weather|unknown|refuse", "place": "chỉ khi kind = weather", "intent": "ý của khách, 3–8 từ tiếng Việt", "text": "câu trả lời",
+{"kind": "answer|general|weather|travel|unknown|refuse", "place": "chỉ khi kind = weather hoặc travel", "intent": "ý của khách, 3–8 từ tiếng Việt", "text": "câu trả lời",
  "units": ["tên đơn vị CHÉP ĐÚNG từ danh bạ mà khách nên tới (tối đa 3), để hiện nút chỉ đường"],
  "ads": ["id quảng cáo liên quan, dạng A12 (tối đa 2)"], "places": ["id địa điểm ngoài toà nhà, dạng P33 (tối đa 3)"],
  "films": ["id phim, dạng F12 (tối đa 3)"],
@@ -678,6 +679,17 @@ def think(slug, question, lang="vi", hist=None, screen=None):
         out = {"kind": "refuse"}
     else:
         out = _json_from("".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")) or {}
+    if out.get("kind") == "travel" and out.get("place"):  # điểm du lịch → tư vấn ngắn + ảnh + tour đối tác (thẻ quảng cáo có QR)
+        try:
+            import mai_travel
+            import x24_weather
+            pl = str(out.get("place") or "")[:60]
+            dest = mai_travel.dest_in(pl) or x24_weather.geocode(pl)
+            if dest and mai_travel.enabled():
+                t = mai_travel.answer(question, dest, lang, hist, kiosk=True)
+                return dict(t, units=[], ids=[], ads=offer_ads(t), places=[], films=[])
+        except Exception as e:
+            print(f"  (mai kiosk travel: {type(e).__name__}: {e})")
     if out.get("kind") == "weather":  # AI nhận ra câu thời tiết nói kiểu trò chuyện → số liệu thật tại toà nhà / nơi khách nhắc
         try:
             import x24_weather
@@ -793,6 +805,16 @@ def offer_ads(w):
 
 def ask_core(slug, question, lang="vi", hist=None, screen=None):
     """Hỏi Mai (AI) + ghi nhật ký. Dùng chung cho kiosk và trang Khách (server/x24_guest.py). Trả (dict, mã HTTP)."""
+    if chat_on():
+        try:  # hỏi về điểm du lịch (Sa Pa, Đà Lạt…) → tư vấn ngắn + ảnh + tour đối tác
+            import mai_travel
+            dest = mai_travel.detect(question)
+            if dest:
+                t = mai_travel.answer(question, dest, lang, hist, kiosk=True)
+                ads = [{k: a[k] for k in ("id", "title", "kind", "url")} | {"place": _with_qr(a.get("place"))} for a in offer_ads(t)]
+                return dict(t, ok=True, units=[], ads=ads, places=[], films=[]), 200
+        except Exception as e:
+            print(f"  (mai kiosk travel: {type(e).__name__}: {e})")
     w = weather(slug, question, lang)
     if w:
         return w, 200
@@ -807,7 +829,7 @@ def ask_core(slug, question, lang="vi", hist=None, screen=None):
             log_question(slug, question, "warning", d.get("screen"), lang, res.get("reason") or "")
         elif res["kind"] == "unknown":
             log_question(slug, question, "unanswered", d.get("screen"), lang)
-        elif not res.get("cached") and not res.get("cards") and not res.get("tour") and not res.get("weather"):
+        elif not res.get("cached") and not res.get("cards") and not res.get("tour") and not res.get("weather") and not res.get("travel"):
             log_ai(slug, question, res, d.get("screen"), lang)
     except Exception as e:
         print(f"  (mai ask log: {type(e).__name__}: {e})")
@@ -815,7 +837,7 @@ def ask_core(slug, question, lang="vi", hist=None, screen=None):
     out["ads"] = [{k: a[k] for k in ("id", "title", "kind", "url")} | {"place": _with_qr(a.get("place"))} for a in res.get("ads") or []]
     out["places"] = [_with_qr(p) for p in res.get("places") or []]
     out["films"] = res.get("films") or []
-    for k in ("cards", "tour", "weather"):  # thẻ foodtour / hành trình khách đã chọn (server/mai_cards.py), thẻ thời tiết
+    for k in ("cards", "tour", "weather", "travel", "links", "choices"):  # thẻ foodtour / hành trình khách đã chọn (server/mai_cards.py), thẻ thời tiết
         if res.get(k):
             out[k] = res[k]
     out["ok"] = True
@@ -1015,7 +1037,15 @@ def mai_cron():
             n += 1
         except AIError:
             break
-    return jsonify(ok=True, drafted=n)
+    warmed = []
+    if time.time() - t0 < 120:  # còn thời gian → làm mới bản tin các điểm du lịch hay hỏi (server/mai_travel.py)
+        try:
+            import mai_travel
+            if mai_travel.enabled():
+                warmed = mai_travel.prewarm(budget=150 - (time.time() - t0))
+        except Exception as e:
+            print(f"  (mai travel prewarm: {type(e).__name__}: {e})")
+    return jsonify(ok=True, drafted=n, travel=warmed)
 
 
 # ------------------------------------------------------------------ API quản trị
