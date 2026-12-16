@@ -1,4 +1,4 @@
-"""Route thanh toán tự động của Cổng đối tác (VNPay, MoMo, VietQR + webhook ngân hàng).
+"""Route thanh toán tự động của Cổng đối tác (VNPay, MoMo, VietQR, SePay VA BIDV + webhook ngân hàng).
 
 Được `modules/partner.py` gọi khi đã có DATABASE_URL_PARTNER. `h` là các hàm dùng chung (tx, rows, err, body, event, ...).
 Nguyên tắc: CHỈ IPN/webhook đã xác thực chữ ký mới đổi trạng thái đơn; trang return chỉ để hiển thị cho khách.
@@ -6,7 +6,7 @@ Nguyên tắc: CHỈ IPN/webhook đã xác thực chữ ký mới đổi trạng
 import json
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask import Response, g, jsonify, redirect, request
 
@@ -87,6 +87,30 @@ def register(app, ctx, h):
     def gws(cur):
         return pp.gateways(h.settings_map(cur), vnpayqr=qr_cfg())
 
+    def sepay_pending(cur, order_id):
+        """VA SePay gần nhất còn hạn ít nhất 5 phút của đơn (thông tin lưu ở partner.payments.raw.sepay)."""
+        cur.execute("SELECT raw FROM partner.payments WHERE order_id=%s AND provider='sepay_va' AND status='pending' ORDER BY id DESC LIMIT 1",
+                    (order_id,))
+        r = cur.fetchone()
+        info = ((r[0] if isinstance(r[0], dict) else json.loads(r[0] or "{}")) if r else {}).get("sepay") or {}
+        try:
+            exp = datetime.fromisoformat(str(info.get("expired_at") or "").replace("Z", "+00:00").replace(" ", "T"))
+            if exp.tzinfo is None:  # SePay trả giờ Việt Nam không kèm múi giờ
+                exp = exp.replace(tzinfo=timezone(timedelta(hours=7)))
+        except ValueError:
+            return None
+        return info if info.get("va_number") and exp > datetime.now(timezone.utc) + timedelta(minutes=5) else None
+
+    def sepay_out(order, info):
+        out = dict(ok=True, provider="sepay_va", amount_vnd=order["amount_vnd"], transfer_content=order["code"],
+                   qr_url=info.get("qr_url", ""), qr_payload=info.get("qr_payload", ""), pay_url="", deeplink="",
+                   bank_name=info.get("bank_name", "BIDV"), account_number=info.get("va_number", ""),
+                   account_holder=info.get("account_holder", ""), expires_at=info.get("expired_at", ""))
+        if info.get("qr_payload"):  # trình duyệt tự vẽ QR (không phụ thuộc ảnh ngoài)
+            import go_qr
+            out["qr"] = {"m": go_qr.encode(info["qr_payload"], max_len=300)}
+        return out
+
     @app.route("/api/partner/payment-methods", endpoint=f"mod_{KEY}_pay_methods")
     @h.partner_required
     def pay_methods():
@@ -111,6 +135,10 @@ def register(app, ctx, h):
                 gw = gws(cur).get(method)
                 if not gw:
                     return h.err("Phương thức thanh toán chưa được bật", 400)
+                if method == "sepay_va":  # VA còn hạn của đơn này → dùng lại, không xin VA mới mỗi lần bấm
+                    reuse = sepay_pending(cur, order["id"])
+                    if reuse:
+                        return jsonify(**sepay_out(order, reuse))
                 if method != "vietqr":
                     cur.execute("SELECT count(*) FROM partner.payments WHERE order_id=%s AND status='pending'", (order["id"],))
                     if cur.fetchone()[0] >= 10:
@@ -121,6 +149,12 @@ def register(app, ctx, h):
                     txn_ref=txn, order_code=order["code"], amount_vnd=order["amount_vnd"], description=f"Thanh toan don {order['code']}",
                     return_url=f"{root}/api/public/partner/pay/{method}/return", ipn_url=f"{root}/api/public/partner/pay/{method}/ipn",
                     client_ip=client_ip()))
+                if method == "sepay_va":
+                    info = dict(link.extra, qr_url=link.qr_url, qr_payload=link.qr_payload)
+                    cur.execute("INSERT INTO partner.payments(order_id, provider, provider_txn_id, amount_vnd, status, raw) "
+                                "VALUES (%s,%s,%s,%s,'pending',%s::jsonb)", (order["id"], method, link.txn_ref, order["amount_vnd"],
+                                                                            json.dumps({"sepay": info})))
+                    return jsonify(**sepay_out(order, info))
                 if method != "vietqr":
                     cur.execute("INSERT INTO partner.payments(order_id, provider, provider_txn_id, amount_vnd, status) VALUES (%s,%s,%s,%s,'pending')",
                                 (order["id"], method, txn, order["amount_vnd"]))
@@ -178,11 +212,80 @@ def register(app, ctx, h):
 
     @app.route("/api/public/partner/webhook/bank", methods=["POST"], endpoint=f"mod_{KEY}_bank_webhook")
     def bank_webhook():
-        n = pp.parse_bank_webhook(request.get_json(silent=True) or {}, request.headers, os.environ.get("BANK_WEBHOOK_KEY", "").strip())
-        if not n:
+        """SePay/Casso báo tiền vào. SePay coi là thành công CHỈ khi nhận HTTP 200 + đúng {"success": true};
+        giao dịch không liên quan (tiền ra, không có mã) cũng trả như vậy để SePay không gửi lại mãi."""
+        raw_body = request.get_data(cache=True) or b""
+        if not pp.webhook_authorized(request.headers, raw_body, os.environ.get("BANK_WEBHOOK_KEY", "").strip(),
+                                     os.environ.get("SEPAY_WEBHOOK_SECRET", "").strip()):
             return jsonify(success=False), 401
-        r = process(n)
-        return jsonify(success=r in ("ok", "duplicate"), result=r), (200 if r != "error" else 500)
+        data = request.get_json(silent=True) or {}
+        n = pp.parse_bank_payload(data)
+        r = "ignored"
+        if n:
+            r = None
+            if n.code:  # VA theo đơn SePay: `code` = mã đã tạo VA → ghi nhận đúng dòng chờ của VA đó
+                try:
+                    with h.tx() as cur:
+                        cur.execute("SELECT 1 FROM partner.payments WHERE provider='sepay_va' AND provider_txn_id=%s", (n.code,))
+                        hit = cur.fetchone()
+                except Exception as e:
+                    h.log("bank_webhook_lookup", e)
+                    hit = None
+                    r = "error"
+                if hit:
+                    r = process(pp.Notification("sepay_va", n.code, n.amount_vnd, True, provider_txn_id=n.provider_txn_id or n.code, raw=n.raw))
+            if r is None:
+                r = process(n)
+        else:
+            r = topup_from_webhook(data)
+        if r not in ("ok", "duplicate", "ignored"):
+            h.log("bank_webhook", f"kết quả {r} cho giao dịch {str(data.get('id') or '')[:40]}")
+        if r == "error":
+            return jsonify(success=False), 500
+        return jsonify(success=True)
+
+    def topup_from_webhook(data):
+        """Tiền vào có mã nạp Xu (XU…) → Túi Xu (cộng một lần). Không có mã nào → 'ignored'."""
+        try:
+            import tui_xu
+        except Exception:
+            return "ignored"
+        if str(data.get("transferType", "in")).lower() not in ("in", "credit") or not tui_xu.enabled():
+            return "ignored"
+        text = (str(data.get("code") or "") + " " + str(data.get("content") or data.get("description") or "")).upper().replace(" ", "")
+        m = tui_xu.TOPUP_CODE_RE.search(text)
+        tid = str(data.get("id") or data.get("referenceCode") or "")
+        if not m or not tid:
+            return "ignored"
+        try:
+            amount = int(float(data.get("transferAmount") if data.get("transferAmount") is not None else data.get("amount")))
+            return tui_xu.settle_topup(m.group(0), amount, "bank_webhook:" + tid, "bank_webhook")
+        except Exception as e:
+            h.log("bank_webhook_topup", e)
+            return "error"
+
+    def sepay_cancel(order_id):
+        """Đơn bị huỷ → huỷ các VA SePay còn chờ (best-effort) để khách không chuyển nhầm vào VA cũ."""
+        from partner_payments.sepay import SepayVA
+        gw = SepayVA()
+        if not gw.enabled():
+            return
+        try:
+            with h.tx() as cur:
+                cur.execute("UPDATE partner.payments SET status='failed', updated_at=now() WHERE order_id=%s AND provider='sepay_va' "
+                            "AND status='pending' RETURNING raw", (order_id,))
+                rows = cur.fetchall()
+        except Exception as e:
+            h.log("sepay_cancel", e)
+            return
+        for (raw,) in rows:
+            info = (raw if isinstance(raw, dict) else json.loads(raw or "{}")).get("sepay") or {}
+            try:
+                gw.cancel(info.get("ba"), info.get("sepay_order_id"))
+            except Exception as e:
+                h.log("sepay_cancel", e)
+
+    app.config["X24_SEPAY_CANCEL"] = sepay_cancel
 
     # ---- đối soát VNPAY-QR: admin tải file "Danh sách giao dịch" xuất từ cổng VNPAY
     @app.route(f"/api/modules/{KEY}/admin/vnpay-import", methods=["POST"], endpoint=f"mod_{KEY}_vnpay_import")
