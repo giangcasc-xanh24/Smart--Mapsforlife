@@ -513,7 +513,10 @@ const powerForm = (v) => {
 };
 const powerBind = () => {
   const bindDel = () => $$('[data-pwdel]').forEach(b => b.onclick = () => { b.closest('.pwr').remove(); });
-  $('#pw_add') && ($('#pw_add').onclick = () => { $('#pw_rules').insertAdjacentHTML('beforeend', pwRow()); bindDel(); });
+  const on = () => { if ($('#pw_on') && !$('#pw_on').checked) { $('#pw_on').checked = true; toast('Đã bật hẹn giờ cho màn này', 'ok'); } };
+  $('#pw_add') && ($('#pw_add').onclick = () => { $('#pw_rules').insertAdjacentHTML('beforeend', pwRow()); bindDel(); on(); });
+  // sửa giờ / ngày tức là muốn hẹn giờ: tự tích ô bật (trước đây dễ quên tích → lưu lịch nhưng màn không tắt)
+  $('#pw_rules') && $('#pw_rules').addEventListener('change', on);
   bindDel();
 };
 const powerRead = () => ({
