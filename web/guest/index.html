@@ -107,6 +107,20 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .shi li.p:before{content:"＋ ";color:#0E9F6E;font-weight:700}.shi li.c:before{content:"－ ";color:#B42318;font-weight:700}
 .shi .ac{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.shi .ac a{border-radius:999px;padding:6px 12px;font-size:.78rem;font-weight:700;text-decoration:none;background:var(--or);color:#fff}
 .shi .ac a.tel{background:#EEF2F6;color:var(--tx)}.shs .tip{background:#EEF6FF;border-radius:12px;padding:7px 10px;font-size:.78rem}.shs .nt{font-size:.7rem;color:var(--mu)}
+.shi .ac button{border:0;border-radius:999px;padding:6px 12px;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer;background:var(--or);color:#fff}
+.shi .ac button.sec{background:#EEF2F6;color:var(--tx)}.shi .ac button.ok{background:#0E9F6E}
+.shd{margin-top:8px;border-top:1px dashed var(--li);padding-top:8px;display:flex;flex-direction:column;gap:7px}
+.shd.busy{flex-direction:row;align-items:center;gap:8px;color:var(--mu);font-size:.8rem}.shd.busy i{width:14px;height:14px;border-radius:50%;border:2px solid #FFD9C7;border-top-color:var(--or);animation:shSp .9s linear infinite}
+.shg{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.shg img{flex:0 0 78%;max-width:260px;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#F4F6FA;scroll-snap-align:start}
+.shg img:only-child{flex-basis:100%}.shv{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
+.shd .pr{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:.78rem;color:var(--mu)}.shd .pr em{font-style:normal;font-weight:800;color:#C2410C;font-size:1rem}
+.shd .pr .in{color:#0E9F6E;font-weight:700}.shd .pr .out{color:#B42318;font-weight:700}.shd p{margin:0;font-size:.78rem;line-height:1.45;color:var(--tx)}
+.shd .er{font-size:.78rem}
+.shw{position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column}
+.shw header{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--li);font-size:.85rem}
+.shw header button{border:0;border-radius:999px;padding:7px 12px;background:var(--or);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.shw header span{color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shw iframe{flex:1;border:0;width:100%}
 .shs .er{color:#B42318;font-size:.84rem;display:flex;gap:8px;align-items:center}.shs .er button{border:0;border-radius:999px;padding:6px 12px;background:#EEF2F6;font:inherit;font-size:.8rem;cursor:pointer}
 .wl .pr{background:linear-gradient(135deg,#FFF1E6,#FFE3D6);border-radius:14px;padding:9px 12px;font-size:.84rem}.wl .pr b{color:#C2410C}
 .wl .ac{display:flex;gap:8px;flex-wrap:wrap}.wl .ac a,.wl .ac button{border:0;border-radius:999px;padding:8px 14px;font-weight:600;font-size:.85rem;text-decoration:none;background:#EEF2F6;color:var(--tx)}
@@ -404,9 +418,61 @@ function scard(m) {
   const row = (x, i) => `<div class="shi${i === sh.best ? " best" : ""}"><b>${esc(x.name)}</b>
     <div class="sm">${x.price_vnd ? `<em>${vnd(x.price_vnd)}</em>` : "<span>Xem giá tại nơi bán</span>"}<span>🏬 ${esc(x.shop)}</span>${x.rating ? `<span>⭐ ${esc(x.rating)}</span>` : ""}</div>
     ${(x.pros || []).length || (x.cons || []).length ? `<ul>${(x.pros || []).map(t => `<li class="p">${esc(t)}</li>`).join("")}${(x.cons || []).map(t => `<li class="c">${esc(t)}</li>`).join("")}</ul>` : ""}
-    <div class="ac"><a href="${esc(x.url)}" target="_blank" rel="noopener nofollow">Đặt tại ${esc(x.host || x.shop)} ↗</a>${x.phone ? `<a class="tel" href="tel:${esc(x.phone.replace(/[^\d+]/g, ""))}">📞 ${esc(x.phone)}</a>` : ""}</div></div>`;
+    ${sdet(mid, i, x)}</div>`;
   return `<div class="shs" id="sh-${esc(mid)}"><h4>🛍️ Mai đã so sánh ${it.length} lựa chọn<small>Giá tham khảo</small></h4>${it.map(row).join("")}
-    ${sh.tip ? `<div class="tip">💡 ${esc(sh.tip)}</div>` : ""}<div class="nt">Mai chưa mua hộ được: anh/chị đặt hàng trực tiếp với nơi bán. Giá và tình trạng hàng có thể thay đổi.</div></div>`;
+    ${sh.tip ? `<div class="tip">💡 ${esc(sh.tip)}</div>` : ""}<div class="nt">Bấm “Xem chi tiết” để xem ảnh, video, giá ngay tại đây. Mai chưa mua hộ được: anh/chị đặt hàng trực tiếp với nơi bán. Giá và tình trạng hàng có thể thay đổi.</div></div>`;
+}
+/* Xem chi tiết ngay trong ô chat: ảnh, video, giá, còn hàng, đánh giá (máy chủ đọc trang bán) → Chọn mẫu này / Chưa ưng, tư vấn tiếp / Đặt mua
+   (trang đặt hàng mở trong khung ngay trong cửa sổ Mai nếu nơi bán cho phép; không thì mới mở tab mới). */
+const SHD = {};
+function sdet(mid, i, x) {
+  const k = mid + "|" + i, st = SHD[k] || {}, d = x.detail;
+  const tel = x.phone ? `<a class="tel" href="tel:${esc(x.phone.replace(/[^\d+]/g, ""))}">📞 ${esc(x.phone)}</a>` : "";
+  if (!st.open) return `<div class="ac"><button data-shd="${esc(k)}">👀 Xem chi tiết</button>${tel}</div>`;
+  if (st.busy) return `<div class="shd busy"><i></i>Mai đang mở trang ${esc(x.host || x.shop)} để lấy ảnh, giá…</div>`;
+  const acts = `<div class="ac"><button class="ok" data-shpick="${esc(k)}">✅ Chọn mẫu này</button><button class="sec" data-shno="${esc(k)}">🙅 Chưa ưng, tư vấn tiếp</button>
+    <button data-shbuy="${esc(k)}">🛒 Đặt mua${d && d.frame ? "" : ` tại ${esc(x.host || x.shop)} ↗`}</button>${tel}<button class="sec" data-shd="${esc(k)}">Thu gọn</button></div>`;
+  if (st.err || !d) return `<div class="shd"><div class="er">${esc(st.err || "Chưa xem được trang này.")}</div>${acts}</div>`;
+  const imgs = (d.images || []).map(u => `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`).join("");
+  const vid = (d.videos || []).slice(0, 1).map(v => v.yt
+    ? `<iframe class="shv" src="https://www.youtube-nocookie.com/embed/${esc(v.yt)}?playsinline=1&rel=0" title="Video sản phẩm" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`
+    : `<video class="shv" src="${esc(v.src)}" controls playsinline preload="metadata"></video>`).join("");
+  const price = d.price_vnd || x.price_vnd;
+  return `<div class="shd">${imgs ? `<div class="shg">${imgs}</div>` : ""}${vid}
+    <div class="pr">${price ? `<em>${vnd(price)}</em>` : "<span>Giá xem khi đặt</span>"}${d.in_stock === true ? `<span class="in">● Còn hàng</span>` : d.in_stock === false ? `<span class="out">● Hết hàng</span>` : ""}
+    ${d.rating ? `<span>⭐ ${esc(String(d.rating.value).replace(".", ","))}${d.rating.count ? ` (${nX(d.rating.count)} đánh giá)` : ""}</span>` : ""}${d.brand ? `<span>${esc(d.brand)}</span>` : ""}</div>
+    ${d.desc ? `<p>${esc(d.desc)}</p>` : ""}${d.error ? `<div class="er">${esc(d.error)}</div>` : ""}${acts}</div>`;
+}
+function shItem(k) {
+  const [mid, si] = k.split("|"), m = (CHAT.msgs || []).find(x => (x.id || "") === mid);
+  const x = m && m.shop && (m.shop.items || [])[+si];
+  return {mid, i: +si, m, x};
+}
+function shDetail(k) {
+  const {mid, i, x} = shItem(k); if (!x) return;
+  const st = SHD[k] = SHD[k] || {};
+  if (st.open && !st.busy) { st.open = false; return chatView(); }
+  st.open = true;
+  if (x.detail) return chatView();
+  st.busy = true; st.err = ""; chatView();
+  api(`/api/public/guest/${CHAT.token}/shop/item`, {method: "POST", body: {mid, i}})
+    .then(j => { st.busy = false; x.detail = j.detail; if (j.detail && j.detail.error && !(j.detail.images || []).length) st.err = j.detail.error; chatView(); })
+    .catch(e => { st.busy = false; st.err = e.message || "Chưa xem được trang này."; chatView(); });
+}
+function shBuy(k) {
+  const {x} = shItem(k); if (!x) return;
+  const d = x.detail || {}, url = d.buy_url || x.url;
+  if (!d.frame) { window.open(url, "_blank", "noopener"); return; }
+  const w = document.createElement("div"); w.className = "shw";
+  w.innerHTML = `<header><button type="button">← Về Mai</button><span>🛒 ${esc(x.host || x.shop)} · đặt hàng trực tiếp với nơi bán</span></header>
+    <iframe src="${esc(url)}" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" title="Trang đặt hàng"></iframe>`;
+  w.querySelector("button").onclick = () => w.remove();
+  document.body.appendChild(w);
+}
+function shPick(k, ok) {
+  const {x} = shItem(k); if (!x) return;
+  ask(ok ? `Mình chọn “${x.name}” ở ${x.shop}${(x.detail && x.detail.price_vnd) || x.price_vnd ? ` giá ${vnd((x.detail && x.detail.price_vnd) || x.price_vnd)}` : ""}.`
+         : `Mẫu “${x.name}” mình chưa ưng lắm, Mai tư vấn thêm giúp mình.`);
 }
 function shopRun(mid, job) {
   if (!mid || !job || !CHAT) return;
@@ -655,6 +721,10 @@ function chatView() {
     const wk = ev.target.closest("[data-wpk]"); if (wk) { ev.preventDefault(); const [mid, v] = wk.dataset.wpk.split("|"); (WP[mid] = WP[mid] || {}).sel = +v; WP[mid].err = ""; return wRefresh(mid); }
     const wg = ev.target.closest("[data-wgo]"); if (wg) { ev.preventDefault(); return wTop(wg.dataset.wgo); }
     const wd = ev.target.closest("[data-wdl]"); if (wd) { ev.preventDefault(); return wDownload(wd.dataset.wdl); }
+    const sd = ev.target.closest("[data-shd]"); if (sd) { ev.preventDefault(); return shDetail(sd.dataset.shd); }
+    const sb = ev.target.closest("[data-shbuy]"); if (sb) { ev.preventDefault(); return shBuy(sb.dataset.shbuy); }
+    const sp = ev.target.closest("[data-shpick]"); if (sp) { ev.preventDefault(); return shPick(sp.dataset.shpick, true); }
+    const sn = ev.target.closest("[data-shno]"); if (sn) { ev.preventDefault(); return shPick(sn.dataset.shno, false); }
     const sr = ev.target.closest("[data-shr]"); if (sr) { ev.preventDefault(); const st = SHQ[sr.dataset.shr]; return st && shopRun(sr.dataset.shr, st.job); }
     const wc = ev.target.closest("[data-wchk]"); if (wc) { ev.preventDefault(); return wCheck(wc.dataset.wchk); }
     const wx = ev.target.closest("[data-wx]"); if (wx) { ev.preventDefault(); WP[wx.dataset.wx] = {}; return wRefresh(wx.dataset.wx); }
