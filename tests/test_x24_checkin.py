@@ -29,11 +29,19 @@ def user(name, full, gender, phone):
 UG = user("giang01", "Nguyễn Văn Giang", "male", "0912345678")
 UL = user("lan01", "Trần Thị Lan", "female", "0987654321")
 
+# Ocean Park đã bật check-in trong hồ sơ (Giang 16/12/2026); toà nhà mặc định (chưa bật) thì check-in tắt
+H = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"username": "admin", "password": "Admin@2026x"}).json["token"]}
+import sb as SB
+check(SB.feature_state({})["account_checkin"]["on"] is False and SB.feature_state({})["mai_identify"]["on"] is True,
+      "toà nhà mới: nhận diện bật, check-in mặc định tắt")
+check(c.get("/api/admin/sb/ocean-park", headers=H).json["features"]["account_checkin"]["on"], "Ocean Park: check-in đã bật sẵn trong hồ sơ")
+c.put("/api/admin/sb/ocean-park", headers=H, json={"features": {"account_checkin": {"entitled": False}}})
+
 # --- kiosk mở Lễ tân ảo: QR như cũ + khoá kiosk; toà nhà bật nhận diện mặc định, check-in mặc định tắt
 r = c.post("/api/public/guest/handoff", json={"b": "ocean-park", "screen": "OP-01", "lang": "vi"}).json
 tok, kk = r["token"], r.get("kkey")
 check(r["ok"] and r["url"].endswith("/guest/" + tok) and r["identify"] is True and r["checkin"] is False and kk,
-      "QR cạnh Mai vẫn là link trò chuyện tiếp; kèm khoá kiosk, nhận diện bật, check-in mặc định tắt")
+      "QR cạnh Mai vẫn là link trò chuyện tiếp; kèm khoá kiosk, nhận diện bật, check-in tắt khi S0 chưa cấp")
 check(c.get(f"/api/public/guest/{tok}/kiosk?k=sai").status_code == 403, "không có khoá kiosk thì không đọc được trạng thái phiên")
 check(c.get(f"/api/public/guest/{tok}/kiosk?k={kk}").json["who"] is None, "chưa có ai quét")
 
@@ -52,7 +60,6 @@ check(c.post(f"/api/public/guest/{tok}/hello", headers=UL).status_code in (403, 
 check(c.post(f"/api/public/guest/{tok}/checkin", headers=UG, json={}).status_code == 403, "toà nhà chưa bật check-in → từ chối")
 
 # --- S0 cấp + BQL bật check-in trong /sb/admin
-H = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"username": "admin", "password": "Admin@2026x"}).json["token"]}
 fs = c.get("/api/admin/sb/ocean-park", headers=H).json["features"]
 check(fs["mai_identify"]["on"] and not fs["account_checkin"]["on"] and fs["account_checkin"]["group"] == "Go Nâng cao", "admin thấy 2 dòng tính năng mới")
 r = c.put("/api/admin/sb/ocean-park", headers=H, json={"features": {"account_checkin": {"entitled": True, "s1_enabled": True}}}).json

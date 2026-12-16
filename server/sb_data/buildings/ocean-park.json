@@ -486,6 +486,10 @@
  "features": {
   "emergency": {
    "locked_on": true
+  },
+  "account_checkin": {
+   "entitled": true,
+   "s1_enabled": true
   }
  },
  "faq": [],
