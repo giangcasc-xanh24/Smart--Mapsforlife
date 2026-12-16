@@ -212,7 +212,7 @@ check(c.delete(f"/api/admin/mai/docs/{tid}", headers=H).status_code == 404, "xo�
 os.environ["XANH24_GUEST"] = "1"
 import x24_guest
 M._claude = lambda body, timeout=110: {"model": "x", "stop_reason": "end_turn", "content": [{"type": "text", "text": '{"kind":"unknown"}'}]}
-x24_guest._ask_general("giá vé máy bay đi Đà Nẵng", "vi", [])
+x24_guest._ask_general("giá vé máy bay hôm nay bao nhiêu", "vi", [])  # câu có điểm đến (vd "đi Đà Nẵng") giờ đi luồng tư vấn du lịch
 qs_ = c.get("/api/admin/mai/questions?kind=unanswered&b=_chung", headers=H).json["items"]
 check(any("máy bay" in x["question"] for x in qs_), "câu Mai web chưa trả lời được vào hàng chờ của Dữ liệu chung")
 
