@@ -366,6 +366,9 @@ def register(app, ctx):
                 order = own_order(cur, oid)
         except Exception as e:
             return db_failure("order_cancel", e)
+        hook = app.config.get("X24_SEPAY_CANCEL")  # huỷ VA SePay còn chờ của đơn (partner_pay_routes)
+        if hook:
+            hook(order["id"])
         return jsonify(ok=True, order=order)
 
     @app.route("/api/partner/orders/<oid>/refund-request", methods=["POST"], endpoint=f"mod_{KEY}_order_refund_request")

@@ -89,6 +89,45 @@ check(pp.parse_bank_webhook(body, {"Authorization": "Apikey bad"}, "K") is None 
 check(pp.parse_bank_webhook(dict(body, transferType="out"), {"Authorization": "Apikey K"}, "K") is None, "tiền ra không tính")
 check(pp.parse_bank_webhook(dict(body, content="khong co ma"), {"Authorization": "Apikey K"}, "K") is None, "nội dung không có mã đơn → bỏ qua")
 
+
+# --- SePay VA động khớp tiền (BIDV)
+from partner_payments import sepay
+seen = []
+def sp_fake(rq, timeout=0):
+    seen.append((rq.get_method(), rq.full_url, json.loads(rq.data) if rq.data else None, rq.get_header("Authorization")))
+    if rq.full_url.endswith("/bank-accounts"):
+        return Resp({"data": [{"id": "ba-1", "account_number": "8603081688", "bank_short_name": "BIDV"},
+                              {"id": "ba-2", "account_number": "999", "bank_short_name": "ACB"}]})
+    b = json.loads(rq.data)
+    return Resp({"status": "success", "data": {"id": "o-1", "order_code": b["order_code"], "va_number": "V5A0008ABC123", "amount": b["amount"],
+                 "bank_name": "BIDV", "va_holder_name": "SYNERA", "expired_at": "2026-12-17 10:00:00", "qr_code_url": "https://qr.sepay.vn/x.png"}})
+check(not pp.SepayVA({}).enabled() and "sepay_va" not in pp.gateways({}, env={}), "SePay tắt khi chưa có SEPAY_API_TOKEN")
+sv = pp.SepayVA({"SEPAY_API_TOKEN": "T", "SEPAY_ACCOUNT_NUMBER": "8603 081 688"}, opener=sp_fake)
+lk = sv.create_payment(REQ)
+check(seen[0][1] == "https://userapi.sepay.vn/v2/bank-accounts" and seen[1][1] == "https://userapi.sepay.vn/v2/bank-accounts/ba-1/orders",
+      "tự tìm UUID tài khoản BIDV theo số tài khoản rồi tạo đơn")
+check(seen[1][2] == {"amount": 2500000, "order_code": "X24ABC234AAAA1111", "duration": 86400, "with_qrcode": "0"} and seen[1][3] == "Bearer T",
+      "gửi đúng số tiền (VA khớp tiền), mã đơn, thời hạn 24 giờ, token Bearer")
+check(lk.extra["va_number"] == "V5A0008ABC123" and "0113V5A0008ABC123" in lk.qr_payload and "54072500000" in lk.qr_payload,
+      "trả VA + chuỗi VietQR tới VA đúng số tiền")
+try:
+    pp.SepayVA({"SEPAY_API_TOKEN": "T", "SEPAY_BANK_ACCOUNT_ID": "b"}, opener=lambda rq, timeout=0: Resp({"data": {"va_number": "V1", "amount": 1}})).create_payment(REQ)
+    check(False, "phải lỗi")
+except GatewayError:
+    check(True, "SePay trả VA sai số tiền → GatewayError")
+gw = pp.gateways({"bank_name": "BIDV", "account_number": "1"}, env={"SEPAY_API_TOKEN": "T"})
+check(list(gw) == ["sepay_va", "vietqr"], "SePay VA đứng trước VietQR khi bật")
+hook = {"id": 42, "gateway": "BIDV", "code": "X24ABC234AAAA1111", "content": "chuyen tien", "transferType": "in", "transferAmount": 2500000}
+n = pp.parse_bank_webhook(hook, {"Authorization": "Apikey K"}, "K")
+check(n and n.txn_ref == "X24ABC234" and n.code == "X24ABC234AAAA1111" and n.provider_txn_id == "42", "webhook SePay: lấy mã từ trường code")
+raw_b = json.dumps(hook).encode()
+sig = "sha256=" + hmac.new(b"S", b"1700000000." + raw_b, hashlib.sha256).hexdigest()
+hh = {"X-SePay-Signature": sig, "X-SePay-Timestamp": "1700000000"}
+check(pp.webhook_authorized(hh, raw_b, "", "S", now=1700000100), "chữ ký HMAC SePay hợp lệ")
+check(not pp.webhook_authorized(hh, raw_b + b" ", "", "S", now=1700000100), "sửa body → chữ ký sai")
+check(not pp.webhook_authorized(hh, raw_b, "", "S", now=1700000400), "lệch giờ > 300 giây → từ chối")
+check(not pp.webhook_authorized(hh, raw_b, "", "", now=1700000100), "chưa đặt SEPAY_WEBHOOK_SECRET → không nhận HMAC")
+
 # --- ghi nhận thanh toán: đảm bảo idempotent và khoá dòng (kiểm tra SQL thật cần Postgres; xem docs/PARTNER_PORTAL.md)
 src = open(os.path.join(ROOT, "server", "partner_pay_routes.py"), encoding="utf-8").read()
 check("ON CONFLICT (provider, provider_txn_id) DO NOTHING" in src and "FOR UPDATE" in src, "ghi nhận idempotent theo (provider, provider_txn_id) và khoá dòng")
