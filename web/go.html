@@ -22,6 +22,7 @@ h1{margin:6px 0 4px;font-size:1.35rem;color:var(--navy)}
 .coords{font-variant-numeric:tabular-nums;font-size:.85rem;color:var(--muted);margin-top:8px}
 footer{background:var(--navy);color:#DDE6F6;font-size:.72rem;text-align:center;padding:10px}
 .ok{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:12px;display:none}
+/* iPhone: ô nhập chữ dưới 16px làm Safari tự phóng to trang khi chạm vào và không thu lại → nội dung bị tràn, cắt mép phải */html{-webkit-text-size-adjust:100%;text-size-adjust:100%}@supports (-webkit-touch-callout:none){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}}
 </style>
 </head>
 <body>
