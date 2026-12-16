@@ -60,13 +60,23 @@ def dest_in(question):
     return _dest(_norm(question))[0]
 
 
-def detect(question):
-    """Câu hỏi về một điểm du lịch (không cần AI): có tên điểm đến + ý đi chơi / thời tiết ở đó."""
+def detect(question, hist=None):
+    """Câu hỏi về một điểm du lịch (không cần AI): có tên điểm đến + ý đi chơi / thời tiết ở đó.
+    Hỏi tiếp chỗ ở / tour / lịch trình mà không nhắc lại tên ("khách sạn nào ổn?") → lấy điểm đến của câu trước (khi bật mai_stay)."""
     if not enabled():
         return None
     n = _norm(question)
     d, k = _dest(n)
     if not d:
+        try:
+            import mai_stay
+            if mai_stay.enabled() and mai_stay.wants(question) and hist:
+                for h in reversed(list(hist)[-2:]):
+                    hd = _dest(_norm((h or {}).get("q") if isinstance(h, dict) else ""))[0]
+                    if hd:
+                        return hd
+        except Exception as e:
+            print(f"  (mai travel follow-up: {type(e).__name__}: {e})")
         return None
     import x24_weather
     go = re.search(rf" (di|ra|len|vao|toi|den|ve) {re.escape(k)} ", n)  # "đi Hạ Long…", "lên Sa Pa…"
@@ -243,7 +253,7 @@ KIOSK_NOTE = """
 gọi "anh/chị"; nhắc khách quét mã QR trên thẻ để xem chi tiết trên điện thoại."""
 
 
-def _ctx(label, wa, b, offers, lang):
+def _ctx(label, wa, b, offers, lang, stay_line=""):
     lines = [f"ĐIỂM ĐẾN: {label}", f"HÔM NAY: {datetime.now(VN_TZ).strftime('%A %d/%m/%Y')} (giờ Hà Nội)"]
     if wa and wa.get("text"):
         lines.append("THỜI TIẾT THẬT (Open-Meteo): " + wa["text"])
@@ -257,6 +267,8 @@ def _ctx(label, wa, b, offers, lang):
         if b.get("transport"):
             lines.append("ĐI LẠI: " + "; ".join(" ".join(x for x in (t.get("mode"), "từ " + t["from"] if t.get("from") else "", t.get("time"),
                                                                      t.get("price"), t.get("note")) if x) for t in b["transport"]))
+    if stay_line:
+        lines.append(stay_line)
     if offers:
         lines.append("ƯU ĐÃI ĐỐI TÁC (hiện thành thẻ bên dưới): " + "; ".join(o["title"] + (f" ({o['sub']})" if o.get("sub") else "") for o in offers))
     else:
@@ -264,7 +276,7 @@ def _ctx(label, wa, b, offers, lang):
     return "\n".join(lines)
 
 
-def _talk(question, label, wa, b, offers, lang, hist, person, kiosk=False):
+def _talk(question, label, wa, b, offers, lang, hist, person, kiosk=False, stay_line=""):
     import ai_provider
     import mai_person
     import sb_mai
@@ -277,7 +289,7 @@ def _talk(question, label, wa, b, offers, lang, hist, person, kiosk=False):
     body = {"_feature": "mai_kiosk" if kiosk else "mai_travel", "model": sb_mai._chat_model(ai_provider.is_hard(question, hist, None)), "max_tokens": 1200,
             "output_config": {"effort": "low"},
             "system": [{"type": "text", "text": TALK_SYSTEM + (KIOSK_NOTE if kiosk else "")},
-                       {"type": "text", "text": "DỮ LIỆU:\n" + _ctx(label, wa, b, offers, lang) + who}],
+                       {"type": "text", "text": "DỮ LIỆU:\n" + _ctx(label, wa, b, offers, lang, stay_line) + who}],
             "messages": msgs}
     j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_CHAT_TIMEOUT", "25")))
     out = sb_mai._json_from("".join(x.get("text") or "" for x in j.get("content") or [] if x.get("type") == "text")) or {}
@@ -307,9 +319,18 @@ def answer(question, dest, lang="vi", hist=None, person=None, kiosk=False):
            "travel": card(label, b, lang)}
     if wa and wa.get("weather"):
         res["weather"] = wa["weather"]
+    st, stay_line = None, ""
+    try:  # khách hỏi chỗ ở / tour / lịch trình → thẻ khách sạn (Agoda), tour (Viator), lịch trình (server/mai_stay.py)
+        import mai_stay
+        st = mai_stay.for_question(question, label, b, offers, lang, kiosk)
+        if st:
+            res["stay"] = st
+            stay_line = mai_stay.ctx_line(st)
+    except Exception as e:
+        print(f"  (mai stay: {type(e).__name__}: {e})")
     out, model = {}, None
     try:
-        out, model = _talk(question, label, wa, b, offers, lang, hist, person, kiosk)
+        out, model = _talk(question, label, wa, b, offers, lang, hist, person, kiosk, stay_line)
     except Exception as e:
         print(f"  (mai travel talk: {type(e).__name__}: {e})")
     text = re.sub(r"\s+", " ", str(out.get("text") or "")).strip()[:1000]
@@ -324,6 +345,14 @@ def answer(question, dest, lang="vi", hist=None, person=None, kiosk=False):
                                                           if lang == "vi" else f"Mai can't get {label} info right now, please try again soon.")
     res["text"] = text
     res["choices"] = mai_general.choices(out.get("choices"), lang) or (wa or {}).get("choices") or []
+    if not st:
+        try:  # chưa hỏi chỗ ở / lịch trình → mời bằng nút (khi đã bật kết nối khách sạn, tour)
+            import mai_stay
+            extra = mai_stay.choices(label, lang)
+            if extra:
+                res["choices"] = (extra + [c for c in res["choices"] if c.get("ask") not in {x["ask"] for x in extra}])[:4]
+        except Exception:
+            pass
     if model:
         res["model"] = model
     return res

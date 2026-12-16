@@ -87,6 +87,20 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .wx .dy i{font-style:normal;font-size:1.15rem;text-align:center}.wx .dy .p{color:#1E88E5;font-size:.72rem}.wx .dy .r{text-align:right;font-weight:700;white-space:nowrap}.wx .dy .r span{color:var(--mu);font-weight:500}
 .wx .ft{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--li);padding:7px 14px;font-size:.7rem;color:var(--mu)}.wx .ft a{color:var(--mu)}
 /* Mai trợ lý tài chính: thẻ Túi Xu (số dư 3 loại Xu, lịch sử, các bước, gói nạp, chính sách thưởng) */
+.sty{flex:none;max-width:96%;background:#fff;border:1px solid var(--li);border-radius:20px;padding:12px 12px 10px;box-shadow:0 10px 26px rgba(15,30,46,.08);display:flex;flex-direction:column;gap:8px;animation:rcIn .35s ease both}
+.sty .sh b{display:block;font-size:1.05rem}.sty .sh u{text-decoration:none;background:#FFF1E8;color:#C2410C;border-radius:999px;padding:2px 8px;font-size:.7rem;font-weight:700;vertical-align:middle;margin-left:4px}
+.sty .sh small{display:block;color:var(--mu);font-size:.8rem}.sty .sh .gs{color:#00796B;margin-top:2px}
+.sty h4{margin:4px 0 0;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:#00796B}
+.sty .sc{flex-basis:70%;max-width:260px;box-shadow:none}.sty .sc h3{font-size:.92rem}.sty .sc .im{font-size:2.4rem}
+.sty .bt button.btn{background:#F1F5F9;color:var(--tx)}
+.sty .st{color:#F59E0B;background:#FFF7E6!important;letter-spacing:1px}
+.sty .pr{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}.sty .pr b{font-size:1.08rem;color:var(--or)}.sty .pr small{color:var(--mu);font-size:.76rem}.sty .pr s{color:#94A3B8;font-size:.78rem}
+.sty .bt{margin-top:auto;display:flex;flex-direction:column;gap:6px}.sty .bt .btn{justify-content:center;text-decoration:none;font-size:.86rem}
+.sty .pl{background:#F8FAFC;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}.sty .pl h4{margin:0;font-size:.86rem;text-transform:none;letter-spacing:0;color:var(--tx)}
+.sty .dy b{font-size:.84rem;color:#00796B}.sty .dy ol{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
+.sty .dy li{display:flex;gap:8px;font-size:.84rem;line-height:1.35}.sty .dy em{flex:none;width:62px;font-style:normal;color:var(--mu);font-size:.76rem;padding-top:1px}
+.sty .dy small{display:block;color:#475569;font-size:.76rem}.sty .tp{margin:0;font-size:.8rem;color:#475569}
+.sty .af{margin:2px 0 0;font-size:.7rem;color:#94A3B8;line-height:1.35}
 .trv{flex:none;max-width:96%;background:#fff;border:1px solid var(--li);border-radius:20px;overflow:hidden;box-shadow:0 10px 26px rgba(15,30,46,.08);animation:rcIn .35s ease both}
 .trv .im{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#DDF6F3,#E6F0FF);display:flex;align-items:flex-end}
 .trv .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -454,6 +468,7 @@ function bubble(m, prevSrc, idx) {
   if (rich.length) h.push(`<div class="rc" data-m="${esc(m.id || "")}" data-c="link">${rich.map(rcard).join("")}</div>`);
   if (m.cards && m.cards.length) h.push(`<div class="tcs" data-m="${esc(m.id || "")}" data-c="tour">${m.cards.map(tcard).join("")}</div>`);
   if (m.travel) h.push(`<div data-m="${esc(m.id || "")}" data-c="tour">${trcard(m.travel)}</div>`);
+  if (m.stay) h.push(`<div data-m="${esc(m.id || "")}" data-c="stay">${stcard(m.stay)}</div>`);
   if (m.weather) h.push(wxcard(m.weather));
   if (m.wallet) h.push(wcard(m.wallet, m.id || "i" + idx));
   if (m.go_ad) h.push(`<div data-m="${esc(m.id || "")}" data-c="go_ad">${gacard(m.go_ad, m.id || "i" + idx)}</div>`);
@@ -835,6 +850,33 @@ function trcard(t) {
   return `<div class="trv"><div class="im">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<div><b>🧭 ${esc(t.place)}</b>${t.now ? `<small>${esc(t.now)}</small>` : ""}</div></div>
     <div class="bd">${t.best_time ? `<div><h4>Mùa đẹp</h4>${esc(t.best_time)}</div>` : ""}${sec("Nên trải nghiệm", tags(t.highlights))}${sec("Món nên thử", tags(t.food))}
     ${sec("Đi lại", tr)}${sec("Bài viết gần đây", rd ? `<div class="rd">${rd}</div>` : "")}${credit(t, "cr3")}</div></div>`;
+}
+/* Mai tìm khách sạn (Agoda) + tour (Viator) + lịch trình (server/mai_stay.py). Đặt và thanh toán trên trang đối tác (affiliate). */
+const money = (v, c) => !v ? "" : c === "VND" || !c ? Number(v).toLocaleString("vi-VN") + "đ" : (c === "USD" ? "US$" : c + " ") + Number(v).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+function hcard(x, st) {
+  const img = /^https:\/\//.test(x.img || "") ? x.img : "", stars = x.stars ? "★".repeat(Math.round(x.stars)) : "";
+  const ci = (st.checkin || "").split("-"), pick = `Lên lịch trình ${st.place} ${st.nights + 1} ngày ${st.nights} đêm từ ${ci[2]}/${ci[1]}, ${st.adults} người lớn${st.children ? `, ${st.children} trẻ em` : ""}, ở ${x.name}`;
+  return `<div class="tc sc"><div class="im">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : "🏨"}${x.off ? `<b>-${x.off}%</b>` : ""}</div>
+    <div class="bd"><h3>${esc(x.name)}</h3><div class="mt">${stars ? `<span class="st">${stars}</span>` : ""}${x.score ? `<span>👍 ${x.score}${x.reviews ? ` · ${Number(x.reviews).toLocaleString("vi-VN")} đánh giá` : ""}</span>` : ""}${x.breakfast ? "<span>🍳 Bữa sáng</span>" : ""}${x.wifi ? "<span>📶 Wi-Fi</span>" : ""}</div>
+    <div class="pr"><b>${money(x.price, x.currency)}</b><small>/đêm</small>${x.old ? `<s>${money(x.old, x.currency)}</s>` : ""}</div>
+    <div class="bt"><a class="btn go" href="${esc(x.url)}" target="_blank" rel="noopener sponsored nofollow">${x.demo ? "Mở Agoda (mẫu)" : "Đặt trên " + esc(x.src || "Agoda")} ↗</a><button class="btn" data-pick="${esc(pick)}">Chọn chỗ này</button></div></div></div>`;
+}
+function vcard(x) {
+  const img = /^https:\/\//.test(x.img || "") ? x.img : "";
+  return `<div class="tc sc"><div class="im">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : "🎒"}${x.duration ? `<b>${esc(x.duration)}</b>` : ""}</div>
+    <div class="bd"><h3>${esc(x.title)}</h3><div class="mt">${x.rating ? `<span>⭐ ${x.rating}${x.reviews ? ` · ${Number(x.reviews).toLocaleString("vi-VN")} đánh giá` : ""}</span>` : ""}${x.free_cancel ? "<span>✅ Huỷ miễn phí</span>" : ""}</div>
+    ${x.price ? `<div class="pr"><small>từ</small><b>${money(x.price, x.currency)}</b><small>/khách</small></div>` : ""}
+    <div class="bt"><a class="btn go" href="${esc(x.url)}" target="_blank" rel="noopener sponsored nofollow">${x.demo ? "Mở Viator (mẫu)" : "Xem & đặt trên " + esc(x.src || "Viator")} ↗</a></div></div></div>`;
+}
+function stcard(st) {
+  const H = st.hotels || [], T = st.tours || [], P = st.plan;
+  const name = r => { const m = /^([HT])(\d+)$/.exec(r || ""), a = m && (m[1] === "H" ? H : T)[+m[2] - 1]; return a ? (a.name || a.title) : ""; };
+  const plan = P ? `<div class="pl"><h4>🗓️ ${esc(P.title || "Lịch trình gợi ý")}</h4>${P.days.map(d => `<div class="dy"><b>${esc(d.label)}</b><ol>${d.items.map(i =>
+    `<li><em>${esc(i.time)}</em><span>${esc(i.text)}${i.ref && /^[HT]/.test(i.ref) && name(i.ref) && i.text.indexOf(name(i.ref)) < 0 ? `<small>${i.ref[0] === "H" ? "🏨" : "🎒"} ${esc(name(i.ref))}</small>` : ""}${i.ref && i.ref[0] === "O" ? `<small>🎁 Ưu đãi đối tác Xanh24</small>` : ""}</span></li>`).join("")}</ol></div>`).join("")}${P.tip ? `<p class="tp">💡 ${esc(P.tip)}</p>` : ""}</div>` : "";
+  return `<div class="sty"><div class="sh"><b>🧳 ${esc(st.place)}${st.demo ? ` <u>Dữ liệu mẫu</u>` : ""}</b><small>${esc(st.trip)}</small>${st.guessed ? `<small class="gs">Mai tạm chọn ngày này. Bạn nhắn ngày đi và số người, Mai tìm lại ngay.</small>` : ""}</div>
+    ${plan}${H.length ? `<h4>🏨 Khách sạn · giá/đêm</h4><div class="tcs">${H.map(x => hcard(x, st)).join("")}</div>` : ""}
+    ${T.length ? `<h4>🎒 Tour & trải nghiệm</h4><div class="tcs">${T.map(vcard).join("")}</div>` : ""}
+    <p class="af">Giá tham khảo lúc Mai tìm, có thể thay đổi. Bạn đặt và thanh toán trên ${[H.length && "Agoda", T.length && "Viator"].filter(Boolean).join(" / ") || "trang đối tác"}; Xanh24 có thể nhận hoa hồng, giá của bạn không đổi.</p></div>`;
 }
 function credit(c, cls) {
   const cr = c && c.credit;
