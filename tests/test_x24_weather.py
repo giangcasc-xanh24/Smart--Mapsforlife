@@ -45,10 +45,11 @@ def fake_http(url, params, timeout=6.0):
 W._http = fake_http
 
 for qq in ["Thời tiết hôm nay thế nào?", "ngày mai có mưa không", "Chiều nay có mưa không em", "hôm nay mấy độ", "có cần mang ô không",
-           "Mai ơi trời có lạnh không", "không khí hôm nay có ô nhiễm không", "chỉ số AQI bao nhiêu", "What's the weather tomorrow?", "có mưa không"]:
+           "Mai ơi trời có lạnh không", "không khí hôm nay có ô nhiễm không", "chỉ số AQI bao nhiêu", "What's the weather tomorrow?", "có mưa không",
+           "Lạnh thế này, không biết trên sapa thế nào nhỉ", "rét quá", "Đà Lạt mấy độ", "Sa Pa có tuyết không"]:
     check(W.is_weather(qq), f"nhận ra câu thời tiết: {qq}")
 for qq in ["toà nhà có bao nhiêu tầng", "tôi muốn mua áo mưa", "mùa đông Hà Nội đi đâu chơi", "có bao nhiêu công ty", "chỉ đường tới Bờ Hồ",
-           "Mai ơi cho mình hỏi mấy giờ đóng cửa", "quán cà phê gần đây"]:
+           "Mai ơi cho mình hỏi mấy giờ đóng cửa", "quán cà phê gần đây", "Sa Pa có gì chơi", "Đà Lạt mùa nào đẹp"]:
     check(not W.is_weather(qq), f"không nhầm sang thời tiết: {qq}")
 
 r = W.answer("Thời tiết hôm nay thế nào?")
@@ -106,6 +107,17 @@ j = r.get_json()
 check(r.status_code == 200 and j["chip"]["t"] == 22 and j["chip"]["aqi"]["v"] == 158 and "s-maxage" in r.headers["Cache-Control"], "API công khai cho góc màn hình kiosk + cache CDN")
 check(c.get("/api/public/weather?lat=10.77&lng=106.7&name=HCM").get_json()["weather"]["place"] == "HCM", "API theo toạ độ (kiosk bản đồ)")
 check(c.get("/api/public/weather?lat=abc&lng=1").get_json()["weather"]["place"] == "Hà Nội", "toạ độ sai → Hà Nội")
+# câu nói kiểu trò chuyện mà bộ lọc chữ không bắt được → AI trả kind "weather" + địa danh → số liệu thật, không để AI đoán
+import json as _json, mai_general as MG
+W._cache.clear(); W._http = fake_http
+_ai = {"place": "Sa Pa"}
+sb_mai._claude = lambda body, timeout=110: {"model": "claude-haiku-5-5", "stop_reason": "end_turn", "content": [{"type": "text",
+    "text": _json.dumps({"kind": "weather", "place": _ai["place"], "text": ""})}]}
+r = MG.think("Mai ơi, lên vùng núi phía bắc chơi giờ có ổn không", "vi")
+check(r.get("weather") and r["text"].startswith("Sa Pa") and r["kind"] == "answer", "Mai web: AI nhận ra câu thời tiết → thẻ thời tiết thật ở Sa Pa")
+_ai["place"] = ""
+r = sb_mai.think("ocean-park", "đi ra ngoài giờ có ổn không em", "vi")
+check(r.get("weather") and r["kind"] == "answer", "Mai kiosk: AI nhận ra câu thời tiết → số liệu thật tại toà nhà")
 W._cache.clear(); W._http = boom
 check(c.get("/api/public/weather").status_code == 503, "nguồn lỗi → 503 (kiosk giữ số liệu cũ)")
 os.environ["XANH24_WEATHER"] = "0"

@@ -278,7 +278,7 @@ def storable(res):
     """Chỉ câu trả lời "tĩnh": không thẻ sự kiện/phim/quảng cáo/lịch trình, không mua sắm, không ghi nhớ về người dùng."""
     if not isinstance(res, dict) or res.get("kind") not in ("answer", "general") or len(str(res.get("text") or "")) < 2:
         return False
-    if any(res.get(k) for k in ("films", "ads", "cards", "tour", "shop_spec", "go_ad", "learn", "wallet", "cached")):
+    if any(res.get(k) for k in ("films", "ads", "cards", "tour", "shop_spec", "go_ad", "learn", "wallet", "weather", "cached")):
         return False
     if any((l or {}).get("kind") in ("event", "film") for l in res.get("links") or []):
         return False
