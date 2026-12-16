@@ -478,7 +478,7 @@ def register(app, ctx, h, web_dir):
                     return err("Không tạo được mã đơn, thử lại", 503)
                 cur.execute("INSERT INTO partner.orders(partner_account_id, package_id, status, amount_vnd, note, code) "
                             "VALUES (%s,%s,'pending_payment',%s,%s,%s) RETURNING id",
-                            (g.cms_user["id"], pid, amount, "Xanh24 Go!", code))
+                            (g.cms_user["id"], pid, amount, "Xanh24 Go! · Mai" if d.get("src") == "mai" else "Xanh24 Go!", code))
                 oid = cur.fetchone()[0]
                 h.event(cur, oid, None, "pending_payment", f"partner:{g.cms_user['id']}", f"Tạo chiến dịch Go! {len(screens)} màn hình")
                 last = first + timedelta(days=days - 1)

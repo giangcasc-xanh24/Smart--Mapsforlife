@@ -67,6 +67,7 @@ FEATURES = {
     "poi_enrich": "Viết bài địa điểm bản đồ (6 tiếng/lần)",
     "mai_cache": "Kho hỏi–đáp: trả lời lại câu tương tự (không gọi AI)",
     "mai_embed": "Kho hỏi–đáp: tính nghĩa câu hỏi (Gemini Embedding)",
+    "mai_kpi": "Báo cáo KPI hằng ngày của Mai",
     "": "Khác",
 }
 
@@ -101,7 +102,7 @@ try:
 except Exception:  # pragma: no cover
     pass
 MODEL_KEYS = {"chat": "Mai trả lời (web + kiosk)", "chat_hard": "Mai câu khó (lịch trình, so sánh, giải thích, nhiều lượt)", "doc": "Đọc tài liệu & soạn nháp", "events": "Thu thập sự kiện", "images": "Duyệt ảnh thẻ foodtour",
-              "shop": "Mai tìm & so sánh hàng (có tìm web)"}
+              "shop": "Mai tìm & so sánh hàng (có tìm web)", "kpi": "Báo cáo KPI hằng ngày của Mai"}
 
 
 def enabled():

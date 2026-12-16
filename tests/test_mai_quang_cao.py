@@ -94,7 +94,7 @@ check(G.from_ai("x") is None and G.from_ai({"goal": "bay"})["goal"] == "", "go_a
 
 # 4) giao diện /guest: thẻ, mở trong cửa sổ Mai, cỡ chữ
 g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf8").read()
-check("function gacard(" in g and "if (m.go_ad) h.push(gacard(" in g and "go_ad: j.go_ad || null" in g, "/guest vẽ thẻ kế hoạch quảng cáo")
+check("function gacard(" in g and "if (m.go_ad) h.push(" in g and "gacard(m.go_ad, " in g and "go_ad: j.go_ad || null" in g, "/guest vẽ thẻ kế hoạch quảng cáo")
 check("🚀 Đặt quảng cáo ngay" in g and "data-gab" in g and "function gaOpen(" in g and "← Về Mai" in g, "đặt ngay mở trang tạo chiến dịch trong cửa sổ Mai")
 check(re.search(r"/\^\\/partner\\//", g) is not None, "chỉ mở link /partner/ (không mở link lạ)")
 check('id="fz"' in g and 'data-fz="1.3"' in g and "mai_fz" in g and "#log{zoom:var(--fz,1)}" in g, "nút chỉnh cỡ chữ 3 mức, nhớ trên máy")

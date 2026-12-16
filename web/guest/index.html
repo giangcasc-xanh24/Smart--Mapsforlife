@@ -227,6 +227,10 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .say{display:inline-flex;align-items:center;gap:5px;margin-top:8px;border:1px solid #CDEFEB;background:#F1FBFA;color:#006B62;border-radius:999px;padding:4px 10px 4px 8px;font-size:.8rem;font-weight:600;white-space:nowrap}
 .say svg,.spk svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .say.on{background:#006B62;color:#fff;border-color:#006B62}
+.fbt{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0F2A27;color:#fff;padding:10px 16px;border-radius:12px;font-size:.9rem;z-index:99;max-width:86vw;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.sayr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.sayr .say{margin-top:8px}
+.fbk{margin-top:8px;border:1px solid #E3E8EE;background:#fff;border-radius:999px;padding:3px 9px;font-size:.85rem;line-height:1.2;filter:grayscale(.6);opacity:.75}
+.fbk.on{filter:none;opacity:1;background:#F1FBFA;border-color:#006B62}
 /* Túi Xu “Xanh24 Go!”: Mai khát nước — một lời mời nhỏ trong khung chat, KHÔNG popup */
 .thirst{align-self:flex-start;max-width:88%;background:#F1FBFA;border:1px solid #CDEFEB;border-radius:18px 18px 18px 6px;padding:10px 12px;font-size:.92rem}
 .cupbar{background:#F1FBFA;border:1px solid #CDEFEB;border-radius:16px;padding:8px 10px;margin:4px 0 8px}
@@ -443,15 +447,17 @@ function bubble(m, prevSrc, idx) {
   const t = m.tour;
   const hero = t ? `<div class="tour">${t.image ? `<img src="${esc(t.image)}" alt="" loading="lazy">` : ""}<div><b>${esc(t.emoji || "")} ${esc(t.title)}</b><small>${[t.time, t.area, t.price].filter(Boolean).map(esc).join(" · ")}</small></div></div>` : "";
   const more = t ? `<div class="u"><a href="#" data-pick="Gợi ý foodtour Hà Nội">Xem hành trình khác</a></div>${credit(t, "cr2")}` : "";
-  const sayB = m.a && window.MaiSpeak ? `<div><button class="say" data-say="${idx}" aria-label="Nghe Mai đọc câu trả lời">${IC.spk}Nghe</button></div>` : "";
+  const fbOk = m.id && m.a && m.src !== "kiosk" && !/^(error|refused)$/.test(m.k || "");  /* 👍/👎: số liệu hài lòng cho báo cáo KPI của Mai */
+  const fbB = fbOk ? `<button class="fbk${m.fb === 1 ? " on" : ""}" data-fbk="${esc(m.id)}|1" aria-label="Câu trả lời hữu ích" aria-pressed="${m.fb === 1}">👍</button><button class="fbk${m.fb === -1 ? " on" : ""}" data-fbk="${esc(m.id)}|-1" aria-label="Câu trả lời chưa tốt" aria-pressed="${m.fb === -1}">👎</button>` : "";
+  const sayB = (m.a && window.MaiSpeak) || fbB ? `<div class="sayr">${m.a && window.MaiSpeak ? `<button class="say" data-say="${idx}" aria-label="Nghe Mai đọc câu trả lời">${IC.spk}Nghe</button>` : ""}${fbB}</div>` : "";
   h.push(`<div class="msg a${t ? " wide" : ""}">${hero}${esc(m.a)}${chips ? `<div class="u">${chips}</div>` : ""}${more}${sayB}</div>`);
-  if (rich.length) h.push(`<div class="rc">${rich.map(rcard).join("")}</div>`);
-  if (m.cards && m.cards.length) h.push(`<div class="tcs">${m.cards.map(tcard).join("")}</div>`);
-  if (m.travel) h.push(trcard(m.travel));
+  if (rich.length) h.push(`<div class="rc" data-m="${esc(m.id || "")}" data-c="link">${rich.map(rcard).join("")}</div>`);
+  if (m.cards && m.cards.length) h.push(`<div class="tcs" data-m="${esc(m.id || "")}" data-c="tour">${m.cards.map(tcard).join("")}</div>`);
+  if (m.travel) h.push(`<div data-m="${esc(m.id || "")}" data-c="tour">${trcard(m.travel)}</div>`);
   if (m.weather) h.push(wxcard(m.weather));
   if (m.wallet) h.push(wcard(m.wallet, m.id || "i" + idx));
-  if (m.go_ad) h.push(gacard(m.go_ad, m.id || "i" + idx));
-  if (m.shop || SHQ[m.id || ""]) h.push(scard(m));
+  if (m.go_ad) h.push(`<div data-m="${esc(m.id || "")}" data-c="go_ad">${gacard(m.go_ad, m.id || "i" + idx)}</div>`);
+  if (m.shop || SHQ[m.id || ""]) h.push(`<div data-m="${esc(m.id || "")}" data-c="shop">${scard(m)}</div>`);
   if (m.choices && m.choices.length && idx === (CHAT.msgs || []).length - 1 && !CHAT.offer)
     h.push(`<div class="chs">${m.choices.map(c => `<button data-pick="${esc(c.ask)}"><span>${esc(c.emoji || "✨")}</span>${esc(c.label)}</button>`).join("")}</div>`);
   if (m.spots && m.spots.length) h.push(`<div class="spots">${m.spots.map(spot).join("")}</div>`);
@@ -566,6 +572,20 @@ function gacard(g, mid) {
     <button type="button" class="gm" data-gab="${esc(mid)}|${Math.max(0, pk.findIndex(p => p.best))}">🚀 Đặt quảng cáo ngay</button>
     <div class="nt">Mai chọn sẵn mẫu, số màn và khung giờ; anh/chị chỉ sửa chữ, ảnh rồi thanh toán. Quảng cáo được duyệt trước khi phát.</div></div>`;
 }
+/* 👍/👎 và lượt bấm thẻ: gửi về máy chủ (ghi vào tin nhắn), báo cáo KPI hằng ngày của Mai dùng để đo hài lòng và bán hàng */
+const FBSENT = {};
+function fbSend(mid, body) {
+  if (!mid || !CHAT) return Promise.resolve();
+  if (body.click) { const k = mid + "|" + body.click; if (FBSENT[k]) return Promise.resolve(); FBSENT[k] = 1; }
+  return api(`/api/public/guest/${CHAT.token}/fb`, {method: "POST", body: Object.assign({mid}, body)}).catch(() => {});
+}
+function fbVote(k) {
+  const [mid, v] = k.split("|"), m = (CHAT.msgs || []).find(x => (x.id || "") === mid); if (!m) return;
+  m.fb = m.fb === +v ? 0 : +v; chatView();
+  fbSend(mid, {v: m.fb});
+  if (m.fb === -1) maiNote("Cảm ơn bạn đã góp ý. Mai sẽ học để trả lời tốt hơn nhé!");
+}
+function maiNote(t) { const el = document.createElement("div"); el.className = "fbt"; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 3200); }
 function gaOpen(k) {
   const [mid, i] = k.split("|"), m = (CHAT.msgs || []).find((x, j) => (x.id || "i" + j) === mid);
   const p = m && m.go_ad && (m.go_ad.packs || [])[+i];
@@ -838,7 +858,10 @@ function chatView() {
     <div class="bar">${cupMenu() || `<div class="chips">${sug.map(s => `<button data-s="${esc(s)}">${esc(s)}</button>`).join("")}</div>`}
     <form class="inp" id="fQ"><input id="qI" maxlength="300" placeholder="Nhập câu hỏi cho Mai…" autocomplete="off" enterkeyhint="send">${window.MaiSpeak ? `<button type="button" class="spk${readOn() ? " on" : ""}" id="qS" aria-pressed="${readOn()}" aria-label="Mai tự đọc câu trả lời" title="Mai tự đọc câu trả lời">${readOn() ? IC.spk : IC.spkOff}</button>` : ""}<button class="mic" id="qM" hidden aria-label="Hỏi Mai bằng giọng nói">${IC.mic}</button><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form><div class="vhint" id="vH" role="status" aria-live="polite"></div></div>`;
   document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => ask(b.dataset.s));
+  $("#log").addEventListener("click", ev => { const a = ev.target.closest("a,button"), w = a && a.closest("[data-m]");  /* lượt bấm thẻ bán hàng → KPI của Mai */
+    if (w && w.dataset.m && CHAT) fbSend(w.dataset.m, {click: w.dataset.c}); }, true);
   $("#log").onclick = ev => { touch(); const t = ev.target.closest("[data-cup]"); if (t) { ev.preventDefault(); return cup(t.dataset.cup); }
+    const fk = ev.target.closest("[data-fbk]"); if (fk) { ev.preventDefault(); return fbVote(fk.dataset.fbk); }
     const g = ev.target.closest("[data-geo]"); if (g) { ev.preventDefault(); g.disabled = true; g.textContent = "Đang lấy vị trí…";
       return getGeo().then(() => ask(g.dataset.geo)).catch(e => { g.disabled = false; g.textContent = e.message; }); }
     const wk = ev.target.closest("[data-wpk]"); if (wk) { ev.preventDefault(); const [mid, v] = wk.dataset.wpk.split("|"); (WP[mid] = WP[mid] || {}).sel = +v; WP[mid].err = ""; return wRefresh(mid); }

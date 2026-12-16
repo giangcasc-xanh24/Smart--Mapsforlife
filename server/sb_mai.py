@@ -670,7 +670,7 @@ def think(slug, question, lang="vi", hist=None, screen=None):
     msgs.append({"role": "user", "content": f"(lang={lang}) {question}"})
     import ai_provider
     body = {"_feature": "mai_kiosk", "model": _chat_model(ai_provider.is_hard(question, hist, card)), "max_tokens": 2500 if card else 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
-            "system": [{"type": "text", "text": CHAT_SYSTEM},
+            "system": [{"type": "text", "text": CHAT_SYSTEM + _lessons("kiosk")},
                        {"type": "text", "text": "DỮ LIỆU TOÀ NHÀ:\n" + ctx, "cache_control": {"type": "ephemeral"}}]
             + ([{"type": "text", "text": gdyn}] if gdyn else []),
             "messages": msgs}
@@ -907,6 +907,16 @@ class AIError(Exception):
     pass
 
 
+def _lessons(where):
+    """Bài học đã duyệt từ báo cáo KPI hằng ngày (server/mai_kpi.py) → thêm vào cuối prompt hệ thống."""
+    try:
+        import mai_kpi
+        return mai_kpi.lessons_ctx(where)
+    except Exception as e:
+        print(f"  (KPI Mai: {type(e).__name__}: {e})")
+        return ""
+
+
 def _claude(body, timeout=110):
     """Gọi AI (định dạng Claude Messages API). body["_feature"] (tuỳ chọn) = tên chức năng để ghi chi phí (server/ai_usage.py).
     Model "gemini/…" hoặc "groq/…" chạy trên engine đó; model chính lỗi (hết tiền, quá tải, mất mạng) thì tự chuyển sang
@@ -1045,7 +1055,14 @@ def mai_cron():
                 warmed = mai_travel.prewarm(budget=150 - (time.time() - t0))
         except Exception as e:
             print(f"  (mai travel prewarm: {type(e).__name__}: {e})")
-    return jsonify(ok=True, drafted=n, travel=warmed)
+    rep = None
+    try:  # báo cáo KPI hằng ngày của Mai (server/mai_kpi.py): lập báo cáo hôm qua nếu chưa có
+        import mai_kpi
+        r = mai_kpi.run_daily()
+        rep = r and r["day"]
+    except Exception as e:
+        print(f"  (KPI Mai: {type(e).__name__}: {e})")
+    return jsonify(ok=True, drafted=n, travel=warmed, kpi_report=rep)
 
 
 # ------------------------------------------------------------------ API quản trị
