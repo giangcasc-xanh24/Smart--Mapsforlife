@@ -462,7 +462,7 @@ VIEWS.home=function(){
  <div id="grid"></div><div class="more" id="more"></div><div id="snt" style="height:2px"></div></div>
  <aside id="guide" aria-label="Hướng dẫn">${GUIDE}</aside></div><button id="gfab" aria-label="Mở hướng dẫn">?</button><div class="gbk" id="gbk"></div>`;
  $("up").onclick=()=>go("studio");bindGuide($("guide"));
- if(window.x24Ads){const z=x24Ads.zone("partner","","x24ad-partner");z.setAttribute("data-x24ad-theme",document.documentElement.dataset.theme==="light"?"":"dark");$("grid").before(z)}/* vùng quảng cáo Nền tảng Xanh24 Go! (web/js/x24-ads.js) */
+ if(window.x24Ads){const z=x24Ads.zone("partner","strip","x24ad-partner");z.setAttribute("data-x24ad-theme",document.documentElement.dataset.theme==="light"?"":"dark");$("grid").before(z)}/* vùng quảng cáo Nền tảng Xanh24 Go! (web/js/x24-ads.js) */
  $("gfab").onclick=()=>{$("guide").classList.add("open");$("gbk").classList.add("on")};$("gbk").onclick=closeGuide;
  let secs=2*3600+14*60+55;const tm=setInterval(()=>{secs=secs>0?secs-1:3600;const c=$("cd");if(!c)return;c.textContent="Mẫu mới tiếp theo sau: "+pad(Math.floor(secs/3600))+":"+pad(Math.floor(secs%3600/60))+":"+pad(secs%60)},1000);onLeave(()=>clearInterval(tm));
  const SORTS=[["foryou","✨ Dành cho bạn"],["trend","🔥 Thịnh hành"],["new","🆕 Mới nhất"]];

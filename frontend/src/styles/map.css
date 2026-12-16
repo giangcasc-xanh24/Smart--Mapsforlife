@@ -630,3 +630,7 @@ body.lite .shimmer{animation:none;color:#8A97AD;background:none}
 
 /* Vùng quảng cáo Nền tảng Xanh24 Go! trên bảng bên của bản đồ web (web/js/x24-ads.js) */
 .x24ad-map{margin:14px 0 6px}
+/* quảng cáo dọc: thẻ nổi trên bản đồ ở máy tính, dải thẻ trong bảng ở điện thoại / màn dọc */
+.mapwrap .x24ad.x24ad-mapfloat{--cw:clamp(110px,calc((100vh - 470px) * .5625),180px)}
+@media (min-width:700px) and (orientation:landscape){.x24ad-map{display:none!important}}
+@media (max-width:699px),(orientation:portrait){.x24ad-mapfloat{display:none!important}}
