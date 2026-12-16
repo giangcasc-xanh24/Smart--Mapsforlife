@@ -96,6 +96,52 @@ n = len([b for b in sent if b.get("_feature") == "mai_shop"])
 j2 = c.post(f"/api/public/guest/{st}/shop", json={"job": job, "mid": mid}, headers=H).get_json()
 check(j2["shop"]["items"] and len([b for b in sent if b.get("_feature") == "mai_shop"]) == n, "bấm lại / mở lại trang không tìm lại (không tốn phí)")
 
+# 3b) xem chi tiết sản phẩm ngay trong ô chat (ảnh, video, giá, còn hàng, đánh giá, đặt mua trong khung)
+import shop_page as SP
+PAGE = """<html><head><title>Biti's Hunter</title><meta property="og:title" content="Giày Biti's Hunter Street trắng">
+<meta property="og:image" content="https://cdn.bitis.com.vn/hunter-1.jpg"><meta property="og:site_name" content="Biti's">
+<meta property="og:video" content="https://www.youtube.com/watch?v=dQw4w9WgXcQ">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList"},{"@type":"Product","name":"Biti's Hunter Street",
+"image":["https://cdn.bitis.com.vn/hunter-1.jpg","/img/hunter-2.jpg","http://insecure.example/x.jpg"],"description":"<p>Đế êm, nhẹ, phù hợp đi làm &amp; đi chơi.</p>",
+"brand":{"@type":"Brand","name":"Biti's"},"aggregateRating":{"ratingValue":"9","bestRating":"10","reviewCount":"128"},
+"offers":{"@type":"Offer","price":"899000","priceCurrency":"VND","availability":"https://schema.org/InStock","url":"https://bitis.com.vn/checkout?p=1"}}]}</script>
+</head><body><img src="/logo.png" width="80"></body></html>"""
+d = SP.parse(PAGE, "https://bitis.com.vn/products/hunter-street", {})
+check(d["images"] == ["https://cdn.bitis.com.vn/hunter-1.jpg", "https://bitis.com.vn/img/hunter-2.jpg"] and d["videos"] == [{"yt": "dQw4w9WgXcQ"}],
+      "đọc trang bán: ảnh (chỉ https, bỏ logo), video YouTube")
+check(d["price_vnd"] == 899000 and d["in_stock"] is True and d["rating"] == {"value": 4.5, "count": 128} and d["brand"] == "Biti's"
+      and d["desc"] == "Đế êm, nhẹ, phù hợp đi làm & đi chơi." and d["buy_url"] == "https://bitis.com.vn/checkout?p=1" and d["frame"],
+      "đọc trang bán: giá VNĐ, còn hàng, đánh giá quy về 5 sao, mô tả sạch, link đặt mua, cho nhúng khung")
+check(not SP.frameable({"X-Frame-Options": "SAMEORIGIN"}) and not SP.frameable({"Content-Security-Policy": "frame-ancestors 'self'"})
+      and SP.frameable({"Content-Security-Policy": "default-src *"}), "trang cấm nhúng khung → mở tab mới")
+d2 = SP.parse('<meta property="product:price:amount" content="1.250.000"><meta property="product:price:currency" content="VND"><meta property="og:image" content="https://a.vn/1.jpg">', "https://a.vn/p", {})
+check(d2["price_vnd"] == 1250000, "giá từ thẻ product:price (1.250.000)")
+check(SP.parse('<meta property="product:price:amount" content="19.99"><meta property="product:price:currency" content="USD">', "https://a.vn/p")["price_vnd"] is None,
+      "giá ngoại tệ không hiện")
+for bad in ("http://127.0.0.1/x", "http://localhost:5000/", "file:///etc/passwd", "http://169.254.169.254/latest"):
+    check("error" in SP.detail(bad), f"chặn đọc địa chỉ nội bộ: {bad}")
+seen = []
+real_fetch = SP.fetch
+SP.fetch = lambda u: (seen.append(u) or (PAGE, {"X-Frame-Options": "DENY"}, u))
+r1 = c.post(f"/api/public/guest/{st}/shop/item", json={"mid": mid, "i": 0}, headers=H).get_json()
+check(r1["ok"] and r1["detail"]["price_vnd"] == 899000 and not r1["detail"]["frame"] and seen == ["https://bitis.com.vn/products/hunter-street"],
+      "bấm Xem chi tiết → máy chủ đọc đúng link đã lưu, trả ảnh/giá; trang cấm khung thì không nhúng")
+c.post(f"/api/public/guest/{st}/shop/item", json={"mid": mid, "i": 0}, headers=H)
+check(len(seen) == 1, "xem lại không đọc lại trang (lưu cùng tin nhắn)")
+check(c.post(f"/api/public/guest/{st}/shop/item", json={"mid": mid, "i": 9}, headers=H).status_code == 404
+      and c.post(f"/api/public/guest/{st}/shop/item", json={"mid": mid, "i": 0, "url": "http://127.0.0.1"}, headers=H).get_json()["detail"]["buy_url"].startswith("https://bitis"),
+      "không nhận link tuỳ ý từ trình duyệt")
+mm = [x for x in c.get(f"/api/public/guest/{st}", headers=H).get_json()["msgs"] if x.get("id") == mid][0]
+check(mm["shop"]["items"][0]["detail"]["images"], "chi tiết lưu vào lịch sử trò chuyện")
+SP.fetch = lambda u: (_ for _ in ()).throw(SP.FetchError("Trang trả về lỗi 403"))
+r3 = c.post(f"/api/public/guest/{st}/shop/item", json={"mid": mid, "i": 1}, headers=H).get_json()
+check(r3["ok"] and r3["detail"]["error"] and r3["detail"]["buy_url"] == "https://shopee.vn/Giay-sneaker-trang-nam-i.123.456", "trang chặn → báo lỗi, vẫn có nút đặt mua")
+SP.fetch = real_fetch
+g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()
+check("function sdet(" in g and "data-shpick" in g and "data-shno" in g and "Chưa ưng, tư vấn tiếp" in g and "youtube-nocookie" in g and 'className = "shw"' in g,
+      "ô chat: Xem chi tiết → ảnh, video, giá; Chọn mẫu này / Chưa ưng, tư vấn tiếp / Đặt mua trong khung")
+check("C4b." in MG.SYSTEM and "chưa kích hoạt tính năng mua hộ" in MG.SYSTEM, "Mai: khách chọn mẫu → chốt; chưa ưng → hỏi lại / tìm tiếp")
+
 # 4) ghi nhớ thói quen → câu lệnh lần sau
 with app.app_context():
     pf = S.prefs(uid)

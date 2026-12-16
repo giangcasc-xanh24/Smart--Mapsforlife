@@ -457,6 +457,54 @@ def shop(token):
     return jsonify(ok=True, shop=res, text=m["a"])
 
 
+@xg.route("/api/public/guest/<token>/shop/item", methods=["POST"])
+def shop_item(token):
+    """Khách bấm "Xem chi tiết" một lựa chọn Mai đã so sánh: kéo ảnh, video, giá, tình trạng hàng, link đặt mua về ngay ô chat.
+    Chỉ đọc URL đã lưu trong cuộc trò chuyện (Mai lấy từ kết quả tìm kiếm), không nhận URL từ trình duyệt. Kết quả lưu lại cùng tin nhắn."""
+    if not enabled():
+        return jsonify(ok=False), 404
+    r = _row(token)
+    uid = _account()
+    if not r or not _can_read(r, uid):
+        return jsonify(ok=False, error="Cuộc trò chuyện đã hết hạn"), 403
+    d = request.get_json(silent=True) or {}
+    mid = str(d.get("mid") or "")[:16]
+    try:
+        i = int(d.get("i"))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error="Thiếu sản phẩm"), 400
+    try:
+        msgs = json.loads(r["msgs"] or "[]")
+    except ValueError:
+        msgs = []
+    m = next((x for x in msgs if isinstance(x, dict) and x.get("id") == mid), None)
+    items = ((m or {}).get("shop") or {}).get("items") or []
+    if not m or not (0 <= i < len(items)) or not isinstance(items[i], dict) or not items[i].get("url"):
+        return jsonify(ok=False, error="Không tìm thấy sản phẩm"), 404
+    it = items[i]
+    if isinstance(it.get("detail"), dict):
+        return jsonify(ok=True, detail=it["detail"])
+    if not _rate_ok("gshopi|" + (str(uid) if uid else _ip()), limit=20 if uid else 8, per=600):
+        return jsonify(ok=False, error="Anh/chị xem nhanh quá, đợi một chút rồi bấm lại nhé"), 429
+    import shop_page
+    det = shop_page.detail(it["url"])
+    if det.get("error") and not det.get("images"):
+        det = {"error": det["error"], "buy_url": it["url"], "frame": False}
+    it["detail"] = det
+    r2 = q("SELECT msgs FROM x24_guest_chats WHERE id=?", (r["id"],), one=True)  # đọc lại rồi chỉ gắn chi tiết vào đúng sản phẩm
+    try:
+        cur = json.loads(r2["msgs"] or "[]")
+    except (TypeError, ValueError):
+        cur = msgs
+    for x in cur:
+        if isinstance(x, dict) and x.get("id") == mid and isinstance(x.get("shop"), dict):
+            xs = x["shop"].get("items") or []
+            if i < len(xs) and isinstance(xs[i], dict) and xs[i].get("url") == it["url"]:
+                xs[i]["detail"] = det
+    ex("UPDATE x24_guest_chats SET msgs=?, updated_at=? WHERE id=?", (json.dumps(cur[-MAX_MSGS:], ensure_ascii=False), now(), r["id"]))
+    return jsonify(ok=True, detail=det)
+
+
 @xg.route("/api/public/guest/<token>/claim", methods=["POST"])
 def claim(token):
     """Khách vừa đăng nhập: gắn phiên này vào tài khoản để giữ lịch sử."""
