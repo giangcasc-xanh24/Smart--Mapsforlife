@@ -613,3 +613,4 @@ body.lite .shimmer{animation:none;color:#8A97AD;background:none}
 
 /* Vùng quảng cáo Nền tảng Xanh24 Go! trên bảng bên của bản đồ web (web/js/x24-ads.js) */
 .x24ad-map{margin:14px 0 6px}
+/* iPhone: ô nhập chữ dưới 16px làm Safari tự phóng to trang khi chạm vào và không thu lại → nội dung bị tràn, cắt mép phải */html{-webkit-text-size-adjust:100%;text-size-adjust:100%}@supports (-webkit-touch-callout:none){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}}

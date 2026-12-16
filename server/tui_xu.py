@@ -830,8 +830,10 @@ def topup_qr(provider, pay, amount, code):
         from partner_payments.vnpayqr import build_dynamic
         return {"qr": {"m": go_qr.encode(build_dynamic(pay["payload"], amount, code), max_len=300)}, "transfer_content": code}
     from partner_payments.vietqr import build_payload
+    from bank_apps import pay_fields
     return {"qr": {"m": go_qr.encode(build_payload(pay["bin"], pay["account_no"], amount, code), max_len=300)}, "transfer_content": code,
-            "bank": {"bank_name": pay.get("bank_name", ""), "account_no": pay.get("account_no", ""), "holder": pay.get("holder", "")}}
+            "bank": {"bank_name": pay.get("bank_name", ""), "account_no": pay.get("account_no", ""), "holder": pay.get("holder", "")},
+            "dl": pay_fields(pay["bin"], pay["account_no"], amount, code, pay.get("holder", ""))}  # "Thanh toán ngay": mở app ngân hàng tự điền
 
 
 def settle_topup(code, amount_vnd, txn_id, actor):

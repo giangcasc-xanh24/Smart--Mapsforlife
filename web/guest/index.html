@@ -88,7 +88,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .wl .pk button{border:1.5px solid var(--li);border-radius:14px;padding:8px 10px;background:#fff;color:var(--tx);font:inherit;font-size:.8rem;position:relative;text-align:left;cursor:pointer}
 .wl .pk button.on{border-color:var(--or);background:#FFF6F1;box-shadow:0 0 0 2px rgba(255,107,43,.18)}.wl .pk button b{display:block;font-size:.98rem}.wl .pk button span{color:#0E9F6E;font-weight:700}
 .wl .pk button.hl:after{content:"Mai gợi ý";position:absolute;right:6px;top:-9px;background:var(--or);color:#fff;font-size:.62rem;font-weight:700;border-radius:999px;padding:2px 7px}
-.wl .wpay{display:flex;gap:12px;align-items:flex-start;border:1px dashed var(--cy);border-radius:14px;padding:10px;font-size:.82rem}.wl .wqr{flex:0 0 120px}.wl .wqr svg{width:120px;height:120px;display:block;stroke:none}.wl .wqr svg *{stroke:none}
+.wl .wpay{display:flex;gap:12px;align-items:flex-start;border:1px dashed var(--cy);border-radius:14px;padding:10px;font-size:.82rem}.wl .wqr{flex:0 0 120px}.wl .ac .wpn{background:#16a34a;color:#fff;border-color:#16a34a;font-weight:700}.wl .wqr svg{width:120px;height:120px;display:block;stroke:none}.wl .wqr svg *{stroke:none}
 .wl .wpay small{display:block;color:var(--mu);margin-top:4px}.wl .wpay code{display:inline-block;margin-top:4px;background:#0F2A44;color:#fff;border-radius:8px;padding:3px 8px;font-weight:700;letter-spacing:.04em}
 .wl .werr{background:#FDECEC;color:#B42318;border-radius:12px;padding:8px 12px;font-size:.84rem}.wl .wok{background:#E7F8EF;color:#066B3E;border-radius:12px;padding:8px 12px;font-size:.84rem}
 .pds{flex:none;display:flex;flex-direction:column;gap:8px;max-width:96%}
@@ -237,6 +237,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .kio form .btn{margin-top:12px;width:100%;justify-content:center}
 .kio .err{margin:6px 0 0}
 @media(max-width:420px){.av{width:78px;height:104px}.mai h1{font-size:1.02rem}}
+/* iPhone: ô nhập chữ dưới 16px làm Safari tự phóng to trang khi chạm vào và không thu lại → nội dung bị tràn, cắt mép phải */html{-webkit-text-size-adjust:100%;text-size-adjust:100%}@supports (-webkit-touch-callout:none){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}}
 </style>
 <script>/* Mở trong cửa sổ Mai của thanh tab (x24-tabbar.js): ẩn đầu trang, liên kết mở ra trang ngoài */
 (function(){var f=false;try{f=window.self!==window.top}catch(e){f=true}if(f||/[?&]embed=1\b/.test(location.search)){document.documentElement.classList.add("embed");var b=document.createElement("base");b.target="_top";document.head.appendChild(b)}})();</script>
@@ -257,6 +258,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 </main>
 <div id="mod"></div>
 <script src="/js/mai-voice.js"></script>
+<script src="/js/x24-pay.js"></script>
 <script src="/js/mai-speak.js"></script>
 <script>
 "use strict";
@@ -494,28 +496,22 @@ function wpay(mid) {
   if (!p) return "";
   if (p.status === "PAID") return `<div class="wok">✅ Đã cộng ${nX(p.xu_amount)} Xu Go! vào Túi Xu. Cảm ơn bạn!</div>`;
   return `<div class="wpay"><div class="wqr">${p.qr && p.qr.m ? qrSvg(p.qr.m) : ""}</div><div><b>${nX(p.amount_vnd)}đ → ${nX(p.xu_amount)} Xu mua${p.bonus_xu ? ` + ${nX(p.bonus_xu)} thưởng` : ""}</b>
-    <small>Mở app ngân hàng, quét mã QR (có sẵn số tiền và nội dung). Chuyển tay thì ghi đúng nội dung:</small><code>${esc(p.transfer_content || p.code)}</code>
+    <small>Bấm <b>Thanh toán ngay</b> để mở app ngân hàng / ví trên máy (có sẵn số tiền và nội dung), hoặc quét mã QR. Chuyển tay thì ghi đúng nội dung:</small><code>${esc(p.transfer_content || p.code)}</code>
     ${p.bank ? `<small>${esc(p.bank.bank_name)} · ${esc(p.bank.account_no)}${p.bank.holder ? " · " + esc(p.bank.holder) : ""}</small>` : ""}
-    <small>Xu được cộng khi Xanh24 nhận được tiền.</small><div class="ac"><button data-wdl="${esc(mid)}">⬇️ Tải ảnh QR</button><button data-wchk="${esc(mid)}">Kiểm tra</button><button data-wx="${esc(mid)}">Đóng</button></div></div></div>`;
+    <small>Xu được cộng khi Xanh24 nhận được tiền.</small><div class="ac"><button class="wpn" data-wpn="${esc(mid)}">💳 Thanh toán ngay</button><button data-wdl="${esc(mid)}">⬇️ Lưu ảnh QR</button><button data-wchk="${esc(mid)}">Kiểm tra</button><button data-wx="${esc(mid)}">Đóng</button></div></div></div>`;
 }
 /* Tải ảnh QR về máy: vẽ lại mã (viền trắng đủ rộng để app ngân hàng đọc) + số tiền, nội dung, tài khoản nhận → file PNG.
    Khách mở app ngân hàng → quét QR từ ảnh trong thư viện. */
 function wDownload(mid) {
   const st = WP[mid], p = st && st.pay; if (!p || !p.qr || !p.qr.m) return;
-  const m = p.qr.m, n = m.length, q = 4, W = 720, cell = Math.floor((W - 80) / (n + 2 * q)), size = cell * (n + 2 * q), x0 = (W - size) / 2;
-  const lines = [`${nX(p.amount_vnd)}đ → ${nX(p.xu_amount)} Xu Go!`, `Nội dung: ${p.transfer_content || p.code}`]
-    .concat(p.bank ? [`${p.bank.bank_name} · ${p.bank.account_no}`, p.bank.holder || ""] : []).filter(Boolean);
-  const cv = document.createElement("canvas"); cv.width = W; cv.height = 110 + size + 30 + lines.length * 44 + 40;
-  const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
-  g.fillStyle = "#0d2240"; g.font = "700 40px system-ui, sans-serif"; g.textAlign = "center"; g.fillText("Nạp Xu Go! · Xanh24", W / 2, 70);
-  m.forEach((row, y) => { for (let x = 0; x < n; x++) if (row[x] === "1") g.fillRect(x0 + (x + q) * cell, 100 + (y + q) * cell, cell, cell); });
-  g.font = "600 30px system-ui, sans-serif"; lines.forEach((t, i) => { g.fillStyle = i === 1 ? "#C2410C" : "#0d2240"; g.fillText(t, W / 2, 100 + size + 50 + i * 44); });
-  const name = `xanh24-nap-xu-${p.code || "qr"}.png`;
-  cv.toBlob(b => {
-    if (!b) return xtoast("Chưa tạo được ảnh, bạn chụp màn hình mã QR nhé.");
-    const u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(u), 4000); xtoast("Đã tải ảnh QR. Mở app ngân hàng → Quét QR → chọn ảnh này.");
-  }, "image/png");
+  if (window.X24Pay) return X24Pay.saveQr(p);
+  xtoast("Bạn chụp màn hình mã QR rồi quét trong app ngân hàng nhé.");
+}
+/* Thanh toán ngay: chọn app ngân hàng / ví có trên máy → mở app với số tiền + nội dung có sẵn */
+function wPayNow(mid) {
+  const st = WP[mid], p = st && st.pay; if (!p) return;
+  if (window.X24Pay) return X24Pay.payNow(p);
+  xtoast("Mở app ngân hàng → Quét QR để thanh toán nhé.");
 }
 function wRefresh(mid) {
   const el = document.getElementById("wl-" + mid), m = (CHAT.msgs || []).find(x => (x.id || "") === mid);
@@ -725,6 +721,7 @@ function chatView() {
     const sb = ev.target.closest("[data-shbuy]"); if (sb) { ev.preventDefault(); return shBuy(sb.dataset.shbuy); }
     const sp = ev.target.closest("[data-shpick]"); if (sp) { ev.preventDefault(); return shPick(sp.dataset.shpick, true); }
     const sn = ev.target.closest("[data-shno]"); if (sn) { ev.preventDefault(); return shPick(sn.dataset.shno, false); }
+    const wpn = ev.target.closest("[data-wpn]"); if (wpn) { ev.preventDefault(); return wPayNow(wpn.dataset.wpn); }
     const sr = ev.target.closest("[data-shr]"); if (sr) { ev.preventDefault(); const st = SHQ[sr.dataset.shr]; return st && shopRun(sr.dataset.shr, st.job); }
     const wc = ev.target.closest("[data-wchk]"); if (wc) { ev.preventDefault(); return wCheck(wc.dataset.wchk); }
     const wx = ev.target.closest("[data-wx]"); if (wx) { ev.preventDefault(); WP[wx.dataset.wx] = {}; return wRefresh(wx.dataset.wx); }
