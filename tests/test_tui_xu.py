@@ -240,6 +240,8 @@ check(t["ok"] and t["provider"] == "bank" and t["bank"]["account_no"] == "123456
       "tạo đơn nạp: QR chuyển khoản VietQR có số tiền + nội dung = mã đơn")
 tg = c.get(f"/api/xu/topup/{t['code']}", headers=UC).json
 check(tg["status"] == "PENDING" and tg["qr"]["m"] == t["qr"]["m"], "mở lại đơn đang chờ vẫn thấy QR")
+check(t["dl"] == {"ba": "1234567890@bidv", "am": "20000", "tn": t["code"], "bn": "CONG TY XANH24"} and tg["dl"] == t["dl"],
+      "Thanh toán ngay: deeplink app ngân hàng dùng mã NH (bidv), số tiền, nội dung = mã đơn")
 r = c.post(f"/api/admin/xu/topups/{t['code']}/paid", headers=ADMIN, json={"txn": "FT26350001", "amount_vnd": 20000}).json
 check(r["ok"] and c.get("/api/xu/me", headers=UC).json["xu_mua"] == 270, "admin xác nhận đã nhận tiền → +200 Xu mua")
 m = c.post("/api/admin/xu/topups/manual", headers=ADMIN, json={"account": "cuong01", "amount_vnd": 10000, "txn": "PT-0001", "channel": "cash"}).json
