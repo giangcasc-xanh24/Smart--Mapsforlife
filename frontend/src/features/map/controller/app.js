@@ -461,12 +461,16 @@ function back() {
   if (v.v === 'home' || v.v === 'list') { S.selPoi = null; endMarker?.remove(); }
   render(); renderMarkers();
 }
-// Vùng quảng cáo Nền tảng Xanh24 Go! (web/js/x24-ads.js): chỉ bản web (không phải kiosk), trang đầu của bảng bên, dưới các nút nhanh
+// Vùng quảng cáo Nền tảng Xanh24 Go! (web/js/x24-ads.js), chỉ bản web (không phải kiosk). Quảng cáo dọc 9:16:
+//   máy tính: một thẻ dọc nổi ở góc dưới bên phải bản đồ (thu gọn được); điện thoại: dải thẻ dọc trong bảng, dưới các nút nhanh.
 function placeMapAd() {
+  if (KIOSK || !window.x24Ads) return;
+  const mw = document.querySelector('.mapwrap');
+  if (mw) { const f = window.x24Ads.zone('map-float', 'float', 'x24ad-mapfloat'); if (f.parentNode !== mw) mw.appendChild(f); }
   const v = S.stack[S.stack.length - 1] || { v: 'home' };
-  if (KIOSK || v.v !== 'home' || !window.x24Ads) return;
+  if (v.v !== 'home') return;
   const pv = $('#panelBody')?.querySelector('.pv'), qk = pv?.querySelector('.quick');
-  if (pv) pv.insertBefore(window.x24Ads.zone('map', '', 'x24ad-map'), qk ? qk.nextSibling : null);
+  if (pv) pv.insertBefore(window.x24Ads.zone('map', 'strip', 'x24ad-map'), qk ? qk.nextSibling : null);
 }
 window.addEventListener('x24ads-ready', placeMapAd);
 function render() {

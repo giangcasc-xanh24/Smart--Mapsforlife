@@ -261,11 +261,14 @@ async function xuRedeem(code, btn) {
   } catch (error) { btn.disabled = false; toast(error.message); }
 }
 
-// Vùng quảng cáo Nền tảng Xanh24 Go! (web/js/x24-ads.js): trang Khám phá đặt trước mục đầu tiên, các trang khác ở cuối
+// Vùng quảng cáo Nền tảng Xanh24 Go! (web/js/x24-ads.js): quảng cáo dọc 9:16.
+// Máy tính rộng: hai cột hai bên. Hẹp hơn / điện thoại: dải thẻ dọc (Khám phá: trước mục đầu tiên, trang khác: cuối trang).
 function placeAd(current) {
   if (!window.x24Ads) return;
   const view = $('#view'), ref = current === 'discover' ? view.querySelector('.section .section-heading')?.closest('.section') : null;
-  view.insertBefore(window.x24Ads.zone('user', '', 'x24ad-user'), ref);
+  view.insertBefore(window.x24Ads.zone('user', 'strip', 'x24ad-user rh'), ref);
+  window.x24Ads.rails('#view', 76); // máy tính màn rộng: cột quảng cáo dọc hai bên (dải trên bị ẩn khi có cột)
+  window.x24Ads.place();
 }
 
 function render() {
