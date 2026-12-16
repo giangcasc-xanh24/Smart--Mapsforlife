@@ -376,3 +376,4 @@ button.text-link { background: none; border: 0; padding: 0; cursor: pointer; fon
 .demo-notes ol, .demo-notes ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--muted); }
 .demo-notes b { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .demo-card { transition: none; } .demo-card:hover { transform: none; } }
+/* iPhone: ô nhập chữ dưới 16px làm Safari tự phóng to trang khi chạm vào và không thu lại → nội dung bị tràn, cắt mép phải */html{-webkit-text-size-adjust:100%;text-size-adjust:100%}@supports (-webkit-touch-callout:none){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}}
