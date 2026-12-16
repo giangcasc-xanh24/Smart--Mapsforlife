@@ -684,7 +684,7 @@ def think(slug, question, lang="vi", hist=None, screen=None):
             w = x24_weather.answer(question, lang, default=x24_weather.building_point(slug),
                                    place=str(out.get("place") or "")[:60] or None, force=True)
             if w:
-                return dict(w, units=[], ids=[], ads=[], places=[], films=[], model=j.get("model"))
+                return dict(w, units=[], ids=[], ads=offer_ads(w), places=[], films=[], model=j.get("model"))
         except Exception as e:
             print(f"  (mai weather: {type(e).__name__}: {e})")
     kind = out.get("kind") if out.get("kind") in ("answer", "general", "unknown", "refuse") else "unknown"
@@ -770,7 +770,25 @@ def weather(slug, question, lang="vi"):
     except Exception as e:
         print(f"  (mai weather: {type(e).__name__}: {e})")
         return None
-    return dict(w, ok=True, units=[], ads=[], places=[], films=[]) if w else None
+    return dict(w, ok=True, units=[], ads=[{k: a[k] for k in ("id", "title", "kind", "url")} | {"place": _with_qr(a.get("place"))}
+                                         for a in offer_ads(w)], places=[], films=[]) if w else None
+
+
+def offer_ads(w):
+    """Ưu đãi đối tác kèm câu thời tiết (server/mai_offers.py) → dạng thẻ quảng cáo của kiosk (ảnh + tên + mã QR mở trên điện thoại)."""
+    out = []
+    for o in (w or {}).get("offers") or []:
+        place = None
+        if o.get("poi"):
+            r = q("SELECT * FROM pois WHERE id=? AND status='published'", (o["poi"],), one=True)
+            if r:
+                place = dict(_place_card(r, {}), name=o["title"])
+        if not place:
+            place = {"id": o["id"], "poi": None, "name": o["title"], "address": o.get("sub") or "", "distance": None, "walk_min": None,
+                     "map_url": _public_base() + o["url"]}
+        out.append({"id": o["id"], "ad": o["ad"], "title": o.get("sub") or o["title"], "kind": "image" if o.get("img") else "html",
+                    "url": o.get("img") or "", "place": place})
+    return out
 
 
 def ask_core(slug, question, lang="vi", hist=None, screen=None):

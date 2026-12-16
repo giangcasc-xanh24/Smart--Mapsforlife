@@ -359,6 +359,27 @@ def _advice(d, now=None, lang="vi"):
     return ("Anh/chị " + ", ".join(tips) + " nhé.") if tips else ""
 
 
+def _vibe(t, rainy, lang="vi"):
+    """Một câu nhận xét kiểu người thật cho nơi khách định đến (ngoài con số): trời thế nào, hợp đi chơi kiểu gì."""
+    if t is None:
+        return ""
+    if lang == "en":
+        s = ("Freezing cold, frost is possible up high: great for cloud hunting if you pack warm clothes" if t <= 5 else
+             "Quite cold, good for a gentle trip, sightseeing and hot local food" if t <= 12 else
+             "Cool and pleasant, nice for strolling and exploring" if t <= 20 else
+             "Mild and comfortable, ideal for outdoor activities" if t <= 28 else
+             "Warm, best to go out early morning or late afternoon" if t <= 33 else
+             "Hot, choose indoor activities or set off early")
+        return s + (", with some rain so keep plans flexible." if rainy else ".")
+    s = ("Trời rét đậm, trên cao có thể có băng giá, rất hợp săn mây nếu chuẩn bị đủ áo ấm" if t <= 5 else
+         "Trời khá lạnh, phù hợp cho chuyến đi nhẹ nhàng, ngắm cảnh và thưởng thức đồ nướng, lẩu nóng" if t <= 12 else
+         "Trời se lạnh dễ chịu, rất hợp để dạo chơi, khám phá" if t <= 20 else
+         "Thời tiết mát mẻ, lý tưởng cho các hoạt động ngoài trời" if t <= 28 else
+         "Trời ấm, nên đi chơi vào sáng sớm hoặc chiều muộn" if t <= 33 else
+         "Trời nắng nóng, nên chọn điểm tham quan trong nhà hoặc đi thật sớm")
+    return s + ("; có mưa nên giữ lịch trình linh hoạt." if rainy else ".")
+
+
 def rng(lo, hi):
     return f"{lo}°C" if lo == hi else f"{lo}–{hi}°C"
 
@@ -380,6 +401,7 @@ def answer(question, lang="vi", geo=None, default=None, place=None, force=False)
         return None
     lang = "en" if lang == "en" else "vi"
     pl = (geocode(place) if place and _norm(place).strip() not in ("", "day", "o day", "here") else None) or _place(question)
+    dest = bool(pl) and not (default and _norm(pl[0]) == _norm(default[0]))  # khách hỏi về nơi khác (nơi định đến)
     if pl:
         name, la, ln = pl
     elif default:
@@ -409,6 +431,8 @@ def answer(question, lang="vi", geo=None, default=None, place=None, force=False)
             txt = f"{name}, next 7 days: {lo}–{hi}°C." + (f" Rain likely on {', '.join(rainy)}." if rainy else " Little chance of rain.")
         else:
             txt = f"{name} 7 ngày tới: nhiệt độ {lo}–{hi}°C." + (f" Có khả năng mưa vào {', '.join(rainy)}." if rainy else " Ít khả năng mưa.")
+        if dest:
+            txt += " " + _vibe((lo + hi) / 2, len(rainy) >= 3, lang)
     else:
         if mode == "weekend":
             pair = [d for d in days[idx:idx + 2]]
@@ -438,6 +462,10 @@ def answer(question, lang="vi", geo=None, default=None, place=None, force=False)
                 lbl = ({"sang": "Morning", "chieu": "Afternoon", "toi": "Evening"} if en else {"sang": "Buổi sáng", "chieu": "Buổi chiều", "toi": "Buổi tối"})[part]
                 sents.append(f"{lbl}: {rng(pp['lo'], pp['hi'])}, {pp['desc'].lower()}, {rain(pp['p'])}.")
                 d = dict(d, p=pp["p"])  # lời khuyên theo đúng buổi khách hỏi
+        if dest:  # nơi khách định đến: thêm một câu nhận xét như người thật (trời ra sao, hợp đi chơi kiểu gì)
+            t0 = n.get("t") if idx == 0 and not pm else (d["lo"] + d["hi"]) / 2 if d.get("lo") is not None and d.get("hi") is not None else None
+            code = n.get("code") if idx == 0 and not pm else None
+            sents.append(_vibe(t0, (d.get("p") or 0) >= 50 or (code is not None and int(code) >= 51), lang))
         aq = _aqi_txt(w["aqi"] if idx == 0 else d.get("aqi"), lang).strip()
         if aq:
             sents.append(aq)
@@ -445,7 +473,22 @@ def answer(question, lang="vi", geo=None, default=None, place=None, force=False)
         if tip:
             sents.append(tip)
         txt = " ".join(sents)
-    return {"kind": "answer", "intent": "thời tiết", "links": [], "text": re.sub(r"\s+", " ", txt).strip(), "weather": w}
+    res = {"kind": "answer", "intent": "thời tiết", "links": [], "text": re.sub(r"\s+", " ", txt).strip(), "weather": w}
+    if dest:  # gợi ý thêm tour / ưu đãi của đối tác tại nơi đó (chỉ khi có thật trong quảng cáo đang chạy)
+        try:
+            import mai_offers
+            offers = mai_offers.for_place(name, lang)
+        except Exception as e:
+            print(f"  (weather offers: {type(e).__name__}: {e})")
+            offers = []
+        if offers:
+            res["offers"] = offers
+            res["links"] = mai_offers.links(offers)
+            res["text"] += " " + mai_offers.say(name, offers, lang)
+        short = name.split(",")[0].strip()
+        res["choices"] = [{"emoji": "🗺️", "label": (f"Lịch trình {short} 2 ngày" if lang == "vi" else f"2-day {short} itinerary")[:30],
+                           "ask": f"Gợi ý lịch trình du lịch {short} 2 ngày 1 đêm" if lang == "vi" else f"Suggest a 2-day itinerary for {short}"}]
+    return res
 
 
 def chip(w):
