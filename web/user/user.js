@@ -250,10 +250,18 @@ async function xuRedeem(code, btn) {
   } catch (error) { btn.disabled = false; toast(error.message); }
 }
 
+// Vùng quảng cáo Nền tảng Xanh24 Go! (web/js/x24-ads.js): trang Khám phá đặt trước mục đầu tiên, các trang khác ở cuối
+function placeAd(current) {
+  if (!window.x24Ads) return;
+  const view = $('#view'), ref = current === 'discover' ? view.querySelector('.section .section-heading')?.closest('.section') : null;
+  view.insertBefore(window.x24Ads.zone('user', '', 'x24ad-user'), ref);
+}
+
 function render() {
   const page = location.hash.replace(/^#/, '') || 'discover';
   const current = ['discover', 'browse', 'saved', 'profile', 'xu'].includes(page) ? page : 'discover';
   $('#view').innerHTML = ({ discover, browse, saved: savedView, profile, xu: xuView })[current]();
+  placeAd(current);
   $$('[data-nav]').forEach(link => link.classList.toggle('active', link.dataset.nav === current || (current === 'browse' && link.dataset.nav === 'discover')));
   $('#accountName').textContent = state.user.full_name || state.user.username;
   $('#avatar').textContent = (state.user.full_name || state.user.username).trim().charAt(0).toUpperCase();

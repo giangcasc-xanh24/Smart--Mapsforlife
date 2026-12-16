@@ -501,15 +501,20 @@ PAGES.fleet = async () => {
   if (!d.enabled) { $('#page').innerHTML = `<div class="card"><div class="empty">API thiết bị v1 chưa bật trên máy chủ (biến môi trường <b>XANH24_DEVICE_V1=1</b>).</div></div>`; return; }
   const prof = { lcd: 'LCD cảm ứng', led: 'LED quảng cáo', sb: 'SB · toà nhà' };
   const mb = (v) => v == null ? '—' : v >= 1024 ? (v / 1024).toFixed(1) + ' GB' : v + ' MB';
-  const paired = d.items.filter(i => i.paired), on = paired.filter(i => i.online).length;
+  // Nền tảng Xanh24 Go! (mã WEB): màn ảo là các vùng quảng cáo trên web xanh24.com, không cần ghép app
+  d.items.sort((a, b) => (b.code === 'WEB') - (a.code === 'WEB'));
+  const paired = d.items.filter(i => i.paired), on = paired.filter(i => i.online).length, nWeb = d.items.filter(i => i.code === 'WEB').length;
   $('#page').innerHTML = `
     <div class="card" style="margin-bottom:16px"><div class="card-b" style="display:flex;gap:24px;flex-wrap:wrap">
       <div><b style="font-size:1.4rem">${on}/${paired.length}</b><div class="sub">màn đã ghép đang trực tuyến</div></div>
       <div><b style="font-size:1.4rem">${paired.filter(i => i.profile === 'lcd').length} · ${paired.filter(i => i.profile === 'led').length} · ${paired.filter(i => i.profile === 'sb').length}</b><div class="sub">LCD · LED · SB</div></div>
-      <div><b style="font-size:1.4rem">${d.items.length - paired.length}</b><div class="sub">màn chưa ghép app mới</div></div>
+      <div><b style="font-size:1.4rem">${d.items.length - paired.length - nWeb}</b><div class="sub">màn chưa ghép app mới</div></div>
       ${d.pending.length ? `<div><b style="font-size:1.4rem">${d.pending.length}</b><div class="sub">mã ghép đang chờ: ${d.pending.map(p => `<b>${esc(p.code)}</b>${p.info?.app === 'go-kiosk-led' ? ' (LED)' : p.info?.app === 'go-sb' ? ' (SB)' : p.info?.app === 'go-kiosk' ? ' (LCD)' : ''}`).join(', ')}</div></div>` : ''}</div></div>
     <div class="card"><table class="tbl"><thead><tr><th>Trạng thái</th><th>Màn hình</th><th>Loại · kênh</th><th>Ứng dụng</th><th>Máy</th><th>Lần cuối</th><th></th></tr></thead><tbody>
-    ${d.items.map(v => { const m = v.metrics || {}; return `<tr><td><span class="devdot ${v.online ? 'on' : ''}"></span>${!v.paired ? 'Chưa ghép' : v.online ? 'Trực tuyến' : 'Mất kết nối'}</td>
+    ${d.items.map(v => { const m = v.metrics || {}; if (v.code === 'WEB') return `<tr style="background:#FFF7ED"><td><span class="devdot ${v.active ? 'on' : ''}"></span>${v.active ? 'Luôn bật' : 'Đã tắt'}</td>
+      <td><div class="name">🌐 ${esc(v.name)}</div><div class="sub">WEB · vùng quảng cáo trên bản đồ, Sự kiện, Mai, Cá nhân, Đối tác</div></td>
+      <td>Nền tảng web<div class="sub">không cần ghép app</div></td><td>—</td><td class="sub">Đối tác chọn được khi đặt chiến dịch</td><td></td>
+      <td style="text-align:right;white-space:nowrap"><a class="btn sec sm" href="#/ads">Quảng cáo trên web</a></td></tr>`; return `<tr><td><span class="devdot ${v.online ? 'on' : ''}"></span>${!v.paired ? 'Chưa ghép' : v.online ? 'Trực tuyến' : 'Mất kết nối'}</td>
       <td><div class="name">${esc(v.name)}</div><div class="sub">${esc(v.code)}${v.address ? ' · ' + esc(v.address) : ''}</div></td>
       <td>${v.paired ? `${esc(prof[v.profile] || v.profile)}<div class="sub">${v.channel === 'pilot' ? 'Thử nghiệm' : 'Chính thức'}${v.has_pin ? '' : ' · <span style="color:#b42318">chưa đặt PIN</span>'}</div>` : '—'}</td>
       <td>${v.paired ? `${esc(m.app_version || '—')}<div class="sub">${m.device_owner ? 'Device Owner' : 'Chưa Device Owner'}${m.lock_task ? ' · khoá màn' : ''}</div>` : '—'}</td>
@@ -582,13 +587,15 @@ const screenPicker = (devs, fleet, selected) => {
   const groups = [
     ['led', 'Màn LED · chỉ phát quảng cáo (không tương tác)', '#7A3EB1'],
     ['lcd', 'Màn LCD cảm ứng · tương tác (bản đồ + quảng cáo)', '#1E4FA0'],
+    ['web', 'Nền tảng Xanh24 Go! · vùng quảng cáo trên web xanh24.com', '#C2410C'],
     ['sb', 'Màn toà nhà (SB) · chỉ nhận quảng cáo chọn đúng màn', '#0E6B58'],
     ['none', 'Chưa ghép thiết bị · chưa phát được', '#8A94A6'],
   ];
-  const kind = (dv) => { const f = fl[dv.code]; return f && f.paired ? f.profile : 'none'; };
+  const kind = (dv) => { if (dv.code === 'WEB') return 'web'; const f = fl[dv.code]; return f && f.paired ? f.profile : 'none'; };
   const status = (dv) => {
     const f = fl[dv.code];
     if (!dv.active) return ['Ngừng hoạt động', false, '#b42318'];
+    if (dv.code === 'WEB') return ['Luôn bật trên web', true, '#17A673'];
     if (f && f.paired) return f.online ? ['Trực tuyến', true, '#17A673'] : ['Mất kết nối' + (f.last_seen ? ' · ' + fmtTime(f.last_seen) : ''), false, '#b54708'];
     if (dv.last_seen && now - dv.last_seen < onSec) return ['Trực tuyến (bản web)', true, '#17A673'];
     return ['Chưa ghép', false, '#8A94A6'];
@@ -620,15 +627,21 @@ const screenPickerValue = () => [...$$('#a_dev input:checked')].map(i => i.value
 
 PAGES.ads = async () => {
   setHead('Quảng cáo màn hình chờ', 'Nội dung phát khi kiosk không có thao tác (idle)', can('ads.propose') ? `<button class="btn pri sm" id="adNew">${icon('plus', 16)} Thêm nội dung</button>` : '');
-  const [d, devs, fleet] = await Promise.all([api('/api/admin/ads'), api('/api/admin/devices'), api('/api/admin/fleet').catch(() => null)]);
+  const [d, devs, fleet, web] = await Promise.all([api('/api/admin/ads'), api('/api/admin/devices'), api('/api/admin/fleet').catch(() => null), api('/api/admin/web-ads').catch(() => null)]);
   // Video: tuỳ chọn âm thanh lưu dạng JSON trong cột html (cột này chỉ dùng cho loại HTML) → không cần đổi cấu trúc CSDL
   const adSound = (a) => { try { return JSON.parse(a.html || '{}').sound !== false; } catch (e) { return true; } };
   const prev = (a) => a.media_type === 'image' ? `<img src="${esc(a.media_url)}">` : a.media_type === 'video' ? `<video src="${esc(a.media_url)}" muted></video>` : a.media_type === 'url' ? `<div class="empty" style="color:#fff">${esc(a.media_url)}</div>` : a.html;
   $('#page').innerHTML = `<div class="note info" style="margin-bottom:16px">Nội dung phát theo thứ tự ưu tiên (cao trước). Co-worker tạo nội dung ở trạng thái chờ duyệt; Admin S1 duyệt để phát. Có thể giới hạn theo thời gian, thiết bị hoặc phường.</div>
+    ${web ? `<div class="card" style="margin-bottom:16px;border-left:4px solid #C2410C"><div class="card-b" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+      <div style="flex:1;min-width:240px"><b>🌐 Nền tảng Xanh24 Go! (web xanh24.com)</b><div class="sub" style="font-size:.82rem;margin-top:4px">Vùng quảng cáo trên bản đồ, Sự kiện, Mai, trang Cá nhân và cổng Đối tác. Chọn màn <b>WEB</b> khi đăng nội dung để chỉ phát trên web. Đối tác cũng chọn được nền tảng này khi đặt chiến dịch. Đang hiện: <b>${web.live}</b> nội dung.</div></div>
+      <label style="display:flex;gap:6px;align-items:center;font-size:.88rem"><input type="checkbox" id="wOn" ${web.settings.on ? 'checked' : ''} ${can('ads.publish') ? '' : 'disabled'}> Bật vùng quảng cáo trên web</label>
+      <label style="display:flex;gap:6px;align-items:center;font-size:.88rem" title="Nội dung không chọn màn nào (đang phát trên mọi màn công cộng) cũng hiện trên web"><input type="checkbox" id="wGen" ${web.settings.general ? 'checked' : ''} ${can('ads.publish') ? '' : 'disabled'}> Hiện cả quảng cáo chung đang phát</label></div></div>` : ''}
     <div class="grid g3">${d.items.map(a => `<div class="card"><div class="card-b"><div class="adprev">${prev(a)}</div>
       <div style="display:flex;gap:8px;align-items:center;margin-top:12px"><b style="flex:1">${esc(a.title)}</b>${statusTag(a.status === 'published' ? 'published' : a.status)}</div>
-      <div class="sub muted" style="font-size:.8rem">${esc(a.media_type)} · ${a.duration_sec}s · ưu tiên ${a.priority}${a.start_at ? ' · từ ' + fmtTime(a.start_at) : ''}${a.end_at ? ' đến ' + fmtTime(a.end_at) : ''}${a.target_devices?.length ? ' · ' + esc(a.target_devices.join(', ')) : ' · <span style="color:#b54708" title="Màn toà nhà (SB) chỉ phát quảng cáo chọn đúng màn">mọi màn công cộng, không gồm màn toà nhà</span>'}${a.media_type === 'video' ? (adSound(a) ? ' · 🔊 có tiếng' : ' · 🔇 tắt tiếng') : ''}</div>
+      <div class="sub muted" style="font-size:.8rem">${esc(a.media_type)} · ${a.duration_sec}s · ưu tiên ${a.priority}${a.start_at ? ' · từ ' + fmtTime(a.start_at) : ''}${a.end_at ? ' đến ' + fmtTime(a.end_at) : ''}${a.target_devices?.length ? ' · ' + esc(a.target_devices.join(', ')) : ' · <span style="color:#b54708" title="Màn toà nhà (SB) chỉ phát quảng cáo chọn đúng màn">mọi màn công cộng' + (web && web.settings.on && web.settings.general ? ' + web' : '') + ', không gồm màn toà nhà</span>'}${a.media_type === 'video' ? (adSound(a) ? ' · 🔊 có tiếng' : ' · 🔇 tắt tiếng') : ''}</div>
       <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">${can('ads.propose') ? `<button class="btn sec sm" data-edit="${a.id}">${icon('edit', 16)} Sửa</button>` : ''}${can('ads.publish') && a.status !== 'published' ? `<button class="btn ok sm" data-ad="${a.id}" data-a="approve">Duyệt phát</button>` : ''}${can('ads.publish') && a.status === 'published' ? `<button class="btn sec sm" data-ad="${a.id}" data-a="archive">Dừng phát</button>` : ''}${can('ads.publish') ? `<button class="btn no sm icon" data-del="${a.id}">${icon('trash', 16)}</button>` : ''}</div></div></div>`).join('') || '<div class="empty">Chưa có nội dung</div>'}</div>`;
+  const wSave = async () => { try { await api('/api/admin/web-ads', { method: 'PUT', body: { on: $('#wOn').checked, general: $('#wGen').checked } }); toast('Đã lưu cài đặt quảng cáo trên web', 'ok'); } catch (e) { fail(e); } };
+  $('#wOn') && ($('#wOn').onchange = wSave); $('#wGen') && ($('#wGen').onchange = wSave);
   $$('[data-ad]').forEach(b => b.onclick = async () => { try { await api(`/api/admin/ads/${b.dataset.ad}/${b.dataset.a}`, { method: 'POST' }); toast('Đã cập nhật', 'ok'); PAGES.ads(); } catch (e) { fail(e); } });
   $$('[data-del]').forEach(b => b.onclick = async () => { if (await confirmBox('Xoá nội dung', 'Xoá nội dung quảng cáo này?', { danger: true, okText: 'Xoá' }) === null) return; await api(`/api/admin/ads/${b.dataset.del}`, { method: 'DELETE' }); PAGES.ads(); });
   const edit = (a = { title: '', media_type: 'image', duration_sec: 10, priority: 0, target_devices: [], target_wards: [] }) => {
@@ -640,7 +653,7 @@ PAGES.ads = async () => {
         <div class="field"><label>Thời lượng (giây)</label><input class="in" type="number" id="a_dur" value="${a.duration_sec}"></div><div class="field"><label>Ưu tiên</label><input class="in" type="number" id="a_pri" value="${a.priority}"></div></div>
       <div id="a_media"></div>
       <div class="row2"><div class="field"><label>Bắt đầu</label><input class="in" type="datetime-local" id="a_start" value="${dt(a.start_at)}"></div><div class="field"><label>Kết thúc</label><input class="in" type="datetime-local" id="a_end" value="${dt(a.end_at)}"></div></div>
-      <div class="field" style="grid-column:1/-1"><label>Phát trên màn (tích chọn; để trống = mọi màn công cộng, <b>không</b> gồm màn toà nhà)</label>${screenPicker(devs, fleet, a.target_devices)}</div></div>
+      <div class="field" style="grid-column:1/-1"><label>Phát trên màn (tích chọn; để trống = mọi màn công cộng${web && web.settings.on && web.settings.general ? ' và web' : ''}, <b>không</b> gồm màn toà nhà)</label>${screenPicker(devs, fleet, a.target_devices)}</div></div>
       <div class="mf"><button class="btn sec" data-close>Huỷ</button>${can('ads.publish') ? `<button class="btn sec" id="a_save">Lưu (chờ duyệt)</button><button class="btn pri" id="a_pub">Lưu & phát ngay</button>` : `<button class="btn pri" id="a_save">${icon('send', 16)} Gửi duyệt</button>`}</div>`);
     const media = () => { const tp = $('#a_type').value; $('#a_media').innerHTML = tp === 'html' ? `<div class="field"><label>Nội dung HTML</label><textarea class="in" id="a_html" rows="6" style="font-family:monospace;font-size:.8rem">${esc((a.media_type === 'html' && a.html) || "<div class='ad-hero ad-g1'><div class='ad-kicker'>Thông báo</div><h1>Tiêu đề lớn</h1><p>Nội dung ngắn gọn.</p></div>")}</textarea><span class="hint">Lớp có sẵn: ad-hero, ad-kicker, ad-g1/ad-g2/ad-g3 (nền thương hiệu)</span></div>` : `<div class="field"><label>${tp === 'url' ? 'Địa chỉ trang' : 'Tệp'}</label><div style="display:flex;gap:8px"><input class="in" id="a_url" value="${esc(a.media_url || '')}">${tp !== 'url' ? `<button class="btn sec" id="a_up">${icon('upload', 16)}</button>` : ''}</div><span class="hint">Khuyến nghị 1920×1080 (ngang) hoặc 1080×1920 (dọc)</span></div>${tp === 'video' ? `<div class="field"><label>Âm thanh khi phát</label><select class="in" id="a_snd">${opt('1', '🔊 Có tiếng', adSound(a) ? '1' : '0')}${opt('0', '🔇 Tắt tiếng', adSound(a) ? '1' : '0')}</select><span class="hint">Video luôn phát hết độ dài; "Thời lượng" chỉ áp dụng cho ảnh. Banner khi khách đang thao tác luôn tắt tiếng.</span></div>` : ''}`; $('#a_up') && ($('#a_up').onclick = async () => { const [f] = await pickFiles(tp === 'video' ? 'video/*' : 'image/*', false); if (!f) return; try { toast('Đang tải…'); $('#a_url').value = (await upload(f, tp)).url; } catch (e) { fail(e); } }); };
     $('#a_type').onchange = media; media(); screenPickerWire();

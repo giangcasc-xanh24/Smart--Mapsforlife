@@ -461,6 +461,14 @@ function back() {
   if (v.v === 'home' || v.v === 'list') { S.selPoi = null; endMarker?.remove(); }
   render(); renderMarkers();
 }
+// Vùng quảng cáo Nền tảng Xanh24 Go! (web/js/x24-ads.js): chỉ bản web (không phải kiosk), trang đầu của bảng bên, dưới các nút nhanh
+function placeMapAd() {
+  const v = S.stack[S.stack.length - 1] || { v: 'home' };
+  if (KIOSK || v.v !== 'home' || !window.x24Ads) return;
+  const pv = $('#panelBody')?.querySelector('.pv'), qk = pv?.querySelector('.quick');
+  if (pv) pv.insertBefore(window.x24Ads.zone('map', '', 'x24ad-map'), qk ? qk.nextSibling : null);
+}
+window.addEventListener('x24ads-ready', placeMapAd);
 function render() {
   const v = S.stack[S.stack.length - 1] || { v: 'home' };
   const body = $('#panelBody');
@@ -469,6 +477,7 @@ function render() {
   body.scrollTop = 0;
   body.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon, +el.dataset.size || 22); });
   AFTER[v.v]?.(v);
+  placeMapAd();
   syncPickMarker(v);
   if (MOBILE()) setSheet(v.v === 'home' ? 'half' : v.v === 'route' ? 'half' : 'half');
 }

@@ -117,6 +117,8 @@ app.register_blueprint(mai_tts_bp)
 app.register_blueprint(play_report)
 app.register_blueprint(screen_shots)
 app.register_blueprint(screen_watch)
+from web_ads import web_ads as web_ads_bp  # noqa: E402
+app.register_blueprint(web_ads_bp)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
 app.json.ensure_ascii = False
 app.json.sort_keys = False
@@ -340,7 +342,8 @@ def index():
         response.direct_passthrough = False
         html = response.get_data(as_text=True)
         html = html.replace("</head>", '<link rel="stylesheet" href="/cms/map-login.css">\n'
-                            '<script src="/cms/map-login.js" defer></script>\n</head>', 1)
+                            '<script src="/cms/map-login.js" defer></script>\n'
+                            '<script src="/js/x24-ads.js" defer></script>\n</head>', 1)  # vùng quảng cáo web (bản đồ)
         response.set_data(html)
         response.headers["Cache-Control"] = "no-store"
     return response
@@ -1789,6 +1792,8 @@ def create_app():
         with app.app_context():
             seed_all(log=lambda m: print(m))
             seed_plans()
+            import web_ads
+            web_ads.ensure_web_device()  # "Nền tảng Xanh24 Go!" (mã WEB) trong đội màn hình
             init_m4l(log=lambda m: print(m))  # after seeding: the pilot area needs ward boundaries
             import hn_places
             hn_places.init(log=lambda m: print(m))  # bài viết địa danh 126 phường/xã + dữ liệu Mai từ tài liệu đào tạo

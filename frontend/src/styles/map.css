@@ -627,3 +627,6 @@ body.lite .shimmer{animation:none;color:#8A97AD;background:none}
 .rv-item{border-bottom:1px solid var(--line);padding-bottom:10px}
 .rv-who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.85rem}
 .rv-item p{margin:4px 0 0;font-size:.88rem;line-height:1.5;white-space:pre-line;color:#2B3A57}
+
+/* Vùng quảng cáo Nền tảng Xanh24 Go! trên bảng bên của bản đồ web (web/js/x24-ads.js) */
+.x24ad-map{margin:14px 0 6px}

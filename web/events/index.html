@@ -22,6 +22,7 @@ header{background:#fff;border-bottom:1px solid var(--li);position:sticky;top:0;z
 @media(max-width:560px){.top a.lnk[href="/"]{display:none}.top b{font-size:1rem}.acct{padding:6px 11px}}
 .acct span{white-space:nowrap}
 .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+.x24ad-mob{grid-column:1/-1}@media(min-width:980px){.x24ad-mob{display:none!important}}@media(max-width:979px){.x24ad-desk{display:none!important}}
 #app{min-width:0}
 @media(min-width:980px){.layout{grid-template-columns:minmax(0,1fr) 300px}}
 aside .stick{position:sticky;top:80px;display:flex;flex-direction:column;gap:16px}
@@ -220,6 +221,7 @@ const goCard = wide => `<div class="go${wide ? " wide" : ""}">${wide ? IC.scr : 
 function side() {
   $("#side").innerHTML = `<div class="stick">${$("#app .go") ? "" : goCard()}${USER ? `<div class="box"><b>Xin chào ${esc(USER.full_name || USER.username)}</b><p class="sub" style="margin:6px 0 10px">Bạn đã lưu ${ME.saved.size} và thích ${ME.liked.size} sự kiện.</p><button class="btn sec" data-tab2="saved">Xem sự kiện đã lưu</button></div>`
     : `<div class="box"><b>Lưu sự kiện, nhận nhắc lịch</b><p class="sub" style="margin:6px 0 10px">Đăng nhập để giữ danh sách đã lưu trên mọi thiết bị và nhận gợi ý đúng sở thích.</p><button class="btn sec" id="sdL">Đăng nhập / Đăng ký</button></div>`}</div>`;
+  if (window.x24Ads) $("#side .stick").appendChild(x24Ads.zone("events", "wide", "x24ad-desk")); // vùng quảng cáo (web/js/x24-ads.js)
   const b = $("#sdL"); if (b) b.onclick = () => login("Đăng nhập để lưu sự kiện vĩnh viễn và nhận gợi ý.");
   const s = document.querySelector("[data-tab2]"); if (s) s.onclick = () => { history.pushState(null, "", "/events/" + sq()); TAB = "saved"; route(); };
 }
@@ -282,6 +284,7 @@ function list() {
   if (AUTO && TAB === "all" && !CAT && !AREA) api("/api/public/x24-events/recommend?limit=8").then(j => recRow("#rec", j.personal ? "Sự kiện có thể bạn quan tâm" : "Đang được quan tâm", j.items)).catch(() => {});
   // xem quá 5 thẻ → mời đăng nhập (mỗi 3 ngày một lần)
   const g = $("#grid");
+  if (window.x24Ads) { const z = x24Ads.zone("events-m", "", "x24ad-mob"), cs = g ? g.querySelectorAll(".card") : [], r = $("#rec"); if (g) g.insertBefore(z, cs[4] || null); else if (r) r.before(z); else $("#app").appendChild(z); }
   if (g && !USER && "IntersectionObserver" in window) { const c5 = g.querySelectorAll(".card")[5]; if (c5) new IntersectionObserver((en, ob) => { if (en[0].isIntersecting) { ob.disconnect(); nudge("Đăng nhập tài khoản Xanh24 để lưu sự kiện, nhận nhắc lịch trước giờ diễn ra và mở toàn bộ danh sách tin."); } }).observe(c5); }
   side();
 }
@@ -410,5 +413,6 @@ fetch("/api/public/x24-events?limit=1").then(r => r.json()).then(d => { AUTO = !
     if (P.get("login") === "1") { if (USER && NEXT) location.href = NEXT; else if (!USER) login("Đăng nhập tài khoản Xanh24 để dùng chung trên bản đồ, Sự kiện và Xanh24 Go!"); } });
 </script>
 <script src="/js/x24-tabbar.js" defer></script>
+<script src="/js/x24-ads.js" defer></script>
 </body>
 </html>
