@@ -120,10 +120,14 @@
   }
   /** Đọc [text]. opts.onStart/onEnd: cập nhật nút loa; opts.onNoVoice: máy không có giọng đúng ngôn ngữ (không đọc).
    *  Trả về Promise (xong khi bắt đầu đọc; false khi không đọc được). */
+  /** Tên thương hiệu cho giọng Việt: "Xanh24" → "Xanh hai tư", "Go!" đọc tiếng Anh → "gâu" (giống mai_tts.speakable). */
+  function brandVi(t) {
+    return String(t || "").replace(/Xanh24/g, "Xanh hai tư").replace(/(^|[^\wÀ-ỹ-])Go!?(?![\wÀ-ỹ'’-])/g, "$1gâu");
+  }
   function say(text, lang, opts) {
     opts = opts || {};
     var t = plain(text);
-    if (!/^en/i.test(lang || "vi")) t = spokenMoney(t);
+    if (!/^en/i.test(lang || "vi")) t = brandVi(spokenMoney(t));
     t = t.slice(0, 1200);
     stop();
     if (!t) return Promise.resolve(false);
@@ -163,5 +167,5 @@
       return voicesReady().then(function () { return !!pickVoice(lang || "vi"); });
     });
   }
-  W.MaiSpeak = {spokenMoney: spokenMoney, say: say, stop: stop, prime: prime, available: available, server: server};
+  W.MaiSpeak = {spokenMoney: spokenMoney, brandVi: brandVi, say: say, stop: stop, prime: prime, available: available, server: server};
 })();

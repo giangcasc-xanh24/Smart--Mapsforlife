@@ -32,6 +32,12 @@ s = T.speakable("**Gửi xe** ở tầng hầm B1 🚗\n- Mở cửa 7:00\nXem h
 check("**" not in s and "🚗" not in s and "http" not in s and "- Mở" not in s, "bỏ markdown, emoji, link, gạch đầu dòng")
 check("Gửi xe ở tầng hầm B1. Mở cửa 7:00" in s and "0243 123 4567" in s, "xuống dòng thành ngắt câu, giữ số điện thoại theo cụm")
 check(T.speakable("Chào mừng đến Xanh24") == "Chào mừng đến Xanh hai tư", "đọc tên Xanh24 cho đúng")
+check(T.speakable("Chào mừng đến Xanh24 Go!") == "Chào mừng đến Xanh hai tư gâu" and T.speakable("Túi Xu Go! của anh") == "Túi Xu gâu của anh",
+      "“Go!” đọc theo tiếng Anh (gâu), không đọc “gô”")
+check(T.speakable("Google GoPro Go-Go") == "Google GoPro Go-Go" and T.speakable("Xanh24 Go!", "en") == "Xanh twenty-four Go!",
+      "không đổi chữ khác có “Go”; tiếng Anh giữ nguyên")
+js = open(os.path.join(ROOT, "web/js/mai-speak.js"), encoding="utf8").read()
+check("t = brandVi(spokenMoney(t))" in js and '"$1gâu"' in js, "giọng trình duyệt / Android cũng đọc “Go!” là gâu")
 check(len(T.speakable("a " * 2000)) <= T.MAX_CHARS, "cắt câu quá dài")
 
 # --- Azure HoaiMy
