@@ -2,7 +2,6 @@ package com.xanh24.go.kiosk
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
@@ -18,7 +17,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.UserManager
 import android.speech.tts.TextToSpeech
-import android.text.InputType
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -33,7 +31,6 @@ import android.net.Network
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.RenderProcessGoneDetail
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -65,6 +62,8 @@ class MainActivity : Activity() {
     private var netCb: ConnectivityManager.NetworkCallback? = null
     private val mediaCache by lazy { MediaCache(this) }
     private var pinAsked = false
+    /** Hộp thoại menu kỹ thuật xoay theo chiều trang (cửa sổ ngang, trang xoay dọc trên OP-01). */
+    private val panel by lazy { TechPanel(this) { ScreenShot.contentRot.coerceAtLeast(0) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -565,6 +564,7 @@ class MainActivity : Activity() {
         if (keyCode == KeyEvent.KEYCODE_MENU && event.repeatCount >= 20) { askPin(); return true }
         if ((keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) && event.repeatCount == 100) { askPin(); return true }
         if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (panel.showing && event.repeatCount == 0) { panel.close(); return true }
             if (event.repeatCount == 0) {
                 val t = SystemClock.uptimeMillis()
                 backs.add(t)
@@ -612,10 +612,7 @@ class MainActivity : Activity() {
         }
         // Box không cảm ứng: bàn phím số chọn bằng mũi tên + OK (hoặc phím số trên remote)
         if (BuildConfig.PROFILE == "led" || !packageManager.hasSystemFeature("android.hardware.touchscreen")) return PinPad.show(this, onPin)
-        val input = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD; textSize = 28f }
-        AlertDialog.Builder(this).setTitle("PIN menu kỹ thuật").setView(input)
-            .setPositiveButton("Mở") { _, _ -> onPin(input.text.toString()) }
-            .setNegativeButton("Huỷ", null).show()
+        panel.pin("PIN menu kỹ thuật", onPin)
     }
 
     private fun checkPin(pin: String, saltHex: String, iter: Int, expect: String): Boolean {
@@ -633,14 +630,13 @@ class MainActivity : Activity() {
             items.add("Hẹn giờ bật/tắt màn" to { powerDialog() })
             items.add("Kiểm tra cập nhật ngay" to { KioskService.send(this, KioskService.ACTION_CHECK_UPDATE); toast("Đang kiểm tra…") })
             items.add("Huỷ ghép nối màn hình" to {
-                AlertDialog.Builder(this).setMessage("Huỷ ghép nối? Màn hình sẽ cần admin ghép lại.")
-                    .setPositiveButton("Huỷ ghép") { _, _ -> KioskService.send(this, KioskService.ACTION_UNPAIR) }
-                    .setNegativeButton("Không", null).show()
+                panel.message("Huỷ ghép nối", "Huỷ ghép nối? Màn hình sẽ cần admin ghép lại.",
+                    listOf("Không" to {}, "Huỷ ghép" to { KioskService.send(this, KioskService.ACTION_UNPAIR) }))
             })
         }
         items.add("Cài đặt Android (Wi-Fi, giờ)" to { leaveLockTask(); pinAsked = false; startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
         if (!limited) items.add("Thoát ứng dụng" to { KioskService.logLater(this, "security", "app.exit", "Thoát từ menu"); leaveLockTask(); finishAndRemoveTask() })
-        AlertDialog.Builder(this).setTitle("Menu kỹ thuật").setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }.show()
+        panel.list("Menu kỹ thuật", items)
     }
 
     /**
@@ -652,46 +648,41 @@ class MainActivity : Activity() {
         val r0 = cur?.optJSONArray("rules")?.optJSONObject(0)
         var on = r0?.optString("on")?.ifEmpty { null } ?: "07:00"
         var off = r0?.optString("off")?.ifEmpty { null } ?: "22:00"
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 24, 48, 0) }
-        val now = TextView(this).apply { textSize = 15f; text = "Đang dùng:\n" + Power.describe(cur) + (if (Power.asleep) "\n(màn đang ngủ)" else "") }
-        val en = android.widget.CheckBox(this).apply { text = "Bật hẹn giờ (hằng ngày)"; textSize = 18f; isChecked = cur?.optBoolean("on") == true }
-        val bOn = android.widget.Button(this)
-        val bOff = android.widget.Button(this)
-        fun lab() { bOn.text = "Giờ bật: $on"; bOff.text = "Giờ tắt: $off" }
-        fun pick(v: String, set: (String) -> Unit) {
-            val p = v.split(":")
-            android.app.TimePickerDialog(this, { _, h, m -> set("%02d:%02d".format(h, m)); lab() }, p[0].toInt(), p[1].toInt(), true).show()
-        }
-        bOn.setOnClickListener { pick(on) { on = it } }
-        bOff.setOnClickListener { pick(off) { off = it } }
-        lab()
-        listOf(now, en, bOn, bOff).forEach { box.addView(it) }
-        AlertDialog.Builder(this).setTitle("Hẹn giờ bật/tắt màn").setView(box)
-            .setPositiveButton("Lưu") { _, _ ->
-                if (en.isChecked && on == off) return@setPositiveButton toast("Giờ bật và giờ tắt phải khác nhau")
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val now = panel.label("Đang dùng: " + Power.describe(cur) + (if (Power.asleep) " (màn đang ngủ)" else ""), 16f)
+        val en = panel.check("Bật hẹn giờ (hằng ngày)", cur?.optBoolean("on") == true)
+        // Chỉnh giờ là muốn dùng hẹn giờ: tự tích ô bật (giống trang quản trị).
+        val (rowOn, getOn) = panel.timeRow("Giờ bật", on) { en.isChecked = true }
+        val (rowOff, getOff) = panel.timeRow("Giờ tắt", off) { en.isChecked = true }
+        listOf(now, en, rowOn, rowOff).forEach { box.addView(it) }
+        box.addView(panel.label("Lịch theo từng ngày trong tuần đặt ở trang quản trị → Đội màn hình.", 14f))
+        panel.show("Hẹn giờ bật/tắt màn", box, listOf("Huỷ" to {}, "Lưu" to {
+            on = getOn(); off = getOff()
+            if (en.isChecked && on == off) { toast("Giờ bật và giờ tắt phải khác nhau") }
+            else {
                 Power.saveLocal(this, en.isChecked, on, off)
                 KioskService.logLater(this, "info", "power.local", "Kỹ thuật viên đổi hẹn giờ: " + (if (en.isChecked) "bật $on, tắt $off" else "tắt hẹn giờ"))
                 Power.apply(this)
                 KioskService.send(this, KioskService.ACTION_POWER_PUSH)
                 toast("Đã lưu. Lịch được gửi lên trang quản trị khi có mạng")
             }
-            .setNegativeButton("Huỷ", null).show()
+        }))
     }
 
     private fun info() {
         val cfg = prefs.config()
         val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-        AlertDialog.Builder(this).setTitle("Thông tin thiết bị").setMessage(
+        panel.message("Thông tin thiết bị",
             "Màn hình: ${cfg?.optString("device_code") ?: "chưa ghép"} (${cfg?.optString("profile") ?: "-"})\n" +
                 "Ứng dụng: ${getString(R.string.app_name)} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n" +
                 "CPU: ${Build.SUPPORTED_ABIS.joinToString()}\n" +
                 "Máy: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}\n" +
                 "Device Owner: ${if (dpm.isDeviceOwnerApp(packageName)) "có" else "chưa"}\n" +
                 "Máy chủ: ${prefs.server}\nTrạng thái: ${KioskService.lastStatus}"
-        ).setPositiveButton("Đóng", null).show()
+        )
     }
 
-    private fun toast(s: String) = android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show()
+    private fun toast(s: String) = panel.toast(s)
 
     // ---------------------------------------------------------------- khoá thiết bị (Device Owner)
     private fun admin() = ComponentName(this, AdminReceiver::class.java)
