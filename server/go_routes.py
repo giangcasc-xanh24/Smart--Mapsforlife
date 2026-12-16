@@ -111,6 +111,12 @@ def register(app, ctx, h, web_dir):
                 items.append({"code": code, "name": f"{b['building_name']} · {b['place'] or b['name']}", "address": b["address"], "lat": b["lat"], "lng": b["lng"],
                               "online": bool(ls and main_now() - ls < 600), "building": b["building"], "building_name": b["building_name"],
                               "place": b["place"], "biz_only": True})
+        # Nền tảng Xanh24 Go! (web xanh24.com): một lựa chọn trong đội màn hình, chỉ nhận quảng cáo doanh nghiệp
+        w = main_q("SELECT code,name,address,last_seen FROM devices WHERE code='WEB' AND active=1", one=True)
+        if w:
+            items.append({"code": w["code"], "name": w["name"], "address": w["address"] or "", "lat": None, "lng": None,
+                          "online": True, "web": True, "building": "web", "building_name": "Nền tảng Xanh24 Go!",
+                          "place": "xanh24.com", "biz_only": True})
         resp = jsonify(items=items)
         resp.headers["Cache-Control"] = "public, max-age=60"
         return resp
@@ -427,7 +433,7 @@ def register(app, ctx, h, web_dir):
         if play_now and mode != "pre":
             return err("Phát ngay chỉ dùng được với lời chúc mẫu đã duyệt sẵn")
         own = bool(asset_id or d.get("utpl"))
-        if not own and any(x in go_venue.building_screens() for x in screens):
+        if not own and any(x in go_venue.building_screens() or x == go_venue.WEB_CODE for x in screens):
             db_tag = None
             if content["tid"] >= go_venue.DB_TPL_OFFSET:
                 try:
@@ -662,6 +668,64 @@ def register(app, ctx, h, web_dir):
         resp = jsonify(out)
         resp.headers["Cache-Control"] = "public, max-age=30"
         return resp
+
+    # ------------------------------------------------------------------ thẻ quảng cáo trên web (Nền tảng Xanh24 Go!)
+    _card_cache = {}
+
+    def web_card(cid):
+        """Thẻ nhỏ cho vùng quảng cáo trên web (server/web_ads.py): tiêu đề, dòng phụ, màu, nền, ảnh, link QR.
+        Không tải cả trình phát /go/play (nặng vài MB) cho mỗi trang web: chỉ cần chữ và ảnh của chiến dịch."""
+        t = datetime.now(timezone.utc).timestamp()
+        hit = _card_cache.get(cid)
+        if hit and t - hit[0] < 60:
+            return hit[1]
+        if len(_card_cache) > 500:
+            _card_cache.clear()
+        with tx() as cur:
+            out = creative(cur, cid, True)
+            if not out:
+                _card_cache[cid] = (t, None)
+                return None
+            cur.execute("SELECT name, content FROM partner.campaigns WHERE id=%s", (cid,))
+            name, content = cur.fetchone()
+            content = dict(content or {})
+            dbt = None
+            if (out.get("tid") or 0) >= go_venue.DB_TPL_OFFSET:
+                cur.execute("SELECT name, spec FROM partner.go_templates WHERE id=%s", (int(out["tid"]) - go_venue.DB_TPL_OFFSET,))
+                dbt = cur.fetchone()
+        art = out.get("art") or {}
+        tpl = {}
+        try:
+            tpl = go_venue.builtin_templates(os.path.join(web_dir, "app.html")).get(int(out.get("tid") or 0)) or {}
+        except (TypeError, ValueError):
+            pass
+        a, b = str(art.get("a") or ""), str(art.get("b") or "")
+        fill = lambda x: str(x or "").replace("{a}", a).replace("{b}", b).strip()
+        title = fill(art.get("h")) or fill(tpl.get("head")) or (name or "")
+        sub = fill(art.get("sub")) if art.get("sub") is not None else fill(tpl.get("sub"))
+        img = (out.get("photo") or {}).get("url") or ""
+        bg = tpl.get("bg") or ""
+        color = art.get("color") or tpl.get("col") or "#ffffff"
+        if dbt:
+            spec = dbt[1] or {}
+            title = fill(art.get("h")) or str((spec.get("text") or {}).get("title") or "").replace("*", "") or title
+            src = str(spec.get("src") or "")
+            if not img and (src.startswith("/") or src.startswith("https://")):
+                img = src
+            if spec.get("accent"):
+                bg = bg or f"linear-gradient(150deg,{spec['accent']},#12396b)"
+        card = {"title": gl._txt(title, 90), "sub": gl._txt(sub, 140), "brand": gl._txt(a, 60) if tpl.get("type") == "biz" or not tpl else "",
+                "emoji": tpl.get("emoji") or "", "bg": bg if re.fullmatch(r"[#(),.%\w\s-]{3,200}", bg or "") else "",
+                "color": color if re.fullmatch(r"#[0-9a-fA-F]{3,8}", str(color)) else "#ffffff", "img": img,
+                "link": (out.get("qr") or {}).get("url") or content.get("qr") or "", "ratio": tpl.get("ratio") or "9/16"}
+        _card_cache[cid] = (t, card)
+        return card
+
+    try:
+        import web_ads
+        web_ads.go_card_sink = web_card
+    except Exception:
+        pass
 
     # ------------------------------------------------------------------ link quán → nội dung (đọc trang công khai)
     _link_use = {}

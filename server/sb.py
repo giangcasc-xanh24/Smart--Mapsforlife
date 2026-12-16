@@ -631,13 +631,15 @@ def public_networks():
 
 
 def go_codes():
-    """Mã màn hình đối tác được chọn khi đặt quảng cáo Go!: điểm công cộng CG-xx + màn của các toà nhà SB."""
+    """Mã màn hình đối tác được chọn khi đặt quảng cáo Go!: điểm công cộng CG-xx + màn của các toà nhà SB + nền tảng web (WEB)."""
     codes = set()
     try:
         codes = {r["code"] for r in q("SELECT code FROM devices WHERE active=1 AND code LIKE 'CG-%'")}
         sb_codes = {s["code"] for b in buildings().values() for s in b.get("screens") or [] if s.get("code")}
         if sb_codes:
             codes |= {r["code"] for r in q("SELECT code FROM devices WHERE active=1") if r["code"] in sb_codes}
+        if q("SELECT 1 FROM devices WHERE code='WEB' AND active=1", one=True):
+            codes.add("WEB")  # Nền tảng Xanh24 Go! (web xanh24.com), xem server/web_ads.py
     except Exception:
         pass
     return codes
