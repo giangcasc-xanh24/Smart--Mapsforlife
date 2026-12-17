@@ -345,8 +345,69 @@ def headers(resp):
     return resp
 
 
+# Trang chủ công khai (giai đoạn 2, đặc tả UI/UX 16/12/2026): "/" không tham số là trang chủ mới,
+# bản đồ chuyển sang /ban-do. Mọi link cũ có tham số (/?mode=kiosk, ?device=, ?mode=web&poi=…, link chỉ đường
+# của Mai) vẫn mở bản đồ y như trước, nên máy kiosk và link đã chia sẻ không bị ảnh hưởng.
+_HOME_TRACKING = {"fbclid", "gclid", "zarsrc", "zalo_source", "ref", "_ga", "igshid"}
+
+
+def _is_home_request():
+    return all(k.startswith("utm_") or k in _HOME_TRACKING for k in request.args.keys())
+
+
+def home_page():
+    response = send_from_directory(os.path.join(LEGACY_WEB_DIR, "home"), "index.html", conditional=False)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.route("/home")
+@app.route("/home/")
+def home_signed_in():
+    return home_page()
+
+
+# Đường dẫn ngắn theo sơ đồ trang mới → trang đang có (không đổi tính năng)
+_SHORT_ROUTES = {
+    "/mai": "/guest/", "/tui-xu": "/dashboard/user#xu", "/account": "/dashboard/user#profile",
+    "/campaigns": "/partner#/projects", "/campaigns/new": "/partner#/studio", "/kiosk": "/ban-do",
+}
+
+
+@app.route("/mai")
+@app.route("/tui-xu")
+@app.route("/account")
+@app.route("/campaigns")
+@app.route("/campaigns/new")
+@app.route("/kiosk")
+def short_route():
+    target = _SHORT_ROUTES[request.path]
+    if request.path == "/mai" and request.query_string:
+        target += "?" + request.query_string.decode("latin-1")
+    return redirect(target)
+
+
+@app.route("/campaigns/<int:cid>")
+def campaign_short(cid):
+    return redirect(f"/partner#/campaign/{cid}")
+
+
+@app.route("/shop")
+def shop_short():
+    from urllib.parse import quote
+    return redirect("/guest/?p=" + quote("Mai gợi ý giúp mình vài món đáng mua hôm nay nhé"))
+
+
 @app.route("/")
 def index():
+    if _is_home_request():
+        return home_page()
+    return map_page()
+
+
+@app.route("/ban-do")
+@app.route("/ban-do/")
+def map_page():
     response = send_from_directory(WEB_DIR, "index.html", conditional=False)
     if WEB_DIR != LEGACY_WEB_DIR:
         response.direct_passthrough = False

@@ -269,6 +269,17 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .spk.on{color:#006B62;border-color:#CDEFEB;background:#F1FBFA}
 .vhint{font-size:.82rem;color:var(--mu);text-align:center;padding:4px 8px 0;min-height:0}
 .vhint:empty{display:none}
+.inv .box{max-width:460px}
+.inv .ivc{display:inline-flex;gap:6px;align-items:center;font-size:.82rem;font-weight:700;color:#0A7A42;background:#E6F4EC;border-radius:999px;padding:5px 12px}
+.inv h3{font-size:1.25rem;line-height:1.3;margin:12px 0 6px;color:#0E2A47}
+.inv h3 em{font-style:normal;color:#FF6B00}
+.inv .ivl{list-style:none;padding:0;margin:12px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.inv .ivl li{display:flex;gap:6px;align-items:center;font-size:.9rem;font-weight:600}
+.inv .ivl svg,.inv .ivf svg{color:#0A7A42;width:18px;height:18px}
+.inv .ivf{display:flex;gap:8px;align-items:center;background:#E6F4EC;color:#0A7A42;font-weight:800;border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:.92rem}
+.inv .ivp{width:100%;justify-content:center;background:#FF6B00;border-color:#FF6B00;min-height:48px;font-weight:700}
+.inv .ivs{width:100%;margin-top:10px;min-height:48px;border-radius:999px;border:2px solid #E3EAE5;background:#fff;font-weight:700;color:#0E2A47}
+@media(max-width:480px){.inv .ivl{grid-template-columns:1fr}}
 .nudge{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#FFF3EC,#EFFBF9);border:1px solid #FFD9C6;border-radius:var(--r);padding:12px 14px;margin-top:10px}
 .nudge p{margin:0;flex:1;font-size:.9rem}
 .nudge .x{border:0;background:none;color:var(--mu);padding:4px}
@@ -398,7 +409,7 @@ function login(why, tab) {
   $("#fL").onsubmit = ev => {
     ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target)); d.username = (d.username || "").trim().toLowerCase(); $("#fE").textContent = "";
     const req = tab === "in" ? api("/api/cms/login", {method: "POST", body: Object.assign(d, {section: "user"})}) : api("/api/cms/register", {method: "POST", body: d});
-    req.then(j => { TOKEN = j.token; ls(TK, TOKEN); USER = j.user; $("#mod").innerHTML = ""; $("#ndg").innerHTML = ""; return afterLogin(); })
+    req.then(j => { TOKEN = j.token; ls(TK, TOKEN); USER = j.user; $("#mod").innerHTML = ""; $("#ndg").innerHTML = ""; return afterLogin().then(() => { if (tab !== "in") greetNew(); }); })
       .catch(e => { $("#fE").textContent = e.message; });
   };
 }
@@ -407,6 +418,29 @@ function afterLogin() {
   if (CHAT && CHAT.token) jobs.push(api(`/api/public/guest/${CHAT.token}/claim`, {method: "POST", body: {}}).then(() => { CHAT.claimed = CHAT.mine = true; }).catch(() => {}));
   jobs.push(xuLoad());
   return Promise.all(jobs).then(() => { acct(); return CHAT && CHAT.token && CHAT.kiosk ? kioReload() : null; }).then(() => { render(); kioAuto(); });
+}
+
+/* ---------- mời đăng ký sau 3 lượt hỏi–đáp (đặc tả UI/UX mục 6) ----------
+   Đếm lượt hỏi–đáp của khách chưa đăng nhập (cộng dồn giữa trang chủ và /mai). Tới 3 lượt mới mời;
+   "Để sau, chat tiếp" không chặn chat, chỉ nhắc lại sau thêm 5 lượt. */
+function inviteCheck() {
+  const n = (+ls("x24_asked") || 0) + 1; ls("x24_asked", String(n));
+  const at = +ls("x24_invite_at") || 3;
+  if (n < at || $("#mod").innerHTML) return;
+  ls("x24_invite_at", String(n + 5));
+  $("#mod").innerHTML = `<div class="modal inv"><div class="box"><button class="x" id="ivX" aria-label="Đóng">${IC.x}</button>
+    <span class="ivc">💬 Bạn đã chat ${n} câu với Mai</span>
+    <h3>Mai nhớ bạn rồi đó! <em>Đăng ký miễn phí</em> để lần sau Mai nhớ bạn hơn, chăm sóc bạn tốt hơn nhé?</h3>
+    <ul class="ivl"><li>${IC.ok}Mai nhớ sở thích của bạn</li><li>${IC.ok}Giữ lịch sử trò chuyện</li><li>${IC.ok}Gợi ý đúng ý bạn hơn</li><li>${IC.ok}Nhận ưu đãi, tặng Xu chào mừng</li></ul>
+    <div class="ivf">${IC.ok}Không phí đăng ký thuê bao, không phí duy trì</div>
+    <button class="btn ivp" id="ivU">Đăng ký miễn phí</button><button class="ivs" id="ivL">Để sau, chat tiếp</button></div></div>`;
+  $("#ivX").onclick = $("#ivL").onclick = () => { $("#mod").innerHTML = ""; const q = $("#qI"); if (q) q.focus(); };
+  $("#ivU").onclick = () => login("Đăng ký miễn phí để Mai nhớ bạn. Không phí đăng ký thuê bao, không phí duy trì.", "up");
+}
+/* Đăng ký xong: quay lại khung chat, Mai chào */
+function greetNew() {
+  const lg = $("#log"); if (!lg) return;
+  lg.insertAdjacentHTML("beforeend", `<div class="msg a">Chào bạn, Mai nhớ bạn rồi! 💚</div>`); lg.scrollTop = lg.scrollHeight;
 }
 
 /* ---------- lời mời đăng ký ---------- */
@@ -436,6 +470,8 @@ function maiHead() {
 
 /* ---------- trò chuyện ---------- */
 let CHAT = null, TAB = "chat", BUSY = false, ASKED = 0;
+/* Câu hỏi mang theo từ trang chủ (?q= gửi luôn, ?p= chỉ điền sẵn); đọc ngay vì sau đó địa chỉ bị thay bằng /guest/<mã> */
+const PRE = (() => { const u = new URLSearchParams(location.search); return {q: (u.get("q") || "").slice(0, 300), p: (u.get("p") || "").slice(0, 300)}; })();
 const tokenFromUrl = () => (location.pathname.match(/^\/guest\/([A-Za-z0-9_-]{16,40})\/?$/) || [])[1] || "";
 
 function tabs() {
@@ -959,7 +995,7 @@ function ask(text) {
   if (window.MaiSpeak) MaiSpeak.prime(); // đang trong lúc khách bấm: mở khoá phát tiếng (iPhone), dừng câu đang đọc
   const lg = $("#log");
   if (!(CHAT && CHAT.msgs && CHAT.msgs.length)) lg.innerHTML = "";
-  lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang trả lời</div>`);
+  lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang nghĩ...</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qB").disabled = true;
   ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: GEO ? {q: text, geo: GEO} : {q: text}}))
     .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, wallet: j.wallet || null, weather: j.weather || null, go_ad: j.go_ad || null, products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
@@ -969,7 +1005,7 @@ function ask(text) {
     .finally(() => { BUSY = false; chatView();
       const last = (CHAT && CHAT.msgs || []).slice(-1)[0];
       if (readOn() && last && last.a && last.q === text) speakMsg(last.a, [...document.querySelectorAll("[data-say]")].pop());
-      if (!USER && (ASKED === 2 || ASKED === 6)) nudge("Đăng ký tài khoản Xanh24 để Mai nhớ cuộc trò chuyện này, hỏi tiếp bất cứ lúc nào và nhận gợi ý sự kiện hợp với bạn.", true); });
+      if (!USER) inviteCheck(); });
 }
 
 /* ---------- tiện ích khi đã đăng ký ---------- */
@@ -1086,7 +1122,11 @@ function resumable(t) {
 }
 loadUser().then(() => { acct(); const u = tokenFromUrl(); return (u ? Promise.resolve(u) : resumable(ls(LAST) || "")).then(t => {
   if (!u && !t) ls(LAST, null);
-  if (t && !u) history.replaceState(null, "", "/guest/" + t); return open(t); }); });
+  if (t && !u) history.replaceState(null, "", "/guest/" + t); return open(t); }); }).then(() => {
+  /* câu hỏi gõ ở trang chủ: gửi luôn cho Mai; ?p= chỉ điền sẵn để khách sửa */
+  if (!$("#qI")) return;
+  if (PRE.q) ask(PRE.q); else if (PRE.p) { $("#qI").value = PRE.p; $("#qI").focus(); }
+});
 </script>
 <script src="/js/x24-tabbar.js" defer></script>
 <script src="/js/x24-ads.js" defer></script>

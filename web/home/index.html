@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#008B3E">
+<meta name="description" content="Xanh24 Go! – Hỏi Mai mọi điều ở Hà Nội: chỉ đường, ăn gì, chơi gì, mua gì. Không phí đăng ký thuê bao, không phí duy trì.">
+<meta property="og:title" content="Xanh24 Go! · Hỏi Mai mọi điều ở Hà Nội">
+<meta property="og:description" content="Trợ lý ảo Mai dẫn bạn đi, gợi ý ăn chơi, mua sắm. Dùng Mai miễn phí.">
+<meta property="og:image" content="/assets/home/hero-mai-16x9.jpg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icon-192.png">
+<script>/* máy kiosk lỡ mở "/" không tham số: về đúng bản đồ kiosk như trước */
+try{if(localStorage.getItem("x24_device")||localStorage.getItem("x24_kiosk")==="1")location.replace("/?mode=kiosk")}catch(e){}</script>
+<title>Xanh24 Go! · Hỏi Mai mọi điều ở Hà Nội</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/x24-ui.css">
+</head>
+<body>
+
+<header class="hd">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="Xanh24 Go! trang chủ"><picture><source media="(max-width:1180px)" srcset="/assets/brand/logo-doc.png"><img src="/assets/brand/logo-ngang.png" alt="Xanh24 Go!" width="1200" height="179"></picture></a>
+    <nav class="nav" aria-label="Menu chính">
+      <a class="on" href="/">Trang chủ</a>
+      <a href="/ban-do">Khám phá</a>
+      <a href="/events/">Sự kiện</a>
+      <a href="/tui-xu">Túi Xu</a>
+      <a href="/campaigns">Đối tác</a>
+    </nav>
+    <div class="sp"></div>
+    <a class="ask" href="#chat" data-focus><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Hỏi Mai...</a>
+    <div class="act">
+      <button class="btn app sm" data-app><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Tải app</button>
+      <a class="btn sec sm" href="/cms/login" id="hdIn">Đăng nhập</a>
+      <a class="btn pri sm" href="/cms/login?dang-ky=1" id="hdUp">Đăng ký miễn phí</a>
+      <button class="menu-b" aria-label="Mở menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div class="vid v-dt" style="background-image:url(/assets/home/hero-mai-16x9.jpg)">
+        <video src="/assets/home/hero-mai-16x9.mp4" poster="/assets/home/hero-mai-16x9.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Mai giới thiệu Xanh24 Go! tại Hồ Hoàn Kiếm"></video>
+        <span class="live"><i></i>Mai đang trực tuyến</span>
+        <button class="snd" aria-label="Bật tiếng"><svg class="i" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button>
+      </div>
+      <div class="vid v-mb" style="background-image:url(/assets/home/hero-mai-3x4.jpg)">
+        <video src="/assets/home/hero-mai-3x4.mp4" poster="/assets/home/hero-mai-3x4.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Mai giới thiệu Xanh24 Go! tại Hồ Hoàn Kiếm"></video>
+        <span class="live"><i></i>Mai đang trực tuyến</span>
+        <button class="snd" aria-label="Bật tiếng"><svg class="i" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button>
+      </div>
+
+      <div class="chat" id="chat">
+        <div class="who">
+          <div class="av"><img src="/assets/home/mai-face.jpg" alt=""><i></i></div>
+          <div><b>Mai</b><span class="tag">Trợ lý ảo Xanh24 Go!</span><small>Luôn sẵn sàng · Không cần đăng nhập</small></div>
+        </div>
+        <h1>Hỏi bất kỳ điều gì bạn cần biết tại Hà Nội</h1>
+        <form id="askF">
+          <label class="in">
+            <svg class="i" viewBox="0 0 24 24" style="color:var(--g)"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg>
+            <input type="text" id="askI" maxlength="300" placeholder="Tối nay Hà Nội có gì chơi?" aria-label="Câu hỏi cho Mai" enterkeyhint="send" autocomplete="off">
+            <button type="button" class="mic" id="askM" aria-label="Hỏi bằng giọng nói"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          </label>
+          <button class="btn pri" type="submit">Hỏi Mai thử <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </form>
+        <div class="chips">
+          <button class="chip" data-q="Tối nay có gì chơi?">🌙 Tối nay có gì chơi?</button>
+          <button class="chip" data-q="Quán phở ngon gần đây">🍜 Quán phở ngon gần đây</button>
+          <button class="chip" data-q="Shop áo dài">👘 Shop áo dài</button>
+        </div>
+        <div class="frame" id="askW"></div>
+        <a class="full" href="/guest/" id="askFull">Mở khung chat đầy đủ →</a>
+      </div>
+
+      <div class="hi" id="hi"><b id="hiN">Chào bạn!</b><a class="xub" href="/dashboard/user#xu" id="hiX">💰 <span>0</span> Xu</a><span class="sp"></span><a class="btn pri sm" href="/dashboard/user#xu">Nạp Xu</a><a class="btn sec sm" href="/dashboard/user">Trang cá nhân</a></div>
+
+      <div class="fee">
+        <div class="ck"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17l9-10"/></svg></div>
+        <div><b>Không phí đăng ký thuê bao, không phí duy trì</b><p>Dùng Mai miễn phí. Chỉ trả khi bạn mua hàng / chạy quảng cáo.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="wrap">
+      <div class="eb">Xanh24 Go! là gì?</div>
+      <div class="sh"><h2>Bạn không phải tự mò đường nữa,<br>có Mai dẫn đi</h2></div>
+      <p class="lead">Xanh24 Go! là trợ lý đồng hành trong toà nhà, công viên và quanh Hà Nội. Bạn chỉ cần hỏi một câu, Mai lo phần còn lại.</p>
+      <div class="g3">
+        <div class="card"><div class="ic nv"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg></div><h3>Có Mai dẫn đi</h3><p>Mai chỉ đường đi bộ, xe máy, ô tô, tìm quán quanh bạn, rồi gợi ý điểm đến tiếp theo.</p></div>
+        <div class="card"><div class="ic g"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM14 20h.01M17 20h3v-3"/></svg></div><h3>Từ màn hình toà nhà tới điện thoại</h3><p>Gặp Mai ở màn hình sảnh, quét QR là Mai về máy bạn. Ra khỏi toà nhà vẫn hỏi Mai tiếp được.</p></div>
+        <div class="card warm"><div class="ic or"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M7.5 8a2.5 2.5 0 1 1 4.5-1.5A2.5 2.5 0 1 1 16.5 8"/></svg></div><h3>Miễn phí hỏi thử</h3><p>Hỏi không cần tài khoản. Đăng ký miễn phí để Mai nhớ bạn và nhận 1.000 Xu Go! chào mừng.</p><a class="btn dk" href="/cms/login?dang-ky=1" data-up>Đăng ký nhận 1.000 Xu →</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tint">
+    <div class="wrap">
+      <div class="eb">Bắt đầu thật nhanh</div>
+      <div class="sh"><h2>3 bước bắt đầu, 30 giây</h2><p>Bạn chưa cần tạo tài khoản để trải nghiệm Mai. Khi thấy hợp, đăng ký để Mai nhớ bạn.</p></div>
+      <div class="g3">
+        <div class="card"><span class="no">01</span><div class="ic lg"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg></div><h3>Hỏi Mai thử</h3><p>Hỏi một câu về đường đi, sự kiện hay chỗ ăn. Không cần tài khoản.</p><a class="btn dk sm" href="#chat" data-focus>Hỏi Mai thử →</a></div>
+        <div class="card"><span class="no">02</span><div class="ic lg"><svg class="i" viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2-8z"/></svg></div><h3>Mai dẫn bạn đi</h3><p>Mai gợi ý lộ trình, giờ đi và điểm đến hợp với bạn, mở bản đồ chỉ đường ngay.</p><a class="btn dk sm" href="/ban-do">Xem địa điểm gần bạn →</a></div>
+        <div class="card"><span class="no">03</span><div class="ic lg"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-4 4-6 7.5-6s6.3 2 7.5 6"/></svg></div><h3>Đăng ký để Mai nhớ bạn</h3><p>Mai nhớ sở thích, lịch sử trò chuyện và gợi ý đúng ý bạn hơn mỗi lần.</p><a class="btn dk sm" href="/cms/login?dang-ky=1" data-up>Đăng ký miễn phí →</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="wrap">
+      <div class="eb">Mai làm giỏi nhất</div>
+      <div class="sh"><h2>Mai giúp gì cho bạn?</h2><p>Chạm một thẻ, Mai trả lời ngay trong ô chat.</p></div>
+      <div class="help">
+        <a class="bc" href="/guest/" data-q="Mai chỉ đường giúp mình tới Hồ Hoàn Kiếm"><img src="/assets/home/c-duong.jpg" alt=""><div class="t"><small class="k">Mai dẫn đường</small><b>Đi đâu</b><span>Chỉ đường, tìm tầng, tìm điểm đến</span><em>Hỏi Mai ngay →</em></div></a>
+        <a class="bc" href="/events/" data-q="Cuối tuần này Hà Nội có sự kiện gì hay?"><img src="/assets/home/c-nhac.jpg" alt=""><div class="t"><small class="k">Mai gợi ý</small><b>Chơi gì</b><span>Sự kiện, lễ hội, lịch chiếu phim</span><em>Hỏi Mai ngay →</em></div></a>
+        <a class="bc" href="/guest/" data-q="Quanh đây có quán gì ngon?"><img src="/assets/home/c-pho.jpg" alt=""><div class="t"><small class="k">Mai chọn giúp</small><b>Ăn gì</b><span>Quán ngon quanh bạn, foodtour</span><em>Hỏi Mai ngay →</em></div></a>
+        <a class="bc" href="/shop" data-q="Mai tư vấn giúp mình mua một bộ áo dài đẹp"><img src="/assets/home/c-aodai.jpg" alt=""><div class="t"><small class="k">Mai so sánh</small><b>Mua gì</b><span>Tìm, so giá, bạn xác nhận mới đặt</span><em>Hỏi Mai ngay →</em></div></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="wrap">
+      <div class="eb">Màn hình Xanh24 Go!</div>
+      <div class="sh"><h2>Gặp Mai ở đâu?</h2><a class="btn sec sm" href="/ban-do">Tìm kiosk gần bạn →</a></div>
+      <div class="where">
+        <div class="pl" id="plL"><div class="sk"></div></div>
+        <div class="say">
+          <div class="lb"><i></i>MAI NÓI VỀ ĐỊA ĐIỂM NÀY</div>
+          <div class="bub"><img src="/assets/home/mai-face.jpg" alt=""><div><b id="sayT">Mai</b><p id="sayP">“Ở đâu có màn hình Xanh24 Go! là có Mai. Bạn chạm vào màn hình, Mai chỉ đường, giới thiệu điểm đến và giúp bạn ngay.”</p></div></div>
+          <div class="btns"><a class="btn pri" href="/ban-do" id="sayGo">Nhờ Mai dẫn tới đây</a><a class="btn sec" href="/ban-do">Xem bản đồ</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tint" id="evS">
+    <div class="wrap">
+      <div class="eb or">Mai chọn cho khách mới</div>
+      <div class="sh"><h2>Hôm nay Mai chọn cho bạn</h2><a class="more" href="/events/">Xem tất cả ›</a></div>
+      <div class="ev" id="evL"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="wrap">
+      <div class="xu">
+        <div>
+          <span class="pill">💰 Túi Xu Go!</span>
+          <h2>Túi Xu Go! là gì?</h2>
+          <p>Xu Go! dùng khắp nơi trong Xanh24 Go! Quy đổi đơn giản: <b>100đ = 1 Xu</b>. Nạp Xu để mời Mai một ly nước, nhận Xu thưởng khi làm nhiệm vụ và mua sắm, rồi chi tiêu trong hệ sinh thái Xanh24 Go! Xu không tặng được cho bạn bè và không rút ra tiền mặt.</p>
+          <div class="wel"><b>🎁 Đăng ký nhận ngay 1.000 Xu chào mừng</b><p>Đủ để mời Mai nhiều ly trà, cà phê và bắt đầu hành trình cùng Mai.</p><a class="btn pri" href="/cms/login?dang-ky=1" data-up>Đăng ký nhận 1.000 Xu</a></div>
+          <div class="feeln"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17l9-10"/></svg>Không phí đăng ký thuê bao, không phí duy trì</div>
+        </div>
+        <div class="gift">
+          <div class="hd2"><img src="/assets/home/mai-face.jpg" alt=""><div><b>Mời Mai một ly nước?</b><small>Mai cảm ơn bạn bằng gợi ý hay hơn mỗi ngày.</small></div></div>
+          <div class="opts">
+            <button class="opt on" data-d="trà đá"><img src="/assets/home/xu-tra.jpg" alt=""><div><b>Trà đá · 50 Xu</b><small>Mát lạnh, tỉnh táo</small></div></button>
+            <button class="opt" data-d="cà phê"><img src="/assets/home/xu-caphe.jpg" alt=""><div><b>Cà phê · 100 Xu</b><small>Thơm, đậm vị</small></div></button>
+          </div>
+          <a class="btn pri" href="/guest/" data-q="Mình muốn mời Mai một ly nước" id="giftGo">Mời Mai</a>
+          <a class="btn sec" href="/tui-xu" style="margin-top:10px">Nạp Xu</a>
+          <div class="fine">100đ = 1 Xu · Mời Mai không bắt buộc</div>
+        </div>
+      </div>
+      <div class="xr" aria-label="Nguyên tắc sử dụng Xu Go!">
+        <div class="xf">
+          <div class="xh">Nguyên tắc dùng Xu Go! · 4 bước</div>
+          <ol class="steps4">
+            <li><i>💰</i><b>Nạp Xu</b><span>Nạp tiền để nhận Xu Go! theo tỷ lệ 100đ = 1 Xu</span></li>
+            <li><i>🎁</i><b>Mua quà tặng Mai</b><span>Đổi trà, cà phê và quà để tặng Mai</span></li>
+            <li><i>🔄</i><b>Nhận Xu thưởng + hoàn tiền mua sắm</b><span>Nhận Xu khi làm nhiệm vụ và mua sắm</span></li>
+            <li><i>🎮</i><b>Chi tiêu trong hệ sinh thái Game, App Xanh24 Go!</b><span>Xu Go! dùng khắp nơi trong Xanh24 Go!</span></li>
+          </ol>
+        </div>
+        <div class="xe">
+          <div class="xh">🎮 Chi tiêu trong hệ sinh thái <em>Sắp ra mắt</em></div>
+          <div class="eco"><span><i>🚀</i>Game</span><span><i>🎲</i>Mini-game</span><span><i>💎</i>Vật phẩm game</span><span><i>🐱</i>Sticker</span><span><i>📱</i>Gói app</span></div>
+        </div>
+        <ul class="xno">
+          <li><i>🙅</i>Không tặng bạn bè</li>
+          <li><i>💵</i>Không rút tiền mặt</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="wrap">
+      <div class="shop">
+        <img src="/assets/home/shop.jpg" alt="Mai so sánh sản phẩm trong ô chat">
+        <div><div class="eb">🛍️ Mua sắm qua Mai</div><h3>Mai tìm, so sánh, bạn xác nhận rồi mới đặt</h3><p>Nói Mai bạn cần gì, Mai lọc mẫu hợp túi tiền, xem ảnh và giá ngay trong ô chat. Không hợp, Mai nói "Đừng mua vội" và tìm lựa chọn tốt hơn.</p></div>
+        <a class="btn dk" href="/shop">Xem gợi ý hôm nay</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk" id="app">
+    <div class="wrap">
+      <div class="app">
+        <div>
+          <div class="eb">📲 Ứng dụng Xanh24 Go!</div>
+          <h2>Mang Mai theo bên mình</h2>
+          <p>Mở nhanh từ màn hình chính, hỏi Mai bằng giọng nói, nhận gợi ý sự kiện và ưu đãi quanh bạn.</p>
+          <div class="bt">
+            <button class="store" data-app><svg class="i" viewBox="0 0 24 24"><path d="M5 3.5v17l9-8.5zM5 3.5l12 7-3 2M5 20.5l12-7-3-2"/></svg><span><small>Tải cho</small><b>Android</b></span></button>
+            <button class="store" data-app><svg class="i" viewBox="0 0 24 24"><path d="M16 3c-1.2.1-2.6.9-3.3 2-.7 1-.8 2.1-.7 2.9 1.3.1 2.6-.7 3.3-1.8.7-1 .9-2.1.7-3.1zM12 8.5c-1 0-2.3-.8-3.5-.8C6.2 7.7 4 9.8 4 13.4 4 17.6 7 21 8.7 21c1 0 1.6-.7 3.2-.7s2 .7 3.2.7c1.6 0 3.4-2.7 4-4.4-2-.8-2.7-3.6-1-5.3.6-.6 1.3-1 1.6-1.1-1-1.4-2.4-2.4-4-2.4-1.3 0-2.5.7-3.7.7z"/></svg><span><small>Tải cho</small><b>iPhone</b></span></button>
+          </div>
+        </div>
+        <div class="ph"><img src="/assets/home/hero-mai-3x4.jpg" alt=""></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part">
+    <div class="wrap">
+      <div>
+        <span class="eb">🏪 Dành cho đối tác</span>
+        <h2>Bạn có toà nhà / cửa hàng / sự kiện?<br>Đưa lên màn hình Xanh24 Go!</h2>
+        <p>Tự tạo quảng cáo, chọn màn hình, đặt ngân sách, thanh toán QR và chạy ngay. Mai dẫn khách tới đúng tầng, đúng gian hàng và đúng giờ diễn ra sự kiện của bạn.</p>
+        <div class="ks"><span>🏢 Toà nhà &amp; kiosk</span><span>🛍️ Cửa hàng</span><span>🎉 Sự kiện</span><span>🌐 Web xanh24.com</span></div>
+      </div>
+      <div class="pc">
+        <b>Bắt đầu cùng Xanh24 Go!</b>
+        <p>3 bước, Mai tư vấn từng bước:</p>
+        <ol><li>Chọn mẫu, sửa lời nhắn</li><li>Chọn màn hình, đặt ngân sách</li><li>Thanh toán QR, chạy ngay</li></ol>
+        <a class="btn pri" href="/campaigns/new">Tạo chiến dịch</a>
+        <a class="btn sec" href="/guest/" data-q="Mai tư vấn giúp mình đăng quảng cáo trên màn hình Xanh24 Go!">Hỏi Mai về quảng cáo</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="wrap">
+      <div class="sh"><h2>Câu hỏi thường gặp</h2></div>
+      <div class="faq">
+        <details open><summary>Dùng Mai có mất phí không?</summary><p>Không. Không phí đăng ký thuê bao, không phí duy trì. Bạn chỉ trả khi mua hàng hoặc chạy quảng cáo.</p></details>
+        <details><summary>Có cần đăng nhập để hỏi Mai không?</summary><p>Không cần. Bạn hỏi ngay. Đăng ký miễn phí để Mai nhớ sở thích và lịch sử trò chuyện.</p></details>
+        <details><summary>Xu Go! là gì? Có rút ra tiền được không?</summary><p>Xu Go! là điểm thưởng nội bộ (100đ = 1 Xu) để mời Mai trà, cà phê và đổi voucher. Không phải ví điện tử, không rút tiền mặt, không chuyển thành tiền.</p></details>
+        <details><summary>Làm sao để quảng cáo trên màn hình Xanh24 Go!?</summary><p>Bấm "Tạo chiến dịch", chọn mẫu, chọn màn hình và ngân sách, thanh toán QR. Chiến dịch chạy sau khi được duyệt hoặc ngay với gói ưu tiên.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="ft">
+  <div class="wrap">
+    <div class="fee2"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17l9-10"/></svg>Không phí đăng ký thuê bao, không phí duy trì</div>
+    <div class="cols">
+      <div class="lg"><img src="/assets/brand/logo-ngang.png" alt="Xanh24 Go!" style="height:32px;width:auto"><div style="color:var(--mu)">Hỏi Mai, đi đâu cũng có người dẫn.</div></div>
+      <div><h4>Khám phá</h4><a href="/mai">Hỏi Mai</a><a href="/ban-do">Bản đồ</a><a href="/events/">Sự kiện</a><a href="/events/phim">Lịch chiếu phim</a></div>
+      <div><h4>Dịch vụ</h4><a href="/tui-xu">Túi Xu Go!</a><a href="/campaigns">Đối tác quảng cáo</a><a href="/kiosk">Màn hình kiosk</a><a href="#app">Tải ứng dụng</a></div>
+      <div><h4>Xanh24</h4><a href="#">Giới thiệu</a><a href="#">Liên hệ</a><a href="#">Điều khoản</a><a href="#">Facebook · Zalo · YouTube</a></div>
+    </div>
+    <div class="cp">© 2026 Xanh24 Go!</div>
+  </div>
+</footer>
+
+
+<div class="ov ap" role="dialog" aria-modal="true" aria-labelledby="apT">
+  <div class="md sm">
+    <button class="x" aria-label="Đóng" data-close><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="bdy">
+      <span class="cnt">📲 Ứng dụng Xanh24 Go!</span>
+      <h4 id="apT">Cài Xanh24 Go! lên điện thoại</h4>
+      <div class="st"><span>1</span><div><b>Android:</b> bấm "Cài đặt ngay", máy tự thêm biểu tượng Xanh24 Go! ra màn hình chính. Nếu không thấy, mở menu ⋮ của Chrome, chọn "Cài đặt ứng dụng".</div></div>
+      <div class="st"><span>2</span><div><b>iPhone:</b> mở bằng Safari, bấm nút Chia sẻ, chọn "Thêm vào MH chính".</div></div>
+      <div class="bt"><button class="btn pri" id="apI">Cài đặt ngay</button><button class="btn sec" data-close>Để sau</button></div>
+    </div>
+  </div>
+</div>
+<script src="/js/x24-home.js" defer></script>
+<script src="/js/x24-tabbar.js" defer></script>
+</body>
+</html>

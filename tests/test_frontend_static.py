@@ -16,7 +16,7 @@ class FrontendStaticTests(unittest.TestCase):
 
     def test_pages_and_bundles(self):
         page_html = []
-        for path in ("/", "/admin", "/download", "/go/grab"):
+        for path in ("/ban-do", "/?mode=kiosk", "/admin", "/download", "/go/grab"):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
@@ -33,6 +33,14 @@ class FrontendStaticTests(unittest.TestCase):
                     self.assertEqual(file_response.status_code, 200, asset)
                     file_response.close()
         self.assertTrue(all(html == page_html[0] for html in page_html[1:]))
+
+    def test_public_homepage(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        response.close()
+        self.assertNotIn('id="react-root"', html)
+        self.assertIn("/js/x24-home.js", html)
 
     def test_legacy_static_assets_and_private_apks(self):
         for path in ("/vendor/maplibre-gl.js", "/assets/logo.png", "/sw.js"):
