@@ -10,6 +10,7 @@ import os
 import re
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -232,6 +233,14 @@ def google_places(query, geo, radius=2500, limit=5):
     try:
         with urllib.request.urlopen(req, timeout=float(os.environ.get("MAI_PLACES_TIMEOUT", "6"))) as r:
             j = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:  # in lý do Google trả về (API chưa bật, khoá giới hạn sai, chưa bật thanh toán…)
+        try:
+            why = json.loads(e.read().decode("utf-8")).get("error") or {}
+            why = f"{why.get('status') or ''}: {(why.get('message') or '')[:300]}"
+        except Exception:
+            why = ""
+        print(f"  (mai actions google places: HTTP {e.code} {why})")
+        return []
     except Exception as e:
         print(f"  (mai actions google places: {type(e).__name__}: {e})")
         return []
