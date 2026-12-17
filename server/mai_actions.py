@@ -122,8 +122,15 @@ def _card(name, address, lat, lng, geo=None, poi=None, kind=""):
 
 def _pois(words, geo=None, radius=None, name_only=False):
     try:
-        rows = q("SELECT p.id, p.name, p.address, p.lat, p.lng, p.tags, p.description, COALESCE(c.name,'') AS cat "
-                 "FROM pois p LEFT JOIN categories c ON c.id=p.category WHERE p.status='published' AND p.lat IS NOT NULL")
+        sql = ("SELECT p.id, p.name, p.address, p.lat, p.lng, p.tags, p.description, COALESCE(c.name,'') AS cat "
+               "FROM pois p LEFT JOIN categories c ON c.id=p.category WHERE p.status='published' AND p.lat IS NOT NULL")
+        args = ()
+        if geo and radius:  # bản đồ có hàng nghìn quán: chỉ đọc ô quanh vị trí
+            dl = radius / 111000 + 0.002
+            dg = dl / max(math.cos(math.radians(geo[0])), 0.2)
+            sql += " AND p.lat BETWEEN ? AND ? AND p.lng BETWEEN ? AND ?"
+            args = (geo[0] - dl, geo[0] + dl, geo[1] - dg, geo[1] + dg)
+        rows = q(sql, args)
     except Exception as e:
         print(f"  (mai actions: pois {type(e).__name__})")
         return []
@@ -180,6 +187,72 @@ def _overpass(tags, geo, radius=2500, limit=8):
             continue
         addr = ", ".join(x for x in (" ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x),) if x)
         out.append(_card(name, addr, lat, lng, geo))
+    out.sort(key=lambda c: c["dist"] if c["dist"] is not None else 1e9)
+    return out[:limit]
+
+
+# ------------------------------------------------------------------ Google Places (Giang 17/12/2026: dùng cả OSM + Google)
+# Chỉ gọi khi bản đồ Xanh24 + OSM chưa đủ quán. Kết quả hiện ngay trong ô chat với nhãn Google Maps, KHÔNG lưu vào bảng pois
+# và KHÔNG vẽ lên bản đồ Xanh24 (điều khoản Google Maps Platform): nút Xem / Chỉ đường mở Google Maps.
+PLACES_URL = "https://places.googleapis.com/v1/places:searchText"
+PLACES_FIELDS = "places.id,places.displayName,places.formattedAddress,places.location,places.googleMapsUri,places.primaryTypeDisplayName"
+
+
+def places_key():
+    return os.environ.get("GOOGLE_PLACES_KEY") or os.environ.get("GOOGLE_MAPS_API_KEY") or ""
+
+
+def _places_quota_ok():
+    """Giới hạn lượt gọi mỗi tháng (mặc định 4.500 < 5.000 lượt miễn phí của Text Search Pro). Đếm trong settings."""
+    from db import get_setting, set_setting
+    month = time.strftime("%Y-%m")
+    cap = int(os.environ.get("MAI_PLACES_MONTHLY", "4500"))
+    with _lock:
+        u = get_setting("mai_places_usage", {}) or {}
+        if u.get("month") != month:
+            u = {"month": month, "n": 0}
+        if u["n"] >= cap:
+            return False
+        u["n"] += 1
+        set_setting("mai_places_usage", u)
+    return True
+
+
+def google_places(query, geo, radius=2500, limit=5):
+    """Tìm quán quanh vị trí bằng Google Places (New) Text Search. Không có khoá / hết lượt / lỗi → []."""
+    key = places_key()
+    if not key or not geo or not _places_quota_ok():
+        return []
+    rating = os.environ.get("MAI_PLACES_RATING") == "1"  # điểm đánh giá là trường Enterprise (giá cao hơn, 1.000 lượt miễn phí)
+    body = {"textQuery": query, "languageCode": "vi", "regionCode": "VN", "pageSize": limit, "rankPreference": "DISTANCE",
+            "locationBias": {"circle": {"center": {"latitude": geo[0], "longitude": geo[1]}, "radius": float(radius)}}}
+    req = urllib.request.Request(PLACES_URL, data=json.dumps(body).encode(), headers={
+        "Content-Type": "application/json", "X-Goog-Api-Key": key,
+        "X-Goog-FieldMask": PLACES_FIELDS + (",places.rating,places.userRatingCount" if rating else "")})
+    try:
+        with urllib.request.urlopen(req, timeout=float(os.environ.get("MAI_PLACES_TIMEOUT", "6"))) as r:
+            j = json.loads(r.read().decode("utf-8"))
+    except Exception as e:
+        print(f"  (mai actions google places: {type(e).__name__}: {e})")
+        return []
+    out = []
+    for p in j.get("places") or []:
+        loc = p.get("location") or {}
+        name = (p.get("displayName") or {}).get("text") or ""
+        if not name or loc.get("latitude") is None:
+            continue
+        d = dist_m(geo, (loc["latitude"], loc["longitude"]))
+        if d is not None and d > radius * 1.6:
+            continue
+        kind = (p.get("primaryTypeDisplayName") or {}).get("text") or ""
+        if rating and p.get("rating"):
+            kind = f"★ {p['rating']:.1f} ({p.get('userRatingCount') or 0})" + (f" · {kind}" if kind else "")
+        qq = urllib.parse.quote(name)
+        pid = urllib.parse.quote(p.get("id") or "")
+        out.append({"name": name, "address": p.get("formattedAddress") or "", "kind": (kind + " · " if kind else "") + "Google Maps",
+                    "dist": d, "ext": 1, "src": "google",
+                    "map": p.get("googleMapsUri") or f"https://www.google.com/maps/search/?api=1&query={qq}&query_place_id={pid}",
+                    "route": f"https://www.google.com/maps/dir/?api=1&destination={qq}&destination_place_id={pid}"})
     out.sort(key=lambda c: c["dist"] if c["dist"] is not None else 1e9)
     return out[:limit]
 
@@ -257,15 +330,18 @@ def _nearby(nq, geo, lang):
             cards += [c for c in _overpass(kind[2], geo) if c["name"].lower() not in seen][:6 - len(cards)]
         except Exception as e:
             print(f"  (mai actions overpass: {type(e).__name__}: {e})")
+    what = SEARCH_WORD.get(label, label)
+    for k, v in MEAL_WORD:
+        if k in nq:
+            what = v
+            break
+    if len(cards) < 3 and places_key():  # vẫn thiếu → Google Places (giới hạn lượt / tháng)
+        seen = {c["name"].lower() for c in cards}
+        cards += [c for c in google_places(what, geo) if c["name"].lower() not in seen][:5 - len(cards)]
     cards.sort(key=lambda c: c["dist"] if c["dist"] is not None else 1e9)
     if not cards:
         # Bản đồ chưa có dữ liệu (hoặc OSM không trả lời kịp): KHÔNG dừng ở câu "chưa tìm thấy". Giao cho AI gợi ý theo khu vực
         # (món / quán nổi tiếng quanh đó, hỏi thêm khẩu vị) + luôn kèm thẻ tìm ngay trên Google Maps quanh vị trí khách.
-        what = SEARCH_WORD.get(label, label)
-        for k, v in MEAL_WORD:
-            if k in nq:
-                what = v
-                break
         area = area_name(geo)
         return {"kind": "handoff", "handoff": True, "links": [],
                 "near": {"label": label, "what": what, "area": area, "geo": [round(geo[0], 5), round(geo[1], 5)]},
@@ -274,14 +350,9 @@ def _nearby(nq, geo, lang):
                         f"gần nhất trên Google Maps nhé."}
     c0 = cards[0]
     if label in ("quán ăn", "quán cà phê") or len(cards) < 3:  # thêm lựa chọn: xem tất cả quanh đây trên Google Maps
-        what = SEARCH_WORD.get(label, label)
-        for k, v in MEAL_WORD:
-            if k in nq:
-                what = v
-                break
         cards = cards + [gmaps_search(what, geo)]
     return {"kind": "answer", "links": [], "spots": cards,
-            "text": f"Mai tìm được {len(cards) - (1 if cards[-1].get('ext') else 0)} {label} gần bạn. Gần nhất là {c0['name']}{' (' + _fmt_d(c0['dist']) + ')' if c0['dist'] is not None else ''}. "
+            "text": f"Mai tìm được {len([c for c in cards if c.get('dist') is not None])} {label} gần bạn. Gần nhất là {c0['name']}{' (' + _fmt_d(c0['dist']) + ')' if c0['dist'] is not None else ''}. "
                     f"Bạn chọn một nơi rồi bấm “Chỉ đường” nhé."}
 
 

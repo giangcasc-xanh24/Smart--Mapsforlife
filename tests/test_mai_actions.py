@@ -85,6 +85,42 @@ with app.app_context():
     check(r.get("handoff") and r["near"]["what"] == "quán ăn sáng" and "Phố Huế" in r["near"]["area"]
           and r["spots"][0]["ext"] and "qu%C3%A1n%20%C4%83n%20s%C3%A1ng/@21.01900,105.84950" in r["spots"][0]["map"],
           "ăn sáng quanh đây mà không có dữ liệu: chuyển AI kèm khu vực + thẻ tìm 'quán ăn sáng' quanh vị trí trên Google Maps")
+    # có khoá Google Places: bản đồ + OSM không có quán → hỏi Google, thẻ ghi nguồn Google Maps, mở bằng Google Maps
+    import io, json as _json
+    gp = []
+    class _R(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    def fake_open(req, timeout=None):
+        gp.append((req.full_url, _json.loads(req.data), dict(req.header_items())))
+        return _R(_json.dumps({"places": [
+            {"id": "ChIJ1", "displayName": {"text": "Bánh cuốn Bà Hoành"}, "formattedAddress": "66 Tô Hiến Thành, Hà Nội",
+             "location": {"latitude": 21.0200, "longitude": 105.8500}, "googleMapsUri": "https://maps.google.com/?cid=1",
+             "primaryTypeDisplayName": {"text": "Nhà hàng"}},
+            {"id": "ChIJ2", "displayName": {"text": "Quán xa lắm"}, "location": {"latitude": 21.3, "longitude": 105.5}}]}).encode())
+    _uo = A.urllib.request.urlopen
+    A.urllib.request.urlopen = fake_open
+    os.environ["GOOGLE_PLACES_KEY"] = "test-key"
+    try:
+        r = A.act("Quanh đây có chỗ nào ăn sáng ngon Mai nhỉ", geo=HERE)
+    finally:
+        A.urllib.request.urlopen = _uo
+    g0 = r["spots"][0] if r and r.get("spots") else {}
+    check(gp and gp[0][1]["textQuery"] == "quán ăn sáng" and gp[0][1]["locationBias"]["circle"]["center"]["latitude"] == 21.019
+          and "places.displayName" in gp[0][2].get("X-goog-fieldmask", ""), "Google Places: tìm 'quán ăn sáng' quanh vị trí khách")
+    check(r["kind"] == "answer" and g0.get("name") == "Bánh cuốn Bà Hoành" and "Google Maps" in g0["kind"] and g0["map"] == "https://maps.google.com/?cid=1"
+          and "destination_place_id=ChIJ1" in g0["route"] and not any(x["name"] == "Quán xa lắm" for x in r["spots"]),
+          "thẻ Google: ghi nguồn, mở bằng Google Maps (không vẽ trên bản đồ Xanh24), bỏ quán quá xa")
+    from db import get_setting
+    check(get_setting("mai_places_usage", {}).get("n") == 1, "đếm lượt gọi Google trong tháng")
+    os.environ["MAI_PLACES_MONTHLY"] = "1"
+    A.urllib.request.urlopen = fake_open
+    try:
+        r = A.act("Quanh đây có chỗ nào ăn sáng ngon Mai nhỉ", geo=(21.0195, 105.8497))
+    finally:
+        A.urllib.request.urlopen = _uo
+        os.environ.pop("GOOGLE_PLACES_KEY"); os.environ.pop("MAI_PLACES_MONTHLY")
+    check(len(gp) == 1 and r.get("handoff"), "hết lượt Google trong tháng: không gọi nữa, chuyển AI + thẻ tìm")
     A._get = fake_get
 
 # qua API trang Mai web: gửi kèm vị trí, kết quả lưu vào lịch sử
