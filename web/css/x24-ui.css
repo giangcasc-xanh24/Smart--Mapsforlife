@@ -387,3 +387,10 @@ section.tint+section.blk{padding-top:72px}
   .eco{grid-template-columns:repeat(3,minmax(0,1fr))}
   .xno{flex-direction:row;justify-content:space-around;flex-wrap:wrap}
 }
+
+/* Vùng quảng cáo tự chạy (web/js/x24-ads.js, màn ảo WEB): dải thẻ dọc 9:16 trên trang chủ */
+.adz:has([data-x24ad][hidden]){display:none}
+.adz .x24ad{--cw:190px;background:#fff;border:1px solid var(--ln,#e5e7eb);border-radius:20px;padding:18px 18px 12px;box-shadow:0 10px 30px rgba(17,24,39,.06)}
+.adz .x24ad .hd{font-size:13px;margin-bottom:12px}.adz .x24ad .hd b{font-size:12px;color:var(--nv)}
+.adz .x24ad .row{gap:14px;scrollbar-width:none}.adz .x24ad .row::-webkit-scrollbar{display:none}
+@media(max-width:760px){.adz .x24ad{--cw:140px;padding:14px 12px 8px;border-radius:16px}}

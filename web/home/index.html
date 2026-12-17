@@ -18,7 +18,7 @@ try{if(localStorage.getItem("x24_device")||localStorage.getItem("x24_kiosk")==="
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/x24-ui.css">
 </head>
-<body>
+<body data-x24ad-rails="main .wrap" data-x24ad-top="74" data-x24ad-nosqueeze>
 
 <header class="hd">
   <div class="wrap">
@@ -109,6 +109,12 @@ try{if(localStorage.getItem("x24_device")||localStorage.getItem("x24_kiosk")==="
         <div class="card"><span class="no">02</span><div class="ic lg"><svg class="i" viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2-8z"/></svg></div><h3>Mai dẫn bạn đi</h3><p>Mai gợi ý lộ trình, giờ đi và điểm đến hợp với bạn, mở bản đồ chỉ đường ngay.</p><a class="btn dk sm" href="/ban-do">Xem địa điểm gần bạn →</a></div>
         <div class="card"><span class="no">03</span><div class="ic lg"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-4 4-6 7.5-6s6.3 2 7.5 6"/></svg></div><h3>Đăng ký để Mai nhớ bạn</h3><p>Mai nhớ sở thích, lịch sử trò chuyện và gợi ý đúng ý bạn hơn mỗi lần.</p><a class="btn dk sm" href="/cms/login?dang-ky=1" data-up>Đăng ký miễn phí →</a></div>
       </div>
+    </div>
+  </section>
+
+  <section class="blk adz" aria-label="Quảng cáo đang phát trên Xanh24 Go!">
+    <div class="wrap">
+      <div data-x24ad="home" data-x24ad-style="strip" hidden></div>
     </div>
   </section>
 
@@ -277,5 +283,6 @@ try{if(localStorage.getItem("x24_device")||localStorage.getItem("x24_kiosk")==="
 </div>
 <script src="/js/x24-home.js" defer></script>
 <script src="/js/x24-tabbar.js" defer></script>
+<script src="/js/x24-ads.js" defer></script>
 </body>
 </html>
