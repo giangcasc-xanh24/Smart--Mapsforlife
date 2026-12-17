@@ -36,7 +36,8 @@ LAST_KEY = "poi_enrich_last"
 FAIL_KEY = "poi_enrich_img_fail"
 EVERY = 6 * 3600
 UA = "Xanh24Bot/1.0 (https://xanh24.com; map data enrichment)"
-OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+            "https://overpass.private.coffee/api/interpreter"]
 WIKIDATA = "https://www.wikidata.org/w/api.php"
 BBOX = (20.53, 105.28, 21.39, 106.02)  # Hà Nội (nam, tây, bắc, đông)
 MAX_NEW = 60        # địa điểm mới tối đa mỗi chu kỳ
@@ -53,7 +54,26 @@ GROUPS = [
     ("di-tich", '["amenity"="place_of_worship"]["name"]["wikidata"]', False),
     ("cong-vien", '["leisure"="park"]["name"]["wikidata"]', False),
 ]
-CATS = sorted({g[0] for g in GROUPS})
+CATS = sorted({g[0] for g in GROUPS})  # bước ảnh chỉ chạy cho các nhóm này (quán ăn không tìm ảnh Commons)
+# Quán ăn, quán cà phê (Giang 17/12/2026: Mai cần biết quán thật quanh khách). Quét riêng một bước "food" vì số lượng lớn;
+# không viết bài AI, không tìm ảnh. Tắt bằng POI_ENRICH_FOOD=0.
+FOOD_GROUPS = [
+    ("an-uong", '["amenity"~"^(restaurant|fast_food|food_court|cafe|ice_cream)$"]["name"]', False),
+]
+FOOD_KIND = {"restaurant": "quán ăn, nhà hàng", "fast_food": "quán ăn nhanh", "food_court": "khu ẩm thực",
+             "cafe": "quán cà phê", "ice_cream": "quán kem"}
+CUISINE_VI = {"vietnamese": "món Việt", "noodle": "bún phở", "pho": "phở", "noodle_soup": "phở bún", "coffee_shop": "cà phê",
+              "bubble_tea": "trà sữa", "tea": "trà", "bakery": "bánh", "sandwich": "bánh mì", "banh_mi": "bánh mì", "rice": "cơm",
+              "hot_pot": "lẩu", "barbecue": "nướng", "seafood": "hải sản", "chicken": "gà", "vegetarian": "chay", "vegan": "chay",
+              "korean": "Hàn Quốc", "japanese": "Nhật", "chinese": "Trung Hoa", "thai": "Thái", "pizza": "pizza",
+              "burger": "burger", "breakfast": "ăn sáng", "ice_cream": "kem", "dessert": "chè, tráng miệng", "beer": "bia"}
+MAX_NEW_FOOD = int(os.environ.get("POI_ENRICH_FOOD_MAX", "600"))  # quán mới tối đa mỗi chu kỳ (6 giờ)
+# tổng số quán tự thêm tối đa: trang bản đồ tải mọi địa điểm một lần (giới hạn phản hồi 4,5 MB của Vercel)
+MAX_FOOD_TOTAL = int(os.environ.get("POI_ENRICH_FOOD_TOTAL", "3000"))
+
+
+def food_on():
+    return os.environ.get("POI_ENRICH_FOOD", "1") != "0"
 VENUE_TAG = "địa điểm tổ chức sự kiện"
 
 ARTICLE_PROMPT = (
@@ -134,15 +154,15 @@ def _url_ok(u):
 
 
 # ------------------------------------------------------------------ OSM
-def overpass_query():
+def overpass_query(groups=None):
     s, w, n, e = BBOX
-    parts = "".join(f"nwr{flt}({s},{w},{n},{e});" for _, flt, _ in GROUPS)
+    parts = "".join(f"nwr{flt}({s},{w},{n},{e});" for _, flt, _ in (groups or GROUPS))
     return f"[out:json][timeout:90];({parts});out center tags;"
 
 
-def fetch_osm():
-    """Tải danh sách địa điểm từ OSM; thử máy chủ dự phòng khi lỗi."""
-    data = urllib.parse.urlencode({"data": overpass_query()}).encode()
+def fetch_osm(groups=None):
+    """Tải danh sách địa điểm từ OSM; thử máy chủ dự phòng khi lỗi (máy bận hay trả trang lỗi HTML thay cho JSON)."""
+    data = urllib.parse.urlencode({"data": overpass_query(groups)}).encode()
     last = None
     for url in OVERPASS:
         try:
@@ -173,6 +193,11 @@ def candidate(el):
     lat = el.get("lat") if el.get("lat") is not None else (el.get("center") or {}).get("lat")
     lng = el.get("lon") if el.get("lon") is not None else (el.get("center") or {}).get("lon")
     cat, venue = _group_of(t)
+    tags = ""
+    if not cat and t.get("amenity") in FOOD_KIND:
+        cat = "an-uong"
+        cu = [CUISINE_VI.get(x.strip().lower(), "") for x in re.split(r"[;,]", t.get("cuisine") or "")]
+        tags = ", ".join(dict.fromkeys(x for x in [FOOD_KIND[t["amenity"]]] + cu if x))
     if not name or lat is None or lng is None or not cat:
         return None
     addr = ", ".join(x for x in [" ".join(x for x in [t.get("addr:housenumber"), t.get("addr:street")] if x),
@@ -182,7 +207,7 @@ def candidate(el):
             "cat": cat, "venue": venue, "lat": round(float(lat), 6), "lng": round(float(lng), 6),
             "address": addr if addr != "Hà Nội" else "", "phone": (t.get("phone") or t.get("contact:phone") or "")[:60],
             "website": web if _url_ok(web) else "", "hours": hours_vi(t.get("opening_hours")),
-            "wikidata": t.get("wikidata") or "" if re.match(r"^Q\d+$", t.get("wikidata") or "") else ""}
+            "wikidata": t.get("wikidata") or "" if re.match(r"^Q\d+$", t.get("wikidata") or "") else "", "tags": tags}
 
 
 def _ward(c):
@@ -195,8 +220,13 @@ def _ward(c):
     return s if q("SELECT 1 FROM wards WHERE slug=?", (s,), one=True) else None
 
 
-def discover(cands, log=print):
+def _cell(lat, lng):
+    return (int(lat * 50), int(lng * 50))  # ô ~2 km để chỉ so tên với địa điểm ở gần (nhanh khi có hàng nghìn quán)
+
+
+def discover(cands, log=print, max_new=None):
     """Khớp ứng viên OSM với địa điểm sẵn có (điền trường trống) hoặc thêm mới. Trả thống kê."""
+    max_new = MAX_NEW if max_new is None else max_new
     rows = [dict(r) for r in q("SELECT id, name, name_en, category, lat, lng, address, phone, website, hours, tags, extra "
                                "FROM pois WHERE status='published'")]
     by_osm = {}
@@ -204,13 +234,19 @@ def discover(cands, log=print):
         r["_e"] = _jl(r["extra"], {}) if isinstance(_jl(r["extra"], {}), dict) else {}
         if r["_e"].get("osm"):
             by_osm[r["_e"]["osm"]] = r
+    grid = {}
+    for r in rows:
+        if r["lat"] is not None and r["lng"] is not None:
+            grid.setdefault(_cell(r["lat"], r["lng"]), []).append(r)
     t = now()
     matched = filled = added = 0
     for c in cands:
         r = by_osm.get(c["osm"])
         if not r:
             best = None
-            for x in rows:
+            ci, cj = _cell(c["lat"], c["lng"])
+            near = [x for di in (-1, 0, 1) for dj in (-1, 0, 1) for x in grid.get((ci + di, cj + dj), ())]
+            for x in near:
                 if x["lat"] is None or x["lng"] is None or not _same_name(x["name"], c["name"]):
                     continue
                 d = _dist(x["lat"], x["lng"], c["lat"], c["lng"])
@@ -237,7 +273,7 @@ def discover(cands, log=print):
             r["_e"] = e
             by_osm[c["osm"]] = r
             continue
-        if added >= MAX_NEW:
+        if added >= max_new:
             continue
         e = {"osm": c["osm"], "enrich_at": t, "auto": True}
         if c["wikidata"]:
@@ -246,7 +282,7 @@ def discover(cands, log=print):
             e["venue"] = True
         fields = {"name": c["name"], "name_en": c["name_en"], "category": c["cat"], "ward_slug": _ward(c),
                   "address": c["address"], "phone": c["phone"], "website": c["website"], "hours": c["hours"],
-                  "description": "", "lat": c["lat"], "lng": c["lng"], "tags": VENUE_TAG if c["venue"] else "",
+                  "description": "", "lat": c["lat"], "lng": c["lng"], "tags": VENUE_TAG if c["venue"] else (c.get("tags") or ""),
                   "featured": 0, "images": "[]", "extra": json.dumps(e, ensure_ascii=False)}
         cols = list(fields)
         pid = ex(f"INSERT INTO pois({','.join(cols)},status,created_at,updated_at,published_at,published_by) "
@@ -256,6 +292,7 @@ def discover(cands, log=print):
         ex("UPDATE pois SET code=? WHERE id=?", (f"X24-{pid:05d}", pid))
         new = dict(fields, id=pid, _e=e)
         rows.append(new)
+        grid.setdefault(_cell(c["lat"], c["lng"]), []).append(new)
         by_osm[c["osm"]] = new
         added += 1
     log(f"  (poi_enrich: OSM {len(cands)} địa điểm — khớp {matched}, bổ sung {filled}, thêm mới {added})")
@@ -445,6 +482,18 @@ def tick(budget=150, force=False, log=print):
             except Exception as e:  # noqa
                 stats["discover_error"] = f"{type(e).__name__}: {e}"[:200]
                 log(f"  (poi_enrich: quét OSM lỗi: {stats['discover_error']})")
+            st.update(stage="food" if food_on() else "content", cursor=0)
+        if st["stage"] == "food":
+            try:
+                cands = [c for c in (candidate(el) for el in fetch_osm(FOOD_GROUPS)) if c and c["cat"] == "an-uong"]
+                have = q("SELECT COUNT(*) n FROM pois WHERE category='an-uong' AND published_by='poi_enrich'", one=True)["n"]
+                # gần vị trí trung tâm trước (quận nội thành), để giới hạn tổng không bỏ sót phố cổ
+                cands.sort(key=lambda c: _dist(c["lat"], c["lng"], 21.0285, 105.8542))
+                fs = discover(cands, log, max(0, min(MAX_NEW_FOOD, MAX_FOOD_TOTAL - have)))
+                stats.update({f"food_{k}": v for k, v in fs.items()})
+            except Exception as e:  # noqa
+                stats["food_error"] = f"{type(e).__name__}: {e}"[:200]
+                log(f"  (poi_enrich: quét quán ăn OSM lỗi: {stats['food_error']})")
             st.update(stage="content", cursor=0)
         if st["stage"] == "content":
             todo = _content_todo(st["cursor"])

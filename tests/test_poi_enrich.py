@@ -53,7 +53,10 @@ check(len(cands) == 3, "ứng viên OSM: bỏ phần tử không tên")
 check(cands[1]["cat"] == "du-lich" and cands[1]["venue"] and cands[1]["wikidata"] == "Q1050419", "nhà hát = nơi tổ chức sự kiện, có Wikidata")
 check(cands[0]["cat"] == "y-te" and cands[0]["hours"] == "Mở cửa 24/7", "bệnh viện → Y tế, giờ 24/7")
 
-P.fetch_osm = lambda: ELEMENTS
+FOOD = [{"type": "node", "id": 9001, "lat": 21.0291, "lon": 105.8521, "tags": {"amenity": "restaurant", "name": "Phở Gia Truyền", "cuisine": "vietnamese;noodle"}},
+        {"type": "node", "id": 9002, "lat": 21.0300, "lon": 105.8530, "tags": {"amenity": "cafe", "name": "Cà phê Giảng"}},
+        {"type": "node", "id": 9003, "lat": 21.0301, "lon": 105.8531, "tags": {"amenity": "cafe"}}]
+P.fetch_osm = lambda groups=None: FOOD if groups is P.FOOD_GROUPS else ELEMENTS
 WD = {"image": "Au Co Art Center.jpg", "website": "https://aucoartcenter.vn", "viwiki": "Nhà hát Âu Cơ",
       "enwiki": "Au Co Art Center", "label_en": "Au Co Art Center"}
 P.wikidata = lambda qid: dict(WD)
@@ -126,7 +129,7 @@ check(len(claude_calls) == n_before, "bài AI đã có thì không viết lại 
 tok = c.post("/api/auth/login", json={"username": "admin", "password": "Admin@2026x"}).json.get("token")
 A = {"Authorization": "Bearer " + (tok or "")}
 s = c.get("/api/admin/poi-enrich", headers=A).json
-check(s.get("enabled") and s["added_total"] == 2 and s["last"]["stats"], "trang admin xem trạng thái lần chạy")
+check(s.get("enabled") and s["added_total"] == 4 and s["last"]["stats"], "trang admin xem trạng thái lần chạy")
 
 # ------------------------------------------------------------------ chi tiết công khai có bài viết
 with app.app_context():
@@ -178,4 +181,11 @@ os.environ["XANH24_REVIEWS"] = "0"
 check(c.get(f"/api/public/pois/{oid}/reviews").json["enabled"] is False, "XANH24_REVIEWS tắt → giao diện ẩn đánh giá")
 os.environ["POI_ENRICH"] = "0"
 check(c.get("/api/public/poi-enrich/cron?key=cron-test-secret&force=1").json.get("off"), "POI_ENRICH=0 tắt tool")
+with app.app_context():
+    ph = q("SELECT * FROM pois WHERE name='Phở Gia Truyền'", one=True)
+    cf = q("SELECT * FROM pois WHERE name='Cà phê Giảng'", one=True)
+    check(ph and ph["category"] == "an-uong" and "phở" in ph["tags"] and "quán ăn" in ph["tags"] and cf and "quán cà phê" in cf["tags"],
+          "bước quán ăn: thêm quán ăn / cà phê từ OSM, danh mục Ẩm thực, nhãn món (phở, cà phê) để Mai tìm")
+    check(q("SELECT COUNT(*) n FROM pois WHERE name='Phở Gia Truyền'", one=True)["n"] == 1, "chu kỳ sau không thêm trùng quán")
+    check("an-uong" not in P.CATS, "quán ăn không chạy bước tìm ảnh Commons")
 print(f"OK {ok}")

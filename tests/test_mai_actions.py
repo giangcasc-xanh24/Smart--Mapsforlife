@@ -37,8 +37,11 @@ with app.app_context():
     r = A.act("Có bệnh viện nào gần đây?")
     check(r and r.get("need_geo") and "vị trí" in r["text"], "hỏi 'gần đây' khi chưa có vị trí: Mai xin vị trí (không gọi AI, không bịa)")
     r = A.act("Có bệnh viện nào gần đây?", geo=HERE)
-    check(len(r["spots"]) == 2 and r["spots"][0]["name"].startswith("Bệnh viện Hữu nghị") and r["spots"][0]["dist"] < r["spots"][1]["dist"],
+    real = [x for x in r["spots"] if not x.get("ext")]
+    check(len(real) == 2 and real[0]["name"].startswith("Bệnh viện Hữu nghị") and real[0]["dist"] < real[1]["dist"],
           "có vị trí: danh sách bệnh viện gần nhất trước, bỏ chỗ không tên")
+    check(r["spots"][-1].get("ext") and r["spots"][-1]["map"].startswith("https://www.google.com/maps/search/"),
+          "ít kết quả: thêm thẻ xem tất cả quanh đây trên Google Maps")
     s0 = r["spots"][0]
     check("dir=foot&locate=1" in s0["route"] and s0["route"].startswith("/?mode=web&pt=") and "Chỉ đường" in r["text"],
           "thẻ có nút Chỉ đường mở bản đồ, tự lấy vị trí và vẽ đường (gần thì đi bộ)")
@@ -63,6 +66,63 @@ with app.app_context():
     r = A.act("Tìm cho tôi quán cà phê gần đây", geo=HERE)
     check('amenity"="cafe' in __import__('urllib.parse').parse.unquote(over[-1]), "'cho tôi' không bị nhầm thành chợ")
 
+    # Overpass máy chính hết giờ → máy dự phòng trả lời (hỏi song song, lấy kết quả về trước)
+    _ok_get = A._get
+    def slow_main(url, params, timeout=8.0, data=None):
+        if "overpass-api.de" in url:
+            raise TimeoutError("The read operation timed out")
+        return _ok_get(url, params, timeout, data)
+    A._get = slow_main
+    r = A.act("Có bệnh viện nào gần đây?", geo=(21.0191, 105.8496))
+    check(len([x for x in r["spots"] if not x.get("ext")]) == 2, "Overpass chính hết giờ: vẫn có kết quả từ máy dự phòng")
+    # không nguồn nào có quán (bản đồ trống + OSM lỗi) → KHÔNG dừng ở "chưa tìm thấy": giao cho AI + thẻ Google Maps
+    def all_fail(url, params, timeout=8.0, data=None):
+        if "reverse" in url:
+            return {"address": {"road": "Phố Huế", "suburb": "Phường Hai Bà Trưng", "city": "Hà Nội"}}
+        raise TimeoutError("The read operation timed out")
+    A._get = all_fail
+    r = A.act("Quanh đây có chỗ nào ăn sáng ngon Mai nhỉ", geo=HERE)
+    check(r.get("handoff") and r["near"]["what"] == "quán ăn sáng" and "Phố Huế" in r["near"]["area"]
+          and r["spots"][0]["ext"] and "qu%C3%A1n%20%C4%83n%20s%C3%A1ng/@21.01900,105.84950" in r["spots"][0]["map"],
+          "ăn sáng quanh đây mà không có dữ liệu: chuyển AI kèm khu vực + thẻ tìm 'quán ăn sáng' quanh vị trí trên Google Maps")
+    # có khoá Google Places: bản đồ + OSM không có quán → hỏi Google, thẻ ghi nguồn Google Maps, mở bằng Google Maps
+    import io, json as _json
+    gp = []
+    class _R(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    def fake_open(req, timeout=None):
+        gp.append((req.full_url, _json.loads(req.data), dict(req.header_items())))
+        return _R(_json.dumps({"places": [
+            {"id": "ChIJ1", "displayName": {"text": "Bánh cuốn Bà Hoành"}, "formattedAddress": "66 Tô Hiến Thành, Hà Nội",
+             "location": {"latitude": 21.0200, "longitude": 105.8500}, "googleMapsUri": "https://maps.google.com/?cid=1",
+             "primaryTypeDisplayName": {"text": "Nhà hàng"}},
+            {"id": "ChIJ2", "displayName": {"text": "Quán xa lắm"}, "location": {"latitude": 21.3, "longitude": 105.5}}]}).encode())
+    _uo = A.urllib.request.urlopen
+    A.urllib.request.urlopen = fake_open
+    os.environ["GOOGLE_PLACES_KEY"] = "test-key"
+    try:
+        r = A.act("Quanh đây có chỗ nào ăn sáng ngon Mai nhỉ", geo=HERE)
+    finally:
+        A.urllib.request.urlopen = _uo
+    g0 = r["spots"][0] if r and r.get("spots") else {}
+    check(gp and gp[0][1]["textQuery"] == "quán ăn sáng" and gp[0][1]["locationBias"]["circle"]["center"]["latitude"] == 21.019
+          and "places.displayName" in gp[0][2].get("X-goog-fieldmask", ""), "Google Places: tìm 'quán ăn sáng' quanh vị trí khách")
+    check(r["kind"] == "answer" and g0.get("name") == "Bánh cuốn Bà Hoành" and "Google Maps" in g0["kind"] and g0["map"] == "https://maps.google.com/?cid=1"
+          and "destination_place_id=ChIJ1" in g0["route"] and not any(x["name"] == "Quán xa lắm" for x in r["spots"]),
+          "thẻ Google: ghi nguồn, mở bằng Google Maps (không vẽ trên bản đồ Xanh24), bỏ quán quá xa")
+    from db import get_setting
+    check(get_setting("mai_places_usage", {}).get("n") == 1, "đếm lượt gọi Google trong tháng")
+    os.environ["MAI_PLACES_MONTHLY"] = "1"
+    A.urllib.request.urlopen = fake_open
+    try:
+        r = A.act("Quanh đây có chỗ nào ăn sáng ngon Mai nhỉ", geo=(21.0195, 105.8497))
+    finally:
+        A.urllib.request.urlopen = _uo
+        os.environ.pop("GOOGLE_PLACES_KEY"); os.environ.pop("MAI_PLACES_MONTHLY")
+    check(len(gp) == 1 and r.get("handoff"), "hết lượt Google trong tháng: không gọi nữa, chuyển AI + thẻ tìm")
+    A._get = fake_get
+
 # qua API trang Mai web: gửi kèm vị trí, kết quả lưu vào lịch sử
 st = c.post("/api/public/guest/start", json={}).get_json()
 j = c.post(f"/api/public/guest/{st['token']}/ask", json={"q": "Có nhà thuốc nào gần đây không?", "geo": list(HERE)}).get_json()
@@ -71,6 +131,29 @@ h = c.get(f"/api/public/guest/{st['token']}").get_json()
 check(h["msgs"][-1].get("spots"), "kết quả lưu trong lịch sử trò chuyện")
 j = c.post(f"/api/public/guest/{st['token']}/ask", json={"q": "ATM gần nhất ở đâu?"}).get_json()
 check(j.get("need_geo"), "API: chưa gửi vị trí thì trả need_geo để trang hiện nút 'Dùng vị trí của tôi'")
+
+# hỏi ăn sáng quanh đây, bản đồ không có quán → AI gợi ý món + quán nổi tiếng theo khu vực, thẻ Google Maps cho từng quán
+import mai_general as MG
+calls = []
+def fake_ai(body, timeout=110):
+    calls.append(body)
+    out = {"kind": "general", "intent": "ăn sáng gần đây", "text": "Sáng nay anh thử phở bò hoặc bánh cuốn nóng nhé.",
+           "maps": ["Phở Thìn Lò Đúc", "Phở Thìn Lò Đúc", "x"], "choices": [{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước"}]}
+    return {"model": "claude-haiku-5-5", "stop_reason": "end_turn", "content": [{"type": "text", "text": __import__("json").dumps(out, ensure_ascii=False)}]}
+sb_mai._claude = fake_ai
+A._get = all_fail
+j = c.post(f"/api/public/guest/{st['token']}/ask", json={"q": "Quanh đây có chỗ nào ăn sáng ngon Mai nhỉ", "geo": list(HERE)}).get_json()
+dyn = calls[-1]["system"][2]["text"] if calls else ""
+check(j["ok"] and j["kind"] == "general" and "phở" in j["text"] and "VỊ TRÍ KHÁCH" in dyn and "Phố Huế" in dyn,
+      "API: không có quán trong dữ liệu → AI trả lời theo khu vực khách đang đứng (không còn câu cụt)")
+sp = j.get("spots") or []
+check(len(sp) == 2 and sp[0]["name"] == "Phở Thìn Lò Đúc" and "/maps/dir/?api=1&destination=" in sp[0]["route"] and "ext" in sp[1]
+      and "/maps/search/" in sp[1]["map"], "thẻ quán Mai gợi ý (bỏ trùng, bỏ tên rác) + thẻ tìm tất cả quanh đây")
+check("B7" in MG.SYSTEM and '"maps"' in MG.SYSTEM, "prompt Mai web cho phép gợi ý quán nổi tiếng có thật khi dữ liệu chưa có")
+sb_mai._claude = lambda body, timeout=110: (_ for _ in ()).throw(sb_mai.AIError("400 balance too low"))
+j = c.post(f"/api/public/guest/{st['token']}/ask", json={"q": "Gần đây có quán ăn nào không", "geo": list(HERE)}).get_json()
+check(j["ok"] and j["kind"] == "answer" and j["spots"] and j["spots"][0]["ext"], "AI lỗi: vẫn trả câu ngắn + thẻ tìm quanh đây trên Google Maps")
+A._get = fake_get
 
 # muốn mời Mai nước / hỏi menu nước (chưa tới lúc Mai khát) → menu nước ngay, không để AI "giả vờ" nhận quà
 for t in ("Tặng cốc trà đá nhé", "Mời Mai cà phê nha", "menu nước", "Mai có khát không", "tặng quà cho Mai"):

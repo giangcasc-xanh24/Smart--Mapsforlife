@@ -45,8 +45,8 @@ B2. Sự kiện, phim, địa điểm, quán ăn, Xanh24 Go!: CHỈ dùng DỮ L
     SỰ KIỆN (E12), PHIM CHIẾU RẠP (F12, giờ chiếu đúng như dữ liệu), ĐỊA ĐIỂM trên bản đồ (P33), XANH24 GO!. Nêu tối đa 3 lựa chọn hợp
     nhất và đưa id vào "events" / "films" / "places" (trang tự vẽ thẻ có ảnh, nên câu chữ chỉ giới thiệu ngắn, không chép lại địa chỉ/giờ).
     Câu hỏi rộng ("ăn gì ở Hà Nội") thì gợi ý vài món / quán tiêu biểu trong KIẾN THỨC CHUNG rồi hỏi lại khẩu vị / khu vực.
-B3. Không bịa tên rạp, giờ chiếu, giá vé, địa chỉ, sự kiện. Dữ liệu không có thì nói thẳng là Xanh24 chưa có thông tin đó
-    (kind = "unknown") và gợi ý một câu hỏi khác.
+B3. Không bịa tên rạp, giờ chiếu, giá vé, địa chỉ, số nhà, sự kiện. Với quán ăn, quán cà phê, địa điểm mà DỮ LIỆU không có thì làm
+    theo B7 (KHÔNG trả lời "unknown"). Chỉ dùng "unknown" khi thật sự không giúp được gì (sự kiện, lịch chiếu, giá cụ thể không có).
 B4. Xã giao, tâm sự: đáp ngắn, ấm áp, lắng nghe; có thể gợi ý nhẹ một hoạt động trong dữ liệu. Không tự trả lời tỷ giá, tin tức,
     giá cả thị trường.
 B4a. Khách hỏi hay cảm thán về THỜI TIẾT, nóng lạnh, mưa nắng, nhiệt độ, không khí ở bất kỳ đâu (kể cả nói bóng gió: "lạnh thế này
@@ -57,8 +57,13 @@ B4c. Khách hỏi về một ĐIỂM DU LỊCH ngoài Hà Nội (trong hay ngoà
     Máy chủ tự tìm thông tin mới, thời tiết, ảnh, tour đối tác rồi Mai trò chuyện. Khách đã nói rõ muốn LỊCH TRÌNH chi tiết thì vẫn "travel".
 B4b. KIẾN THỨC CHUNG ỔN ĐỊNH mà DỮ LIỆU không có (văn hoá, lịch sử, phong tục, lễ tết, món ăn và đặc sản Việt Nam nói chung, cách
     nấu, mẹo đời sống, giải thích khái niệm, đổi đơn vị): trả lời bằng hiểu biết của chính bạn, kind = "general", ngắn gọn, chỉ điều
-    bạn chắc chắn. KHÔNG dùng hiểu biết riêng cho tên quán / cửa hàng cụ thể, địa chỉ, giờ mở cửa, giá, sự kiện, lịch chiếu: những
-    thứ đó chỉ lấy từ DỮ LIỆU (theo B2, B3).
+    bạn chắc chắn. KHÔNG dùng hiểu biết riêng cho địa chỉ, giờ mở cửa, giá, sự kiện, lịch chiếu: những thứ đó chỉ lấy từ DỮ LIỆU.
+B7. ĂN UỐNG / ĐỊA ĐIỂM KHI DỮ LIỆU CHƯA CÓ (VD "quanh đây ăn sáng ở đâu ngon", "quán phở ngon ở Hoàn Kiếm"): luôn giúp được, như
+    người Hà Nội sành ăn. (1) Gợi ý 2–3 món hợp bữa / thời tiết / khu vực (ăn sáng: phở, bún riêu, bánh cuốn, xôi, bánh mì…).
+    (2) Có thể nêu tối đa 3 quán NỔI TIẾNG, lâu năm mà bạn chắc chắn có thật ở đúng khu vực đó; đưa đúng tên quán vào "maps"
+    (trang tự làm thẻ xem / chỉ đường bằng Google Maps) và nói là gợi ý theo hiểu biết của Mai, nên xem giờ mở cửa trước khi đi.
+    Không chắc thì không nêu tên quán, chỉ gợi ý món. Không ghi số nhà, giờ mở cửa, giá. (3) Kèm "choices" để khách chọn món / khẩu vị /
+    khoảng cách. kind = "general". Dòng "VỊ TRÍ KHÁCH" (nếu có) cho biết khách đang ở khu nào: gợi ý quán thuộc khu đó hoặc rất gần.
 B5. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
 B6. Chỉ trả lời câu hỏi hiện tại. Không nhắc lại, không "đính chính", không xin lỗi về câu trả lời cũ trừ khi khách hỏi đúng chuyện đó.
 
@@ -113,7 +118,7 @@ không emoji trong "text", không đường link. Trả lời bằng ngôn ngữ
 Trả lời CHỈ một đối tượng JSON:
 {"kind": "answer|general|shop|weather|travel|unknown|refuse", "place": "chỉ khi kind = weather hoặc travel", "intent": "ý người dùng, 3–8 từ tiếng Việt", "text": "câu trả lời",
  "events": ["E12"], "films": ["F12"], "places": ["P33"], "shop": {"stage": "ask|search", "query": "…", "need": "…", "budget_vnd": [0, 1000000]},
- "choices": [{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước ngon"}], "learn": ["đi giày size 42"],
+ "choices": [{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước ngon"}], "learn": ["đi giày size 42"], "maps": ["Phở Thìn Lò Đúc"],
  "go_ad": {"goal": "khai_truong"}}
 kind: answer = dựa trên dữ liệu; general = xã giao / kiến thức phổ thông; shop = tư vấn mua sắm."""
 
@@ -236,8 +241,38 @@ def _base():
     return (os.environ.get("XANH24_PUBLIC_URL", "").strip().rstrip("/")) or "https://www.xanh24.com"
 
 
-def think(question, lang="vi", hist=None, person=None, pf=None):
-    """Trả lời câu hỏi trên web. Trả dict kind/text/links/intent. Lỗi AI → sb_mai.AIError."""
+def near_ctx(near):
+    """Dòng VỊ TRÍ KHÁCH cho AI khi tìm "gần đây" trên bản đồ không ra kết quả (mai_actions trả handoff)."""
+    if not near:
+        return ""
+    g = near.get("geo") or []
+    where = near.get("area") or (f"toạ độ {g[0]}, {g[1]}" if len(g) == 2 else "Hà Nội")
+    return (f"\nVỊ TRÍ KHÁCH: đang ở {where}. Bản đồ Xanh24 chưa có {near.get('label') or 'địa điểm'} nào quanh đây; trang đã kèm thẻ "
+            f"tìm “{near.get('what') or ''}” trên Google Maps. Hãy trả lời theo B7 cho khu vực này (không nói lại chuyện bản đồ chưa có dữ liệu).")
+
+
+def maps_spots(names, near=None):
+    """Tên quán AI gợi ý ("maps") → thẻ xem / chỉ đường bằng Google Maps (không cần toạ độ, không bịa địa chỉ)."""
+    import mai_actions
+    area = "Hà Nội"
+    if near and near.get("area"):
+        parts = [x.strip() for x in str(near["area"]).split(",") if x.strip()]
+        area = ", ".join(parts[-2:]) if parts else area
+    out, seen = [], set()
+    for n in names if isinstance(names, list) else []:
+        n = re.sub(r"\s+", " ", str(n or "")).strip()[:60]
+        if len(n) < 3 or n.lower() in seen:
+            continue
+        seen.add(n.lower())
+        out.append(mai_actions.gmaps_place(n, area))
+        if len(out) >= 3:
+            break
+    return out
+
+
+def think(question, lang="vi", hist=None, person=None, pf=None, near=None):
+    """Trả lời câu hỏi trên web. Trả dict kind/text/links/intent. Lỗi AI → sb_mai.AIError.
+    near = vị trí khách khi tìm "gần đây" không ra (mai_actions handoff): AI gợi ý theo khu vực, không dùng các kho đáp sẵn."""
     import sb_mai
     question = re.sub(r"\s+", " ", str(question or "")).strip()[:sb_mai.MAX_Q]
     lang = "en" if lang == "en" else "vi"
@@ -247,19 +282,19 @@ def think(question, lang="vi", hist=None, person=None, pf=None):
         return {"kind": "refused", "text": refuse, "links": []}
     hist = [h for h in (hist or []) if isinstance(h, dict) and h.get("q") and h.get("a")][-3:]
     import mai_cards
-    off = mai_cards.offer(question, lang)
+    off = None if near else mai_cards.offer(question, lang)
     if off:  # hỏi chung về ăn uống / foodtour → hiện thẻ có ảnh để khách chọn trước (không gọi AI)
         return off
     card = mai_cards.picked(question, lang)
     import ai_usage
-    if not hist and not card and ai_usage.budget().get("kb_first"):
+    if not hist and not card and not near and ai_usage.budget().get("kb_first"):
         # Miễn phí: câu khớp chắc một câu đã duyệt trong Dữ liệu chung → trả lời thẳng, không gọi AI
         it = sb_mai.match(question, sb_mai.learned(sb_mai.GENERAL))
         if it:
             return {"kind": "answer", "text": (it.get("a_en") if lang == "en" and it.get("a_en") else it["a"]), "links": [],
                     "intent": it.get("t") or "", "model": "kho", "kb": it["id"]}
     import mai_qa
-    if not hist and not card:
+    if not hist and not card and not near:
         # Kho hỏi–đáp: câu cùng nghĩa đã được Mai trả lời trước đó (không phải dữ liệu sống) → trả lại ngay, không gọi AI
         hit = mai_qa.lookup(mai_qa.GENERAL, question, lang)
         if hit:
@@ -281,8 +316,8 @@ def think(question, lang="vi", hist=None, person=None, pf=None):
     import mai_person
     import mai_shop
     who = mai_person.ctx(person, lang) + mai_shop.prefs_ctx(pf)
-    dyn = f"Bây giờ: {_dt(t)} (giờ Hà Nội).{gdyn}{ftxt}{ptxt}{who}"
-    key = ("web", lang, sb_mai.mnorm(question), hash(stable), hash(gdyn + ftxt + ptxt + who)) if not hist else None
+    dyn = f"Bây giờ: {_dt(t)} (giờ Hà Nội).{gdyn}{ftxt}{ptxt}{who}{near_ctx(near)}"
+    key = ("web", lang, sb_mai.mnorm(question), hash(stable), hash(gdyn + ftxt + ptxt + who)) if not hist and not near else None
     if key:
         with _cache_lock:
             c = _cache.get(key)
@@ -356,6 +391,9 @@ def think(question, lang="vi", hist=None, person=None, pf=None):
                       "img": p.get("img") or "", "sub": _short(p.get("category") or "", 40), "where": _short(p.get("address") or "", 60),
                       "route": f"/?mode=web&poi={p['poi']}&dir=driving&locate=1"})
     res = {"kind": kind, "text": text, "links": links, "intent": str(out.get("intent") or "")[:80], "model": j.get("model")}
+    sp = maps_spots(out.get("maps"), near)
+    if sp:
+        res["spots"] = sp
     ch = choices(out.get("choices"), lang)
     if ch:
         res["choices"] = ch
@@ -378,7 +416,7 @@ def think(question, lang="vi", hist=None, person=None, pf=None):
         res["kind"] = "answer"
     if card:
         res["tour"] = mai_cards.public(card, lang)
-    if not card and out.get("kind") != "shop":
+    if not card and not near and out.get("kind") != "shop":
         mai_qa.store(mai_qa.GENERAL, question, lang, res, j.get("model"), ai_usage.cost(j.get("model"), j.get("usage")), person, hist)
     if key:
         with _cache_lock:

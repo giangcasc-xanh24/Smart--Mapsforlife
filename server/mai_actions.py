@@ -64,6 +64,11 @@ FEATURES = [
     (("ghim doi tac", "dua cua hang len ban do", "dang ky doi tac"), "Ghim đối tác", "/cms/login?partner=1",
      "Bạn đăng ký ghim cửa hàng lên bản đồ Xanh24 ở đây."),
 ]
+# từ khoá tìm trên Google Maps cho từng loại chỗ, và theo bữa (ăn sáng → "quán ăn sáng")
+SEARCH_WORD = {"quán ăn": "quán ăn", "quán cà phê": "quán cà phê", "siêu thị / cửa hàng tiện lợi": "cửa hàng tiện lợi",
+               "đình, đền, chùa": "chùa", "nhà vệ sinh công cộng": "nhà vệ sinh công cộng"}
+MEAL_WORD = ((" an sang ", "quán ăn sáng"), (" an trua ", "quán cơm trưa"), (" an toi ", "nhà hàng ăn tối"), (" an vat ", "quán ăn vặt"),
+             (" pho ", "quán phở"), (" bun ", "quán bún"), (" banh mi ", "bánh mì"), (" lau ", "quán lẩu"), (" nuong ", "quán nướng"))
 OPEN_RE = re.compile(r"^(mo|vao|xem|cho (toi|minh|em) (xem|vao)|dua (toi|minh|em) (toi|den|vao))\b|"
                      r"(o dau|cho nao|lam sao de|lam the nao de|cach nao de|muon (mo|vao|doi|dang|quet))")
 
@@ -117,8 +122,15 @@ def _card(name, address, lat, lng, geo=None, poi=None, kind=""):
 
 def _pois(words, geo=None, radius=None, name_only=False):
     try:
-        rows = q("SELECT p.id, p.name, p.address, p.lat, p.lng, p.tags, p.description, COALESCE(c.name,'') AS cat "
-                 "FROM pois p LEFT JOIN categories c ON c.id=p.category WHERE p.status='published' AND p.lat IS NOT NULL")
+        sql = ("SELECT p.id, p.name, p.address, p.lat, p.lng, p.tags, p.description, COALESCE(c.name,'') AS cat "
+               "FROM pois p LEFT JOIN categories c ON c.id=p.category WHERE p.status='published' AND p.lat IS NOT NULL")
+        args = ()
+        if geo and radius:  # bản đồ có hàng nghìn quán: chỉ đọc ô quanh vị trí
+            dl = radius / 111000 + 0.002
+            dg = dl / max(math.cos(math.radians(geo[0])), 0.2)
+            sql += " AND p.lat BETWEEN ? AND ? AND p.lng BETWEEN ? AND ?"
+            args = (geo[0] - dl, geo[0] + dl, geo[1] - dg, geo[1] + dg)
+        rows = q(sql, args)
     except Exception as e:
         print(f"  (mai actions: pois {type(e).__name__})")
         return []
@@ -135,9 +147,37 @@ def _pois(words, geo=None, radius=None, name_only=False):
     return [_card(r["name"], r["address"], r["lat"], r["lng"], geo, poi=r["id"], kind=r["cat"]) for _, r in out]
 
 
+OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+            "https://overpass.private.coffee/api/interpreter")
+
+
+def _overpass_urls():
+    env = os.environ.get("MAI_OVERPASS_URL", "")
+    return [u.strip() for u in env.split(",") if u.strip()] or list(OVERPASS)
+
+
 def _overpass(tags, geo, radius=2500, limit=8):
+    """Hỏi song song vài máy chủ Overpass (máy chính hay quá tải, từ Vercel hay bị hết giờ) và lấy kết quả về trước."""
     body = "[out:json][timeout:8];(" + "".join(f'nwr["{t}"](around:{radius},{geo[0]},{geo[1]});' for t in tags) + ");out center 40;"
-    j = _get(os.environ.get("MAI_OVERPASS_URL", "https://overpass-api.de/api/interpreter"), None, timeout=10, data="data=" + urllib.parse.quote(body))
+    data = "data=" + urllib.parse.quote(body)
+    urls = _overpass_urls()
+    import concurrent.futures as cf
+    ex = cf.ThreadPoolExecutor(max_workers=len(urls))
+    futs = [ex.submit(_get, u, None, float(os.environ.get("MAI_OVERPASS_TIMEOUT", "7")), data) for u in urls]
+    j, err = None, None
+    try:
+        for f in cf.as_completed(futs, timeout=float(os.environ.get("MAI_OVERPASS_TIMEOUT", "7")) + 1):
+            try:
+                j = f.result()
+                break
+            except Exception as e:
+                err = e
+    except cf.TimeoutError as e:
+        err = e
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+    if j is None:
+        raise err or TimeoutError("overpass")
     out = []
     for e in j.get("elements") or []:
         t = e.get("tags") or {}
@@ -149,6 +189,110 @@ def _overpass(tags, geo, radius=2500, limit=8):
         out.append(_card(name, addr, lat, lng, geo))
     out.sort(key=lambda c: c["dist"] if c["dist"] is not None else 1e9)
     return out[:limit]
+
+
+# ------------------------------------------------------------------ Google Places (Giang 17/12/2026: dùng cả OSM + Google)
+# Chỉ gọi khi bản đồ Xanh24 + OSM chưa đủ quán. Kết quả hiện ngay trong ô chat với nhãn Google Maps, KHÔNG lưu vào bảng pois
+# và KHÔNG vẽ lên bản đồ Xanh24 (điều khoản Google Maps Platform): nút Xem / Chỉ đường mở Google Maps.
+PLACES_URL = "https://places.googleapis.com/v1/places:searchText"
+PLACES_FIELDS = "places.id,places.displayName,places.formattedAddress,places.location,places.googleMapsUri,places.primaryTypeDisplayName"
+
+
+def places_key():
+    return os.environ.get("GOOGLE_PLACES_KEY") or os.environ.get("GOOGLE_MAPS_API_KEY") or ""
+
+
+def _places_quota_ok():
+    """Giới hạn lượt gọi mỗi tháng (mặc định 4.500 < 5.000 lượt miễn phí của Text Search Pro). Đếm trong settings."""
+    from db import get_setting, set_setting
+    month = time.strftime("%Y-%m")
+    cap = int(os.environ.get("MAI_PLACES_MONTHLY", "4500"))
+    with _lock:
+        u = get_setting("mai_places_usage", {}) or {}
+        if u.get("month") != month:
+            u = {"month": month, "n": 0}
+        if u["n"] >= cap:
+            return False
+        u["n"] += 1
+        set_setting("mai_places_usage", u)
+    return True
+
+
+def google_places(query, geo, radius=2500, limit=5):
+    """Tìm quán quanh vị trí bằng Google Places (New) Text Search. Không có khoá / hết lượt / lỗi → []."""
+    key = places_key()
+    if not key or not geo or not _places_quota_ok():
+        return []
+    rating = os.environ.get("MAI_PLACES_RATING") == "1"  # điểm đánh giá là trường Enterprise (giá cao hơn, 1.000 lượt miễn phí)
+    body = {"textQuery": query, "languageCode": "vi", "regionCode": "VN", "pageSize": limit, "rankPreference": "DISTANCE",
+            "locationBias": {"circle": {"center": {"latitude": geo[0], "longitude": geo[1]}, "radius": float(radius)}}}
+    req = urllib.request.Request(PLACES_URL, data=json.dumps(body).encode(), headers={
+        "Content-Type": "application/json", "X-Goog-Api-Key": key,
+        "X-Goog-FieldMask": PLACES_FIELDS + (",places.rating,places.userRatingCount" if rating else "")})
+    try:
+        with urllib.request.urlopen(req, timeout=float(os.environ.get("MAI_PLACES_TIMEOUT", "6"))) as r:
+            j = json.loads(r.read().decode("utf-8"))
+    except Exception as e:
+        print(f"  (mai actions google places: {type(e).__name__}: {e})")
+        return []
+    out = []
+    for p in j.get("places") or []:
+        loc = p.get("location") or {}
+        name = (p.get("displayName") or {}).get("text") or ""
+        if not name or loc.get("latitude") is None:
+            continue
+        d = dist_m(geo, (loc["latitude"], loc["longitude"]))
+        if d is not None and d > radius * 1.6:
+            continue
+        kind = (p.get("primaryTypeDisplayName") or {}).get("text") or ""
+        if rating and p.get("rating"):
+            kind = f"★ {p['rating']:.1f} ({p.get('userRatingCount') or 0})" + (f" · {kind}" if kind else "")
+        qq = urllib.parse.quote(name)
+        pid = urllib.parse.quote(p.get("id") or "")
+        out.append({"name": name, "address": p.get("formattedAddress") or "", "kind": (kind + " · " if kind else "") + "Google Maps",
+                    "dist": d, "ext": 1, "src": "google",
+                    "map": p.get("googleMapsUri") or f"https://www.google.com/maps/search/?api=1&query={qq}&query_place_id={pid}",
+                    "route": f"https://www.google.com/maps/dir/?api=1&destination={qq}&destination_place_id={pid}"})
+    out.sort(key=lambda c: c["dist"] if c["dist"] is not None else 1e9)
+    return out[:limit]
+
+
+def gmaps_search(query, geo=None):
+    """Thẻ "tìm trên Google Maps" (luôn dùng được, không cần khoá): mở danh sách quán thật quanh vị trí khách."""
+    qs = urllib.parse.quote(query)
+    near = f"/@{geo[0]:.5f},{geo[1]:.5f},16z" if geo else ""
+    return {"name": f"Tìm “{query}” trên Google Maps", "address": "", "kind": "quanh vị trí của bạn" if geo else "Hà Nội",
+            "dist": None, "ext": 1, "map": f"https://www.google.com/maps/search/{qs}{near}",
+            "route": f"https://www.google.com/maps/search/{qs}{near}"}
+
+
+def gmaps_place(name, area="Hà Nội"):
+    """Thẻ cho một quán / địa điểm Mai gợi ý theo hiểu biết (không có toạ độ): xem và chỉ đường bằng Google Maps."""
+    qq = urllib.parse.quote(f"{name}, {area}" if area and area.lower() not in name.lower() else name)
+    return {"name": name, "address": "", "kind": "Mai gợi ý", "dist": None, "ext": 1,
+            "map": f"https://www.google.com/maps/search/?api=1&query={qq}",
+            "route": f"https://www.google.com/maps/dir/?api=1&destination={qq}"}
+
+
+def area_name(geo):
+    """Tên khu vực quanh vị trí khách (phố, phường) để Mai nói và gợi ý đúng khu. Lỗi / tắt nguồn ngoài → ""."""
+    if not geo or not osm_on():
+        return ""
+    try:
+        j = _get("https://nominatim.openstreetmap.org/reverse", {"lat": f"{geo[0]:.4f}", "lon": f"{geo[1]:.4f}", "format": "jsonv2",
+                 "zoom": 16, "addressdetails": 1}, timeout=4)
+        a = (j or {}).get("address") or {}
+        parts = [a.get("road"), a.get("quarter") or a.get("suburb") or a.get("neighbourhood"), a.get("city_district") or a.get("county"),
+                 a.get("city") or a.get("state")]
+        seen, out = set(), []
+        for x in parts:
+            if x and x not in seen:
+                seen.add(x)
+                out.append(x)
+        return ", ".join(out[:4])
+    except Exception as e:
+        print(f"  (mai actions reverse: {type(e).__name__}: {e})")
+        return ""
 
 
 def geocode(text, limit=3):
@@ -186,13 +330,29 @@ def _nearby(nq, geo, lang):
             cards += [c for c in _overpass(kind[2], geo) if c["name"].lower() not in seen][:6 - len(cards)]
         except Exception as e:
             print(f"  (mai actions overpass: {type(e).__name__}: {e})")
+    what = SEARCH_WORD.get(label, label)
+    for k, v in MEAL_WORD:
+        if k in nq:
+            what = v
+            break
+    if len(cards) < 3 and places_key():  # vẫn thiếu → Google Places (giới hạn lượt / tháng)
+        seen = {c["name"].lower() for c in cards}
+        cards += [c for c in google_places(what, geo) if c["name"].lower() not in seen][:5 - len(cards)]
     cards.sort(key=lambda c: c["dist"] if c["dist"] is not None else 1e9)
     if not cards:
-        return {"kind": "answer", "links": [], "text": f"Mai chưa tìm thấy {label} nào trong khoảng 3 km quanh bạn. Bạn thử mở bản đồ để tìm rộng hơn nhé.",
-                "spots": []}
+        # Bản đồ chưa có dữ liệu (hoặc OSM không trả lời kịp): KHÔNG dừng ở câu "chưa tìm thấy". Giao cho AI gợi ý theo khu vực
+        # (món / quán nổi tiếng quanh đó, hỏi thêm khẩu vị) + luôn kèm thẻ tìm ngay trên Google Maps quanh vị trí khách.
+        area = area_name(geo)
+        return {"kind": "handoff", "handoff": True, "links": [],
+                "near": {"label": label, "what": what, "area": area, "geo": [round(geo[0], 5), round(geo[1], 5)]},
+                "spots": [gmaps_search(what, geo)],
+                "text": f"Bản đồ Xanh24 chưa có {label} quanh{(' ' + area) if area else ' bạn'}. Bạn bấm thẻ dưới để xem ngay các {label} "
+                        f"gần nhất trên Google Maps nhé."}
     c0 = cards[0]
+    if label in ("quán ăn", "quán cà phê") or len(cards) < 3:  # thêm lựa chọn: xem tất cả quanh đây trên Google Maps
+        cards = cards + [gmaps_search(what, geo)]
     return {"kind": "answer", "links": [], "spots": cards,
-            "text": f"Mai tìm được {len(cards)} {label} gần bạn. Gần nhất là {c0['name']}{' (' + _fmt_d(c0['dist']) + ')' if c0['dist'] is not None else ''}. "
+            "text": f"Mai tìm được {len([c for c in cards if c.get('dist') is not None])} {label} gần bạn. Gần nhất là {c0['name']}{' (' + _fmt_d(c0['dist']) + ')' if c0['dist'] is not None else ''}. "
                     f"Bạn chọn một nơi rồi bấm “Chỉ đường” nhé."}
 
 

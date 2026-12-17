@@ -729,7 +729,7 @@ let GEO = null;
 const fdist = d => d == null ? "" : d < 1000 ? `${d} m` : `${(d / 1000).toFixed(1).replace(".", ",")} km`;
 function spot(c) {
   return `<div class="spot"><div><b>${esc(c.name)}</b><small>${[fdist(c.dist), c.kind, c.address].filter(Boolean).map(esc).join(" · ")}</small></div>
-    <div class="sa"><a class="go" href="${esc(c.route)}">Chỉ đường</a><a href="${esc(c.map)}">Bản đồ</a></div></div>`;
+    <div class="sa">${c.ext ? `<a class="go" href="${esc(c.map)}" target="_blank" rel="noopener nofollow">${c.dist == null && !c.route.includes("/dir/") ? "Mở Google Maps ↗" : "Xem ↗"}</a>${c.route.includes("/dir/") ? `<a href="${esc(c.route)}" target="_blank" rel="noopener nofollow">Chỉ đường ↗</a>` : ""}` : `<a class="go" href="${esc(c.route)}">Chỉ đường</a><a href="${esc(c.map)}">Bản đồ</a>`}</div></div>`;
 }
 function getGeo() {
   return new Promise((ok, no) => {

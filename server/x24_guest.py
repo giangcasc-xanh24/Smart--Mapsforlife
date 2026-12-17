@@ -359,6 +359,11 @@ def _ask_general(question, lang, hist, geo=None, uid=None):
     return out
 
 
+def _nearby_only(done):
+    """Câu trả lời khi tìm "gần đây" không ra mà AI không dùng được: câu ngắn + thẻ tìm quanh đây trên Google Maps."""
+    return {"ok": True, "kind": "answer", "text": done.get("text") or "", "spots": done.get("spots") or [], "units": [], "links": []}
+
+
 def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None):
     import mai_general
     import sb_mai
@@ -376,15 +381,22 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
     except Exception as e:
         print(f"  (mai actions: {type(e).__name__}: {e})")
         done = None
-    if done:
+    near = None
+    if done and done.get("handoff"):  # tìm "gần đây" không ra → AI gợi ý theo khu vực, giữ thẻ Google Maps của bước tìm
+        near = done.get("near") or {}
+        if not sb_mai.chat_on():
+            return _nearby_only(done)
+    elif done:
         return dict(done, ok=True, units=[], links=done.get("links") or [])
     if not sb_mai.chat_on():
         return {"ok": True, "kind": "unknown", "text": "Mai đang tạm nghỉ, anh/chị quay lại sau ít phút nhé." if lang == "vi"
                 else "Mai is taking a short break, please come back in a few minutes.", "units": [], "links": []}
     try:
-        res = mai_general.think(question, lang, hist, person, pf)
+        res = mai_general.think(question, lang, hist, person, pf, near)
     except sb_mai.AIError as e:
         print(f"  (mai web: {e})")
+        if near is not None:  # AI lỗi vẫn còn thẻ tìm quanh đây trên Google Maps
+            return _nearby_only(done)
         try:  # AI không gọi được (hết tiền, lỗi mạng…) → vẫn trả lời từ kho dữ liệu chung đã duyệt nếu có câu khớp
             kb = sb_mai.answer(sb_mai.GENERAL, question, lang)
         except Exception:
@@ -400,10 +412,14 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
             sb_mai.log_question(sb_mai.GENERAL, question, "warning", "web", lang, "AI đánh giá không phù hợp")
     except Exception as e:
         print(f"  (mai web log: {type(e).__name__}: {e})")
+    if near is not None and res["kind"] in ("unknown", "refused"):  # AI không giúp được → vẫn trả câu + thẻ tìm quanh đây
+        return _nearby_only(done)
     out = {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
-    for k in ("cards", "tour", "choices", "shop_spec", "learn", "go_ad", "weather", "travel", "stay"):  # thẻ foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
+    for k in ("spots", "cards", "tour", "choices", "shop_spec", "learn", "go_ad", "weather", "travel", "stay"):  # thẻ quán Mai gợi ý / foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
         if res.get(k):
             out[k] = res[k]
+    if near is not None:  # + thẻ tìm tất cả quanh vị trí khách trên Google Maps
+        out["spots"] = (out.get("spots") or []) + (done.get("spots") or [])
     return out
 
 
