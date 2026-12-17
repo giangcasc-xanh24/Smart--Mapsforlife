@@ -46,14 +46,34 @@
   });
   $$('.opt').forEach(function (b) { b.addEventListener('click', function () { $$('.opt').forEach(function (x) { x.classList.toggle('on', x === b); }); }); });
 
-  /* ---------- Hero: bật/tắt tiếng video ---------- */
+  /* ---------- Hero: bật/tắt tiếng video ----------
+     Trình duyệt chỉ cho tự phát khi tắt tiếng. Ở app đã cài (PWA trên Windows/Android)
+     Chrome cho phát có tiếng: thử phát lời chào của Mai một lượt có tiếng rồi lặp im lặng. */
+  function sndUi(b, v) {
+    b.classList.toggle('on', !v.muted);
+    b.setAttribute('aria-label', v.muted ? 'Bật tiếng' : 'Tắt tiếng');
+    var t = b.querySelector('b'); if (t) t.textContent = v.muted ? 'Bật tiếng' : 'Tắt tiếng';
+  }
   $$('.hero .snd').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var v = b.parentNode.querySelector('video'); if (!v) return;
-      v.muted = !v.muted; if (!v.muted) v.play().catch(function () {});
-      b.setAttribute('aria-label', v.muted ? 'Bật tiếng' : 'Tắt tiếng');
-    });
+    var v = b.parentNode.querySelector('video'); if (!v) return;
+    function toggle() {
+      if (v.muted) { v.muted = false; v.loop = true; if (!b.dataset.used) v.currentTime = 0; v.play().catch(function () {}); }
+      else v.muted = true;
+      b.dataset.used = '1'; sndUi(b, v);
+    }
+    b.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
+    v.addEventListener('click', function () { if (v.muted) toggle(); });
+    v.addEventListener('ended', function () { v.muted = true; v.loop = true; v.play().catch(function () {}); sndUi(b, v); });
   });
+  var APP = window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches);
+  if (APP) {
+    $$('.hero .vid').forEach(function (box) {
+      var v = box.querySelector('video'), b = box.querySelector('.snd');
+      if (!v || !b || !box.offsetParent) return;
+      v.loop = false; v.muted = false; v.currentTime = 0;
+      v.play().then(function () { sndUi(b, v); }).catch(function () { v.muted = true; v.loop = true; v.play().catch(function () {}); sndUi(b, v); });
+    });
+  }
 
   /* ---------- Khách đã đăng nhập: chào tên + số Xu ---------- */
   if (TOKEN) {
