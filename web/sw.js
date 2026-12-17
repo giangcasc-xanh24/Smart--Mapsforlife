@@ -5,9 +5,9 @@
  * - Ảnh tải lên (/uploads): lưu lâu dài.
  * Không lưu: trang & API quản trị, các lệnh POST.
  */
-const VERSION = 'x24-react-1.0.1';  // 1.0.1: logo Xanh24 Go!
+const VERSION = 'x24-react-1.0.2';  // 1.0.2: "/" là trang chủ mới, bản đồ ở /ban-do
 const SHELL = `${VERSION}-shell`, DATA = `${VERSION}-data`, TILES = 'x24-tiles-v1', MEDIA = 'x24-media-v1';
-const SHELL_FILES = ['/', '/vendor/maplibre-gl.js', '/vendor/maplibre-gl.css',
+const SHELL_FILES = ['/ban-do', '/vendor/maplibre-gl.js', '/vendor/maplibre-gl.css',
   '/assets/logo.png', '/assets/favicon.png', '/manifest.webmanifest'];
 const TILE_HOSTS = /(^|\.)(openfreemap\.org|tile\.openstreetmap\.org|arcgisonline\.com|basemaps\.cartocdn\.com|fonts\.gstatic\.com|fonts\.googleapis\.com)$/;
 const MAX_TILES = 6000, MAX_MEDIA = 800;
@@ -61,7 +61,7 @@ self.addEventListener('fetch', (e) => {
   if (same) {
     const p = url.pathname;
     if (p.startsWith('/admin') || p.startsWith('/cms') || p.startsWith('/hrm') || p.startsWith('/dashboard') || p.startsWith('/api/admin') || p.startsWith('/api/auth') || p === '/sw.js') return;
-    if (req.mode === 'navigate') { e.respondWith(networkFirst(req, SHELL, 5000).catch(() => caches.match('/'))); return; }
+    if (req.mode === 'navigate') { e.respondWith(networkFirst(req, SHELL, 5000).catch(() => caches.match('/ban-do'))); return; }
     if (p.startsWith('/api/public/')) {
       if (p.startsWith('/api/public/version')) return; // luôn hỏi máy chủ
       e.respondWith(networkFirst(req, DATA, p.startsWith('/api/public/route') || p.startsWith('/api/public/reverse') ? 12000 : 6000));

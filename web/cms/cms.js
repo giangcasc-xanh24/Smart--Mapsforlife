@@ -14,6 +14,8 @@ const portalSections = portal === 'hrm' ? [['admin', 'Quản trị viên'], ['ma
 const sectionKey = `x24_cms_section_${portal}`;
 const savedSection = sessionStorage.getItem(sectionKey);
 const state = { token: localStorage.getItem('x24_cms_token'), user: null, wards: [], registrationWards: [], plans: [], categories: [], section: portalSections.some(([key]) => key === savedSection) ? savedSection : portalSections[0][0], registering: false, partnerRegistering: false, partnerOptions: null, partnerSubmittedId: null, accountType: 'all' };
+// Nút "Đăng ký miễn phí" trên trang chủ mở thẳng form đăng ký người dùng (/cms/login?dang-ky=1)
+if (portal === 'cms' && /[?&]dang-ky=1\b/.test(location.search)) { state.section = 'user'; state.registering = true; }
 const dashboardPath = userRole => userRole === 'USER' ? '/dashboard/user' : userRole === 'OWNER' ? '/dashboard/kiosk' : '/dashboard/admin';
 // Maps for Life pages send people to the login page with ?next=/m4l/…; only same-site /m4l paths are honoured (no open redirect).
 const m4lNext = () => { const next = loginPage ? new URLSearchParams(location.search).get('next') || '' : ''; return /^\/m4l(\/[A-Za-z0-9_\-/]*)?$/.test(next) ? next : ''; };
