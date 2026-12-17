@@ -8,7 +8,7 @@ const date = value => value ? new Date(value * 1000).toLocaleString('vi-VN') : '
 const roleName = { S0: 'Quản trị hệ thống', AREA: 'Nhân viên quản lí', CONTENT: 'Quản trị nội dung', REVIEW: 'Kiểm duyệt đăng kí', OWNER: 'Tài khoản kiosk', USER: 'Người dùng' };
 const statusName = { draft: 'Bản nháp', pending: 'Chờ duyệt', approved: 'Đã duyệt', rejected: 'Bị từ chối', paid: 'Đã thanh toán', cancelled: 'Đã hủy' };
 const portal = location.pathname === '/hrm/login' || location.pathname === '/dashboard/admin' ? 'hrm' : 'cms';
-const loginPath = portal === 'hrm' ? '/hrm/login' : '/cms/login';
+const loginPath = portal === 'hrm' ? '/hrm/login' : location.pathname === '/dashboard/kiosk' ? '/cms/login?kiosk=1' : '/cms/login';
 const loginPage = location.pathname.endsWith('/login');
 const portalSections = portal === 'hrm' ? [['admin', 'Quản trị viên'], ['manager', 'Nhân viên quản lí'], ['review', 'Kiểm duyệt đăng kí']] : [['user', 'Người dùng'], ['kiosk', 'Tài khoản kiosk']];
 const sectionKey = `x24_cms_section_${portal}`;
@@ -21,7 +21,11 @@ const dashboardPath = userRole => userRole === 'USER' ? '/dashboard/user' : user
 const m4lNext = () => { const next = loginPage ? new URLSearchParams(location.search).get('next') || '' : ''; return /^\/m4l(\/[A-Za-z0-9_\-/]*)?$/.test(next) ? next : ''; };
 // Coming from M4L, preselect the tab that matches the page (partner pages → kiosk account, the rest → user) instead of the last tab used.
 if (portal === 'cms' && m4lNext()) state.section = /^\/m4l\/(partner|v\/)/.test(m4lNext()) ? 'kiosk' : 'user';
-const loginPathForRole = userRole => ['USER', 'OWNER'].includes(userRole) ? '/cms/login' : '/hrm/login';
+// /cms/login chỉ dành cho người dùng (Giang 17/12): không còn tab "Tài khoản kiosk" hay khung giới thiệu.
+// Tài khoản kiosk đăng nhập ở /cms/login?kiosk=1; đối tác đi từ M4L hoặc ?partner=1 vẫn tự vào trang kiosk.
+const kioskLogin = portal === 'cms' && (/[?&](kiosk|partner)=1\b/.test(location.search) || (!!m4lNext() && state.section === 'kiosk'));
+if (portal === 'cms') state.section = kioskLogin ? 'kiosk' : 'user';
+const loginPathForRole = userRole => userRole === 'USER' ? '/cms/login' : userRole === 'OWNER' ? '/cms/login?kiosk=1' : '/hrm/login';
 const role = (...names) => names.includes(state.user?.role);
 const cell = (label, value) => `<div class="cms-card-row"><span class="cms-muted">${esc(label)}</span><b>${esc(value)}</b></div>`;
 
@@ -152,6 +156,7 @@ function renderPartnerRegistration() {
 
 function renderLogin(message = '') {
   if (state.partnerRegistering) { renderPartnerRegistration(); return; }
+  if (portal === 'cms' && state.section === 'user') { renderUserLogin(message); return; }
   // Giữ lại những gì khách đã gõ khi form vẽ lại để báo lỗi
   const keep = message ? Object.fromEntries(['loginName', 'registerPhone', 'registerEmail'].map(id => [id, $(`#${id}`)?.value || ''])) : {};
   const registering = portal === 'cms' && state.registering;
@@ -176,6 +181,35 @@ function renderLogin(message = '') {
   $$('[data-section]').forEach(button => button.onclick = () => { state.section = button.dataset.section; state.registering = false; sessionStorage.setItem(sectionKey, state.section); renderLogin(); });
   $('#toggleRegister')?.addEventListener('click', () => { state.registering = !state.registering; renderLogin(); });
   $('#openPartnerRegister')?.addEventListener('click', openPartnerRegistration);
+  bindLoginSubmit(registering);
+}
+
+/* Trang đăng nhập / đăng ký người dùng: nền xanh thương hiệu, một thẻ ở giữa, không có gì khác. */
+function renderUserLogin(message = '') {
+  const keep = message ? Object.fromEntries(['loginName', 'registerPhone', 'registerEmail'].map(id => [id, $(`#${id}`)?.value || ''])) : {};
+  const registering = state.registering;
+  document.title = `${registering ? 'Đăng ký miễn phí' : 'Đăng nhập'} · Xanh24 Go!`;
+  document.body.classList.add('ulogin-body');
+  $('#root').innerHTML = `<div class="ulogin"><form class="ulogin-card" id="loginForm">
+    <a class="ulogin-logo" href="/" aria-label="Xanh24 Go! trang chủ"><img src="/assets/brand/logo-doc.png" alt="Xanh24 Go!"></a>
+    <h2>${registering ? 'Đăng ký miễn phí' : 'Đăng nhập'}</h2>
+    <p class="ulogin-sub">${registering ? 'Tạo tài khoản để Mai nhớ bạn và nhận 1.000 Xu chào mừng.' : 'Chào mừng bạn quay lại với Mai và Xanh24 Go!'}</p>
+    ${message ? `<div class="note warn">${esc(message)}</div>` : ''}
+    ${field('Tên đăng nhập', 'loginName', keep.loginName || '', 'text', true)}
+    ${registering ? `${field('Số điện thoại', 'registerPhone', keep.registerPhone || '', 'tel', true)}${field('Email', 'registerEmail', keep.registerEmail || '', 'email', true)}` : ''}
+    ${field('Mật khẩu', 'loginPassword', '', 'password', true)}
+    ${registering ? `${field('Nhập lại mật khẩu', 'registerConfirm', '', 'password', true)}<p class="ulogin-note">Họ tên, ngày sinh, giới tính… bạn có thể bổ sung sau trong mục Cá nhân.</p>` : ''}
+    ${registering ? '' : '<p class="ulogin-forgot"><a href="/quen-mat-khau">Quên mật khẩu?</a></p>'}
+    <button class="btn ulogin-go">${registering ? 'Tạo tài khoản' : 'Đăng nhập'}</button>
+    <p class="ulogin-fee">${icon('check', 16)} Không phí đăng ký thuê bao, không phí duy trì</p>
+    <p class="ulogin-switch">${registering ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} <button type="button" id="toggleRegister">${registering ? 'Đăng nhập' : 'Đăng ký miễn phí'}</button></p>
+  </form><a class="ulogin-home" href="/">← Về trang chủ Xanh24 Go!</a></div>`;
+  $('#toggleRegister').addEventListener('click', () => { state.registering = !state.registering; renderLogin(); });
+  bindLoginSubmit(registering);
+  $('#loginName')?.focus();
+}
+
+function bindLoginSubmit(registering) {
   $('#loginForm').onsubmit = async event => {
     event.preventDefault();
     try {
@@ -217,7 +251,7 @@ async function start() {
   try {
     state.user = (await api('/api/cms/me')).user;
     const destination = dashboardPath(state.user.role);
-    if (loginPage && loginPathForRole(state.user.role) !== loginPath) { renderLogin(); return; }
+    if (loginPage && loginPathForRole(state.user.role).split('?')[0] !== loginPath.split('?')[0]) { renderLogin(); return; }
     if (m4lNext()) { location.replace(m4lNext()); return; }
     if (location.pathname !== destination) { location.replace(destination); return; }
     state.wards = role('OWNER', 'REVIEW', 'USER') ? [] : (await api('/api/cms/wards')).items;

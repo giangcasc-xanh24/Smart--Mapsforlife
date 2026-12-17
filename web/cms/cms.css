@@ -42,3 +42,24 @@
 @media(max-width:600px){.login-switch,.login-switch.hrm{grid-template-columns:1fr}.cms-summary{grid-template-columns:1fr}.partner-login-form{padding:20px 14px}.partner-hours{gap:6px}.partner-hours .in{padding:0 5px;font-size:.72rem}.partner-hours .field label{font-size:.7rem}}
 .go-logo{font-weight:800;color:#0F1E2E;white-space:nowrap;letter-spacing:-.015em}.go-logo i{font-style:normal;color:#FF6B2B}
 .login-art .logo.go-logo{display:inline-flex;align-items:center;height:auto;font-size:2rem;line-height:1;padding:16px 20px}
+/* Đăng nhập / đăng ký người dùng (17/12): nền xanh thương hiệu, một thẻ ở giữa */
+body.ulogin-body{background:#008B3E}
+.ulogin{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 16px calc(32px + env(safe-area-inset-bottom));background:radial-gradient(1200px 600px at 85% 110%,rgba(255,255,255,.10),transparent 60%),linear-gradient(135deg,#006B30 0%,#008B3E 45%,#16A34A 100%);font-family:"Be Vietnam Pro",system-ui,sans-serif;position:relative;overflow:hidden}
+.ulogin::after{content:"";position:absolute;right:-140px;bottom:-140px;width:460px;height:460px;border-radius:50%;border:2px solid rgba(255,255,255,.16);box-shadow:0 0 0 60px rgba(255,255,255,.05),0 0 0 130px rgba(255,255,255,.035);pointer-events:none}
+.ulogin-card{position:relative;z-index:1;width:min(420px,100%);background:#fff;border-radius:24px;padding:30px 28px 24px;box-shadow:0 24px 60px rgba(0,40,20,.28)}
+.ulogin-logo{display:block;width:max-content;margin:0 auto 14px}.ulogin-logo img{height:64px;width:auto;display:block}
+.ulogin-card h2{margin:0;text-align:center;font-size:1.6rem;font-weight:800;color:#111827;letter-spacing:-.01em}
+.ulogin-sub{text-align:center;color:#5B6470;margin:6px 0 20px;font-size:.93rem}
+.ulogin-card .field label{color:#111827}
+.ulogin-card .in{height:48px;border-radius:14px;font-size:16px;border-color:#DDE5DF}
+.ulogin-card .in:focus{border-color:#008B3E;box-shadow:0 0 0 3px rgba(0,139,62,.15)}
+.ulogin-note{color:#5B6470;font-size:.82rem;margin:-4px 0 12px}
+.ulogin-forgot{text-align:right;margin:-6px 0 14px;font-size:.86rem}.ulogin-forgot a{color:#008B3E;font-weight:700}
+.btn.ulogin-go{width:100%;height:50px;border-radius:999px;background:#FF5500;color:#fff;font-size:1rem;box-shadow:0 10px 22px rgba(255,85,0,.28)}
+.btn.ulogin-go:hover{background:#E64D00}
+.ulogin-fee{display:flex;align-items:center;justify-content:center;gap:6px;color:#008B3E;font-weight:700;font-size:.82rem;margin:14px 0 0;text-align:center}
+.ulogin-switch{text-align:center;margin:14px 0 0;padding-top:14px;border-top:1px solid #EEF2EF;color:#5B6470;font-size:.92rem}
+.ulogin-switch button{color:#FF5500;font-weight:800;background:none;border:0;padding:0;cursor:pointer;font:inherit;font-weight:800}
+.ulogin-home{position:relative;z-index:1;color:#fff;font-weight:700;font-size:.9rem;opacity:.92}
+.ulogin-home:hover{opacity:1;text-decoration:underline}
+@media(max-width:480px){.ulogin-card{padding:24px 18px 20px;border-radius:20px}.ulogin-logo img{height:54px}}
