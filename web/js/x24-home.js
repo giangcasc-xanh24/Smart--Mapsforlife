@@ -73,7 +73,7 @@
 
   /* ---------- Hôm nay Mai chọn cho bạn (sự kiện thật) ---------- */
   var EMO = {'Triển lãm': '🎨', 'Âm nhạc': '🎵', 'Sân khấu': '🎭', 'Phim': '🎬', 'Lễ hội': '🏮', 'Hội thảo': '🎤', 'Thể thao': '🏃', 'Ẩm thực': '🍜'};
-  var GR = ['linear-gradient(135deg,#FF9A3D,#FF6B00)', 'linear-gradient(135deg,#0E2A47,#00897B)', 'linear-gradient(135deg,#0A7A42,#7BC043)', 'linear-gradient(135deg,#5B5BD6,#00B8D4)'];
+  var GR = ['linear-gradient(135deg,#FF7A00,#FF5500)', 'linear-gradient(135deg,#111827,#008B3E)', 'linear-gradient(135deg,#008B3E,#16A34A)', 'linear-gradient(135deg,#5B5BD6,#00B8D4)'];
   var IC_T = '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   var IC_P = '<svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
   function when(e) {
