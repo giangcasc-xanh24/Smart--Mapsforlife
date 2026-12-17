@@ -157,6 +157,9 @@ object Power {
         nextChange(rules(p), System.currentTimeMillis())?.let { o.put("next", (if (asleep) "bật " else "tắt ") + fmt(it)) }
         if (method.isNotEmpty()) o.put("method", method)
         if (hwNote.isNotEmpty()) o.put("hw", hwNote)
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+        o.put("screen", if (pm.isInteractive) "on" else "off")
+        if (ctx.getSharedPreferences(SP, Context.MODE_PRIVATE).getBoolean("lock_bad", false)) o.put("lock_bad", true)
         return o
     }
 
@@ -172,18 +175,50 @@ object Power {
         val owner = dpm.isDeviceOwnerApp(app.packageName)
         schedule(app, nextChange(rs, now))
         if (p != null && p.optBoolean("hw") && rs.isNotEmpty()) boardSchedule(app, p, rs, now) else hwNote = ""
+        val pm = app.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val sp = app.getSharedPreferences(SP, Context.MODE_PRIVATE)
+        // Máy đã từng không bật lại được sau lockNow() → từ đó ngủ kiểu phủ đen (màn vẫn sáng nền nhưng chắc chắn bật lại được).
+        val useLock = owner && !sp.getBoolean("lock_bad", false)
         if (wantOn == !asleep) {
-            if (asleep && owner) lockScreen(app, dpm) // vẫn trong giờ ngủ mà có người bật màn: tắt lại sau mỗi heartbeat
+            if (asleep && useLock) lockScreen(app, dpm) // vẫn trong giờ ngủ mà có người bật màn: tắt lại sau mỗi heartbeat
+            if (!asleep && rs.isNotEmpty()) ensureAwake(app, pm, sp)
             return
         }
         asleep = !wantOn
-        method = if (asleep) (if (owner) "lock" else "overlay") else ""
+        method = if (asleep) (if (useLock) "lock" else "overlay") else ""
+        wakeTries = 0
         KioskService.logLater(app, "info", if (asleep) "power.sleep" else "power.wake",
             if (asleep) "Hết giờ bật theo lịch: màn ngủ" else "Đến giờ bật theo lịch: màn bật lại")
         main.post { onChange?.invoke(asleep) }
         if (asleep) {
-            if (owner) main.postDelayed({ if (asleep) lockScreen(app, dpm) }, 1500) // để trang kịp dừng quảng cáo
+            if (useLock) main.postDelayed({ if (asleep) lockScreen(app, dpm) }, 1500) // để trang kịp dừng quảng cáo
         } else wake(app)
+    }
+
+    @Volatile private var wakeTries = 0
+
+    /** Màn tối thật (đèn nền) dù đang trong giờ bật. Báo lên trang quản trị qua heartbeat. */
+    @Volatile var screenDark = false
+        private set
+
+    /**
+     * Trong giờ bật mà màn vẫn tối (đánh thức không ăn, hoặc ai đó tắt màn): thử bật lại ở mỗi heartbeat.
+     * Sau 3 lần không được: ghi nhật ký, đánh dấu lockNow() không dùng được trên máy này → các đêm sau ngủ kiểu phủ đen.
+     */
+    private fun ensureAwake(ctx: Context, pm: PowerManager, sp: android.content.SharedPreferences) {
+        screenDark = !pm.isInteractive
+        if (!screenDark) {
+            if (wakeTries > 0) KioskService.logLater(ctx, "info", "power.wake_ok", "Màn đã sáng lại sau ${wakeTries} lần thử")
+            wakeTries = 0
+            return
+        }
+        wakeTries++
+        if (wakeTries == 3) {
+            sp.edit().putBoolean("lock_bad", true).apply()
+            KioskService.logLater(ctx, "warn", "power.wake_fail",
+                "Đến giờ bật nhưng màn vẫn tối sau 3 lần đánh thức. Từ nay màn ngủ kiểu phủ đen (không tắt đèn nền)")
+        }
+        if (wakeTries <= 10) wake(ctx)
     }
 
     private fun lockScreen(ctx: Context, dpm: DevicePolicyManager) {
@@ -196,10 +231,12 @@ object Power {
     private fun wake(ctx: Context) {
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
         runCatching {
-            val wl = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE, "x24go:wake")
+            val wl = pm.newWakeLock(PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE, "x24go:wake")
             wl.acquire(10_000L)
         }
-        runCatching { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        // Activity có turnScreenOn: cách bật màn chắc chắn hơn wakelock (WakeActivity tự mở lại MainActivity).
+        runCatching { ctx.startActivity(Intent(ctx, WakeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { runCatching { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     }
 
     private fun schedule(ctx: Context, at: Long?) {

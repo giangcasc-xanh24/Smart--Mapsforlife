@@ -55,6 +55,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Bật lại màn theo lịch hẹn giờ (Power.kt): trong suốt, tự đóng sau 1,5 giây. -->
+        <activity
+            android:name=".WakeActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:lockTaskMode="if_whitelisted"
+            android:noHistory="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".KioskService"
             android:exported="false" />
