@@ -55,7 +55,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 .hero video{width:100%;height:100%;object-fit:cover;object-position:center 30%}
 .hero .live{position:absolute;right:16px;top:16px;display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.9);color:var(--g);font-weight:700;font-size:.82rem;border-radius:999px;padding:6px 12px}
 .hero .live i{width:8px;height:8px;border-radius:50%;background:#16A34A}
-.hero .snd{position:absolute;right:16px;bottom:16px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.88);display:flex;align-items:center;justify-content:center;color:var(--nv);cursor:pointer}
+.hero .snd{position:absolute;left:16px;top:16px;height:44px;padding:0 16px 0 12px;gap:6px;border-radius:999px;border:0;background:var(--or);display:flex;align-items:center;justify-content:center;color:#fff;font:700 14px/1 inherit;font-family:inherit;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);animation:sndP 2s ease-in-out 3}.hero .snd b{font-weight:700}.hero .snd.on{background:rgba(255,255,255,.9);color:var(--nv);animation:none}.hero .snd .i{stroke:currentColor}.hero video{cursor:pointer}@keyframes sndP{50%{transform:scale(1.08)}}
 .hero .vid.v-mb{display:none}
 
 .chat{position:relative;z-index:2;max-width:980px;margin:-56px auto 0;background:#fff;border:1px solid var(--li);border-radius:26px;box-shadow:var(--shh);padding:22px 26px}
