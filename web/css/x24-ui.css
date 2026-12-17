@@ -359,3 +359,31 @@ section.tint+section.blk{padding-top:72px}
 .hide{display:none!important}
 /* Chừa chỗ cho thanh tab đáy (x24-tabbar.js) trên điện thoại */
 @media (max-width:760px){.ft{padding-bottom:calc(28px + var(--x24tab,0px) + env(safe-area-inset-bottom))}}
+
+/* Nguyên tắc dùng Xu Go! (Giang 17/12): 4 bước + hệ sinh thái + 2 điều không */
+.xr{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:stretch}
+.xr .xf{grid-column:1/-1}
+.xr>div,.xno{background:#F4FAF5;border:1px solid #DCEFE1;border-radius:22px;padding:18px 20px}
+.xh{font-weight:800;color:var(--nv);font-size:1rem;margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.xh em{font-style:normal;font-size:.74rem;font-weight:700;color:var(--or);background:var(--ors);border-radius:999px;padding:3px 9px}
+.steps4{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;counter-reset:s}
+.steps4 li{position:relative;background:#fff;border-radius:16px;padding:14px 12px 12px;text-align:center;counter-increment:s;box-shadow:0 4px 14px rgba(17,24,39,.05)}
+.steps4 li::before{content:counter(s);position:absolute;top:-8px;left:-6px;width:24px;height:24px;border-radius:50%;background:var(--g);color:#fff;font-weight:800;font-size:.8rem;display:flex;align-items:center;justify-content:center}
+.steps4 li:not(:last-child)::after{content:"→";position:absolute;right:-13px;top:34px;color:var(--g2);font-weight:800;z-index:1}
+.steps4 i{display:block;font-style:normal;font-size:1.9rem;line-height:1;margin-bottom:8px}
+.steps4 b{display:block;color:var(--nv);font-size:.9rem;line-height:1.3}
+.steps4 span{display:block;color:var(--mu);font-size:.8rem;margin-top:4px;line-height:1.4}
+.eco{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.eco span{background:#fff;border-radius:14px;padding:10px 4px;text-align:center;font-size:.78rem;font-weight:600;color:var(--nv);box-shadow:0 4px 14px rgba(17,24,39,.05)}
+.eco i{display:block;font-style:normal;font-size:1.6rem;line-height:1;margin-bottom:6px}
+.xno{list-style:none;margin:0;display:flex;flex-direction:column;justify-content:center;gap:12px;background:#FFF4F0;border-color:#FFD9CC}
+.xno li{display:flex;align-items:center;gap:10px;font-weight:700;color:#B42318;white-space:nowrap;font-size:.92rem}
+.xno i{font-style:normal;font-size:1.3rem;position:relative}
+.xno i::after{content:"";position:absolute;left:-3px;right:-3px;top:50%;height:2px;background:#E5484D;transform:rotate(-35deg)}
+@media (max-width:640px){
+  .xr{grid-template-columns:1fr}
+  .steps4{grid-template-columns:1fr 1fr;gap:14px}
+  .steps4 li:not(:last-child)::after{display:none}
+  .eco{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .xno{flex-direction:row;justify-content:space-around;flex-wrap:wrap}
+}
