@@ -502,6 +502,7 @@ const powerForm = (v) => {
   const synced = rep && p.rev && rep.rev === p.rev, devOld = v.paired && !rep;
   const st = !v.paired ? '' : devOld ? '<span style="color:#b42318">Ứng dụng trên màn chưa hỗ trợ hẹn giờ — cập nhật app (SB 0.2.8 / Kiosk 0.5.0 trở lên)</span>'
     : `${rep.state === 'off' ? '🌙 Màn đang <b>ngủ</b> theo lịch' : '☀️ Màn đang <b>bật</b>'}${rep.next ? ` · lần đổi tới: ${esc(rep.next)}` : ''}${rep.method ? ` · cách tắt: ${esc({ lock: 'tắt màn (Device Owner)', overlay: 'màn đen + giảm sáng (chưa Device Owner)' }[rep.method] || rep.method)}` : ''}
+${rep.state !== 'off' && rep.screen === 'off' ? '<br>⚠️ <b>Màn hình thật đang tối</b> dù đang trong giờ bật: app đang thử đánh thức lại mỗi phút. Nếu vẫn tối, bấm nút nguồn trên điều khiển hoặc rút điện cắm lại.' : ''}${rep.lock_bad ? '<br>ℹ️ Máy này không tự bật lại được sau khi tắt màn, nên ngoài giờ bật màn chỉ phủ đen (đèn nền vẫn sáng).' : ''}
       <br>${!p.rev ? 'Chưa đặt lịch' : synced ? '✅ Màn đã nhận lịch này' : '⏳ Đang chờ màn nhận lịch mới (≤ 1 phút khi màn trực tuyến)'}${p.by === 'device' ? ' · lịch được sửa trên máy (Menu kỹ thuật)' : ''}${rep.hw ? ` · bo mạch: ${esc(rep.hw)}` : ''}`;
   return `<div class="field" id="pw_box" style="border:1px solid #e3e8ef;border-radius:14px;padding:12px 14px;margin-top:6px">
     <label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="pw_on" ${p.on ? 'checked' : ''}> Hẹn giờ bật/tắt màn hình (giờ Việt Nam)</label>

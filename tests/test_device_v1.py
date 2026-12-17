@@ -203,10 +203,11 @@ pw = {"on": True, "hw": False, "rules": [{"days": [1, 2, 3, 4, 5], "on": "07:00"
 check(c.put(f"/api/admin/fleet/{d2.id}", headers=H, json={"power": pw}).status_code == 200, "admin lưu lịch hẹn giờ")
 cfgp = d2.post("/api/device/v1/heartbeat", {"power": {"rev": 1, "state": "on"}}).json["config"]["power"]
 check(cfgp["rules"] == pw["rules"] and cfgp["on"] and cfgp["rev"] > 0 and cfgp["by"].startswith("admin:"), "màn nhận lịch qua heartbeat, có rev")
-d2.post("/api/device/v1/heartbeat", {"power": {"rev": cfgp["rev"], "state": "off", "next": "bật T2 07:00 22/12", "method": "lock", "x": "lạ"}})
+d2.post("/api/device/v1/heartbeat", {"power": {"rev": cfgp["rev"], "state": "off", "next": "bật T2 07:00 22/12", "method": "lock", "x": "lạ", "screen": "off", "lock_bad": True}})
 fl = {i["code"]: i for i in c.get("/api/admin/fleet", headers=H).json["items"]}
 rep = fl["LED-01"]["metrics"]["power"]
 check(rep["rev"] == cfgp["rev"] and rep["state"] == "off" and "x" not in rep, "admin thấy màn đã nhận lịch, đang ngủ (chỉ trường biết trước)")
+check(rep.get("screen") == "off" and rep.get("lock_bad") is True, "admin thấy đèn nền màn thật đang tối + máy không tự bật lại sau lockNow")
 check(fl["LED-01"]["power_text"].startswith("T2–T6 bật 07:00 tắt 21:30"), "tóm tắt lịch dễ đọc")
 old = {"on": True, "rules": [{"days": [1], "on": "06:00", "off": "07:00"}], "rev": cfgp["rev"] - 5, "by": "device"}
 r = d2.post("/api/device/v1/power", {"power": old}).json

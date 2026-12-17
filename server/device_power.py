@@ -94,7 +94,12 @@ def clean_report(raw):
         out["rev"] = 0
     st = raw.get("state")
     out["state"] = st if st in ("on", "off") else "on"
-    for k, n in (("next", 40), ("method", 30), ("hw", 30), ("src", 10)):
+    sc = raw.get("screen")
+    if sc in ("on", "off"):
+        out["screen"] = sc  # đèn nền màn hình thật đang sáng hay tối (PowerManager.isInteractive)
+    if raw.get("lock_bad") is True:
+        out["lock_bad"] = True  # máy không bật lại được sau lockNow() → ngủ kiểu phủ đen
+    for k, n in (("next", 40), ("method", 30), ("hw", 60), ("src", 10)):
         v = raw.get(k)
         if v not in (None, ""):
             out[k] = str(v)[:n]
