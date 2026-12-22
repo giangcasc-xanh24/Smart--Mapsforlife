@@ -46,6 +46,7 @@
     if (/^\d{12}\|/.test(s)) return {kind: "cccd"};
     if (/^000201/.test(s)) return {kind: "pay"};
     if (/^wifi:/i.test(s)) return {kind: "wifi"};
+    if (/(^|[^\d])\d{1,12}-\d{10}-\d{16}$/.test(s)) return {kind: "pass", code: s}; // mã ra vào của trung tâm điều hành (server/console.py PASS_RE)
     if (/^https?:\/\/(www\.)?xanh24\.com(\/|$)/i.test(s)) {
       m = l.match(/\/events\/(\d+)/);
       return m ? {kind: "event", id: m[1]} : {kind: "x24"};
@@ -54,9 +55,9 @@
     if (/^\d{8,14}$/.test(s)) return {kind: "barcode"};
     return {kind: "text"};
   }
-  const NAME = {test: "Mã thử máy quét", me: "Mã của tôi (tài khoản Xanh24)", ci: "Mã check-in toà nhà", cccd: "Mã trên CCCD", pay: "Mã thanh toán ngân hàng", wifi: "Mã Wi-Fi",
+  const NAME = {test: "Mã thử máy quét", me: "Mã của tôi (tài khoản Xanh24)", ci: "Mã check-in toà nhà", pass: "Mã ra vào toà nhà", cccd: "Mã trên CCCD", pay: "Mã thanh toán ngân hàng", wifi: "Mã Wi-Fi",
     event: "Sự kiện trên xanh24.com", x24: "Liên kết xanh24.com", url: "Liên kết ngoài", barcode: "Mã vạch sản phẩm", text: "Nội dung khác"};
   // Nội dung hiện khi thử: giấy tờ và mã tài khoản không hiện đủ
-  const show = (text, kind) => kind === "cccd" ? "•••••••••••• (không hiện thông tin giấy tờ)" : kind === "me" ? text.replace(/[0-9a-f]{16}\/?$/i, "••••") : text.slice(0, 160);
+  const show = (text, kind) => kind === "cccd" ? "•••••••••••• (không hiện thông tin giấy tờ)" : kind === "me" ? text.replace(/[0-9a-f]{16}\/?$/i, "••••") : kind === "pass" ? text.replace(/\d{16}$/, "••••") : text.slice(0, 160);
   window.X24Scan = {listen, classify, NAME, show};
 })();
