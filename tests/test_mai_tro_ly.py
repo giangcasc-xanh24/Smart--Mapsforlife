@@ -78,4 +78,7 @@ g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()
 check('<textarea id="qI"' in g and 'maxlength="3000"' in g, "ô chat web nhận văn bản dài, nhiều dòng")
 home, hjs = (open(os.path.join(ROOT, "web", *p), encoding="utf-8").read() for p in (("home", "index.html"), ("js", "x24-home.js")))
 check('id="askI" maxlength="3000"' in home and "x24_long_q" in hjs and "x24_long_q" in g, "ô hỏi ở trang chủ cũng nhận văn bản dài")
+import re as _re
+hidden = [m.group(0) for m in _re.finditer(r"[^{}]*\{[^{}]*display:none[^{}]*\}", g) if ".scq" in m.group(0).split("{")[0]]
+check('class="scq" href="/scan/"' in g and not hidden, "nút Quét QR màn hình luôn hiện, kể cả đang trò chuyện trên điện thoại (Giang 22/12)")
 print(f"OK {ok} kiểm tra")
