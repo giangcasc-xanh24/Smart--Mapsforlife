@@ -35,6 +35,7 @@ function AppCard({ file, selected }) {
         <span className="version">Phiên bản {file.version}</span>
         <p className="app-meta">Android · {formatSize(file.size)} · APK</p>
         <p className="app-filename">{file.name}</p>
+        {file.codes?.length > 0 && <p className="app-codes">Ghép với mã màn: <b>{file.codes.join(', ')}</b><small>Máy đã ghép từ trước vẫn giữ toà nhà cũ khi cài đè. Muốn đổi toà nhà: menu kỹ thuật › Huỷ ghép nối màn hình, rồi ghép lại.</small></p>}
       </div>
       <a className="download-link" href={file.url} aria-label={`Tải ${file.name}`} onClick={() => setStarted(true)}>{started ? 'Tải lại' : 'Tải và cài'} <span aria-hidden="true">↓</span></a>
       <div className="qr-column">

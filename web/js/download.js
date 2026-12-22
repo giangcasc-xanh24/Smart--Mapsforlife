@@ -64,6 +64,15 @@ function appCard(file) {
   filename.className = 'app-filename';
   filename.textContent = file.name;
   info.append(title, version, meta, filename);
+  if (file.codes?.length) {
+    const codes = document.createElement('p');
+    codes.className = 'app-codes';
+    codes.textContent = `Ghép với mã màn: ${file.codes.join(', ')}`;
+    const note = document.createElement('small');
+    note.textContent = 'Máy đã ghép từ trước vẫn giữ toà nhà cũ khi cài đè. Muốn đổi toà nhà: menu kỹ thuật › Huỷ ghép nối màn hình, rồi ghép lại.';
+    codes.append(note);
+    info.append(codes);
+  }
 
   const download = document.createElement('a');
   download.className = 'download-link';

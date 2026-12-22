@@ -146,7 +146,11 @@ check(c.get("/api/download/files").status_code == 401, "chưa nhập PIN thì kh
 c.post("/api/download/login", json={"pin": "123456"})
 files = c.get("/api/download/files").get_json()["files"]
 dd = [f for f in files if "Đông Đô" in f["title"]]
-check(len(dd) == 1 and files[0] is dd[0] and dd[0]["version"] == "0.3.0.2" and dd[0]["name"] == "LCD_kiosk_Dong_Do_ver_0.3.0.2.apk", "trang tải có một thẻ Đông Đô, bản mới nhất")
+check(len(dd) == 1 and dd[0]["version"] == "0.3.0.2" and dd[0]["name"] == "LCD_kiosk_Dong_Do_ver_0.3.0.2.apk", "trang tải có một thẻ Đông Đô, bản mới nhất")
+op = next((f for f in files if f["id"] == "ocean-park"), None)
+check(op and op["name"] == "LCD_kiosk_Ocean_Park_ver_0.3.0.2.apk" and "Ocean Park" in op["title"] and op["codes"] == ["OP-01"] and dd[0]["codes"] == ["DDU-01", "DDU-02"],
+      "Ocean Park có thẻ và tên tệp riêng, mỗi thẻ ghi mã màn cần ghép")
+check(op["url"] != dd[0]["url"] and not any(f["id"].startswith("go-sb-") for f in files), "không còn thẻ SB chung dễ nhầm")
 check(c.get("/api/download/file/dong-do-2.0.0").status_code == 404, "tệp Đông Đô 2.0.0 cũ không tải được nữa")
 device_v1.release_url = lambda r: f"https://x.supabase.co/sign/{r['path']}?token=t"
 check(c.get("/api/download/release/%s?site=dong-do" % dd[0]["url"].split("/")[4]).headers["Location"] == "https://x.supabase.co/sign/go-sb/1002.apk?token=t&download=LCD_kiosk_Dong_Do_ver_0.3.0.2.apk", "link cũ tải đúng tệp đã ký, tên tệp mang tên Đông Đô")

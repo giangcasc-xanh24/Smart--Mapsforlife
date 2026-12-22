@@ -854,7 +854,10 @@ def download_logout():
 def download_files():
     if not download_authenticated():
         return err("Cần nhập mã PIN để xem danh sách tải xuống", 401)
-    return jsonify(files=download_site_items() + [
+    sites = download_site_items()
+    # đã có thẻ riêng từng toà nhà thì bỏ thẻ "Xanh24 Go! SB" chung (cùng một tệp) cho khỏi nhầm
+    rest = [x for x in download_page_items() if not (sites and x["id"].startswith("go-sb-"))]
+    return jsonify(files=sites + [
         {
             "id": item["id"],
             "name": item["name"],
@@ -864,7 +867,7 @@ def download_files():
             "url": "/api/download/file/" + urllib.parse.quote(item["id"]),
         }
         for item in DOWNLOAD_APPS
-    ] + download_page_items())
+    ] + rest)
 
 
 @app.route("/api/download/file/<file_id>")

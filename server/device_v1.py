@@ -1199,24 +1199,46 @@ def download_page_items():
         return []
 
 
-# Thẻ riêng cho từng nơi lắp kiosk trên trang /download: vẫn là app Xanh24 Go! SB đã ký, luôn trỏ tới bản mới nhất,
-# nên không phải đăng tệp tay mỗi lần nâng cấp. Khi ghép máy với mã màn của nơi đó, app tự mở đúng giao diện.
+# Mỗi toà nhà / trường có hồ sơ và có màn hình (server/sb_data/buildings) tự có một thẻ và một tên tệp riêng trên trang /download.
+# Tệp nào cũng là app Xanh24 Go! SB đã ký, bản mới nhất, nên không phải đăng tay mỗi lần nâng cấp và các máy vẫn tự cập nhật chung.
+# Máy nhận đúng toà nhà khi được ghép với mã màn của nơi đó. SITE_DOWNLOADS: chỉ khai khi muốn tên khác tên mặc định.
+SITE_APP = "go-sb"
 SITE_DOWNLOADS = {
-    "dong-do": {"app": "go-sb", "title": "LCD Kiosk · Đại học Đông Đô", "file": "LCD_kiosk_Dong_Do_ver"},
+    "dong-do": {"title": "LCD Kiosk · Đại học Đông Đô", "file": "LCD_kiosk_Dong_Do_ver"},
 }
+
+
+def download_sites():
+    """{slug: {title, file, codes}} cho từng nơi có kiosk SB."""
+    import unicodedata
+    import sb
+    codes = {}
+    for d in q("SELECT code FROM devices WHERE active=1 ORDER BY code"):
+        slug = sb.screen_building(d["code"])
+        if slug:
+            codes.setdefault(slug, []).append(d["code"])
+    out = {}
+    for slug, b in sorted(sb.buildings().items()):
+        if not b.get("screens"):
+            continue
+        short = b.get("short") or b.get("name") or slug
+        ascii_ = unicodedata.normalize("NFD", short.replace("đ", "d").replace("Đ", "D")).encode("ascii", "ignore").decode()
+        fname = re.sub(r"[^A-Za-z0-9]+", "_", ascii_).strip("_") or slug
+        out[slug] = {"title": f"LCD Kiosk · {b.get('name') or short}", "file": f"LCD_kiosk_{fname}_ver",
+                     "codes": codes.get(slug) or [x["code"] for x in b["screens"] if x.get("code")], **SITE_DOWNLOADS.get(slug, {})}
+    return out
 
 
 def download_site_items():
     if not enabled():
         return []
     try:
-        out = []
-        for key, s in SITE_DOWNLOADS.items():
-            r = latest_release("pilot", 0, s["app"])
-            if r:
-                out.append({"id": key, "name": f"{s['file']}_{r['version_name']}.apk", "title": s["title"], "version": r["version_name"],
-                            "size": r["size"], "url": _direct_url(r, f"{s['file']}_{r['version_name']}.apk", key), "sha256": r["sha256"]})
-        return out
+        r = latest_release("pilot", 0, SITE_APP)
+        if not r:
+            return []
+        return [{"id": key, "name": f"{s['file']}_{r['version_name']}.apk", "title": s["title"], "version": r["version_name"], "codes": s["codes"],
+                 "size": r["size"], "url": _direct_url(r, f"{s['file']}_{r['version_name']}.apk", key), "sha256": r["sha256"]}
+                for key, s in download_sites().items()]
     except Exception as e:  # noqa
         print(f"  (download: không đọc được bản phát hành: {type(e).__name__})")
         return []
@@ -1233,8 +1255,8 @@ def download_release(rid):
     url = release_url(r) if r else None
     if not url:
         return _err("Không tìm thấy bản phát hành", 404)
-    site = SITE_DOWNLOADS.get(request.args.get("site") or "")
-    if site and site["app"] == r["app"] and r["storage"] == "supabase":  # Supabase đặt tên tệp tải về theo tham số download
+    site = download_sites().get(request.args["site"]) if request.args.get("site") else None
+    if site and r["app"] == SITE_APP and r["storage"] == "supabase":  # Supabase đặt tên tệp tải về theo tham số download
         import urllib.parse
         url += ("&" if "?" in url else "?") + "download=" + urllib.parse.quote(f"{site['file']}_{r['version_name']}.apk")
     return redirect(url, 302)
