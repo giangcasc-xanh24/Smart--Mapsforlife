@@ -100,6 +100,39 @@ c.put("/api/admin/ad-review/settings", headers=S0, json={"label": True})
 r3 = scan(r1["url"], S0, content=True).get_json()["review"]
 check(r3["orig_url"] == u0 and r3["verdict"] == "ok", "rà lại bản đã che vẫn nhớ bản gốc")
 
+# ---- dấu Gemini, Meta AI bán trong suốt: gỡ theo mẫu, nền phía sau còn nguyên
+import ad_marks
+rng = np.random.default_rng(5)
+tex = np.asarray(Image.fromarray(rng.integers(40, 190, (120, 90, 3), np.uint8)).resize((720, 960), Image.BICUBIC)).astype(float)
+def stamp(name, s, x, y, k):
+    a = ad_marks.template(s, name)[..., None] * k
+    o = tex.copy(); h, w = a.shape[:2]
+    o[y:y + h, x:x + w] = o[y:y + h, x:x + w] * (1 - a) + 255 * a
+    return Image.fromarray(o.round().astype(np.uint8)), (w, h)
+for name, tool, s, k in (("gemini", "Gemini", 1.0, .3), ("gemini", "", 1.25, .6), ("meta", "Meta AI", 1.3, 1.0)):
+    im, (w, h) = stamp(name, s, 500, 800, k)
+    bx = {"tool": tool, "box": [(500 - 20) / 720, (800 - 14) / 960, (w + 34) / 720, (h + 30) / 960], "t0": None, "t1": None}
+    f = ar.snap_boxes([bx], [(None, im)])[0]
+    o = np.asarray(ar.cover_image(im, [f])).astype(float)
+    e, e0 = (np.abs(v[800:800 + h, 500:500 + w] - tex[800:800 + h, 500:500 + w]).mean() for v in (o, np.asarray(ar.cover_image(im, [bx])).astype(float)))
+    check(f.get("mark") == name and abs(f["mx"] * 720 - 500) <= 1 and abs(f["my"] * 960 - 800) <= 1 and e < e0 / 2, f"{name} cỡ {s}, đậm {k}: khớp đúng chỗ, lệch nền {e:.1f} (làm mờ: {e0:.1f})")
+f = ar.snap_boxes([bx], [(None, Image.fromarray(tex.astype(np.uint8)))])[0]
+check(not f.get("mark") and f["fit"], "không giống mẫu nào → vẫn dùng cách làm mờ")
+im, (w, h) = stamp("gemini", 1.0, 600, 860, .35)
+vb = io.BytesIO(); im.save(vb, "PNG"); g0 = up(vb.getvalue(), "g.png", S0)
+gb = {"tool": "Gemini", "box": [.8, .87, .12, .1], "t0": None, "t1": None}
+r = clean(g0, S0, boxes=[gb]).get_json()["review"]
+check(r["boxes"][0]["mark"] == "gemini", "admin khoanh tay quanh dấu quen cũng được gỡ theo mẫu")
+ga = db.ex("INSERT INTO ads(title,media_type,media_url,html,duration_sec,priority,target_devices,target_wards,status,created_at,updated_at) VALUES('g','image',?,'',10,0,'[]','[]','published',1,1)", (r["url"],))
+old_r = {"logo": "covered", "verdict": "skip", "flags": [], "summary": "", "sound": "none", "speech": "", "model": ""}
+ar.save(r["url"], "image", {**old_r, "boxes": [gb]}, "t", orig=g0)
+check(ar.todo() == [], "bản người khoanh tay từ trước: không tự làm lại")
+ar.save(r["url"], "image", {**old_r, "boxes": [{**gb, "seen": [0]}]}, "t", orig=g0)
+check(ar.todo() == [r["url"]], "bản máy làm mờ kiểu cũ: xếp hàng làm lại")
+z = c.post("/api/admin/ad-review/sweep", headers=S0, json={}).get_json()["done"]; m = db.q("SELECT media_url FROM ads WHERE id=?", (ga,), one=True)["media_url"]
+check(z["logo"] == "covered" and m == z["new"] != r["url"] and ar.latest(m)["orig_url"] == g0 and ar.todo() == [], "làm lại từ bản gốc, chỉ một lần")
+db.ex("DELETE FROM ads WHERE id=?", (ga,))
+
 # ---- ảnh sạch, tự duyệt của co-worker
 n0 = scan(up(pic(logo=False), "b.png", CW), CW).get_json()["review"]
 check(n0["logo"] == "none" and n0["verdict"] == "ok", "co-worker: rà cả nội dung, ảnh sạch đạt")
