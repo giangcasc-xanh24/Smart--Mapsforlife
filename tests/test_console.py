@@ -65,6 +65,7 @@ settle(v["id"]); r = scan(tok); check(r["ok"] and r["action"] == "out", "quét l
 settle(v["id"]); run("UPDATE cs_visits SET out_at=out_at-60 WHERE id=?", (v["id"],))
 r = scan(tok); check(not r["ok"] and r["reason"], "mã đã dùng xong không vào lại được")
 check(not scan(tok[:-1] + ("0" if tok[-1] != "0" else "1"))["ok"] and not scan("https://example.com/abc")["ok"], "mã giả, mã lạ bị từ chối")
+r = c.post(A + f"visits/{v['id']}/out", headers=L, json={}); check(r.status_code == 409 and r.json["code"] == "stale", "bấm ghi ra lần nữa: báo tải lại, không lỗi máy chủ")
 k = visit()["visit"]; check(scan(k["code"])["action"] == "in", "gõ mã K-XXXX cũng ghi được")
 j = visit(); check(not scan(j["pass_url"], "out")["ok"] and scan(j["pass_url"], "in")["ok"], "chế độ Chỉ ra không ghi vào")
 check(c.post(A + "scan", headers=T1, json={"qr": tok}).status_code == 403, "doanh nghiệp thuê không dùng được máy quét")
@@ -118,6 +119,9 @@ r = c.get(A + "report.pdf", headers=B); check(r.status_code == 200 and r.data[:5
 check(c.get(A + "report.pdf", headers=L).status_code == 403, "lễ tân không xuất được báo cáo")
 for p in ("/console", "/console/checkin", "/console/front-desk", "/console/console.js", "/console/toa-nha.jpg"): check(c.get(p, follow_redirects=True).status_code == 200, "mở được " + p)
 check(b"console.js" in c.get("/", headers={"Host": "console.xanh24.com"}).data and b"console.js" not in c.get("/").data, "console.xanh24.com mở thẳng trung tâm điều hành, trang chủ không đổi")
+
+# --- chưa bật trên máy chủ: báo rõ, không lỗi 500
+os.environ["XANH24_CONSOLE"] = ""; r = c.get(A + "me", headers=L); check(r.status_code == 503 and r.json["code"] == "off", "chưa bật thì báo rõ"); os.environ["XANH24_CONSOLE"] = "1"
 
 # --- khoá tài khoản, dò mật khẩu
 u = next(u for u in c.get(A + "users", headers=B).json["items"] if u["role"] == "letan"); c.post(A + f"users/{u['id']}", headers=B, json={"action": "lock"}); check(c.get(A + "live", headers=L).status_code == 401, "khoá tài khoản là mất quyền ngay")

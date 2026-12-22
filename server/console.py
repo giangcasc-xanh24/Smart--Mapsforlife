@@ -161,8 +161,8 @@ def init_console(log=print):
 
 
 # ------------------------------------------------------------------ tiện ích
-def _err(msg, code=400, **kw):
-    return jsonify(error=msg, **kw), code
+def _err(msg, status=400, **kw):
+    return jsonify(error=msg, **kw), status
 
 
 def _body():
