@@ -408,7 +408,7 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
         return {"ok": True, "kind": "unknown", "text": "Mai đang tạm nghỉ, anh/chị quay lại sau ít phút nhé." if lang == "vi"
                 else "Mai is taking a short break, please come back in a few minutes.", "units": [], "links": []}
     try:
-        res = mai_general.think(question, lang, hist, person, pf, near)
+        res = mai_general.think(question, lang, hist, person, pf, near, geo)
     except sb_mai.AIError as e:
         print(f"  (mai web: {e})")
         if near is not None:  # AI lỗi vẫn còn thẻ tìm quanh đây trên Google Maps

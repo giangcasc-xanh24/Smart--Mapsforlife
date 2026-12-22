@@ -60,9 +60,9 @@
     '@media(prefers-reduced-motion:reduce){#x24tab .mai .ring::before{animation:none}}' +
     '#x24mai{position:fixed;inset:0;z-index:2000;background:rgba(11,32,58,.55);align-items:flex-end;justify-content:center}' +
     '#x24mai.open{display:flex}' +
-    '#x24mai .sheet{position:relative;width:100%;height:calc(100% - 44px);background:#f7f9fb;border-radius:20px 20px 0 0;overflow:hidden;box-shadow:0 -12px 40px rgba(0,0,0,.25);animation:x24up .22s ease-out}' +
+    '#x24mai .sheet{position:relative;width:100%;height:calc(100% - 46px - env(safe-area-inset-top));background:#f7f9fb;border-radius:20px 20px 0 0;overflow:hidden;box-shadow:0 -12px 40px rgba(0,0,0,.25);animation:x24up .22s ease-out}' +
     '#x24mai iframe{border:0;width:100%;height:100%;display:block;background:#f7f9fb}' +
-    '#x24mai .close{all:unset;position:absolute;top:8px;right:10px;z-index:2;width:36px;height:36px;border-radius:12px;background:#fff;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.12);cursor:pointer;color:#172b46}' +
+    '#x24mai .close{all:unset;position:absolute;top:calc(env(safe-area-inset-top) + 5px);right:12px;z-index:2;width:36px;height:36px;border-radius:12px;background:#fff;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.12);cursor:pointer;color:#172b46}' +
     '#x24mai .close svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}' +
     '@keyframes x24up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}' +
     '}';
@@ -103,7 +103,7 @@
     if (!sheet) {
       sheet = document.createElement('div');
       sheet.id = 'x24mai'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-label', 'Trò chuyện với Mai');
-      sheet.innerHTML = '<div class="sheet"><button type="button" class="close" aria-label="Đóng">' + IC.x + '</button><iframe title="Trò chuyện với Mai" src="/guest/?embed=1" allow="microphone; clipboard-write; web-share"></iframe></div>';
+      sheet.innerHTML = '<button type="button" class="close" aria-label="Đóng">' + IC.x + '</button><div class="sheet"><iframe title="Trò chuyện với Mai" src="/guest/?embed=1" allow="microphone; clipboard-write; web-share"></iframe></div>';
       document.body.appendChild(sheet);
       sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('.close')) closeMai(); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMai(); });

@@ -1214,7 +1214,7 @@ function drawChat() { const c = $("#chat"); if (!c) return; c.innerHTML = CHAT.m
 function askBot(qs, kid) {
   CHAT.push({bot: false, html: esc(qs)});
   const n = " " + norm(qs) + " ", kb = D.mai_kb || {};
-  const wxq = !kid && WX_RE.test(n);  // hỏi thời tiết: máy chủ trả số liệu thật (không cần AI); mất mạng thì dùng số liệu đã tải gần nhất
+  const wxq = !kid && WX_RE.test(n) && !/ (nau|mon|an|uong|lau|choi|phim|quan|mac|di dau|o dau|goi y) /.test(n);  // hỏi thời tiết: máy chủ trả số liệu thật (không cần AI); mất mạng thì dùng số liệu đã tải gần nhất
   const local = !wxq && (kid || maiBad(qs) || /su kien|event|hoi thao/.test(n) || unitHits(qs, true).length);
   if (wxq && navigator.onLine === false && WX) { const x = {bot: true, html: wxLocal(), gq: qs, t: Math.floor(Date.now() / 1000)}; x.ga = htmlText(x.html); CHAT.push(x); drawChat(); guestSync(); return; }
   if (local || (!kb.ai && !wxq) || navigator.onLine === false) { const h = botAnswer(qs, kid), x = {bot: true, html: h, gq: qs, ga: htmlText(h), t: Math.floor(Date.now() / 1000)}; CHAT.push(x); drawChat(); guestSync(); return; }

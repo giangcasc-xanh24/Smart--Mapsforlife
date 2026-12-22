@@ -619,6 +619,8 @@ Cách làm:
    biết của bạn, kind = "general", chỉ điều chắc chắn. Không tự trả lời tỷ giá, tin tức, giá cả bên ngoài (dễ sai thời điểm).
    Khách hỏi hay cảm thán về thời tiết, nóng lạnh, mưa nắng ở bất kỳ đâu (VD "lạnh thế này không biết Sa Pa thế nào"): kind = "weather",
    "place" = tên địa danh khách nhắc (không nhắc thì ""), text để trống; máy tự lấy số liệu thật, bạn không tự nói nhiệt độ.
+   Thời tiết chỉ là cái cớ cho câu hỏi khác ("trời lạnh thế này ăn gì", "mưa thế này đi đâu"): KHÔNG dùng "weather", trả lời đúng việc
+   khách hỏi, gợi ý hợp thời tiết đó.
    Khách hỏi về một điểm du lịch ngoài Hà Nội (đi chơi, có gì đẹp, đi bằng gì, tour): kind = "travel", "place" = tên điểm đến, text để trống.
 5. Không đủ dữ liệu để trả lời chắc: kind = "unknown" (máy sẽ tự nói câu xin lỗi chuẩn).
 6. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
@@ -698,10 +700,12 @@ def think(slug, question, lang="vi", hist=None, screen=None):
         msgs += [{"role": "user", "content": str(h["q"])[:MAX_Q]}, {"role": "assistant", "content": str(h["a"])[:600]}]
     msgs.append({"role": "user", "content": f"(lang={lang}) {question}"})
     import ai_provider
+    import x24_weather
+    wxt = x24_weather.context(question, default=x24_weather.building_point(slug))
     body = {"_feature": "mai_kiosk", "model": _chat_model(ai_provider.is_hard(question, hist, card)), "max_tokens": 2500 if card else 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
             "system": [{"type": "text", "text": CHAT_SYSTEM + _lessons("kiosk")},
                        {"type": "text", "text": "DỮ LIỆU TOÀ NHÀ:\n" + ctx, "cache_control": {"type": "ephemeral"}}]
-            + ([{"type": "text", "text": gdyn}] if gdyn else []),
+            + ([{"type": "text", "text": gdyn + wxt}] if gdyn + wxt else []),
             "messages": msgs}
     j = _claude(body, timeout=float(os.environ.get("MAI_CHAT_TIMEOUT", "25")))
     if j.get("stop_reason") == "refusal":
