@@ -23,6 +23,14 @@ nên sửa kiosk trường không đụng tới Ocean Park.
 2. Tải thẻ "LCD Kiosk · Đại học Đông Đô" ở `xanh24.com/download` (là app Xanh24 Go! SB bản mới nhất, khai ở `SITE_DOWNLOADS` trong `server/device_v1.py`), ghép máy với mã `DDU-01`.
 3. Máy đang chạy bản cũ (`vn.xanh24.kiosk.dongdo`) có thể còn đăng ký lưu trong máy: xuất ra trước khi gỡ, vì gỡ ứng dụng là mất.
 
+### Khoá máy (Device Owner)
+1. Xuất đăng ký còn trong app cũ rồi gỡ app cũ. App cũ đang giữ Device Owner thì vào menu quản trị của nó, chọn "Gỡ quyền Device Owner" trước.
+2. Cài đặt Android > Tài khoản: xoá hết tài khoản. Bật Tuỳ chọn nhà phát triển > Gỡ lỗi qua Wi-Fi (hoặc USB).
+3. Trên máy tính (`adb pair`, `adb connect` nếu dùng Wi-Fi): `adb shell dpm set-device-owner com.xanh24.go.sb/com.xanh24.go.kiosk.AdminReceiver`
+4. Tắt gỡ lỗi, khởi động lại. Đội màn hình phải ghi "Device Owner · khoá màn".
+
+Menu kỹ thuật: chạm 5 lần trong 3 giây vào góc trên bên phải khi màn ngang, góc trên bên trái khi màn dọc.
+
 ## Thêm một trường khác
 Chép hai tệp JSON sang tên mới, đổi `slug`, `screens`, `screen_prefix`, toạ độ và nội dung. Giữ `"kind": "campus"`, `"skin": "campus"`.
 
@@ -31,7 +39,7 @@ Chép hai tệp JSON sang tên mới, đổi `slug`, `screens`, `screen_prefix`,
 `server/campus_news.py` tự đọc trang web chính thức của trường, lấy tin và sự kiện mới, chiếu xen kẽ trên màn chờ (cứ một tin một slide khác) và trong mục "Tin của trường".
 
 - Lịch: Vercel Schedule `campus-news`, 2 giờ một lần từ 6:10 tới 22:10 giờ Việt Nam. Mỗi lượt lấy tối đa 6 bài mới, nghỉ 10 giây giữa hai lần tải theo `Crawl-delay` trong robots.txt của trang trường.
-- Quản trị: `/sb/admin?b=dong-do`, thẻ "Tin của trường trên màn chờ": quét ngay, ẩn hoặc hiện từng tin. Tin đã ẩn không tự hiện lại.
+- Quản trị: `/admin` > Đội màn hình > nút "Tin của trường" ở dòng DDU-01, hoặc `/sb/admin?b=dong-do`, thẻ "Tin của trường trên màn chờ": quét ngay, ẩn hoặc hiện từng tin. Tin đã ẩn không tự hiện lại.
 - Biên tập: AI viết tiêu đề và tóm tắt ngắn từ bài gốc. Con số hay ngày không có trong bài thì bỏ bản AI, dùng lời của trang trường. Không có AI vẫn chạy.
 - Không chiếu: luận án, mời thầu, tin buồn, danh sách, nội dung có thông tin cá nhân. Tin quá 45 ngày tự rút; sự kiện sắp tới đứng đầu cho tới hết ngày diễn ra.
 - Lưu ở bảng `settings`, khoá `campus_news:<slug>`. Không cần migration, không cần biến môi trường mới.
