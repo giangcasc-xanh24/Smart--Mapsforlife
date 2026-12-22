@@ -332,6 +332,46 @@ def enrich(items, workers=6, budget=18.0):
 _cache = {}
 
 
+TOOL_NEW, TOOL_BASIC = "web_search_20260318", "web_search_20250305"
+
+
+def _tool_errors(content):
+    """Mã lỗi công cụ tìm kiếm báo về (max_uses_exceeded, too_many_requests, unavailable…): vẫn là HTTP 200 nên phải tự đọc."""
+    return [str(b["content"].get("error_code") or b["content"].get("type")) for b in content or []
+            if str(b.get("type") or "").endswith("_tool_result") and isinstance(b.get("content"), dict) and "error" in str(b["content"].get("type") or "")]
+
+
+def _run(body, sp):
+    """Một lượt tìm trọn vẹn: gọi AI kèm công cụ tìm kiếm (nối tiếp khi pause_turn) → danh sách đã kiểm đường link."""
+    import sb_mai
+    timeout = float(os.environ.get("MAI_SHOP_TIMEOUT", "120"))
+    msgs, found, cited, text, j, errs = body["messages"], {}, [], "", None, []
+    for _ in range(4):
+        try:
+            j = sb_mai._claude(body, timeout=timeout)
+        except sb_mai.AIError as e:  # model không nhận bản công cụ mới → dùng bản cơ bản
+            if TOOL_NEW not in str(e) or body["tools"][0]["type"] != TOOL_NEW:
+                raise
+            body = dict(body, tools=[dict(body["tools"][0], type=TOOL_BASIC)])
+            j = sb_mai._claude(body, timeout=timeout)
+        content = j.get("content") or []
+        _collect(content, found, cited)
+        errs += _tool_errors(content)
+        text = "".join(blk.get("text") or "" for blk in content if blk.get("type") == "text")
+        if j.get("stop_reason") != "pause_turn":
+            break
+        msgs = msgs + [{"role": "assistant", "content": content}]
+        body = dict(body, messages=msgs)
+    if j and j.get("stop_reason") == "refusal":
+        return {"items": [], "best": None, "best_why": "", "compare": "", "tip": "", "learn": [], "refused": True}
+    out = sb_mai._json_from(text) or {}
+    res = clean(out, found, cited, sp.get("budget_vnd"))
+    if errs or not res["items"]:
+        print(f"  (mai shop: {len(found)} trang tìm thấy, AI đề xuất {len(out.get('items') or [])}, giữ {len(res['items'])}, "
+              f"dừng={(j or {}).get('stop_reason')}, lỗi công cụ={','.join(errs) or 'không'})")
+    return res
+
+
 def search(sp, person=None, pf=None, lang="vi"):
     """Tìm và so sánh. Trả dict {query, items[], best, text, tip, learn, at}. Lỗi AI → sb_mai.AIError."""
     import mai_person
@@ -354,27 +394,19 @@ def search(sp, person=None, pf=None, lang="vi"):
                 "output_config": {"effort": os.environ.get("MAI_SHOP_EFFORT", "low")}, "system": SHOP_SYSTEM, "messages": msgs,
                 # Không gửi user_location: công cụ tìm kiếm báo "Country code VN is not supported" (lỗi 400). Từ khoá tiếng Việt
                 # + câu lệnh "ở Việt Nam" đủ để ra nơi bán trong nước.
-                "tools": [{"type": "web_search_20260318", "name": "web_search", "max_uses": int(os.environ.get("MAI_SHOP_SEARCHES", "4"))}]}
-        found, cited, text, j = {}, [], "", None
-        for _ in range(4):
+                "tools": [{"type": TOOL_NEW, "name": "web_search", "max_uses": int(os.environ.get("MAI_SHOP_SEARCHES", "4"))}]}
+        t0 = time.time()
+        res = _run(body, sp)
+        if not res["items"] and not res.get("refused") and time.time() - t0 < float(os.environ.get("MAI_SHOP_RETRY_WITHIN", "75")):
+            # Công cụ tìm kiếm đôi khi trả rỗng / hết lượt giữa chừng → tìm lại MỘT lần bằng công cụ bản cơ bản, từ khoá ngắn hơn
+            again = dict(body, tools=[dict(body["tools"][0], type=TOOL_BASIC)], messages=[{"role": "user", "content": user + (
+                "\nLần tìm trước không ra trang nào dùng được. Lần này bắt đầu bằng từ khoá NGẮN 2–4 chữ (tên món hàng + nam / nữ), bỏ bớt tính từ, "
+                "rồi mới thêm \"giá\" hoặc tên cửa hàng. Có trang bán đúng món thì đưa vào, kể cả chỉ được 1–3 lựa chọn.")}])
             try:
-                j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_SHOP_TIMEOUT", "120")))
-            except sb_mai.AIError as e:  # model không nhận bản công cụ mới → dùng bản cơ bản
-                if "web_search_20260318" not in str(e) or body["tools"][0]["type"] != "web_search_20260318":
-                    raise
-                body = dict(body, tools=[dict(body["tools"][0], type="web_search_20250305")])
-                j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_SHOP_TIMEOUT", "120")))
-            content = j.get("content") or []
-            _collect(content, found, cited)
-            text = "".join(blk.get("text") or "" for blk in content if blk.get("type") == "text")
-            if j.get("stop_reason") != "pause_turn":
-                break
-            msgs = msgs + [{"role": "assistant", "content": content}]
-            body = dict(body, messages=msgs)
-        if j and j.get("stop_reason") == "refusal":
-            res = {"items": [], "best": None, "best_why": "", "compare": "", "tip": "", "learn": [], "refused": True}
-        else:
-            res = clean(sb_mai._json_from(text) or {}, found, cited, sp.get("budget_vnd"))
+                res = _run(again, sp)
+            except sb_mai.AIError as e:
+                print(f"  (mai shop tìm lại: {e})")
+            print(f"  (mai shop: lần đầu trống, tìm lại được {len(res['items'])} lựa chọn, {time.time() - t0:.0f} giây)")
         if res["items"] and os.environ.get("MAI_SHOP_PREVIEW", "1") != "0":
             try:
                 order = enrich(res["items"])

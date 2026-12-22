@@ -187,6 +187,25 @@ shop_out["items"] = [{"name": "Biti's Hunter Street", "shop": "Biti's", "url": "
 with app.app_context():
     res = S.search({"query": "giày thể thao trắng", "need": "", "budget_vnd": None}, None, None)
 check(calls == ["web_search_20260318", "web_search_20250305"] and res["items"], "công cụ bản mới bị từ chối → thử lại bằng bản cơ bản")
+# lần tìm đầu trống (công cụ báo lỗi) → tự tìm lại một lần bằng công cụ cơ bản
+runs = []
+def fake3(body, timeout=25):
+    runs.append(body)
+    if len(runs) == 1 or fake3.dead:
+        return {"model": "fake", "stop_reason": "end_turn", "content": [
+            {"type": "web_search_tool_result", "tool_use_id": "s1", "content": {"type": "web_search_tool_result_error", "error_code": "max_uses_exceeded"}},
+            {"type": "text", "text": '{"items": [], "compare": "Lượt tìm kiếm đã hết"}'}]}
+    return fake(body, timeout)
+fake3.dead = False
+sb_mai._claude = fake3
+with app.app_context():
+    res = S.search({"query": "mũ nam lông giữ ấm che tai", "need": "", "budget_vnd": [0, 1000000]}, None, None)
+check(len(runs) == 2 and res["items"] and [b["tools"][0]["type"] for b in runs] == ["web_search_20260318", "web_search_20250305"]
+      and "từ khoá NGẮN" in runs[1]["messages"][0]["content"], "lần đầu trống → tìm lại bằng từ khoá ngắn, khách vẫn có hàng để chọn")
+runs.clear(); fake3.dead = True
+with app.app_context():
+    res = S.search({"query": "món không có thật", "need": "", "budget_vnd": None}, None, None)
+check(len(runs) == 2 and not res["items"] and "chưa thấy nơi bán" in res["text"], "hai lần đều trống → nói thật, không tìm mãi")
 sb_mai._claude = fake
 check(".wl .wqr svg{width:120px;height:120px;display:block;stroke:none}" in g and "function wDownload(" in g and "data-wdl" in g,
       "mã QR trong ô chat không bị nét viền làm đặc; có nút Tải ảnh QR")
