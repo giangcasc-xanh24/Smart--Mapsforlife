@@ -24,7 +24,7 @@
       "requestMethod": "GET"
     },
     "campus-news": {
-      "schedule": "10 6-22/2 * * *",
+      "schedule": "10 */2 * * *",
       "timezone": "Asia/Ho_Chi_Minh",
       "path": "/api/public/campus-news/cron",
       "requestMethod": "GET"

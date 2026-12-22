@@ -411,7 +411,7 @@ function route() {
 addEventListener("popstate", route);
 fetch("/api/public/x24-events?limit=1").then(r => r.json()).then(d => { AUTO = !!d.auto; }).catch(() => {})
   .then(loadUser).then(loadMe).then(() => { acct(); route();
-    if (P.get("login") === "1") { if (USER && NEXT) location.href = NEXT; else if (!USER) login("Đăng nhập tài khoản Xanh24 để dùng chung trên bản đồ, Sự kiện và Xanh24 Go!"); } });
+    if (P.get("login") === "1") { if (USER && NEXT) location.href = NEXT; else if (!USER) login(NEXT.startsWith("/truong/") ? "Đăng ký hoặc đăng nhập Xanh24 để xem tin mới của trường ngay trên điện thoại." : "Đăng nhập tài khoản Xanh24 để dùng chung trên bản đồ, Sự kiện và Xanh24 Go!"); } });
 </script>
 <script src="/js/x24-tabbar.js" defer></script>
 <script src="/js/x24-ads.js" defer></script>

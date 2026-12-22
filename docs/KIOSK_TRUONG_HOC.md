@@ -15,7 +15,7 @@ nên sửa kiosk trường không đụng tới Ocean Park.
 - Không nối cơ sở dữ liệu của trường. Hỏi điểm, lịch học, học phí thì Mai nói không xem được và chỉ về nhà trường.
 - Màn hình không hỏi họ tên, số điện thoại, mã sinh viên. Việc cần tài khoản làm trên điện thoại qua mã QR.
 - Mã QR đi qua link ngắn `/c/...`, đổi đích trong JSON là đủ. Mỗi lượt mở có `utm_campaign=<trường>`, `utm_content=<việc>` để đếm.
-- `partner_ads: false`: đối tác chưa tự đặt quảng cáo lên màn của trường. Chỉ đổi thành `true` khi nhà trường đồng ý.
+- Quảng cáo chạy như kiosk toà nhà: 60% lượt màn chờ, xen kẽ với tin của trường; đối tác tự đặt được màn này. Giang quyết định 22/12/2026 bỏ các giới hạn của kiosk cũ (tối đa 25% thời lượng, trường duyệt trước). Muốn khoá lại: thêm `"partner_ads": false`, giảm `ads.idle_ads_percent`.
 - Mục `verify` trong JSON là các thông tin còn phải xác nhận với trường, không đưa ra màn hình.
 
 ## Lắp màn DDU-01
@@ -38,10 +38,12 @@ Chép hai tệp JSON sang tên mới, đổi `slug`, `screens`, `screen_prefix`,
 
 `server/campus_news.py` tự đọc trang web chính thức của trường, lấy tin và sự kiện mới, chiếu xen kẽ trên màn chờ (cứ một tin một slide khác) và trong mục "Tin của trường".
 
-- Lịch: Vercel Schedule `campus-news`, 2 giờ một lần từ 6:10 tới 22:10 giờ Việt Nam. Mỗi lượt lấy tối đa 6 bài mới, nghỉ 10 giây giữa hai lần tải theo `Crawl-delay` trong robots.txt của trang trường.
+- Lịch: Vercel Schedule `campus-news`, 2 giờ một lần cả ngày lẫn đêm, phút thứ 10 (giờ Việt Nam). Mỗi lượt lấy tối đa 6 bài mới, nghỉ 10 giây giữa hai lần tải theo `Crawl-delay` trong robots.txt của trang trường.
 - Quản trị: `/admin` > Đội màn hình > nút "Tin của trường" ở dòng DDU-01, hoặc `/sb/admin?b=dong-do`, thẻ "Tin của trường trên màn chờ": quét ngay, ẩn hoặc hiện từng tin. Tin đã ẩn không tự hiện lại.
 - Biên tập: AI viết tiêu đề và tóm tắt ngắn từ bài gốc. Con số hay ngày không có trong bài thì bỏ bản AI, dùng lời của trang trường. Không có AI vẫn chạy.
 - Không chiếu: luận án, mời thầu, tin buồn, danh sách, nội dung có thông tin cá nhân. Tin quá 45 ngày tự rút; sự kiện sắp tới đứng đầu cho tới hết ngày diễn ra.
+- Đọc tin: chạm một tin trên kiosk mở ảnh và toàn bài. Chân bài có mã `/c/<slug>/theo-doi`: đăng ký hoặc đăng nhập xong tới `/truong/<slug>` (tin của trường trên điện thoại).
+- Toàn văn và ảnh trong bài ở khoá `campus_news_body:<slug>:<mã bài>`, tải bù dần qua các lượt quét.
 - Lưu ở bảng `settings`, khoá `campus_news:<slug>`. Không cần migration, không cần biến môi trường mới.
 - Mã QR là link ngắn `/c/<slug>/tin-<mã bài>`, mở bài gốc trên trang của trường.
 - Thêm trường khác: khai `campus.news` trong hồ sơ (xem đầu tệp `server/campus_news.py`).

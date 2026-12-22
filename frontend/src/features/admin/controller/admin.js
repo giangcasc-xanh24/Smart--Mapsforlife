@@ -533,7 +533,7 @@ const ledDisplayRead = () => {
 // Tin của trường trên màn chờ kiosk trường học (server/campus_news.py): quét ngay, ẩn hoặc hiện từng tin
 const campusNewsBox = (v) => `<div class="field" id="cn_box" style="border:1px solid #e3e8ef;border-radius:14px;padding:12px 14px;margin-top:6px">
     <b>📰 Tin của trường trên màn chờ</b>
-    <div class="sub" style="margin:4px 0 8px">Tự quét trang web của trường 2 giờ một lần, từ 6:10 đến 22:10. Dùng chung cho mọi màn của trường.</div>
+    <div class="sub" style="margin:4px 0 8px">Tự quét trang web của trường 2 giờ một lần, cả ngày lẫn đêm. Dùng chung cho mọi màn của trường.</div>
     <button type="button" class="btn pri sm" id="cn_scan">Quét ngay</button> <span class="sub" id="cn_last"></span>
     <div id="cn_list" class="sub" style="margin-top:8px">Đang tải…</div>
     <a class="sub" href="/sb/admin?b=${esc(encodeURIComponent(v.building))}" target="_blank" rel="noopener">Mở trang quản trị của trường</a></div>`;

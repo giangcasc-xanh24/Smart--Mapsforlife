@@ -647,7 +647,7 @@ def public_networks():
 
 
 def partner_ads(b):
-    """Đối tác có được tự chọn màn của địa điểm này không. Trường học để false cho tới khi nhà trường đồng ý."""
+    """Đối tác có được tự chọn màn của địa điểm này không. Đặt "partner_ads": false trong hồ sơ để khoá."""
     return b.get("partner_ads", True) is not False
 
 

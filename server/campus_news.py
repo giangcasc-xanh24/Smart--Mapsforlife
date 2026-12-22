@@ -14,7 +14,9 @@ Mỗi lượt quét (lịch Vercel 2 giờ một lần, hoặc nút "Quét ngay"
   1. Đọc các trang danh sách, lấy link bài và ngày đăng, bỏ bài đã biết.
   2. Đọc từng bài mới, chọn ảnh lớn, AI viết tiêu đề và tóm tắt ngắn để đứng xa đọc được. AI chỉ được dùng dữ kiện có trong bài:
      số nào không có trong bài gốc thì bỏ bản AI, dùng tiêu đề và mô tả của chính trang trường.
-  3. Lưu vào settings "campus_news:<slug>" (không cần bảng mới). Tin hiện ngay vì là nội dung trường đã công bố; quản trị ẩn được từng tin.
+  3. Lấy toàn văn và ảnh trong bài để đọc ngay trên kiosk và trên trang /truong/<slug>. Mỗi bài một khoá settings
+     "campus_news_body:<slug>:<mã bài>". Còn thời gian thì tải tiếp ảnh và bù cho bài cũ chưa có, không thì để lượt sau.
+  4. Lưu vào settings "campus_news:<slug>" (không cần bảng mới). Tin hiện ngay vì là nội dung trường đã công bố; quản trị ẩn được từng tin.
 Kiosk không tải gì từ trang của trường: ảnh được lưu lại trên máy chủ Xanh24, mã QR mở bài gốc.
 """
 import datetime
@@ -24,13 +26,14 @@ import re
 import threading
 import time
 import urllib.parse
+from html.parser import HTMLParser
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, abort, jsonify, request, send_from_directory
 
 import sb_campus
 from auth import audit, require
 from cron_auth import cron_ok
-from db import get_setting, now, set_setting
+from db import ex, get_setting, now, set_setting
 
 news = Blueprint("campus_news", __name__)
 
@@ -38,6 +41,8 @@ KEEP = 40           # số tin giữ lại trong kho
 MAX_NEW = 6         # số bài mới xử lý mỗi lượt
 MAX_TRY = 3         # bài lỗi thì thử lại tối đa 3 lượt
 BUDGET = 200        # giây
+BODY_IMGS = 5       # số ảnh trong một bài
+BODY_CHARS = 14000  # số chữ tối đa của một bài
 KINDS = {"su-kien": "Sự kiện của trường", "sinh-vien": "Sinh viên", "thong-bao": "Thông báo", "tin": "Tin của trường"}
 _run_lock = threading.Lock()
 TZ = 7 * 3600
@@ -145,6 +150,100 @@ def ai_edit(raw, t):
     return out if isinstance(out, dict) else None
 
 
+class _Blocks(HTMLParser):
+    """Phần bài trong HTML → các khối theo đúng thứ tự: p (đoạn), h (đề mục), li (gạch đầu dòng), img (ảnh), cap (chú thích ảnh)."""
+    BREAK = {"p", "div", "li", "ul", "ol", "br", "tr", "td", "th", "table", "section", "article", "figure", "figcaption", "blockquote"}
+    HEAD = {"h1", "h2", "h3", "h4", "h5", "h6"}
+    SKIP = {"script", "style", "noscript", "svg", "form", "iframe", "template", "button"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out, self._t, self._skip, self._li, self._h, self._cap = [], [], 0, 0, False, False
+        self._bold, self._b, self._n = 0, 0, 0  # đang trong thẻ đậm, số chữ đậm, tổng số chữ của khối
+
+    def flush(self):
+        s = re.sub(r"\s+", " ", "".join(self._t)).strip()
+        if s:
+            bold = self._b >= self._n and len(s) <= 140
+            k = "cap" if self._cap and len(s) <= 160 else "h" if self._h or (bold and not self._li) else "li" if self._li else "p"
+            self.out.append({"k": k, "t": s})
+            self._cap = False
+        self._t, self._b, self._n = [], 0, 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP:
+            self._skip += 1
+        if self._skip:
+            return
+        if tag == "img":
+            a = dict(attrs)
+            src = a.get("data-src") or a.get("src") or ""
+            if src and not src.startswith("data:"):
+                self.flush()
+                self.out.append({"k": "img", "src": src})
+                self._cap = True  # chữ ngay sau ảnh, cùng đoạn, là chú thích
+        elif tag in ("b", "strong"):
+            self._bold += 1
+        elif tag in self.HEAD or tag in self.BREAK:
+            self.flush()
+            if tag in ("p", "div", "li") or tag in self.HEAD:
+                self._cap = False
+            self._h = tag in self.HEAD
+            self._li += tag == "li"
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP:
+            self._skip = max(0, self._skip - 1)
+        elif self._skip:
+            return
+        elif tag in ("b", "strong"):
+            self._bold = max(0, self._bold - 1)
+        elif tag in self.HEAD or tag in self.BREAK:
+            self.flush()
+            if tag == "li":
+                self._li = max(0, self._li - 1)
+            if tag in self.HEAD:
+                self._h = False
+            if tag != "br":
+                self._cap = False
+
+    def handle_data(self, d):
+        if not self._skip:
+            self._t.append(d)
+            n = len(d.strip())
+            self._n += n
+            self._b += n if self._bold else 0
+
+
+def blocks(c, html, base, title):
+    """Toàn văn một bài. Bỏ tiêu đề, link trần (link báo chí, facebook), ảnh của trang khác, ảnh logo."""
+    import x24_events_auto as ea
+    p = _Blocks()
+    p.feed(html)
+    p.close()
+    p.flush()
+    host, skip = urllib.parse.urlsplit(c["site"]).netloc, re.compile(c["img_skip"], re.I) if c.get("img_skip") else None
+    out, seen, size = [], set(), 0
+    for x in p.out:
+        if x["k"] == "img":
+            u = urllib.parse.urljoin(base, x["src"])
+            if u in seen or len(seen) >= BODY_IMGS or urllib.parse.urlsplit(u).netloc != host or ea._LOGO.search(u) or (skip and skip.search(u)):
+                continue
+            seen.add(u)
+            out.append({"k": "img", "src": u, "url": ""})
+            continue
+        s = x["t"] = re.sub(r"\s+", " ", re.sub(r"https?://\S+", "", x["t"])).strip()
+        if not re.search(r"\w", s) or (not out and sb_campus._norm(s) == sb_campus._norm(title)):
+            continue
+        size += len(s)
+        if size > BODY_CHARS:
+            break
+        out.append(x)
+    while out and (out[-1]["k"] == "h" or out[-1].get("t", "").endswith(":")):  # đề mục hay "Link báo chí:" trơ lại sau khi bỏ link
+        out.pop()
+    return out
+
+
 def _iso(v):
     m = re.fullmatch(r"(20\d\d)-(\d\d)-(\d\d)", str(v or ""))
     return day_ts(m.group(3), m.group(2), m.group(1)) if m else None
@@ -218,18 +317,73 @@ def read(c, url):
     imgs = r["images"][:1] + [urllib.parse.urljoin(final, x[0]) for x in p.imgs]  # ảnh đại diện, rồi ảnh trong bài
     host = urllib.parse.urlsplit(c["site"]).netloc
     imgs = [i for i in dict.fromkeys(imgs) if urllib.parse.urlsplit(i).netloc == host and not ea._LOGO.search(i) and not (skip and skip.search(i))]
-    return {"title": title, "desc": desc, "text": full, "images": imgs}
+    return {"title": title, "desc": desc, "text": full, "images": imgs, "body": blocks(c, body, final, r["title"])}
 
 
 def picture(c, images):
-    """Ảnh lớn đầu tiên của bài, lưu về máy chủ Xanh24."""
+    """Ảnh lớn đầu tiên của bài, lưu về máy chủ Xanh24: (đường dẫn đã lưu, địa chỉ gốc)."""
     import x24_events_auto as ea
     for u in images[:3]:
         _wait(c)
         rel = ea.pick_image([u])
         if rel:
-            return rel
-    return ""
+            return rel, u
+    return "", ""
+
+
+# ------------------------------------------------------------------ toàn văn
+def _bkey(slug, nid):
+    return f"campus_news_body:{slug}:{int(nid)}"
+
+
+def body_of(slug, nid):
+    b = get_setting(_bkey(slug, nid), None)
+    return b if isinstance(b, dict) and isinstance(b.get("blocks"), list) else None
+
+
+def _save_body(slug, x, raw, cover_src=""):
+    """Lưu toàn văn. Ảnh trong bài trùng ảnh đại diện thì dùng luôn bản đã lưu, không tải lại."""
+    bs = raw["body"]
+    for y in bs:
+        if y["k"] == "img" and cover_src and y["src"] == cover_src:
+            y["url"] = x.get("image") or ""
+    set_setting(_bkey(slug, x["id"]), {"blocks": bs, "at": now()})
+
+
+def _fill(c, slug, items, deadline, errs):
+    """Dùng thời gian còn lại của lượt quét: đọc lại bài chưa có toàn văn, rồi tải ảnh còn thiếu trong bài. Bài mới trước."""
+    import x24_events_auto as ea
+    left = 0
+    for x in items:
+        if x.get("hidden"):
+            continue
+        b = body_of(slug, x["id"])
+        if b is None:
+            if time.time() > deadline - 30:
+                left += 1
+                continue
+            try:
+                _save_body(slug, x, read(c, x["url"]))
+            except Exception as e:
+                errs.append(f"bài {x['id']}: {type(e).__name__}: {str(e)[:80]}")
+                n = int((get_setting(_bkey(slug, x["id"]), None) or {}).get("fails") or 0) + 1  # lỗi mạng thì lượt sau đọc lại, hỏng 5 lần thì chỉ hiện tóm tắt
+                set_setting(_bkey(slug, x["id"]), {"fails": n, "at": now(), **({"blocks": []} if n >= 5 else {})})
+                continue
+            b = body_of(slug, x["id"])
+        changed = False
+        for y in b["blocks"]:
+            if y["k"] != "img" or y.get("url") or y.get("bad"):
+                continue
+            if time.time() > deadline - 35:
+                left += 1
+                break
+            _wait(c)
+            y["url"] = ea.pick_image([y["src"]]) or ""
+            y["bad"] = not y["url"]
+            changed = True
+        if changed:
+            set_setting(_bkey(slug, x["id"]), b)
+    return left
 
 
 # ------------------------------------------------------------------ một lượt quét
@@ -289,7 +443,9 @@ def _run(b, c, slug, budget, max_new):
                 st["seen"][str(k)] = {"n": MAX_TRY, "why": why}
                 skipped += 1
                 continue
-            it.update(id=k, url=found[k]["url"], date=found[k]["date"], found_at=t, src_title=_clean(raw["title"], 200), image=picture(c, raw["images"]), hidden=False)
+            it.update(id=k, url=found[k]["url"], date=found[k]["date"], found_at=t, src_title=_clean(raw["title"], 200), hidden=False)
+            it["image"], cover = picture(c, raw["images"])
+            _save_body(slug, it, raw, cover)
             have[k] = it
             added += 1
         except Exception as e:
@@ -303,8 +459,13 @@ def _run(b, c, slug, budget, max_new):
         x["hidden"] = bool(hid.get(k, x.get("hidden")))
     items = [have[k] for k in sorted(have, reverse=True)][:KEEP]
     seen = {k: st["seen"][k] for k in sorted(st["seen"], key=int, reverse=True)[:200] if int(k) not in have}
+    for k in set(have) - {int(x["id"]) for x in items}:
+        ex("DELETE FROM settings WHERE key=?", (_bkey(slug, k),))
     last = {"at": t, "found": len(found), "added": added, "skipped": skipped, "errors": errs[:6]}
-    set_setting(_key(slug), {"items": items, "seen": seen, "last": last})
+    set_setting(_key(slug), {"items": items, "seen": seen, "last": last})  # tin hiện ngay, toàn văn và ảnh trong bài bù tiếp ở dưới
+    pend = _fill(c, slug, live(b), deadline, errs)
+    if pend:
+        print(f"  (tin trường {slug}: còn {pend} bài chờ toàn văn hoặc ảnh ở lượt sau)")
     print(f"  (tin trường {slug}: thấy {len(found)} bài, thêm {added}, bỏ {skipped}, lỗi {len(errs)})")
     return {"ok": bool(found), "left": max(0, len(todo) - added - skipped), **last}
 
@@ -351,6 +512,21 @@ def public(b, t=None):
     return out
 
 
+def article_public(b, nid):
+    """Một tin kèm toàn văn, cho trang đọc tin trên kiosk và trên điện thoại. Chỉ tin đang chiếu."""
+    x = next((i for i in public(b) if int(i["id"]) == int(nid)), None)
+    if not x:
+        return None
+    raw = next(i for i in store(b["slug"])["items"] if int(i["id"]) == int(nid))
+    bs = [{k: y[k] for k in ("k", "t", "url") if y.get(k)} for y in (body_of(b["slug"], nid) or {}).get("blocks") or [] if y["k"] != "img" or y.get("url")]
+    first = next((i for i, y in enumerate(bs) if y["k"] == "img"), None)
+    if first is not None and bs[first]["url"] == x["image"]:  # ảnh đại diện đã nằm đầu trang
+        bs.pop(first)
+    if bs and bs[0]["k"] == "cap":
+        bs.pop(0)
+    return dict(x, body=bs, url=raw["url"], full_title=raw.get("src_title") or x["title"])
+
+
 def target(b, key):
     """Link ngắn /c/<slug>/tin-<mã bài>: địa chỉ bài trên trang trường thường quá dài để làm mã QR dễ quét. Chỉ mở đúng trang của trường."""
     c, m = conf(b), re.fullmatch(r"tin-(\d+)", key)
@@ -384,6 +560,39 @@ def cron():
     import sb
     bs = [b for b in sb.buildings().values() if conf(b)]
     return jsonify(ok=True, runs={b["slug"]: run(b, BUDGET / len(bs)) for b in bs})
+
+
+def _cached(data, sec=60):
+    r = jsonify(data)
+    r.headers["Cache-Control"] = f"public, max-age={sec}"
+    return r
+
+
+@news.route("/api/public/sb/<slug>/news")
+def public_list(slug):
+    b = _b(slug)
+    if not b:
+        return jsonify(ok=False, error="Không có trường này"), 404
+    keep = ("id", "kind", "title", "summary", "image", "date", "event_at", "event_end", "event_hm", "place", "source")
+    return _cached({"ok": True, "name": b.get("name"), "site": conf(b)["site"], "kinds": KINDS, "items": [{k: x[k] for k in keep} for x in public(b)]})
+
+
+@news.route("/api/public/sb/<slug>/news/<int:nid>")
+def public_article(slug, nid):
+    b = _b(slug)
+    x = article_public(b, nid) if b else None
+    return _cached(dict(x, ok=True)) if x else (jsonify(ok=False, error="Tin này không còn hiển thị"), 404)
+
+
+@news.route("/truong/<slug>")
+@news.route("/truong/<slug>/<int:nid>")
+def phone_page(slug, nid=None):
+    """Trang tin của trường trên điện thoại: đích của mã QR ở chân bài sau khi sinh viên đăng nhập."""
+    if not _b(slug):
+        abort(404)
+    r = send_from_directory(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "truong"), "index.html")
+    r.headers["Cache-Control"] = "no-cache"
+    return r
 
 
 @news.route("/api/admin/campus-news/<slug>")
