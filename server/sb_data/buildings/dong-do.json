@@ -6,46 +6,34 @@
  "short": "ĐH Đông Đô",
  "display_name": "Đại học Đông Đô",
  "alt_name": "Hanoi Dong Do International University (HDIU)",
- "address": "60B Nguyễn Huy Tưởng, phường Thanh Xuân, Hà Nội",
- "area": "Phố Nguyễn Huy Tưởng, gần Lê Văn Thiêm, Nguỵ Như Kon Tum và Nguyễn Tuân",
+ "address": "Toà B1 Roman Plaza, đường Tố Hữu, Hà Nội",
+ "area": "Đường Tố Hữu, khu Roman Plaza",
  "city": "Hà Nội",
- "lat": 20.999,
- "lng": 105.8045,
- "geo_note": "Vị trí ước lượng theo các điểm lân cận, cập nhật khi kiosk báo GPS",
+ "lat": 20.98593,
+ "lng": 105.776941,
+ "geo_note": "Toạ độ Giang đặt cho DDU-01 và DDU-02 trong Đội màn hình",
  "owner": "Trường Đại học Đông Đô",
  "owner_url": "https://hdiu.edu.vn/",
  "intro": "Trường Đại học Đông Đô (Hanoi Dong Do International University, viết tắt HDIU hoặc DDU) thành lập năm 1994. Tôn chỉ của trường: Nhân văn, Sáng tạo, Thực nghiệp.",
  "facts": [
   {"label": "Thành lập", "value": "Năm 1994 (Quyết định 534/TTg ngày 03/10/1994)"},
   {"label": "Đào tạo", "value": "17 ngành đại học"},
-  {"label": "Cơ sở", "value": "60B Nguyễn Huy Tưởng (tầng 1, 4, 5, 6); Toà B1 Roman Plaza, Tố Hữu; trụ sở chính số 8 đường Phú Nghĩa"}
+  {"label": "Cơ sở", "value": "Toà B1 Roman Plaza, Tố Hữu; 60B Nguyễn Huy Tưởng; trụ sở chính số 8 đường Phú Nghĩa"}
  ],
  "hours": [],
  "wifi": null,
  "mai": {"video_intro": "/assets/home/hero-mai-9x16.mp4", "video_loop": "", "poster": "/assets/home/hero-mai-9x16.jpg"},
  "hotline": "024 3771 9960",
- "lifts": {"note": "Đi thang máy ở sảnh tầng 1. Trường ở các tầng 1, 4, 5 và 6; tầng 2 và 3 là của đơn vị khác."},
  "categories": {"study": "Phòng học", "office": "Văn phòng", "student": "Sinh viên", "services": "Dịch vụ"},
  "floors": [
-  {"id": "6", "units": [
-   {"name": "Thư viện", "cat": "student"},
-   {"name": "Phòng tập thể chất", "cat": "student"}
-  ]},
-  {"id": "5", "units": [
-   {"name": "Văn phòng Đoàn Thanh niên", "cat": "student"},
-   {"name": "Khu phòng học tầng 5", "cat": "study"}
-  ]},
-  {"id": "4", "units": [
-   {"name": "Khu phòng học tầng 4", "cat": "study"}
-  ]},
-  {"id": "1", "units": [
-   {"name": "Trung tâm Tuyển sinh và Tư vấn", "cat": "office", "phone": "0983 282 282"},
-   {"name": "Quầy lễ tân, bảo vệ", "cat": "services"}
+  {"id": "2", "units": [
+   {"name": "Văn phòng tuyển sinh", "cat": "office", "phone": "0983 282 282"},
+   {"name": "Phòng Công tác sinh viên và Hỗ trợ khởi nghiệp", "cat": "student", "phone": "024 3771 9960"}
   ]}
  ],
  "screens": [
-  {"code": "DDU-01", "name": "Kiosk sảnh – ĐH Đông Đô", "place": "Sảnh tầng 1", "orientation": "portrait", "floor": "1", "rotation": 90,
-   "exit": "Cửa chính ra phố Nguyễn Huy Tưởng"}
+  {"code": "DDU-01", "name": "Kiosk 1 – ĐH Đông Đô", "place": "Toà nhà Roman Plaza", "orientation": "portrait"},
+  {"code": "DDU-02", "name": "Kiosk 2 – ĐH Đông Đô", "place": "Tầng 2, toà nhà Roman Plaza", "orientation": "portrait", "floor": "2"}
  ],
  "screen_prefix": "DDU-",
  "plan": "co-so",
@@ -54,14 +42,14 @@
   "emergency": {"locked_on": true},
   "ads_banner": {"s1_enabled": false},
   "delivery": {"s1_enabled": false},
-  "account_checkin": {"s1_enabled": false}
+  "account_checkin": {"s1_enabled": false},
+  "wayfinding": {"s1_enabled": false}
  },
  "faq": [],
  "languages": ["vi", "en"],
  "ads": {"idle_ads_percent": 60, "idle_info_percent": 40, "max_spot_seconds": 15, "image_seconds": 10, "idle_sound": 1},
  "session": {"timeout_seconds": 40, "warn_seconds": 8},
- "reception": {"name": "Quầy lễ tân, bảo vệ", "place": "Sảnh tầng 1", "phone": "024 3771 9960"},
- "exits": {"1": "Cửa chính ra phố Nguyễn Huy Tưởng"},
+ "reception": {"name": "Tổng đài nhà trường", "phone": "024 3771 9960"},
  "campus": {
   "news": {
    "site": "https://hdiu.edu.vn/", "name": "hdiu.edu.vn",
@@ -106,7 +94,7 @@
    "su-kien": {"to": "/events"},
    "phim": {"to": "/events/phim"},
    "ban-do": {"to": "/ban-do"},
-   "an-gi": {"q": "Gợi ý quán ăn ngon, giá sinh viên gần Đại học Đông Đô, 60B Nguyễn Huy Tưởng, Thanh Xuân", "q_en": "Suggest good, student-priced food near Dong Do University, 60B Nguyen Huy Tuong, Thanh Xuan, Hanoi"},
+   "an-gi": {"q": "Gợi ý quán ăn ngon, giá sinh viên gần Đại học Đông Đô, toà Roman Plaza, đường Tố Hữu", "q_en": "Suggest good, student-priced food near Dong Do University, Roman Plaza, To Huu Street, Hanoi"},
    "tieng-anh": {"q": "Mai luyện nói tiếng Anh giao tiếp với mình nhé. Mai hỏi từng câu, mình trả lời rồi Mai sửa lỗi giúp.", "q_en": "Teach me English conversation: ask me one question at a time and correct my answers."},
    "cv": {"q": "Viết giúp mình CV xin thực tập. Mai hỏi mình từng thông tin cần thiết trước nhé.", "q_en": "Write me a draft internship CV. Please ask me for the details you need first."},
    "email": {"q": "Viết giúp mình email. Mai hỏi mình gửi cho ai và cần nói gì trước nhé.", "q_en": "Draft an email for me. Ask me who it is for and what I need to say first."},
@@ -117,8 +105,8 @@
   }
  },
  "verify": [
-  "Toạ độ chính xác của kiosk",
-  "Danh sách phòng ban, số phòng và tầng",
+  "Tầng đặt DDU-01",
+  "Danh sách phòng ban, số phòng ở Roman Plaza (có rồi thì bật lại wayfinding)",
   "Giờ mở cửa toà nhà, Wi-Fi cho sinh viên",
   "Số điện thoại và email tuyển sinh còn dùng",
   "Lối thoát hiểm gần kiosk nhất"
