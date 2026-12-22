@@ -385,7 +385,7 @@ header .wxc span{font-size:calc(var(--u)*1.6);color:var(--mu);white-space:nowrap
 .evs .bg{position:absolute;inset:-6%;background-size:cover;background-position:center;filter:blur(calc(var(--u)*3)) brightness(.45) saturate(1.2)}
 .evs .pic{position:relative;flex:none;height:38%;margin:calc(var(--u)*15) calc(var(--u)*5) 0;border-radius:calc(var(--u)*3);background:#1d3247 center/cover no-repeat;box-shadow:0 calc(var(--u)*2) calc(var(--u)*6) rgba(0,0,0,.45)}
 .evs .pic.none{background:linear-gradient(135deg,#7C4DEB,#FF6B2B)}
-.evs .date{position:absolute;left:calc(var(--u)*2.4);top:calc(var(--u)*2.4);background:#fff;color:#0F1E2E;border-radius:calc(var(--u)*2);padding:calc(var(--u)*1.2) calc(var(--u)*2);text-align:center;line-height:1}
+.evs .date{width:auto;position:absolute;left:calc(var(--u)*2.4);top:calc(var(--u)*2.4);background:#fff;color:#0F1E2E;border-radius:calc(var(--u)*2);padding:calc(var(--u)*1.2) calc(var(--u)*2);text-align:center;line-height:1}
 .evs .date b{display:block;font-size:calc(var(--u)*6.4);color:#FF6B2B;font-weight:800}
 .evs .date span{white-space:nowrap;font-size:calc(var(--u)*2.1);font-weight:700;letter-spacing:.04em}
 .evs .soon{position:absolute;right:calc(var(--u)*2.4);top:calc(var(--u)*2.4);background:#FF2E4D;color:#fff;font-weight:800;font-size:calc(var(--u)*3);letter-spacing:.06em;text-transform:uppercase;padding:calc(var(--u)*1.1) calc(var(--u)*2.4);border-radius:99px;box-shadow:0 0 0 0 rgba(255,46,77,.7);animation:soon 1s steps(1) infinite,soonr 1.4s ease-out infinite}
@@ -490,6 +490,75 @@ body.vkb #main{padding-bottom:calc(var(--vkbh,0px) + var(--u)*3)}
 body.vkb #modal{align-items:flex-start;padding-top:calc(var(--u)*4)}
 body.vkb #modal .box{max-height:calc(100% - var(--vkbh,0px) - var(--u)*8);overflow-y:auto}
 body.mobile #vkb{display:none}
+/* ---------- màn ngang: trang Mai (Mai bên trái, trò chuyện bên phải) và bàn phím ảo nằm góc phải; dùng chung cho mọi loại địa điểm */
+body.land .cmp{display:grid;grid-template-columns:calc(var(--u)*50) minmax(0,1fr);gap:calc(var(--u)*3);align-items:start}
+body.land .cmp .maihead{flex-direction:column;height:calc(var(--u)*66);margin:0;padding:calc(var(--u)*.6);top:0;gap:calc(var(--u)*1.6);background:none}
+body.land .cmp .maiv{width:auto;height:auto;flex:1;min-height:0}
+body.land .cmp .mbadge{flex:none;height:auto}
+body.land .cmp .cmr{min-height:calc(var(--u)*65);display:flex;flex-direction:column}
+body.land .cmp .cmr .chat{margin-bottom:auto;padding-bottom:calc(var(--u)*2)}
+body.land #ask{scroll-margin-top:calc(var(--u)*12)}
+body.land #vkb{left:auto;right:calc(var(--u)*3.2);transform:translateY(calc(100% + var(--u)*4))}
+body.land #vkb.on{transform:none}
+/* quảng cáo dọc (9:16) trên màn ngang: chiếu trọn khung bên trái, không cắt mất đầu và chân; bên phải là tên địa điểm và nút chạm */
+body.land{--dk:calc(var(--u)*84)}
+#idle .slide[data-fit]{background:radial-gradient(90% 90% at 80% 20%,#17405C,transparent 70%),linear-gradient(135deg,#0B1B2B,#0F2E44)}
+#idle .slide[data-fit]>img,#idle .slide[data-fit]>video{position:relative;z-index:1;width:calc(100vw - var(--dk) - calc(var(--u)*4.8));object-fit:contain;background:none}
+#idle .fitb{position:absolute;inset:-6%;background-size:cover;background-position:center;filter:blur(calc(var(--u)*3.4)) brightness(.42) saturate(1.2)}
+#idle .fitx{position:absolute;z-index:1;right:calc(var(--u)*2.4);width:var(--dk);top:calc(var(--u)*14);bottom:calc(var(--u)*20);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:calc(var(--u)*1.4);padding:0 calc(var(--u)*4);color:#fff}
+#idle .fitx small{font-size:calc(var(--u)*2.4);font-weight:700;color:#7FE3DA}
+#idle .fitx b{font-size:calc(var(--u)*6.6);font-weight:900;line-height:1.08;letter-spacing:-.02em}
+#idle .fitx span{font-size:calc(var(--u)*2.5);line-height:1.4;color:#D7E3EE}
+/* ---------- màn ngang của kiosk toà nhà (body.std: không dùng giao diện riêng theo loại địa điểm) */
+body.std{--dk:calc(var(--u)*94)}
+/* màn chờ: hình tràn nửa trái, thanh trên và nút chạm gom về cột phải nên không đè lên hình */
+.std #idle .top{left:auto;width:var(--dk)}
+.std #idle .dock{left:auto;width:var(--dk)}
+.std #idle .dots{left:auto;right:calc(var(--u)*2.4);width:var(--dk)}
+.std .evs{display:block}
+.std .evs .pic{position:absolute;left:0;top:0;bottom:0;width:calc(100vw - var(--dk) - calc(var(--u)*4.8));height:auto;margin:0;border-radius:0 calc(var(--u)*5) calc(var(--u)*5) 0}
+.std .evs .date{left:calc(var(--u)*3.2);top:calc(var(--u)*3.2)}.std .evs .soon{right:calc(var(--u)*3.2);top:calc(var(--u)*3.2)}
+.std .evs .txt{position:absolute;right:calc(var(--u)*2.4);top:calc(var(--u)*15);width:var(--dk);padding:0 calc(var(--u)*1)}
+.std .evs h2{font-size:calc(var(--u)*4.6)}
+.std .cmp .maiv video{object-position:50% 14%}
+.std .evs .scan{right:calc(var(--u)*2.4);bottom:calc(var(--u)*26);width:var(--dk)}
+.std .evs.fm .pic{top:calc(var(--u)*3);bottom:calc(var(--u)*3);left:calc(var(--u)*3);width:calc(100vw - var(--dk) - calc(var(--u)*10.8))}
+.std .house{padding:calc(var(--u)*14) calc(var(--u)*5) calc(var(--u)*20);left:calc(100vw - var(--dk) - calc(var(--u)*4.8))}
+.std .house:before{content:"";position:absolute;right:100%;top:0;bottom:0;width:calc(100vw - var(--dk) - calc(var(--u)*4.8));background:var(--vimc) 50% 25%/cover no-repeat;border-radius:0 calc(var(--u)*5) calc(var(--u)*5) 0}
+.std .house .bph{display:none}
+/* trang chính: ảnh toà nhà bên trái, tên toà nhà ở chân ảnh để không đè biển VIMC */
+.std .home .hero:after{top:auto;bottom:0;height:34%;background:linear-gradient(transparent,rgba(8,24,48,.78))}
+.std .home .hero .cap{top:auto;bottom:calc(var(--u)*3);max-width:56%}
+.std .home .hero .go3d{top:auto;bottom:calc(var(--u)*3);left:auto;right:calc(var(--u)*3)}
+.std .hero .bph{background-position:50% 12%}
+.std .hub .eb{min-height:calc(var(--u)*16);padding:calc(var(--u)*1.8) calc(var(--u)*2.2) calc(var(--u)*1.8) calc(var(--u)*2.8);box-shadow:0 calc(var(--u)*1.6) calc(var(--u)*3.2) rgba(15,30,46,.16),0 calc(var(--u)*.3) calc(var(--u)*.7) rgba(15,30,46,.08),inset 0 calc(var(--u)*-.5) 0 rgba(15,30,46,.05),inset calc(var(--u)*.9) 0 0 var(--c)}
+.std .hub .eb b{font-size:calc(var(--u)*3)}.std .hub .eb .tx{font-size:calc(var(--u)*1.8)}
+/* tìm đường: khung ảnh vừa khít toà nhà, phần còn lại chia hai cột chi tiết */
+.std .wf{grid-template-columns:calc(var(--u)*67) minmax(0,1fr);gap:calc(var(--u)*2.4)}
+.std .side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;align-items:start;gap:calc(var(--u)*1.6)}
+.std .side>.search,.std .side>.ulist{grid-column:1/-1}
+.std .side>.ulist{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.std .side .ul{font-size:calc(var(--u)*2.1);padding:calc(var(--u)*1.5) calc(var(--u)*1.6)}
+/* danh bạ, sự kiện, thông báo, giới thiệu: hai cột */
+.std .dir .chips{flex-wrap:wrap;overflow:visible}
+.std .dir .list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:calc(var(--u)*1.2) calc(var(--u)*2);align-content:start}
+.std .list .empty{grid-column:1/-1}
+.std.vkb .dir .list{grid-template-columns:minmax(0,1fr);padding-right:0;margin-right:calc(var(--u)*88)}
+.std[data-v=find] #vkb{right:auto;left:calc(var(--u)*3.2)}
+.std[data-v=events] #main,.std[data-v=notices] #main,.std[data-v=about] #main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:calc(var(--u)*1.8) calc(var(--u)*2.2);align-content:start}
+.std[data-v=events] #main>.card,.std[data-v=notices] #main>.card,.std[data-v=about] #main>.card{margin:0!important}
+.std[data-v=events] #main>:not(.card),.std[data-v=notices] #main>:not(.card),.std[data-v=about] #main>:not(.card){grid-column:1/-1;margin-top:0!important;margin-bottom:calc(var(--u)*.4)}
+/* giao hàng: biểu mẫu hai cột để không phải cuộn */
+.std[data-v=dform] #main>.card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 calc(var(--u)*2.4)}
+.std[data-v=dpick] .list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:calc(var(--u)*1.2) calc(var(--u)*2)}
+.std[data-v=dpick].vkb .list{grid-template-columns:minmax(0,1fr);margin-right:calc(var(--u)*88)}
+/* hộp chi tiết sự kiện: ảnh bên trái, chữ và mã QR bên phải */
+.std #modal .box.wide{max-width:calc(var(--u)*150)}
+.std #modal .box.wide>svg{height:calc(var(--u)*68)!important}
+.std.vkb[data-v=find] #main,.std.vkb[data-v=directory] #main{padding-bottom:calc(var(--u)*2)}
+.std #modal .evd .evd-img{float:left;width:calc(var(--u)*52);height:calc(var(--u)*62);margin:0 calc(var(--u)*3.4) calc(var(--u)*1) 0}
+.std #modal .evd .evd-qr{overflow:hidden}
+.std #modal .evd .h1{padding-right:calc(var(--u)*7)}
 </style>
 </head>
 <body>
@@ -820,6 +889,7 @@ function buildNav() {}
 function go(v, arg) { VIEW = [v, arg]; render(); const m = $("#main"); if (m) m.scrollTop = 0; }
 function render() {
   const [v, arg] = VIEW;
+  document.body.dataset.v = v;
   maiStop();
   const f = {home, find, directory, events, notices, assistant, delivery, dpick, dform, dwait, about, wifi, scantest, ads: ads_}[v] || (window.SB_VIEWS || {})[v] || home;
   $("#main").innerHTML = f(arg) || "";
@@ -872,14 +942,14 @@ function findSide() {
       <div class="card">${liftCard("G")}</div>`;
   }
   const f = floorsDesc().find(x => x.id === FS.fl) || {units: []}, L = stackFloors().find(x => x.id === FS.fl) || {}, cc = catC(L.cat);
-  const us = f.units || [];
+  const us = f.units || [], wide = document.body.classList.contains("std");
+  const planB = `<button class="btn c w" data-act="plan">${ic("layers")}${t("plan")}</button>`;
   return srch + `<div class="card"><div class="fhead"><span class="flb" style="background:${cc[0]}"><small>${t("floor")}</small>${esc(FS.fl)}</span>
       <div style="min-width:0"><b style="font-size:calc(var(--u)*2.6)">${us.length}</b> <span class="mu" style="font-size:calc(var(--u)*1.9)">${t("unitsOn")}</span></div></div><div style="margin-top:calc(var(--u)*1.2)">${catTag(L.cat)}</div>
       <div class="ulist" style="margin-top:calc(var(--u)*1.8)">${us.map(u => `<button class="ul${u.name === FS.unit ? " on" : ""}" data-pick="${esc(u.name)}"><i style="background:${catC(u.cat)[0]}"></i><span>${esc(u.name)}</span></button>`).join("") || `<div class="mu">—</div>`}</div></div>
-    <div class="scol"><div class="card">${liftCard(FS.fl)}</div>
+    ${wide && FS.route ? `<div class="scol">${routeCard()}${planB}</div>` : `<div class="scol"><div class="card">${liftCard(FS.fl)}</div>
     <button class="btn p w" data-act="route">${ic("find")}${t("route")}</button>
-    <button class="btn c w" data-act="plan">${ic("layers")}${t("plan")}</button></div>
-    ${FS.route ? routeCard() : ""}`;
+    ${planB}</div>${FS.route ? routeCard() : ""}`}`; // màn ngang: bấm "Chỉ đường" thì các bước hiện ngay cột bên, không phải cuộn
 }
 function findHits(q) {
   const n = norm(q);
@@ -1130,11 +1200,11 @@ function assistant() {
   const m = D.mai || {}, vid = m.video_intro || m.video_loop;
   const head = vid ? `<div class="maihead"><div class="maiv"><video id="maiV" playsinline preload="auto"${m.poster ? ` poster="${esc(m.poster)}"` : ""}></video><span class="tag"><i></i>Mai</span></div>${maiBadge()}</div>`
     : `<div class="maihead"><div style="flex:none;align-self:center">${MAI}</div>${maiBadge()}</div>`;
-  return `${subHead("assistant", t("assistant"))}${head}
+  return `${subHead("assistant", t("assistant"))}<div class="cmp">${head}<div class="cmr">
     <div class="chat" id="chat"></div>
     <div class="mu" style="font-size:calc(var(--u)*1.8);font-weight:700;margin-top:calc(var(--u)*.6)">${t("sugT")}</div>
     <div class="chips" style="flex-wrap:wrap">${sug.map(([s, id]) => `<button class="chip" data-ask="${esc(s)}"${id ? ` data-kid="${esc(id)}"` : ""}>${esc(s)}</button>`).join("")}</div>
-    <form class="search" id="askF" style="margin-top:calc(var(--u)*1)"><input id="ask" placeholder="${esc(t("ask"))}" autocomplete="off"><button class="btn p" style="min-height:0;padding:calc(var(--u)*1.2) calc(var(--u)*2.6)">${ic("send")}${t("send")}</button></form>`;
+    <form class="search" id="askF" style="margin-top:calc(var(--u)*1)"><input id="ask" placeholder="${esc(t("ask"))}" autocomplete="off"><button class="btn p" style="min-height:0;padding:calc(var(--u)*1.2) calc(var(--u)*2.6)">${ic("send")}${t("send")}</button></form></div></div>`;
 }
 // Video Mai: video chào phát 1 lần mỗi phiên (có tiếng), xong nối video lặp (tắt tiếng) trong khung cho tới khi khách rời Lễ tân ảo.
 // Chưa có video lặp thì giữ khung hình cuối. Tải sẵn vào RAM để bấm là phát ngay và vẫn phát khi mất mạng.
@@ -1567,9 +1637,9 @@ function adHtml(a, muted) {
 // Vòng chờ (Pilot V2, 3.1): 4 slot quảng cáo + 1 slot thông tin toà nhà; ảnh/slide đổi sau 10 giây, video phát hết.
 // Thiếu quảng cáo trả phí thì slot QC phát quảng cáo nhà "Đặt quảng cáo tại đây"; thông báo BQL luôn đứng đầu slot thông tin.
 let PAID = [], INFO = [], pi = -1, ii = -1;
-// Video dọc Mai giới thiệu Xanh24 Go!: một lượt trong slot thông tin, chỉ khi màn đứng và video đã nằm trọn trong RAM (mất mạng vẫn phát)
+// Video dọc Mai giới thiệu Xanh24 Go!: một lượt trong slot thông tin, trên màn đứng hoặc màn ngang của toà nhà (chiếu trọn khung), khi video đã nằm trọn trong RAM (mất mạng vẫn phát)
 const goVid = () => ((D && D.mai) || {}).video_go || "";
-const goReady = () => !document.body.classList.contains("land") && typeof MAIM[goVid()] === "string" && !(BAD[goVid()] && Date.now() - BAD[goVid()] < 600e3);
+const goReady = () => (!document.body.classList.contains("land") || document.body.classList.contains("std")) && typeof MAIM[goVid()] === "string" && !(BAD[goVid()] && Date.now() - BAD[goVid()] < 600e3);
 function buildIdle() {
   const ac = D.ads_config || {idle_ads_percent: 80, max_spot_seconds: 15};
   // ảnh/slide tự đổi sau 10 giây (đặt được bằng ads_config.image_seconds); video vẫn phát hết
@@ -1627,6 +1697,14 @@ window.x24Power = on => {
     if (NATIVE && X24Go.showing) { try { X24Go.showing("0"); } catch (e) {} }
   } else if ($("#idle").classList.contains("on")) { si = -1; nextSlide(); }
 };
+// Quảng cáo dọc trên màn ngang: chiếu trọn khung (không cắt), cột bên kia ghi tên địa điểm
+function fitSlide(el, m) {
+  const w = m && (m.videoWidth || m.naturalWidth), h = m && (m.videoHeight || m.naturalHeight);
+  if (!w || !h || h < w * 1.05 || !document.body.classList.contains("land")) return;
+  el.dataset.fit = "1";
+  el.insertAdjacentHTML("afterbegin", (m.tagName === "IMG" ? `<div class="fitb"></div>` : "") + `<div class="fitx"><small>${esc(t("welcome"))}</small><b>${esc(bName())}</b><span>${esc(D.building.address || "")}</span></div>`);
+  const bg = el.querySelector(".fitb"); if (bg) bg.style.backgroundImage = `url("${m.src.replace(/"/g, "%22")}")`;
+}
 function nextSlide() {
   clearTimeout(slideTimer); reportPlay();
   if (POWER_OFF) return;
@@ -1685,7 +1763,7 @@ function nextSlide() {
     if (shown) return nextSlide();
     markBad(s.ad); curAd = null; el.remove(); nextSlide();
   };
-  const ready = dur => { if (shown) return; clearTimeout(slideTimer); requestAnimationFrame(reveal); slideTimer = setTimeout(nextSlide, dur); };
+  const ready = dur => { if (shown) return; fitSlide(el, v || im); clearTimeout(slideTimer); requestAnimationFrame(reveal); slideTimer = setTimeout(nextSlide, dur); };
   if (v) {
     // Màn chờ: video có tiếng theo cấu hình toà nhà (mặc định bật). Banner khi khách đang thao tác luôn tắt tiếng.
     const ac = D.ads_config || {}, snd = ac.idle_sound !== 0 && (s.vid || (s.ad && s.ad.sound !== false)); // tắt tiếng riêng từng video ở /admin → Quảng cáo chờ
@@ -2225,6 +2303,7 @@ function orient(ev) {
   if (NATIVE && X24Go.orient) { try { X24Go.orient(String(rot)); } catch (e) {} } // ảnh chụp màn hình được xoay lại đúng chiều
   const H = rot === 90 || rot === 270 ? innerWidth : innerHeight;
   b.classList.toggle("land", !rot || rot === 180 ? (o === "landscape" || (o === "auto" && landWin)) : false);
+  b.classList.toggle("std", b.classList.contains("land") && !MOBILE && !window.SB_SKIN);
   // Chỉ vẽ lại khi chiều xoay / bố cục thật sự đổi. Bàn phím ảo bật lên cũng gây "resize": nếu vẽ lại lúc đó,
   // ô nhập bị thay mới → mất focus → bàn phím tắt ngay (lỗi "bàn phím nháy rồi biến mất").
   const key = rot + "|" + b.classList.contains("land");

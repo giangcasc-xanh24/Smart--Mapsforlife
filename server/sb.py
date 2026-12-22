@@ -569,6 +569,10 @@ def bundle(slug, code=None):
     screen = next((s for s in b.get("screens") or [] if s.get("code") == code), None) if code else None
     if code and not screen and screen_building(code) == slug:
         screen = {"code": code}  # màn thuộc toà nhà (tiền tố mã / cấu hình màn) nhưng chưa khai chi tiết: vẫn phát quảng cáo đặt cho màn
+    if screen:  # chiều màn chọn ở Đội màn hình thắng hồ sơ toà nhà
+        sl, scr = screen_info(code)
+        if sl == slug and scr and scr.get("orientation"):
+            screen = dict(screen, orientation=scr["orientation"])
     out = {"building": pub, "screen": screen or ({"code": code} if code else None), "features": on, "config_version": ver,
            "notices": notices(slug) if on["notices"] else [], "events": events(slug, screen=code) if on["events"] else [],
            "faq": faq(b) if on["assistant"] else [], "mai": mai_media(b) if on["assistant"] else {},

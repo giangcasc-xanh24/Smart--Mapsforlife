@@ -193,9 +193,6 @@ window.SB_SKIN = function () {
   // Check-in sự kiện của trường: chỉ quét mã trên điện thoại, không nhập họ tên, số điện thoại ở màn hình công cộng
   const checkin0 = checkin;
   checkin = function (id) { checkin0(id); const f = $("#ciF"); if (f) f.outerHTML = `<button class="btn p" data-close="1" style="min-width:50%">${esc(t("close"))}</button>`; };
-  // Trang Mai: bọc lại để màn ngang xếp Mai bên trái, trò chuyện bên phải (màn dọc giữ nguyên)
-  const asst0 = assistant;
-  assistant = function () { const h = asst0(), i = h.indexOf('<div class="chat" id="chat">'); const k = h.indexOf('<div class="maihead">'); return i < 0 || k < 0 ? h : h.slice(0, k) + `<div class="cmp">${h.slice(k, i)}<div class="cmr">${h.slice(i)}</div></div>`; };
   window.SB_VIEWS = {near, learn, explore, join, films, news, article: id => article(id)};
 
   // ---- cửa sổ mã QR + chạm
