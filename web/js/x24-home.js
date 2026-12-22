@@ -20,9 +20,11 @@
   /* ---------- Ô chat dưới Hero ---------- */
   var chat = $('#chat'), wrap = $('#askW'), input = $('#askI');
   function ask(q) {
-    q = String(q || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    q = String(q || '').replace(/\s+/g, ' ').trim().slice(0, 3000);
     if (!q) { input.focus(); return; }
-    var src = '/guest/?embed=1&q=' + encodeURIComponent(q);
+    // Đoạn dài không để hết trên địa chỉ (máy chủ giới hạn độ dài): gửi kèm qua sessionStorage, /guest ghép lại
+    if (q.length > 300) try { sessionStorage.setItem('x24_long_q', q); } catch (e) {}
+    var src = '/guest/?embed=1&q=' + encodeURIComponent(q.slice(0, 300));
     wrap.innerHTML = '<iframe title="Trò chuyện với Mai" allow="microphone; clipboard-write; web-share" src="' + esc(src) + '"></iframe>';
     chat.classList.add('on');
     $('#askFull').href = '/guest/';

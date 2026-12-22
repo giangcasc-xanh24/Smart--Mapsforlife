@@ -492,7 +492,9 @@ function maiHead() {
 /* ---------- trò chuyện ---------- */
 let CHAT = null, TAB = "chat", BUSY = false, ASKED = 0;
 /* Câu hỏi mang theo từ trang chủ (?q= gửi luôn, ?p= chỉ điền sẵn); đọc ngay vì sau đó địa chỉ bị thay bằng /guest/<mã> */
-const PRE = (() => { const u = new URLSearchParams(location.search); return {q: (u.get("q") || "").slice(0, 300), p: (u.get("p") || "").slice(0, 300)}; })();
+const PRE = (() => { const u = new URLSearchParams(location.search); let q = (u.get("q") || "").slice(0, 300);
+  try { const l = sessionStorage.getItem("x24_long_q") || ""; sessionStorage.removeItem("x24_long_q"); if (q && l.startsWith(q)) q = l.slice(0, 3000); } catch (e) {} // đoạn dài dán ở trang chủ
+  return {q, p: (u.get("p") || "").slice(0, 300)}; })();
 const tokenFromUrl = () => (location.pathname.match(/^\/guest\/([A-Za-z0-9_-]{16,40})\/?$/) || [])[1] || "";
 
 function tabs() {
