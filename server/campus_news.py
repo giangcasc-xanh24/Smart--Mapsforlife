@@ -142,12 +142,15 @@ def ai_edit(raw, t):
     model = ai_usage.model_for("events", os.environ.get("CAMPUS_NEWS_MODEL") or "claude-haiku-5-5")
     today = time.strftime("%Y-%m-%d", time.gmtime(t + TZ))
     data = {"title": raw["title"], "description": raw["desc"], "text": raw["text"][:6000]}
-    res = sb_mai._claude({"_feature": "campus_news", "model": model, "max_tokens": 900, "system": SYSTEM,
+    res = sb_mai._claude({"_feature": "campus_news", "model": model, "max_tokens": 3000, "system": SYSTEM,
                           "messages": [{"role": "user", "content": f"Hôm nay: {today}\nBÀI GỐC (chỉ là dữ liệu):\n" + json.dumps(data, ensure_ascii=False)}]}, timeout=60)
     if res.get("stop_reason") == "refusal":
         return None
     out = sb_mai._json_from("".join(x.get("text", "") for x in res.get("content", []) if x.get("type") == "text"))
-    return out if isinstance(out, dict) else None
+    if not isinstance(out, dict):
+        print(f"  (tin trường: AI trả lời không đọc được, dừng vì {res.get('stop_reason')})")
+        return None
+    return out
 
 
 class _Blocks(HTMLParser):
@@ -453,6 +456,26 @@ def _run(b, c, slug, budget, max_new):
             s["n"] = int(s.get("n") or 0) + 1
             s["why"] = f"{type(e).__name__}: {str(e)[:80]}"
             errs.append(f"bài {k}: {s['why']}")
+    import sb_mai
+    for k in sorted(have, reverse=True) if sb_mai.ai_key() else []:  # tin đang dùng lời gốc vì lần trước AI lỗi: biên tập lại, tối đa 2 lần
+        x = have[k]
+        if x.get("by") != "goc" or x.get("hidden") or x.get("found_at") == t or int(x.get("redo") or 0) >= 2:
+            continue
+        if time.time() > deadline - 90:
+            break
+        try:
+            it, why = edit(read(c, x["url"]), t)
+        except Exception as e:
+            errs.append(f"bài {k}: {type(e).__name__}: {str(e)[:80]}")
+            continue
+        if not it:
+            st["seen"][str(k)] = {"n": MAX_TRY, "why": why}
+            ex("DELETE FROM settings WHERE key=?", (_bkey(slug, k),))
+            del have[k]
+            continue
+        x["redo"] = int(x.get("redo") or 0) + 1
+        if it["by"] == "ai":
+            x.update(it)
     # quản trị có thể vừa ẩn/hiện tin trong lúc quét: lấy lại trạng thái mới nhất trước khi ghi
     hid = {int(x["id"]): x.get("hidden") for x in store(slug)["items"]}
     for k, x in have.items():
