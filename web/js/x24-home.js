@@ -52,7 +52,7 @@
   function sndUi(b, v) {
     b.classList.toggle('on', !v.muted);
     b.setAttribute('aria-label', v.muted ? 'Bật tiếng' : 'Tắt tiếng');
-    var t = b.querySelector('b'); if (t) t.textContent = v.muted ? 'Bật tiếng' : 'Tắt tiếng';
+    b.title = v.muted ? 'Bật tiếng' : 'Tắt tiếng';
   }
   $$('.hero .snd').forEach(function (b) {
     var v = b.parentNode.querySelector('video'); if (!v) return;
@@ -65,6 +65,10 @@
     v.addEventListener('click', function () { if (v.muted) toggle(); });
     v.addEventListener('ended', function () { v.muted = true; v.loop = true; v.play().catch(function () {}); sndUi(b, v); });
   });
+  /* Rời trang / chuyển app: video hero tắt tiếng ngay (không để Mai nói khi khách đã sang app khác) */
+  function heroHush() { if (document.visibilityState === 'visible') return; $$('.hero .vid').forEach(function (box) { var v = box.querySelector('video'), b = box.querySelector('.snd'); if (v && !v.muted) { v.muted = true; v.loop = true; if (b) sndUi(b, v); } }); }
+  document.addEventListener('visibilitychange', heroHush);
+  window.addEventListener('pagehide', function () { $$('.hero video').forEach(function (v) { v.muted = true; }); });
   var APP = window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches);
   if (APP) {
     $$('.hero .vid').forEach(function (box) {

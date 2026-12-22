@@ -110,10 +110,31 @@ def learn(raw):
     return out[:3]
 
 
+_pf_mem = {}
+
+
 def prefs(uid, days=120):
-    """Tổng hợp từ các cuộc trò chuyện của tài khoản: điều khách tự nói, lần tìm mua gần đây, chủ đề hay hỏi."""
+    """Như _prefs, nhớ tạm 5 phút theo tài khoản: trước đây mỗi câu hỏi đọc và giải mã lại tới 20 cuộc trò chuyện (mỗi cuộc tới
+    80 tin, có cả kết quả mua sắm), nên càng dùng lâu Mai càng trả lời chậm."""
     if not uid:
         return None
+    c = _pf_mem.get(uid)
+    if c and time.time() - c[0] < 300:
+        return c[1]
+    v = _prefs(uid, days)
+    if len(_pf_mem) > 2000:
+        _pf_mem.clear()
+    _pf_mem[uid] = (time.time(), v)
+    return v
+
+
+def prefs_forget(uid):
+    """Có điều mới đáng nhớ (Mai vừa ghi nhớ, vừa tìm mua xong) → bỏ bản nhớ tạm, lần hỏi sau đọc lại."""
+    _pf_mem.pop(uid, None)
+
+
+def _prefs(uid, days=120):
+    """Tổng hợp từ các cuộc trò chuyện của tài khoản: điều khách tự nói, lần tìm mua gần đây, chủ đề hay hỏi."""
     since = now() - days * 86400
     notes, shops, topics = [], [], []
     for r in q("SELECT msgs FROM x24_guest_chats WHERE account_id=? AND updated_at>? ORDER BY updated_at DESC LIMIT 20", (uid, since)):
