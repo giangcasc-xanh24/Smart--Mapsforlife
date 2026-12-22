@@ -10,6 +10,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -76,6 +77,31 @@ MEAL_WORD = ((" quan pho ", "quán phở"), (" an pho ", "quán phở"), (" pho 
              (" lau ", "quán lẩu"), (" nuong ", "quán nướng"), (" chay ", "quán chay"),
              (" an sang ", "quán ăn sáng"), (" an trua ", "quán cơm trưa"), (" an toi ", "nhà hàng ăn tối"), (" an vat ", "quán ăn vặt"),
              (" an dem ", "quán ăn đêm"))
+# món cụ thể: (chữ có dấu, chữ không dấu, tên hiển thị). Khớp theo dấu để "phố" không thành "phở", "lâu" không thành "lẩu".
+DISHES = [(re.compile(rf"\b({a}|{b})\b"), re.compile(rf"\b({a})\b"), f" {b} ", what) for a, b, what in (
+    ("phở", "pho", "quán phở"), ("bún chả", "bun cha", "quán bún chả"), ("bún bò", "bun bo", "quán bún bò"),
+    ("bún riêu", "bun rieu", "quán bún riêu"), ("bún", "bun", "quán bún"), ("bánh cuốn", "banh cuon", "quán bánh cuốn"),
+    ("bánh mì|bánh mỳ", "banh mi", "quán bánh mì"), ("cơm tấm", "com tam", "quán cơm tấm"), ("cơm", "com", "quán cơm"),
+    ("lẩu", "lau", "quán lẩu"), ("nướng", "nuong", "quán nướng"), ("chay", "chay", "quán chay"))]
+NOT_MEAL_RE = re.compile(r"^\s*quán (cà phê|kem)\b")  # nhãn đầu của quán trên bản đồ: không phải chỗ ăn bữa
+
+
+def _low(s):
+    return unicodedata.normalize("NFC", str(s or "")).lower()
+
+
+def _dish(question, nq):
+    """Món khách hỏi đích danh (phở, bún chả, lẩu…), None nếu chỉ hỏi quán ăn nói chung."""
+    q0 = _low(question)
+    marked = any(ord(ch) > 127 for ch in q0)  # câu gõ có dấu thì chỉ nhận chữ đúng dấu
+    if "cơm trưa" in q0 or " com trua " in nq:  # "cơm trưa" là bữa, không phải món
+        return None
+    for d in DISHES:
+        if d[1].search(q0) or (not marked and any(d[2].strip() in k and k in nq for k, _ in MEAL_WORD)):
+            return d
+    return None
+
+
 OPEN_RE = re.compile(r"^(mo|vao|xem|cho (toi|minh|em) (xem|vao)|dua (toi|minh|em) (toi|den|vao))\b|"
                      r"(o dau|cho nao|lam sao de|lam the nao de|cach nao de|muon (mo|vao|doi|dang|quet))")
 
@@ -127,7 +153,7 @@ def _card(name, address, lat, lng, geo=None, poi=None, kind=""):
             "map": f"/?mode=web&{where}", "route": f"/?mode=web&{where}&dir={mode}&locate=1"}
 
 
-def _pois(words, geo=None, radius=None, name_only=False):
+def _pois(words, geo=None, radius=None, name_only=False, keep=None):
     try:
         sql = ("SELECT p.id, p.name, p.address, p.lat, p.lng, p.tags, p.description, COALESCE(c.name,'') AS cat "
                "FROM pois p LEFT JOIN categories c ON c.id=p.category WHERE p.status='published' AND p.lat IS NOT NULL")
@@ -144,7 +170,7 @@ def _pois(words, geo=None, radius=None, name_only=False):
     out = []
     for r in rows:
         hay = _norm(r["name"]) if name_only else _norm(" ".join(str(r[k] or "") for k in ("name", "cat", "tags", "address")))
-        if not any(w in hay for w in words):
+        if not any(w in hay for w in words) or (keep and not keep(r["name"], r["tags"])):
             continue
         d = dist_m(geo, (r["lat"], r["lng"])) if geo else None
         if radius and (d is None or d > radius):
@@ -163,9 +189,14 @@ def _overpass_urls():
     return [u.strip() for u in env.split(",") if u.strip()] or list(OVERPASS)
 
 
-def _overpass(tags, geo, radius=2500, limit=8):
+def _cuisine(t):
+    from poi_enrich import CUISINE_VI
+    return ", ".join(CUISINE_VI.get(x.strip().lower(), "") for x in re.split(r"[;,]", t.get("cuisine") or ""))
+
+
+def _overpass(tags, geo, radius=2500, limit=8, keep=None):
     """Hỏi song song vài máy chủ Overpass (máy chính hay quá tải, từ Vercel hay bị hết giờ) và lấy kết quả về trước."""
-    body = "[out:json][timeout:8];(" + "".join(f'nwr["{t}"](around:{radius},{geo[0]},{geo[1]});' for t in tags) + ");out center 40;"
+    body = "[out:json][timeout:8];(" + "".join(f'nwr["{t}"](around:{radius},{geo[0]},{geo[1]});' for t in tags) + f");out center {150 if keep else 40};"
     data = "data=" + urllib.parse.quote(body)
     urls = _overpass_urls()
     import concurrent.futures as cf
@@ -190,7 +221,7 @@ def _overpass(tags, geo, radius=2500, limit=8):
         t = e.get("tags") or {}
         name = t.get("name:vi") or t.get("name")
         lat, lng = e.get("lat") or (e.get("center") or {}).get("lat"), e.get("lon") or (e.get("center") or {}).get("lon")
-        if not name or lat is None:
+        if not name or lat is None or (keep and not keep(name, _cuisine(t))):
             continue
         addr = ", ".join(x for x in (" ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x),) if x)
         out.append(_card(name, addr, lat, lng, geo))
@@ -330,23 +361,33 @@ def _fmt_d(d):
     return "" if d is None else (f"{d} m" if d < 1000 else f"{d / 1000:.1f} km".replace(".", ","))
 
 
-def _nearby(nq, geo, lang):
+def _nearby(nq, geo, lang, question=""):
     kind = next((k for k in NEAR_KINDS if any(w in nq for w in k[0])), None)
+    dish = _dish(question or nq, nq) if kind is None or kind[1] == "quán ăn" else None
+    if kind is None and dish:  # "chỗ nào bán phở gần đây"
+        kind = next(k for k in NEAR_KINDS if k[1] == "quán ăn")
     if not kind:
         return None
-    label = kind[1]
+    food = kind[1] == "quán ăn"
+    label = dish[3] if dish else kind[1]
+    keep = None
+    if dish:      # hỏi phở thì chỉ đưa quán phở, không đưa quán gần nhất bất kỳ
+        keep = lambda name, tags: bool(dish[0].search(_low(f"{name} , {tags or ''}")))
+    elif food:  # hỏi quán ăn thì bỏ quán cà phê, quán kem
+        keep = lambda name, tags: not NOT_MEAL_RE.search(_low(tags))
     if not geo:
         return {"kind": "answer", "need_geo": True, "links": [],
                 "text": f"Mai tìm {label} gần bạn ngay. Bạn bấm “Dùng vị trí của tôi” để Mai biết bạn đang ở đâu nhé."}
-    cards = _pois([f" {w}" for w in kind[3]], geo, radius=3000)[:4]
-    if osm_on() and len(cards) < 5:
+    cards = _pois([f" {w}" for w in kind[3]], geo, radius=3000, keep=keep)[:4]
+    # quán ăn trên bản đồ Xanh24 vốn lấy từ OSM: đủ 3 quán thì không chờ hỏi OSM lại (hay hết giờ, khách phải đợi thêm 7 giây)
+    if osm_on() and len(cards) < (3 if food else 5):
         try:
             seen = {c["name"].lower() for c in cards}
-            cards += [c for c in _overpass(kind[2], geo) if c["name"].lower() not in seen][:6 - len(cards)]
+            cards += [c for c in _overpass(kind[2], geo, keep=keep) if c["name"].lower() not in seen][:6 - len(cards)]
         except Exception as e:
             print(f"  (mai actions overpass: {type(e).__name__}: {e})")
     what = SEARCH_WORD.get(label, label)
-    for k, v in MEAL_WORD:
+    for k, v in MEAL_WORD if not dish else ():
         if k in nq:
             what = v
             break
@@ -364,7 +405,7 @@ def _nearby(nq, geo, lang):
                 "text": f"Bản đồ Xanh24 chưa có {label} quanh{(' ' + area) if area else ' bạn'}. Bạn bấm thẻ dưới để xem ngay các {label} "
                         f"gần nhất trên Google Maps nhé."}
     c0 = cards[0]
-    if label in ("quán ăn", "quán cà phê") or len(cards) < 3:  # thêm lựa chọn: xem tất cả quanh đây trên Google Maps
+    if food or label == "quán cà phê" or len(cards) < 3:  # thêm lựa chọn: xem tất cả quanh đây trên Google Maps
         cards = cards + [gmaps_search(what, geo)]
     return {"kind": "answer", "links": [], "spots": cards,
             "text": f"Mai tìm được {len([c for c in cards if c.get('dist') is not None])} {label} gần bạn. Gần nhất là {c0['name']}{' (' + _fmt_d(c0['dist']) + ')' if c0['dist'] is not None else ''}. "
@@ -488,7 +529,7 @@ def act(question, lang="vi", geo=None, hist=None, uid=None):
     except Exception as e:
         print(f"  (mai weather: {type(e).__name__}: {e})")
     try:
-        return _directions(question, nq, geo, lang) or (_nearby(nq, geo, lang) if NEAR_RE.search(nq) else None) or _feature(nq)
+        return _directions(question, nq, geo, lang) or (_nearby(nq, geo, lang, question) if NEAR_RE.search(nq) else None) or _feature(nq)
     except Exception as e:
         print(f"  (mai actions: {type(e).__name__}: {e})")
         return None
