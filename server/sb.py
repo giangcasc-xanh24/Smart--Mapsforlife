@@ -92,7 +92,8 @@ SESSION_DEFAULT = {"timeout_seconds": 30, "warn_seconds": 5, "welcome_voice": 1}
 # Lễ tân ảo Mai: video chào phát 1 lần mỗi phiên khi khách mở "Lễ tân ảo", rồi video lặp trong lúc khách dùng.
 # Tệp mặc định ở web/sb/media/ (đi cùng mã); toà nhà có thể thay bằng URL riêng trong hồ sơ: "mai": {"video_intro": ..., "video_loop": ...}
 MAI_MEDIA = os.path.join(WEB_SB, "media")
-MAI_DEFAULT = {"video_intro": "/sb/media/mai-intro.mp4", "video_loop": "/sb/media/mai-loop.mp4", "poster": "/sb/media/mai-intro.jpg"}
+MAI_DEFAULT = {"video_intro": "/sb/media/mai-intro.mp4", "video_loop": "/sb/media/mai-loop.mp4", "poster": "/sb/media/mai-intro.jpg",
+               "video_go": "/assets/home/hero-mai-9x16.mp4"}  # video_go: Mai giới thiệu Xanh24 Go! (khổ dọc), phát ở slot thông tin của màn chờ; để "" là tắt
 DELIVERY_ESCALATE_SEC = 180
 VISIT_RETENTION_DAYS = 30
 LOCKED_ALWAYS = ("emergency",)  # S0 khoá bật bắt buộc

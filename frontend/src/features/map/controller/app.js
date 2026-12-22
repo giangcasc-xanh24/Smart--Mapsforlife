@@ -1503,7 +1503,8 @@ function initKiosk() {
     } catch { }
   };
   hb(); setInterval(hb, 60000);
-  setInterval(() => { if (Idle.active) loadAds(); }, 10 * 60000);
+  loadIntro();
+  setInterval(() => { loadIntro(); if (Idle.active) loadAds(); }, 10 * 60000);
 }
 function applyIdleText() {
   $('#idleCtaTitle').textContent = t('idleCta'); $('#idleCtaSub').textContent = t('idleSub');
@@ -1513,6 +1514,8 @@ function applyIdleText() {
 async function loadAds() {
   try { S.ads = (await api('/api/public/ads' + (DEVICE ? `?device=${encodeURIComponent(DEVICE)}` : ''))).items; } catch { S.ads = S.ads || []; }
   if (!S.ads.length) S.ads = [{ id: 0, media_type: 'html', html: `<div class='ad-hero ad-g1'><div class='ad-kicker'>Xanh24</div><h1>Go!</h1><p>${esc(t('idleSub'))}</p></div>`, duration_sec: 10 }];
+  // Màn dọc: Mai giới thiệu Xanh24 Go! một lượt ở cuối mỗi vòng (id 0: không tính lượt phát quảng cáo)
+  if (introUrl && innerHeight > innerWidth) S.ads = [...S.ads, { id: 0, media_type: 'video', media_url: introUrl, duration_sec: 10, intro: true }];
   const stage = $('#idleStage');
   stage.innerHTML = S.ads.map((a, i) => {
     let inner = '';
@@ -1524,6 +1527,12 @@ async function loadAds() {
   }).join('');
   $('#idleDots').innerHTML = S.ads.length > 1 ? S.ads.map(() => '<i></i>').join('') : '';
   slideIdx = -1; if (Idle.active) playSlide(0);
+}
+// Tải trọn video vào bộ nhớ rồi mới đưa vào vòng chờ: mạng yếu / mất mạng không làm đứng màn
+let introUrl = '';
+function loadIntro() {
+  if (introUrl || innerHeight <= innerWidth) return;
+  fetch('/assets/home/hero-mai-9x16.mp4').then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => { introUrl = URL.createObjectURL(b); if (Idle.active) loadAds(); }).catch(() => { });
 }
 let slideT, slideIdx = -1;
 const FX = ["fade", "slideL", "slideU", "zoomI", "zoomO", "wipe", "iris", "blinds", "flip"]; let lastFx = "";
@@ -1553,7 +1562,7 @@ function playSlide(i) {
   const ad = S.ads[slideIdx]; const v = slides[slideIdx].querySelector('video');
   if (NATIVE_ADS && window.X24Go.showing) { try { window.X24Go.showing(String(ad?.id || 0)); } catch (e) { } } // ảnh chụp màn hình ghi đúng quảng cáo
   if (v) { v.currentTime = 0; v.muted = ad?.sound === false; v.play().catch(() => { v.muted = true; v.play().catch(() => { }); }); // có tiếng theo cài đặt từng video (/admin → Quảng cáo chờ)
-    v.onended = () => playSlide(slideIdx + 1); slideT = setTimeout(() => playSlide(slideIdx + 1), Math.max(ad.duration_sec || 30, 5) * 1000 + 60000); }
+    v.onended = () => playSlide(slideIdx + 1); if (ad?.intro) v.onerror = () => playSlide(slideIdx + 1); slideT = setTimeout(() => playSlide(slideIdx + 1), Math.max(ad.duration_sec || 30, 5) * 1000 + 60000); }
   else slideT = setTimeout(() => playSlide(slideIdx + 1), Math.max(ad.duration_sec || 10, 3) * 1000);
   if (ad?.id) { track('ad_impression', { ad: ad.id }); shownAd = { id: ad.id, t0: Date.now() }; }
 }
