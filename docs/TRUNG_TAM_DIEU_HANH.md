@@ -28,7 +28,7 @@ Số điện thoại khách luôn được che. Bấm "Xem số" thì lượt xe
 - Chế độ bàn phím chỉ nhận khi trang đang được chọn. Chế độ cổng COM nhận cả khi đang làm việc ở cửa sổ khác.
 - Cắm vào máy tính đang mở **Quầy lễ tân** hoặc trang bất kỳ của Ban quản lý, quét là ghi, không cần bấm vào ô nào.
 - **Tự động**: khách chưa vào thì ghi vào, đang ở trong thì ghi ra. Hai máy quét ở hai lối thì đặt **Chỉ vào** và **Chỉ ra** trên từng máy tính.
-- Quét dính hai lần trong 8 giây chỉ tính một.
+- Ở chế độ Tự động, quét lại trong vòng 1 phút sau khi vào không bị ghi thành ra. Khách ra ngay thì bấm **Ghi ra** trong danh sách. Ở chế độ Chỉ vào / Chỉ ra, quét dính trong 8 giây chỉ tính một.
 - Mã chỉ gồm chữ số nên bộ gõ tiếng Việt không làm sai. Thử máy quét bằng nút **Kiểm tra máy quét** ở trang Khách ra vào hoặc **Cài đặt**.
 - Đọc được: mã QR ra vào (`/pass/...`), QR check-in của khách có tài khoản, mã `K-1234`, `CI-XXXX`.
 

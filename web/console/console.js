@@ -204,7 +204,7 @@ async function scan(text) {
   const v = r.visit, k = r.ok ? r.action : "no", el = $("#scan");
   beep(r.ok);
   el.innerHTML = `<div class="x k-${k}"><h2>${ic(r.ok ? "ok" : "no")}${k === "in" ? "ĐÃ GHI VÀO" : k === "out" ? "ĐÃ GHI RA" : "KHÔNG HỢP LỆ"}</h2><div>${v ? `<b>${esc(v.name)}</b>${esc(v.unit)} · tầng ${esc(v.floor)}${v.people > 1 ? ` · ${v.people} người` : ""}<br>` : ""}
-    <span class="mu">${r.ok ? (r.again ? "Mã này vừa được ghi, không tính hai lần" : (k === "in" ? "Giờ vào " + hm(v.in_at) : `Giờ ra ${hm(v.out_at)} · ở lại ${v.out_at - v.in_at < 60 ? "dưới 1 phút" : ago(v.out_at - v.in_at)}`)) : esc(r.reason)}</span></div></div>`;
+    <span class="mu">${r.ok ? (r.again ? (k === "in" ? `Khách vừa vào lúc ${hm(v.in_at)}, lần quét này không tính. Khách ra ngay thì bấm Ghi ra trong danh sách.` : "Mã này vừa được ghi, không tính hai lần") : (k === "in" ? "Giờ vào " + hm(v.in_at) : `Giờ ra ${hm(v.out_at)} · ở lại ${v.out_at - v.in_at < 60 ? "dưới 1 phút" : ago(v.out_at - v.in_at)}`)) : esc(r.reason)}</span></div></div>`;
   el.classList.add("on"); clearTimeout(scan.t); scan.t = setTimeout(() => el.classList.remove("on"), r.ok ? 3500 : 6000);
   reload();
 }
