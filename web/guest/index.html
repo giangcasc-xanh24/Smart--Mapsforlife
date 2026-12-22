@@ -328,6 +328,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .kio h3 svg{color:var(--cy)}
 .kio p{margin:0 0 10px;color:var(--mu);font-size:.9rem}
 .kio .row{display:flex;gap:8px;flex-wrap:wrap}
+.kio.line{display:flex;align-items:center;gap:10px;padding:10px 12px}.kio.line p{flex:1;margin:0}.kio.line .btn{flex:none}
 .kio.ok{border-color:#BFEBD1;background:linear-gradient(135deg,#F1FBF5,#fff)}
 .kio.ok h3 svg{color:#16A34A}
 .kio .code{display:inline-block;font-weight:800;font-size:1.3rem;letter-spacing:.06em;color:var(--or);margin:2px 0 6px}
@@ -513,7 +514,7 @@ function render() {
 }
 function bubble(m, prevSrc, idx) {
   const h = [];
-  if (m.src !== prevSrc && (CHAT && CHAT.source === "kiosk")) h.push(`<div class="src">${m.src === "kiosk" ? "Tại màn hình trong toà nhà" : "Tiếp tục trên điện thoại"}</div>`);
+  if (m.src !== prevSrc && (CHAT && CHAT.source === "kiosk")) h.push(`<div class="src">${m.src === "kiosk" ? CHAT.campus ? "Tại màn hình ở trường" : "Tại màn hình trong toà nhà" : "Tiếp tục trên điện thoại"}</div>`);
   h.push(`<div class="msg q">${esc(m.q)}</div>`);
   const local = (m.links || []).filter(l => /^\/(?!\/)/.test(l.url || "") && !(m.wallet && /#xu$/.test(l.url))), rich = local.filter(l => l.title && RC[l.kind]);
   const chips = (m.units || []).map(u => `<span>${esc(u)}</span>`).concat(local.filter(l => rich.indexOf(l) < 0)
@@ -1117,6 +1118,11 @@ function kioCard() {
   if (!k || !k.identify || (!k.live && !k.hello) || TAB !== "chat") { box.innerHTML = ""; return; }
   const err = k.err ? `<div class="err">${esc(k.err)}</div>` : "";
   if (k.busy) { box.innerHTML = `<div class="kio"><h3>${IC_SCR}Màn hình đang phục vụ khách khác</h3><p>Bạn chờ lượt sau rồi quét mã mới trên màn hình nhé. Bạn vẫn hỏi Mai ngay bên dưới được.</p></div>`; return; }
+  if (!USER && CHAT.campus) {  // sinh viên quét ở trường: một dòng gọn, nhường chỗ cho cuộc trò chuyện
+    box.innerHTML = `<div class="kio line"><p>Có tài khoản thì Mai nhớ cuộc trò chuyện này.</p><button class="btn" id="kUp">Tạo tài khoản</button></div>`;
+    $("#kUp").onclick = () => login("Tạo tài khoản để Mai nhớ bạn và giữ lại cuộc trò chuyện này.", "up");
+    return;
+  }
   if (!USER) {
     box.innerHTML = `<div class="kio"><h3>${IC_SCR}Bạn đang đứng trước màn hình ${bn}?</h3><p>Đăng nhập tài khoản Xanh24 để Mai nhận ra và chào bạn trên màn hình${k.checkin ? ", rồi check-in vào toà nhà ngay trên điện thoại" : ""}.</p>
       <div class="row"><button class="btn" id="kIn">Đăng nhập</button><button class="btn sec" id="kUp">Tạo tài khoản</button></div></div>`;
@@ -1157,7 +1163,7 @@ function open(tok) {
   return api("/api/public/guest/" + tok).then(j => {
     CHAT = j; ls(LAST, tok); maiHead(); render(); kioAuto(); xuLoad().then(() => { if (TAB === "chat" && !BUSY) chatView(); });
     if (USER && !j.claimed) api(`/api/public/guest/${tok}/claim`, {method: "POST", body: {}}).then(() => { CHAT.claimed = CHAT.mine = true; }).catch(() => {});
-    if (!USER && j.source === "kiosk" && (j.msgs || []).length) nudge("Bạn đang tiếp tục cuộc trò chuyện từ màn hình trong toà nhà. Đăng ký để giữ lại lịch sử này và hưởng thêm tiện ích Xanh24.", true);
+    if (!USER && j.source === "kiosk" && !j.campus && (j.msgs || []).length) nudge("Bạn đang tiếp tục cuộc trò chuyện từ màn hình trong toà nhà. Đăng ký để giữ lại lịch sử này và hưởng thêm tiện ích Xanh24.", true);
     const lg = $("#log"); if (lg) lg.scrollTop = lg.scrollHeight;
   }).catch(e => {
     CHAT = null; ls(LAST, null); maiHead(); render();

@@ -810,7 +810,7 @@ function go(v, arg) { VIEW = [v, arg]; render(); const m = $("#main"); if (m) m.
 function render() {
   const [v, arg] = VIEW;
   maiStop();
-  const f = {home, find, directory, events, notices, assistant, delivery, dpick, dform, dwait, about, wifi, ads: ads_}[v] || home;
+  const f = {home, find, directory, events, notices, assistant, delivery, dpick, dform, dwait, about, wifi, ads: ads_}[v] || (window.SB_VIEWS || {})[v] || home;
   $("#main").innerHTML = f(arg) || "";
   if (v === "assistant") chatInit();
   if (v === "home") homeMai();
@@ -1114,7 +1114,7 @@ let CHAT = [];
 function assistant() {
   // câu hỏi thường gặp: lấy từ kho kiến thức (đã có sẵn câu trả lời), thêm câu tìm VIMC và sự kiện
   const kb = (D.mai_kb && D.mai_kb.suggested) || [];
-  const sug = kb.length ? kb.map(s => [LANG === "en" && s.en ? s.en : s.vi, s.id]).concat([[LANG === "vi" ? "VIMC ở tầng nào?" : "Where is VIMC?", ""], [LANG === "vi" ? "Hôm nay có sự kiện gì?" : "Any events today?", ""]])
+  const sug = kb.length ? kb.map(s => [LANG === "en" && s.en ? s.en : s.vi, s.id]).concat(units().some(u => /VIMC/.test(u.name)) ? [[LANG === "vi" ? "VIMC ở tầng nào?" : "Where is VIMC?", ""]] : [], [[LANG === "vi" ? "Hôm nay có sự kiện gì?" : "Any events today?", ""]])
     : (LANG === "vi" ? ["Gửi xe ở đâu?", "Trung tâm visa Anh ở tầng mấy?", "Ăn trưa ở đâu?", "VIMC ở tầng nào?", "Hôm nay có sự kiện gì?"] : ["Where is parking?", "UK visa centre?", "Where to eat?", "Where is VIMC?", "Any events today?"]).map(x => [x, ""]);
   const m = D.mai || {}, vid = m.video_intro || m.video_loop;
   const head = vid ? `<div class="maihead"><div class="maiv"><video id="maiV" playsinline preload="auto"${m.poster ? ` poster="${esc(m.poster)}"` : ""}></video><span class="tag"><i></i>Mai</span></div>${maiBadge()}</div>`
@@ -2116,6 +2116,7 @@ addEventListener("resize", orient);
 addEventListener("resize", () => requestAnimationFrame(fitPh));
 document.body ? orient() : 0;
 setInterval(tick, 1000); tick();
+if (window.SB_SKIN) window.SB_SKIN();  // giao diện riêng theo loại địa điểm (web/sb/skins/<tên>/), máy chủ chèn sẵn vào trang
 load();
 </script>
 </body>

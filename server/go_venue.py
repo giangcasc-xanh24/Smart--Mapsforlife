@@ -27,7 +27,8 @@ def building_screens():
             code = str(s.get("code") or "").strip()
             if code:
                 out[code] = {"code": code, "building": slug, "building_name": b.get("name") or slug, "place": s.get("place") or "",
-                             "name": s.get("name") or code, "address": b.get("address") or "", "lat": b.get("lat"), "lng": b.get("lng")}
+                             "name": s.get("name") or code, "address": b.get("address") or "", "lat": b.get("lat"), "lng": b.get("lng"),
+                             "partner_ads": b.get("partner_ads", True) is not False}
     return out
 
 

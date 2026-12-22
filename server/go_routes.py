@@ -103,7 +103,7 @@ def register(app, ctx, h, web_dir):
                   "online": bool(r["last_seen"] and main_now() - r["last_seen"] < 600)}
                  for r in main_q("SELECT code,name,address,lat,lng,last_seen FROM devices WHERE active=1 AND code LIKE 'CG-%' ORDER BY code")]
         # màn trong toà nhà văn phòng (Smart Building): chỉ nhận quảng cáo doanh nghiệp
-        bs = go_venue.building_screens()
+        bs = {c: b for c, b in go_venue.building_screens().items() if b["partner_ads"]}
         if bs:
             live = {r["code"]: r for r in main_q("SELECT code,last_seen FROM devices WHERE active=1")}
             for code in sorted(c for c in bs if c in live):

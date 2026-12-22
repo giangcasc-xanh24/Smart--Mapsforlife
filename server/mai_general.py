@@ -317,7 +317,7 @@ HIST_N = 8
 _TASK = re.compile(
     r"\b(soan|viet|thao|dich|tom tat|rut gon|chinh sua|sua|kiem tra|dien dat|lap)( (giup|ho|cho|dum|lai|sang|ra|toi|minh|em|anh|chi|mot|1|ban|cai|buc|"
     r"nhung|vai|la|noi dung))* (email|mail|thu|van ban|bien ban|bao cao|thong bao|hop dong|don|cv|bai|doan|loi|cau|caption|kich ban|tho|status|"
-    r"thiep|tin nhan|to trinh|cong van|dan y|ke hoach cong viec|ngu phap|chinh ta|tieng (anh|viet|trung|han|nhat|phap))\b|"
+    r"thiep|tin nhan|to trinh|cong van|dan y|lich on (thi|tap)|ke hoach cong viec|ngu phap|chinh ta|tieng (anh|viet|trung|han|nhat|phap))\b|"
     r"\b(day|hoc|luyen|on|giai|chua)( (giup|cho|toi|minh|em|anh|chi|con|be|them|cach|mai|noi|viet|duoc))* (tieng (anh|trung|han|nhat|phap|duc|nga|viet)|toan|"
     r"van|ly|hoa|nhac|ngu phap|tu vung|phat am|giao tiep|bai tap|ke toan|excel|word|powerpoint|lap trinh|tin hoc)\b|"
     r"\b(translate|summari[sz]e|proofread|rewrite|draft|write (me )?(an? )?(email|letter|post)|teach me|learn (english|vietnamese|chinese))\b")

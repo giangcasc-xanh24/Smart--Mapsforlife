@@ -1,0 +1,121 @@
+{
+ "slug": "dong-do",
+ "kind": "campus",
+ "skin": "campus",
+ "name": "Trường Đại học Đông Đô",
+ "short": "ĐH Đông Đô",
+ "display_name": "Đại học Đông Đô",
+ "alt_name": "Hanoi Dong Do International University (HDIU)",
+ "address": "60B Nguyễn Huy Tưởng, phường Thanh Xuân, Hà Nội",
+ "area": "Phố Nguyễn Huy Tưởng, gần Lê Văn Thiêm, Nguỵ Như Kon Tum và Nguyễn Tuân",
+ "city": "Hà Nội",
+ "lat": 20.999,
+ "lng": 105.8045,
+ "geo_note": "Vị trí ước lượng theo các điểm lân cận, cập nhật khi kiosk báo GPS",
+ "owner": "Trường Đại học Đông Đô",
+ "owner_url": "https://hdiu.edu.vn/",
+ "intro": "Trường Đại học Đông Đô (Hanoi Dong Do International University, viết tắt HDIU hoặc DDU) thành lập năm 1994. Tôn chỉ của trường: Nhân văn, Sáng tạo, Thực nghiệp.",
+ "facts": [
+  {"label": "Thành lập", "value": "Năm 1994 (Quyết định 534/TTg ngày 03/10/1994)"},
+  {"label": "Đào tạo", "value": "17 ngành đại học"},
+  {"label": "Cơ sở", "value": "60B Nguyễn Huy Tưởng (tầng 1, 4, 5, 6); Toà B1 Roman Plaza, Tố Hữu; trụ sở chính số 8 đường Phú Nghĩa"}
+ ],
+ "hours": [],
+ "wifi": null,
+ "mai": {"video_intro": "/assets/home/hero-mai-3x4.mp4", "video_loop": "", "poster": "/assets/home/hero-mai-3x4.jpg"},
+ "hotline": "024 3771 9960",
+ "lifts": {"note": "Đi thang máy ở sảnh tầng 1. Trường ở các tầng 1, 4, 5 và 6; tầng 2 và 3 là của đơn vị khác."},
+ "categories": {"study": "Phòng học", "office": "Văn phòng", "student": "Sinh viên", "services": "Dịch vụ"},
+ "floors": [
+  {"id": "6", "units": [
+   {"name": "Thư viện", "cat": "student"},
+   {"name": "Phòng tập thể chất", "cat": "student"}
+  ]},
+  {"id": "5", "units": [
+   {"name": "Văn phòng Đoàn Thanh niên", "cat": "student"},
+   {"name": "Khu phòng học tầng 5", "cat": "study"}
+  ]},
+  {"id": "4", "units": [
+   {"name": "Khu phòng học tầng 4", "cat": "study"}
+  ]},
+  {"id": "1", "units": [
+   {"name": "Trung tâm Tuyển sinh và Tư vấn", "cat": "office", "phone": "0983 282 282"},
+   {"name": "Quầy lễ tân, bảo vệ", "cat": "services"}
+  ]}
+ ],
+ "screens": [
+  {"code": "DDU-01", "name": "Kiosk sảnh – ĐH Đông Đô", "place": "Sảnh tầng 1", "orientation": "portrait", "floor": "1", "rotation": 90,
+   "exit": "Cửa chính ra phố Nguyễn Huy Tưởng"}
+ ],
+ "screen_prefix": "DDU-",
+ "partner_ads": false,
+ "plan": "co-so",
+ "infra": {"crm": false, "desk": true, "notify": false, "gate": false, "elevator": false, "booking": false, "id_reader": false, "camera": false, "printer": false, "video": false, "ticketing": false},
+ "features": {
+  "emergency": {"locked_on": true},
+  "ads_banner": {"s1_enabled": false},
+  "ads_selfbook": {"s1_enabled": false},
+  "delivery": {"s1_enabled": false},
+  "account_checkin": {"s1_enabled": false}
+ },
+ "faq": [],
+ "languages": ["vi", "en"],
+ "ads": {"idle_ads_percent": 20, "idle_info_percent": 80, "max_spot_seconds": 15, "image_seconds": 10, "idle_sound": 0},
+ "session": {"timeout_seconds": 40, "warn_seconds": 8},
+ "reception": {"name": "Quầy lễ tân, bảo vệ", "place": "Sảnh tầng 1", "phone": "024 3771 9960"},
+ "exits": {"1": "Cửa chính ra phố Nguyễn Huy Tưởng"},
+ "campus": {
+  "contacts": [
+   {"vi": "Tổng đài", "en": "Switchboard", "value": "024 3771 9960"},
+   {"vi": "Tuyển sinh", "en": "Admissions", "value": "0983 282 282"},
+   {"vi": "Email tuyển sinh", "en": "Admissions email", "value": "tuyensinh@hdiu.edu.vn"}
+  ],
+  "sites": [
+   {"vi": "Website của trường", "en": "University website", "url": "https://hdiu.edu.vn/"},
+   {"vi": "Trang tuyển sinh", "en": "Admissions site", "url": "https://tuyensinh.hdiu.edu.vn/"}
+  ],
+  "prompts": [
+   {"vi": "Trưa nay ăn gì gần trường?", "en": "Lunch near campus?"},
+   {"vi": "Cuối tuần này đi đâu chơi?", "en": "Where to go this weekend?"},
+   {"vi": "Tối nay có phim gì hay?", "en": "What films are on tonight?"}
+  ],
+  "learn": [
+   {"key": "tieng-anh", "icon": "talk", "vi": "Luyện nói tiếng Anh", "en": "Practise English", "s_vi": "Mai hỏi, bạn trả lời, Mai sửa lỗi", "s_en": "Mai asks, you answer, Mai corrects"},
+   {"key": "cv", "icon": "doc", "vi": "Viết CV xin thực tập", "en": "Write an internship CV", "s_vi": "Trả lời vài câu là có bản nháp", "s_en": "Answer a few questions, get a draft"},
+   {"key": "email", "icon": "mail", "vi": "Soạn email", "en": "Draft an email", "s_vi": "Xin thực tập, gửi giảng viên", "s_en": "Internships, writing to lecturers"},
+   {"key": "tom-tat", "icon": "lines", "vi": "Tóm tắt tài liệu", "en": "Summarise a text", "s_vi": "Dán đoạn văn dài, nhận ý chính", "s_en": "Paste a long text, get the key points"},
+   {"key": "on-thi", "icon": "events", "vi": "Lên lịch ôn thi", "en": "Plan exam revision", "s_vi": "Chia môn theo ngày cho vừa sức", "s_en": "Spread subjects over your days"},
+   {"key": "thuyet-trinh", "icon": "slides", "vi": "Dàn ý thuyết trình", "en": "Outline a presentation", "s_vi": "Từ đề tài tới từng phần nói", "s_en": "From topic to talking points"}
+  ],
+  "explore": [
+   {"icon": "food", "vi": "Foodtour phố cổ", "en": "Old Quarter food tour", "s_vi": "Mai xếp sẵn hành trình ăn", "s_en": "Ready-made eating routes", "ask_vi": "Tư vấn foodtour Hà Nội", "ask_en": "Hanoi food tour ideas"},
+   {"icon": "compass", "vi": "Bảo tàng, di tích", "en": "Museums and heritage", "s_vi": "Gợi ý điểm nên đi một buổi", "s_en": "Good half-day visits", "ask_vi": "Gợi ý bảo tàng, di tích ở Hà Nội đáng đi trong một buổi", "ask_en": "Suggest museums and heritage sites in Hanoi for half a day"},
+   {"icon": "map", "vi": "Bản đồ Hà Nội", "en": "Hanoi map", "s_vi": "Mở trên điện thoại, chỉ đường luôn", "s_en": "Open on your phone with directions", "key": "ban-do"},
+   {"icon": "bag", "vi": "Mua đồ hợp túi tiền", "en": "Shop within budget", "s_vi": "Mai tìm và so sánh giúp", "s_en": "Mai finds and compares", "key": "mua-sam"}
+  ],
+  "links": {
+   "mai": {"to": "/guest/"},
+   "tai-khoan": {"to": "/events/?login=1&next=/dashboard/user"},
+   "su-kien": {"to": "/events"},
+   "phim": {"to": "/events/phim"},
+   "ban-do": {"to": "/ban-do"},
+   "an-gi": {"q": "Gợi ý quán ăn ngon, giá sinh viên gần Đại học Đông Đô, 60B Nguyễn Huy Tưởng, Thanh Xuân", "q_en": "Suggest good, student-priced food near Dong Do University, 60B Nguyen Huy Tuong, Thanh Xuan, Hanoi"},
+   "tieng-anh": {"q": "Mai luyện nói tiếng Anh giao tiếp với mình nhé. Mai hỏi từng câu, mình trả lời rồi Mai sửa lỗi giúp.", "q_en": "Teach me English conversation: ask me one question at a time and correct my answers."},
+   "cv": {"q": "Viết giúp mình CV xin thực tập. Mai hỏi mình từng thông tin cần thiết trước nhé.", "q_en": "Write me a draft internship CV. Please ask me for the details you need first."},
+   "email": {"q": "Viết giúp mình email. Mai hỏi mình gửi cho ai và cần nói gì trước nhé.", "q_en": "Draft an email for me. Ask me who it is for and what I need to say first."},
+   "tom-tat": {"p": "Tóm tắt giúp mình đoạn văn sau thành các ý chính: ", "p_en": "Summarize the key points of this text: "},
+   "on-thi": {"q": "Lập giúp mình lịch ôn thi. Mai hỏi mình các môn và ngày thi trước nhé.", "q_en": "Help me plan my exam revision. Ask me for my subjects and exam dates first."},
+   "thuyet-trinh": {"q": "Viết giúp mình dàn ý bài thuyết trình. Mai hỏi mình đề tài và thời lượng trước nhé.", "q_en": "Draft a presentation outline for me. Ask me for the topic and length first."},
+   "mua-sam": {"p": "Tìm giúp mình ", "p_en": "Find me "}
+  }
+ },
+ "verify": [
+  "Toạ độ chính xác của kiosk",
+  "Danh sách phòng ban, số phòng và tầng",
+  "Giờ mở cửa toà nhà, Wi-Fi cho sinh viên",
+  "Số điện thoại và email tuyển sinh còn dùng",
+  "Có cho phát quảng cáo đối tác trên màn hình không (partner_ads)",
+  "Lối thoát hiểm gần kiosk nhất"
+ ],
+ "source": "Hồ sơ bàn giao kiosk ĐH Đông Đô v2.2.0 (Giang gửi 22/12/2026), nguồn gốc hdiu.edu.vn"
+}

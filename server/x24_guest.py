@@ -130,7 +130,13 @@ def _can_read(r, uid):
 
 def general(r):
     """Phiên mở trên web/app (không qua QR kiosk): Mai dùng dữ liệu chung của Xanh24, không gắn toà nhà (Giang 12/12/2026)."""
-    return r["source"] != "kiosk" or not r["building"]
+    return r["source"] != "kiosk" or not r["building"] or _campus(r)
+
+
+def _campus(r):
+    """Quét QR từ kiosk trường học: điện thoại của sinh viên mở thẳng trợ lý riêng, không phải lễ tân toà nhà (server/sb_campus.py)."""
+    import sb_campus
+    return r["source"] == "kiosk" and sb_campus.is_campus_slug(r["building"])
 
 
 def _name(r):
@@ -161,9 +167,13 @@ def _pub0(r, uid=None):
         except ValueError:
             msgs = []
         lang = r["lang"] or "vi"
-        return {"token": r["token"], "building": "", "building_name": "Xanh24", "mode": "general", "lang": lang, "msgs": msgs,
+        sug = mai_general.SUGGESTED_EN if lang == "en" else mai_general.SUGGESTED
+        if _campus(r):
+            import sb_campus
+            sug = sb_campus.suggested(r["building"], lang) or sug
+        return {"token": r["token"], "building": "", "building_name": "Xanh24", "mode": "general", "campus": _campus(r), "lang": lang, "msgs": msgs,
                 "mine": bool(uid and r["account_id"] == uid), "claimed": bool(r["account_id"]), "mai": {},
-                "suggested": mai_general.SUGGESTED_EN if lang == "en" else mai_general.SUGGESTED, "ai": sb_mai.chat_on(),
+                "suggested": sug, "ai": sb_mai.chat_on(),
                 "source": r["source"], "url": f"{public_base()}/guest/{r['token']}"}
     b = _building(r["building"]) or {}
     kb = sb_mai.kiosk_kb(r["building"]) if b else {}
@@ -316,6 +326,9 @@ def ask(token):
     lang = r["lang"] or "vi"
     if general(r) or len(question) > sb_mai.MAX_Q:  # dán văn bản dài ở phiên toà nhà: việc soạn / tóm tắt, không phải câu hỏi về toà nhà
         geo = d.get("geo") if isinstance(d.get("geo"), (list, tuple)) and len(d.get("geo")) == 2 else None
+        if not geo and _campus(r):
+            import sb_campus
+            geo = sb_campus.default_geo(r)
         out = _ask_general(question, lang, hist, geo, uid)
     elif sb_mai.chat_on():
         out, code = sb_mai.ask_core(r["building"], question, lang, hist, (r["screen"] or None))
