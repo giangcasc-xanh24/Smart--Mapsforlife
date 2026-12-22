@@ -746,6 +746,18 @@ def _fleet_item(dev, dv, t):
     return item
 
 
+def _sb_building(code):
+    try:
+        import sb
+        import campus_news
+        slug = sb.screen_building(code)
+        b = sb.building(slug)[0] if slug else None
+        return slug or "", bool(b and campus_news.conf(b))
+    except Exception as e:
+        print(f"  (device_v1: không đọc được toà nhà của màn {code}: {type(e).__name__})")
+        return "", False
+
+
 @device_v1.route("/api/admin/fleet")
 @require("poi.read")
 def fleet_list():
@@ -759,6 +771,8 @@ def fleet_list():
     plays = {r["device_code"]: r["n"] for r in q("SELECT device_code, COUNT(*) AS n FROM dv_plays WHERE started_at>? GROUP BY device_code", (t - 86400,))}
     for it in items:
         it["plays_24h"] = plays.get(it["code"], 0)
+        if it.get("profile") == "sb":  # toà nhà của màn, và có mục tin của trường hay không (server/campus_news.py)
+            it["building"], it["campus_news"] = _sb_building(it["code"])
     pending = []
     if has_perm(g.user, "devices.manage"):
         for p in q("SELECT code,info,created_at,expires_at FROM dv_pairings WHERE status='pending' AND expires_at>? ORDER BY created_at DESC", (t,)):

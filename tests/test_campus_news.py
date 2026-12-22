@@ -157,6 +157,7 @@ with app.app_context():
     check(sb.screen_info("DDU-01")[1]["orientation"] == "landscape" and sb.screen_info("DDU-01")[1]["name"], "kiosk nhận màn ngang, giữ các thông tin khác")
 fl = [x for x in c.get("/api/admin/fleet", headers=H).get_json()["items"] if x["code"] == "DDU-01"][0]
 check(fl["orient"] == "landscape", "Đội màn hình nhớ lựa chọn")
+check(fl["building"] == S and fl["campus_news"] is True, "Đội màn hình có mục tin của trường cho màn của trường")
 check(c.put("/api/admin/fleet/u1", json={"orient": "xoay"}, headers=H).status_code == 400, "giá trị lạ bị từ chối")
 c.put("/api/admin/fleet/u1", json={"orient": ""}, headers=H)
 with app.app_context():

@@ -530,6 +530,45 @@ const ledDisplayRead = () => {
   return { base_w: v('fd_bw'), base_h: v('fd_bh'), x: v('fd_x'), y: v('fd_y'), w: v('fd_w'), h: v('fd_h'), fit: $('#fd_fit').value, rotate: +$('#fd_rot').value, qr: $('#fd_qr').checked, test: $('#fd_test').checked };
 };
 
+// Tin của trường trên màn chờ kiosk trường học (server/campus_news.py): quét ngay, ẩn hoặc hiện từng tin
+const campusNewsBox = (v) => `<div class="field" id="cn_box" style="border:1px solid #e3e8ef;border-radius:14px;padding:12px 14px;margin-top:6px">
+    <b>📰 Tin của trường trên màn chờ</b>
+    <div class="sub" style="margin:4px 0 8px">Tự quét trang web của trường 2 giờ một lần, từ 6:10 đến 22:10. Dùng chung cho mọi màn của trường.</div>
+    <button type="button" class="btn pri sm" id="cn_scan">Quét ngay</button> <span class="sub" id="cn_last"></span>
+    <div id="cn_list" class="sub" style="margin-top:8px">Đang tải…</div>
+    <a class="sub" href="/sb/admin?b=${esc(encodeURIComponent(v.building))}" target="_blank" rel="noopener">Mở trang quản trị của trường</a></div>`;
+const campusNewsLoad = async (slug) => {
+  const url = `/api/admin/campus-news/${encodeURIComponent(slug)}`, box = $('#cn_box');
+  const live = () => box && box.isConnected; // hộp thoại có thể đã đóng khi quét xong
+  const day = (x) => new Date(x * 1000).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const show = async () => {
+    try {
+      const d = await api(url), l = d.last || {};
+      if (!live()) return;
+      $('#cn_last').textContent = l.at ? `Quét lần cuối ${fmtTime(l.at)}: thêm ${l.added || 0} tin${(l.errors || []).length ? ` · lỗi: ${l.errors[0]}` : ''}` : 'Chưa quét lần nào';
+      $('#cn_list').innerHTML = d.items.length ? d.items.map(x => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #eef1f5${x.hidden ? ';opacity:.55' : ''}">
+        ${x.image ? `<img src="${esc(x.image)}" alt="" style="width:72px;height:50px;object-fit:cover;border-radius:8px;flex:none">` : ''}
+        <div style="flex:1;min-width:0"><b>${esc(x.title)}</b><div class="sub">${x.on ? 'Đang chiếu' : x.hidden ? 'Đã ẩn' : 'Tin cũ, không chiếu'}${x.date ? ' · đăng ' + day(x.date) : ''}${x.event_at ? ' · diễn ra ' + day(x.event_at) : ''} · <a href="${esc(x.url)}" target="_blank" rel="noopener">bài gốc</a></div></div>
+        <button type="button" class="btn sec sm" data-cnh="${esc(x.id)}" data-v="${x.hidden ? 0 : 1}">${x.hidden ? 'Hiện lại' : 'Ẩn'}</button></div>`).join('') : 'Chưa có tin. Bấm Quét ngay để lấy tin đầu tiên.';
+      box.querySelectorAll('[data-cnh]').forEach(b => b.onclick = async () => {
+        b.disabled = true;
+        try { await api(`${url}/${b.dataset.cnh}`, { method: 'PUT', body: { hidden: b.dataset.v === '1' } }); } catch (e) { fail(e); }
+        if (live()) show();
+      });
+    } catch (e) { if (live()) $('#cn_list').textContent = e.message; }
+  };
+  $('#cn_scan').onclick = async () => {
+    const b = $('#cn_scan'); b.disabled = true; b.textContent = 'Đang quét, khoảng 2 phút…';
+    try {
+      const r = await api(`${url}/scan`, { method: 'POST' });
+      toast(r.left ? `Đã thêm ${r.added} tin. Còn ${r.left} bài, bấm Quét ngay lần nữa để lấy tiếp` : `Đã quét xong, thêm ${r.added} tin`, 'ok');
+    } catch (e) { fail(e); }
+    if (!live()) return;
+    b.disabled = false; b.textContent = 'Quét ngay'; show();
+  };
+  show();
+};
+
 PAGES.fleet = async () => {
   const mng = can('devices.manage');
   setHead('Đội màn hình', 'Ứng dụng Xanh24 Go! Kiosk trên màn LCD cảm ứng và màn LED quảng cáo', (mng ? `<a class="btn sm" href="/sb/admin/" target="_blank" rel="noopener">Smart Building</a> <button class="btn pri sm" id="flPair">${icon('plus', 16)} Ghép nối màn hình</button>` : ''));
@@ -556,7 +595,7 @@ PAGES.fleet = async () => {
       <td>${v.paired ? `${esc(m.app_version || '—')}<div class="sub">${m.device_owner ? 'Device Owner' : 'Chưa Device Owner'}${m.lock_task ? ' · khoá màn' : ''}</div>` : '—'}</td>
       <td class="sub">${v.paired ? `${esc(m.model || v.info?.model || '')} · Android ${esc(m.android || v.info?.android || '?')}<br>RAM trống ${mb(m.ram_free_mb)} · bộ nhớ trống ${mb(m.storage_free_mb)}${m.net ? ' · ' + esc(m.net) : ''}<br>Lượt phát 24h: <b>${v.plays_24h || 0}</b>${m.plays_pending ? ` · chờ gửi ${m.plays_pending}` : ''}${m.now_playing && !['standby', 'kiosk-web'].includes(m.now_playing) ? ' · đang phát: ' + esc(m.now_playing.replace(/^\d+:/, '')) : ''}` : ''}</td>
       <td class="sub">${v.paired ? ago(v.last_seen) : ''}</td>
-      <td style="text-align:right;white-space:nowrap">${v.paired && mng ? `<button class="btn sec sm" data-fl="${esc(v.uid)}">${icon('edit', 16)} Quản lý</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+      <td style="text-align:right;white-space:nowrap">${v.campus_news && mng ? `<button class="btn sec sm" data-fl="${esc(v.uid)}" data-news="1">📰 Tin của trường</button> ` : ''}${v.paired && mng ? `<button class="btn sec sm" data-fl="${esc(v.uid)}">${icon('edit', 16)} Quản lý</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
     <div class="card" style="margin-top:16px"><div class="card-h"><h3>Bản phát hành Xanh24 Go! Kiosk</h3></div>
     ${rel.items.length ? `<table class="tbl"><thead><tr><th>Phiên bản</th><th>Kênh</th><th>Kích thước</th><th>SHA-256</th><th>Ngày</th><th></th></tr></thead><tbody>
     ${rel.items.map(r => `<tr><td><b>${r.app === 'go-kiosk-led' ? 'LED' : r.app === 'go-sb' ? 'SB' : 'LCD'} ${esc(r.version_name)}</b><div class="sub">mã ${r.version_code}${r.active ? '' : ' · đã tắt'}</div></td><td>${r.channel === 'stable' ? 'Chính thức' : 'Thử nghiệm'}</td><td>${(r.size / 1048576).toFixed(1)} MB</td><td class="sub" style="font-family:monospace">${esc(r.sha256.slice(0, 16))}…</td><td class="sub">${fmtTime(r.created_at)}<br>${esc(r.created_by)}</td>
@@ -590,11 +629,14 @@ PAGES.fleet = async () => {
       <div class="field"><label>PIN menu kỹ thuật (6–8 số, để trống nếu không đổi)</label><input class="in" id="fm_pin" inputmode="numeric" maxlength="8" autocomplete="off"></div>
       ${v.profile === 'led' ? ledDisplayForm(v) : ''}
       ${v.profile === 'sb' ? `<div class="field"><label>Chiều màn hình</label><select class="in" id="fm_or">${[['', 'Theo hồ sơ toà nhà (mặc định: dọc)'], ['portrait', 'Màn dọc'], ['landscape', 'Màn ngang']].map(([k, l]) => `<option value="${k}" ${k === (v.orient || '') ? 'selected' : ''}>${l}</option>`).join('')}</select><p class="sub">Màn đang bật tự đổi giao diện trong khoảng 1 phút sau khi lưu.</p></div>` : ''}
+      ${v.campus_news ? campusNewsBox(v) : ''}
       ${powerForm(v)}
       <p class="sub">Ghép lúc ${fmtTime(v.paired_at)} bởi ${esc(v.paired_by || '')} · mã thiết bị ${esc(v.uid)}</p>
       <div id="fm_logs" class="sub">Đang tải nhật ký…</div></div>
       <div class="mf"><button class="btn no" id="fm_rev" style="margin-right:auto">Thu hồi</button><button class="btn sec" data-close>Đóng</button><button class="btn pri" id="fm_save">Lưu</button></div>`, { wide: true });
     powerBind();
+    if (v.campus_news) campusNewsLoad(v.building);
+    if (b.dataset.news) $('#cn_box').scrollIntoView({ block: 'start' });
     $('#fd_full') && ($('#fd_full').onclick = () => { ['fd_x', 'fd_y', 'fd_w', 'fd_h'].forEach(k => { $('#' + k).value = ''; }); });
     api(`/api/admin/fleet/${encodeURIComponent(v.uid)}/logs`).then(r => { $('#fm_logs').innerHTML = r.items.length ? `<b>Nhật ký gần đây</b><br>${r.items.slice(0, 20).map(l => `${fmtTime(l.at)} · ${esc(l.level)} · ${esc(l.type)} ${esc(l.message || '')}`).join('<br>')}` : 'Chưa có nhật ký'; }).catch(() => { $('#fm_logs').textContent = ''; });
     $('#fm_save').onclick = async () => {
