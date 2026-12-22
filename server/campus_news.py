@@ -459,7 +459,7 @@ def _run(b, c, slug, budget, max_new):
     import sb_mai
     for k in sorted(have, reverse=True) if sb_mai.ai_key() else []:  # tin đang dùng lời gốc vì lần trước AI lỗi: biên tập lại, tối đa 2 lần
         x = have[k]
-        if x.get("by") != "goc" or x.get("hidden") or x.get("found_at") == t or int(x.get("redo") or 0) >= 2:
+        if x.get("by") != "goc" or x.get("hidden") or k in todo or int(x.get("redo") or 0) >= 2:
             continue
         if time.time() > deadline - 90:
             break
