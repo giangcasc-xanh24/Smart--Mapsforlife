@@ -494,20 +494,18 @@ def scan_visit(slug, text):
 
 
 BOUNCE_SEC = 8
-AUTO_OUT_SEC = 60  # chế độ Tự động: vừa ghi vào thì chưa ghi ra, tránh khách để điện thoại trên máy quét hoặc quét thử lại
 
 
 def toggle_scan(slug, v, gate, actor, mode="auto"):
     """Một lần quét tại quầy: đã cấp mã → ghi VÀO, đang trong toà nhà → ghi RA. mode "in" / "out" ép một chiều.
-    Quét lặp ngay sau đó (8 giây; chế độ tự động 60 giây) không đổi trạng thái. Trả {ok, action, reason, again}."""
+    Quét lặp trong vài giây (máy quét nháy hai lần) không đổi trạng thái. Trả {ok, action, reason, again}."""
     t = now()
     if not v:
         log_event(slug, "scan.fail", f"{gate} · Quét thất bại: mã không có trong toà nhà", level="warn", actor=actor)
         return {"ok": False, "action": "", "reason": "Mã này không có trong danh sách khách của toà nhà"}
-    wait = BOUNCE_SEC if mode in ("in", "out") else AUTO_OUT_SEC
-    if v["status"] == "inside" and t - (v["in_at"] or 0) < wait:
+    if v["status"] == "inside" and t - (v["in_at"] or 0) < BOUNCE_SEC:
         return {"ok": True, "action": "in", "reason": "", "again": True}
-    if v["status"] == "out" and t - (v["out_at"] or 0) < wait:
+    if v["status"] == "out" and t - (v["out_at"] or 0) < BOUNCE_SEC:
         return {"ok": True, "action": "out", "reason": "", "again": True}
     act = mode if mode in ("in", "out") else ("out" if v["status"] == "inside" else "in")
     if act == "out":
