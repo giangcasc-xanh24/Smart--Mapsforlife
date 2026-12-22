@@ -132,7 +132,17 @@ check(c.post("/api/download/login", json={"pin": "135790"}).status_code == 200, 
 files = c.get("/api/download/files").json["files"]
 item = next((f for f in files if f["id"] == f"go-kiosk-{rid}"), None)
 check(item and item["version"] == "0.2.0", "trang /download liệt kê Xanh24 Go! Kiosk 0.2.0")
-r = c.get(item["url"]); check(r.status_code == 302 and "/api/releases/file/" in r.headers["Location"], "tải từ /download chuyển sang link có hạn")
+r = c.get(f"/api/download/release/{rid}"); check(r.status_code == 302 and "/api/releases/file/" in r.headers["Location"], "link cũ vẫn chuyển sang link có hạn")
+nc = app.test_client()  # trình tải của Android không có cookie, không có phiên PIN
+r = nc.get(item["url"])
+check(r.status_code == 200 and r.data == apk and r.content_length == len(apk) and r.mimetype == "application/vnd.android.package-archive"
+      and item["url"].endswith(".apk") and item["name"] in r.headers["Content-Disposition"], "link tải trả thẳng tệp, đủ kích thước, không cần cookie")
+r2 = nc.get(item["url"], headers={"Range": "bytes=4-", "If-Match": r.headers["ETag"]})
+check(r2.status_code == 206 and r2.data == apk[4:], "tải dở thì tải tiếp được")
+rid_, tk, nm = item["url"].split("/")[-3:]
+bad = [f"/api/download/apk/{rid_}/{tk[:-1]}{'0' if tk[-1] != '0' else '1'}/{nm}", f"/api/download/apk/{int(rid_) + 1}/{tk}/{nm}",
+       f"/api/download/apk/{rid_}/9{tk}/{nm}", f"/api/download/apk/{rid_}/{int(time.time()) - 5}-{device_v1._local_sig(rid, 'direct:' + str(int(time.time()) - 5))}/{nm}"]
+check(all(nc.get(u).status_code == 403 for u in bad), "sai chữ ký, sai bản, sửa hạn hoặc hết hạn thì không tải được")
 
 # --- app LED riêng
 r = c.post("/api/admin/releases", headers={"Authorization": "Bearer " + "t" * 40}, content_type="multipart/form-data",

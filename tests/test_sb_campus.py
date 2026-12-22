@@ -149,5 +149,14 @@ dd = [f for f in files if "Đông Đô" in f["title"]]
 check(len(dd) == 1 and files[0] is dd[0] and dd[0]["version"] == "0.3.0.2" and dd[0]["name"] == "LCD_kiosk_Dong_Do_ver_0.3.0.2.apk", "trang tải có một thẻ Đông Đô, bản mới nhất")
 check(c.get("/api/download/file/dong-do-2.0.0").status_code == 404, "tệp Đông Đô 2.0.0 cũ không tải được nữa")
 device_v1.release_url = lambda r: f"https://x.supabase.co/sign/{r['path']}?token=t"
-check(c.get(dd[0]["url"]).headers["Location"] == "https://x.supabase.co/sign/go-sb/1002.apk?token=t&download=LCD_kiosk_Dong_Do_ver_0.3.0.2.apk", "tải đúng tệp đã ký, tên tệp mang tên Đông Đô")
+check(c.get("/api/download/release/%s?site=dong-do" % dd[0]["url"].split("/")[4]).headers["Location"] == "https://x.supabase.co/sign/go-sb/1002.apk?token=t&download=LCD_kiosk_Dong_Do_ver_0.3.0.2.apk", "link cũ tải đúng tệp đã ký, tên tệp mang tên Đông Đô")
+import hashlib, io, urllib.request
+asked, open0 = [], urllib.request.urlopen
+urllib.request.urlopen = lambda u, timeout=0: (asked.append(u), io.BytesIO(b"apk-dong-do"))[1]
+check(c.get(dd[0]["url"]).status_code == 503, "tệp sai mã sha256 thì không phát")
+with app.app_context():
+    db.ex("UPDATE dv_releases SET sha256=? WHERE version_code=1002", (hashlib.sha256(b"apk-dong-do").hexdigest(),))
+r = app.test_client().get(dd[0]["url"])
+urllib.request.urlopen = open0
+check(r.status_code == 200 and r.data == b"apk-dong-do" and "go-sb/1002.apk" in asked[-1] and "LCD_kiosk_Dong_Do_ver_0.3.0.2.apk" in r.headers["Content-Disposition"], "tải thẳng từ xanh24.com, không cần cookie, tên tệp mang tên Đông Đô")
 print(f"OK {ok} kiểm tra")

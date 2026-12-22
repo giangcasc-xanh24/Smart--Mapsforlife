@@ -909,7 +909,7 @@ def fleet_logs(uid):
 # ------------------------------------------------------------------ kho bản phát hành APK (riêng tư) + tự cập nhật
 # Hai nơi lưu file APK:
 #   supabase: bucket riêng tư trên Supabase Storage (SUPABASE_URL, SUPABASE_SERVICE_KEY, XANH24_RELEASE_BUCKET).
-#             CI tải file lên bucket rồi gọi POST /api/admin/releases để đăng ký. Máy chủ chỉ phát link ký sống 10 phút,
+#             CI tải file lên bucket rồi gọi POST /api/admin/releases để đăng ký. Máy chủ chỉ phát link ký sống 10 phút (trang /download: xem _direct_url),
 #             nên không vướng giới hạn 4,5 MB của Vercel và link không dùng lại được.
 #   local:    thư mục XANH24_DATA_DIR/releases trên máy chủ thuê; tải lên trực tiếp (multipart, trường "apk").
 # Kênh: "pilot" (vài màn thử trước) và "stable" (mọi màn). Màn kênh pilot nhận cả bản pilot lẫn stable.
@@ -1119,6 +1119,64 @@ def release_file(rid):
                      download_name=f"{APPS.get(r['app'], 'Xanh24 Go! Kiosk').replace('!', '').replace(' ', '-')}-{r['version_name']}.apk")
 
 
+# Link tải thẳng cho trang /download. Trình tải của Android (DownloadManager) trên một số kiosk hỏng khi theo link chuyển hướng
+# sang kho Supabase: nó thử lại nhiều lần cho tới khi link ký 10 phút hết hạn. Link này nằm trên xanh24.com, chỉ phát sau khi
+# nhập PIN, có chữ ký và sống 24 giờ, không cần cookie, trả thẳng tệp kèm kích thước nên tải lại hay tải tiếp đều được.
+DIRECT_TTL = 24 * 3600
+DIRECT_MAX = 4 * 1024 * 1024  # Vercel giới hạn trả lời 4,5 MB; tệp lớn hơn vẫn chuyển sang link ký của kho
+
+
+def _direct_url(r, name, site=""):
+    if (r["size"] or 0) > DIRECT_MAX:
+        return f"/api/download/release/{r['id']}" + (f"?site={site}" if site else "")
+    exp = now() + DIRECT_TTL
+    return f"/api/download/apk/{r['id']}/{exp}-{_local_sig(r['id'], f'direct:{exp}')}/{name}"
+
+
+def _release_bytes(r):
+    """Nội dung tệp APK, chỉ trả khi đúng mã sha256 đã đăng ký. None nếu không đọc được."""
+    import urllib.request
+    try:
+        if r["storage"] == "local":
+            with open(os.path.join(_release_dir(), r["path"]), "rb") as f:
+                data = f.read()
+        else:
+            url = release_url(r)
+            if not url:
+                return None
+            with urllib.request.urlopen(url, timeout=20) as resp:
+                data = resp.read(DIRECT_MAX + 1)
+    except Exception as e:  # noqa
+        print(f"  (download: không đọc được tệp APK: {type(e).__name__})")
+        return None
+    if hashlib.sha256(data).hexdigest() != str(r["sha256"]).lower():
+        print(f"  (download: tệp APK {r['id']} sai mã sha256)")
+        return None
+    return data
+
+
+@device_v1.route("/api/download/apk/<int:rid>/<ticket>/<name>")
+def download_direct(rid, ticket, name):
+    import hmac as _h
+    import io
+    from app import BUILD_TAG
+    from flask import send_file
+    exp, _, sig = ticket.partition("-")
+    if not enabled() or not re.fullmatch(r"[0-9]{1,12}", exp) or int(exp) < now() \
+            or not _h.compare_digest(sig.encode(), _local_sig(rid, f"direct:{exp}").encode()):
+        return _err("Link tải đã hết hạn. Mở lại trang tải để lấy link mới", 403)
+    r = q("SELECT * FROM dv_releases WHERE id=? AND active=1", (rid,), one=True)
+    if not r or not re.fullmatch(r"[A-Za-z0-9._-]{1,120}\.apk", name):
+        return _err("Không tìm thấy bản phát hành", 404)
+    data = _release_bytes(r)
+    if data is None:
+        return _err("Chưa đọc được tệp, thử lại sau ít phút", 503)
+    resp = send_file(io.BytesIO(data), mimetype="application/vnd.android.package-archive", as_attachment=True,
+                     download_name=name, conditional=True, etag=f"{str(r['sha256'])[:32]}.{BUILD_TAG}")  # đuôi BUILD_TAG: app.headers giữ nguyên ETag, tải tiếp mới khớp
+    resp.headers["Cache-Control"] = "private, no-transform, max-age=600"
+    return resp
+
+
 def download_page_items():
     """Các bản kiosk hiện trên trang /download (đã qua PIN), cho từng app (LCD, LED):
     bản stable mới nhất và bản pilot nếu mới hơn."""
@@ -1134,7 +1192,7 @@ def download_page_items():
                 if r:
                     out.append({"id": f"{app}-{r['id']}", "name": f"{fname}-{r['version_name']}.apk",
                                 "title": f"{title} · {label}", "version": r["version_name"], "size": r["size"],
-                                "url": f"/api/download/release/{r['id']}", "sha256": r["sha256"]})
+                                "url": _direct_url(r, f"{fname}-{r['version_name']}.apk"), "sha256": r["sha256"]})
         return out
     except Exception as e:  # noqa
         print(f"  (download: không đọc được bản phát hành: {type(e).__name__})")
@@ -1157,7 +1215,7 @@ def download_site_items():
             r = latest_release("pilot", 0, s["app"])
             if r:
                 out.append({"id": key, "name": f"{s['file']}_{r['version_name']}.apk", "title": s["title"], "version": r["version_name"],
-                            "size": r["size"], "url": f"/api/download/release/{r['id']}?site={key}", "sha256": r["sha256"]})
+                            "size": r["size"], "url": _direct_url(r, f"{s['file']}_{r['version_name']}.apk", key), "sha256": r["sha256"]})
         return out
     except Exception as e:  # noqa
         print(f"  (download: không đọc được bản phát hành: {type(e).__name__})")
