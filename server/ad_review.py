@@ -411,6 +411,18 @@ def refine(boxes, raw_frames):
     return out
 
 
+def snap_boxes(boxes, raw):
+    """Dấu quen (Gemini, Meta AI): dò đúng vị trí theo mẫu để gỡ từng điểm ảnh thay vì làm mờ cả ô. fit = đã thử dò."""
+    out = []
+    for b in boxes:
+        if not b.get("mark") and not b.get("fit"):
+            ims = [raw[i][1] for i in b["seen"] if i < len(raw)] if b.get("seen") else \
+                [im for t, im in raw if t is None or (b.get("t0") or 0) <= t <= (1e9 if b.get("t1") is None else b["t1"])]
+            b = {**((ims and ad_marks.snap(ims, b)) or b), "fit": 1}
+        out.append(b)
+    return out
+
+
 def clean_boxes(v):
     """Ô che từ trình duyệt (admin tự khoanh) → danh sách đã kiểm tra."""
     out = []
@@ -423,14 +435,14 @@ def clean_boxes(v):
         if len(b) != 4 or not all(0 <= x <= 1 for x in b) or b[2] < .004 or b[3] < .004 or b[0] + b[2] > 1.001 or b[1] + b[3] > 1.001:
             raise ReviewError("Vùng che không hợp lệ")
         o = {"tool": str(r.get("tool") or "")[:40], "box": [round(x, 5) for x in b], "t0": t0, "t1": t1}
-        if r.get("mark") == "meta":  # ô do mẫu Meta AI tìm ra: giữ vị trí chữ để gỡ đúng điểm ảnh
+        if r.get("mark") in ad_marks.SNAP:  # ô khớp mẫu dấu: giữ vị trí để gỡ đúng điểm ảnh
             try:
-                mx, my = float(r["mx"]), float(r["my"])
+                mx, my, ms = float(r["mx"]), float(r["my"]), None if r.get("ms") is None else float(r["ms"])
             except (KeyError, TypeError, ValueError):
                 raise ReviewError("Vùng che không hợp lệ")
-            if not (0 <= mx < 1 and 0 <= my < 1):
+            if not (0 <= mx < 1 and 0 <= my < 1) or not (ms is None or .1 <= ms <= 40):
                 raise ReviewError("Vùng che không hợp lệ")
-            o.update(mark="meta", mx=mx, my=my)
+            o.update(mark=r["mark"], mx=mx, my=my, **({"ms": ms} if ms else {}))
         out.append(o)
     if len(out) > 20:
         raise ReviewError("Quá nhiều vùng che (tối đa 20)")
@@ -449,8 +461,10 @@ def _px(b, w, h):
 def _delogo(boxes, w, h, timed=False):
     fs = []
     for b in boxes:
-        if b.get("mark"):  # Meta AI: chỉ làm mờ biểu tượng xoay, phần chữ được gỡ riêng
+        if b.get("mark"):  # gỡ riêng theo mẫu; chỉ làm mờ biểu tượng xoay của Meta AI
             ic = ad_marks.boxes_px(b, w, h)[1]
+            if not ic:
+                continue
             x, y, bw, bh = _px([ic[0] / w, ic[1] / h, ic[2] / w, ic[3] / h], w, h)
         else:
             x, y, bw, bh = _px(b["box"], w, h)
@@ -624,7 +638,7 @@ def analyze(path, kind, content=True, text="", logos=True):
             boxes = refine(boxes, raw)
         for b in boxes:
             b["box"] = [round(x, 5) for x in _pad(b["box"], .12)]
-        boxes = known + boxes
+        boxes = known + snap_boxes(boxes, raw)
         out["boxes"] = boxes
         if boxes:
             out["logo"] = "big" if any(b["box"][2] * b["box"][3] > MAX_LOGO_AREA for b in boxes) else "found"
@@ -733,7 +747,9 @@ def clean_url(url, boxes, who, manual=False, label=None):
         if info["dur"] > MAX_CLEAN_SEC:
             raise ReviewError(f"Video dài hơn {MAX_CLEAN_SEC} giây, chưa che tự động được")
         clean = True
-        if not manual:  # người khoanh tay thì làm đúng ô họ khoanh, không cần AI xem lại
+        if any(not b.get("mark") and not b.get("fit") for b in boxes):
+            boxes = snap_boxes(boxes, load_frames(src, kind)[0])
+        if not manual:  # người khoanh tay thì làm đúng chỗ họ khoanh, không cần AI xem lại
             boxes, clean = check_cover(raw, boxes)
         if kind == "image":
             im = cover_image(open_image(src), boxes)
@@ -914,6 +930,11 @@ def admin_clean():
     return jsonify(ok=True, review=pub(r))
 
 
+def old_cover(r):
+    """Tệp máy đã che bằng cách làm mờ cũ (ô do AI tìm, chưa thử dò theo mẫu): che lại từ bản gốc cho mịn. Ô người khoanh thì để nguyên."""
+    return r["logo"] == "covered" and bool(r["orig_url"]) and any(b.get("seen") and not b.get("fit") and not b.get("mark") for b in _jl(r["boxes"]))
+
+
 def todo(again=0):
     """Các tệp trong bảng ads cần quét logo, đang phát xếp trước. again = mốc giờ: quét lại cả tệp đã rà trước mốc đó."""
     out, seen = [], set()
@@ -923,7 +944,7 @@ def todo(again=0):
             continue
         seen.add(u)
         r = latest(u)
-        if r and r["logo"] != "found" and r["created_at"] >= again:
+        if r and r["logo"] != "found" and not old_cover(r) and r["created_at"] >= again:
             continue
         if fails(u, again) >= (1 if again else 3):
             continue  # tệp hỏng hoặc video quá dài: không thử mãi
@@ -935,11 +956,12 @@ def sweep_one(url, who):
     """Quét một tệp, có logo thì che và thay vào mọi quảng cáo đang dùng tệp đó. Trạng thái duyệt/phát giữ nguyên."""
     try:
         r = latest(url)
-        if not r or r["logo"] != "found":
+        src = r["orig_url"] if r and old_cover(r) else url
+        if src == url and (not r or r["logo"] != "found"):
             r = scan_url(url, False, who)
-        if r["logo"] != "found":
+        if src == url and r["logo"] != "found":
             return {"url": url, "logo": r["logo"]}
-        n = clean_url(url, _jl(r["boxes"]), who)
+        n = clean_url(src, _jl(r["boxes"]), who)
         if n["logo"] == "left":  # che chưa sạch: không thay tệp đang phát, để người khoanh tay
             save(url, r["kind"], {**{k: r[k] for k in ("verdict", "summary", "sound", "speech", "model")}, "flags": _jl(r["flags"]), "logo": "left", "boxes": _jl(n["boxes"])}, who, orig=r["orig_url"] or "")
             return {"url": url, "logo": "left"}

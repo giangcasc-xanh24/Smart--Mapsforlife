@@ -5,6 +5,9 @@ hình chữ (ad_mark_meta.png = độ đậm từng điểm ảnh, dựng từ 7
     thấy = nền·(1 − a) + 255·a   →   nền = (thấy − 255·a) / (1 − a)
 Nhờ vậy mép áo, hoạ tiết sau chữ còn nguyên; làm mờ cả dải (delogo) để lại vệt thấy rõ. Biểu tượng hoa cạnh chữ thì xoay liên tục,
 không có mẫu cố định, nên vẫn dùng delogo cho ô nhỏ đó.
+
+Ngôi sao Gemini cũng gỡ theo cách này: hình cố định, đứng yên suốt video, trắng đều một độ đậm (0,3 đến 0,7 tuỳ tệp) nên chỉ cần dò
+đúng vị trí, cỡ và độ đậm quanh ô AI đã khoanh (snap). Mẫu ad_mark_gemini.png dựng từ 3 video thật.
 """
 import functools
 import os
@@ -18,11 +21,12 @@ BASE = 720                       # cạnh ngắn của khung hình lúc dựng m
 ICON = (-48, -1, 35, 35)         # biểu tượng hoa so với góc trên trái của mảnh chữ: x, y, rộng, cao
 FIND, KEEP = .36, .12            # điểm khớp tối thiểu khi tìm (video thật: có dấu ≥ 0,43; không có ≤ 0,29) / độ đậm tối thiểu để gỡ
 PADN = 12
+SNAP = {"meta": .45, "gemini": .4}  # điểm khớp tối thiểu khi dò quanh ô AI đã khoanh
 
 
 @functools.lru_cache(maxsize=16)
-def template(s=1.0):
-    im = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ad_mark_meta.png")).convert("L")
+def template(s=1.0, name="meta"):
+    im = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ad_mark_{name}.png")).convert("L")
     if abs(s - 1) > 1e-3:
         im = im.resize((max(8, round(im.width * s)), max(4, round(im.height * s))), Image.BICUBIC)
     return np.asarray(im, np.float32) / 255
@@ -45,8 +49,8 @@ def _hp(x):
 
 
 @functools.lru_cache(maxsize=16)
-def _probe_tpl(s=1.0):
-    t = _hp(np.pad(template(s), PADN))
+def _probe_tpl(s=1.0, name="meta"):
+    t = _hp(np.pad(template(s, name), PADN))
     return t / np.linalg.norm(t)
 
 
@@ -80,10 +84,43 @@ def strength(patch, s=1.0):
     return float(k[i - 1] + (k[i] - k[i - 1]) * c[i - 1] / (c[i - 1] - c[i]) if c[i] < c[i - 1] else k[i])
 
 
+def level(rgb, x, y, s, name):
+    """Độ đậm của dấu tại (x, y) trong ảnh H×W×3. Ngôi sao Gemini chạm sát mép mẫu nên phải đo kèm viền nền quanh nó."""
+    th, tw = template(s, name).shape
+    if name == "meta":
+        return strength(rgb[y:y + th, x:x + tw].astype(np.float32), s)
+    m = max(4, round(tw * .12))
+    H, W = rgb.shape[:2]
+    p = rgb[np.clip(np.arange(y - m, y + th + m), 0, H - 1)][:, np.clip(np.arange(x - m, x + tw + m), 0, W - 1)].astype(np.float32).mean(-1)
+    a = np.pad(template(s, name), m)
+    n = _near_mask(s, name, m)
+    k = np.linspace(0, .9, 91, dtype=np.float32)
+    al = a[None] * k[:, None, None]
+    r = (p[None] - 255 * al) / (1 - al)
+    # gỡ đúng mức thì ngay trong và ngay ngoài viền sao sáng như nhau, ở từng đoạn viền (lấy trung vị để hoạ tiết nền không kéo lệch)
+    d = np.stack([(r * i).sum((1, 2)) / i.sum() - (r * o).sum((1, 2)) / o.sum() for i, o in n], 1)
+    z = [float(np.interp(0, -d[:, j], k)) for j in range(d.shape[1])]
+    return float(np.median(z))
+
+
 @functools.lru_cache(maxsize=16)
-def _edge(s=1.0):
+def _near_mask(s, name, m):
+    """Các cặp mặt nạ (dải trong, dải ngoài) dọc viền, chia 16 đoạn theo góc."""
+    a = np.pad(template(s, name), m)
+    r = max(1, round(a.shape[1] / 24))
+    w = _blur(a, r)
+    e = _blur((np.abs(a - .5) < .45).astype(np.float32), 1) > 0
+    i, o = (a > .97) & (w < .97) & ~e, (a < .03) & (w > .03) & ~e
+    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+    g = ((np.arctan2(yy - a.shape[0] / 2 + .5, xx - a.shape[1] / 2 + .5) / np.pi + 1) * 8).astype(int) % 16
+    out = [((i & (g == j)).astype(np.float32), (o & (g == j)).astype(np.float32)) for j in range(16)]
+    return [(u, v) for u, v in out if u.sum() >= 2 and v.sum() >= 2]
+
+
+@functools.lru_cache(maxsize=16)
+def _edge(s=1.0, name="meta"):
     """1 = điểm nằm trên viền nét chữ (kể cả 1 điểm ảnh bao ngoài): nén video làm nhoè chỗ này nên tính ngược không chuẩn."""
-    a = np.pad(template(s), 1)
+    a = np.pad(template(s, name), 1)
     n = np.stack([a[1 + j:a.shape[0] - 1 + j, 1 + i:a.shape[1] - 1 + i] for j in (-1, 0, 1) for i in (-1, 0, 1)])
     return ((n.max(0) > .06) & (n.min(0) < .42)).astype(np.float32)
 
@@ -96,24 +133,28 @@ def _sum5(x, r=2):
     return sum(k[i] * p[:, i:i + W] for i in range(5))
 
 
-def unmark(patch, g, s=1.0):
-    al = np.minimum(template(s) * g, .9)[..., None]
+def unmark(patch, g, s=1.0, name="meta"):
+    al = np.minimum(template(s, name) * g, .9)[..., None]
     r = np.clip((patch - 255 * al) / (1 - al), 0, 255)
-    e = _edge(s)[..., None]  # viền nét: lấy theo các điểm sạch ngay cạnh (bán kính 2), còn lại giữ nguyên
+    e = _edge(s, name)[..., None]  # viền nét: lấy theo các điểm sạch ngay cạnh (bán kính 2), còn lại giữ nguyên
     w = 1 - e + .02
     near = _sum5(r * w) / _sum5(np.repeat(w, 3, 2))
     return np.clip(r * (1 - e) + near * e + .5, 0, 255).astype(np.uint8)
 
 
-def _snap(g):
+def _snap(g, name="meta"):
+    if name != "meta":
+        return g
     return 1.0 if .82 < g < 1.18 else min(g, 1.0)
 
 
 def boxes_px(b, w, h):
     """((x, y, rộng, cao) mảnh chữ, (x, y, rộng, cao) biểu tượng, tỉ lệ) theo điểm ảnh của khung w×h."""
-    s = min(w, h) / BASE
-    th, tw = template(s).shape
+    s = b.get("ms") or min(w, h) / BASE
+    th, tw = template(s, b["mark"]).shape
     x, y = min(max(0, round(b["mx"] * w)), w - tw), min(max(0, round(b["my"] * h)), h - th)
+    if b["mark"] != "meta":
+        return (x, y, tw, th), None, s
     ic = [round(v * s) for v in ICON]
     return (x, y, tw, th), (x + ic[0], y + ic[1], ic[2], ic[3]), s
 
@@ -122,10 +163,62 @@ def cover_still(rgb, b):
     """Gỡ chữ trên một khung (mảng H×W×3)."""
     (x, y, w, h), _, s = boxes_px(b, rgb.shape[1], rgb.shape[0])
     p = rgb[y:y + h, x:x + w].astype(np.float32)
-    g = _snap(strength(p, s))
+    g = _snap(level(rgb, x, y, s, b["mark"]), b["mark"])
     if g > KEEP:
-        rgb[y:y + h, x:x + w] = unmark(p, g, s)
+        rgb[y:y + h, x:x + w] = unmark(p, g, s, b["mark"])
     return rgb
+
+
+def snap(ims, b):
+    """Ô AI khoanh → ô kèm vị trí, cỡ và loại mẫu khớp đúng từng điểm ảnh; None nếu không giống mẫu nào (khi đó vẫn dùng delogo).
+    ims: các khung (ảnh RGB cùng cỡ) có dấu; lấy trung bình nhiều khung thì nền động nhoà đi, dấu đứng yên hiện rõ."""
+    W, H = ims[0].size
+    bx, by, bw, bh = (v * k for v, k in zip(b["box"], (W, H, W, H)))
+    m = max(bw, bh) * .35 + PADN
+    x0, y0, x1, y1 = int(max(0, bx - m)), int(max(0, by - m)), int(min(W, bx + bw + m)), int(min(H, by + bh + m))
+    if (x1 - x0) * (y1 - y0) > 1.5e6:
+        return None
+    crops = [np.asarray(im.crop((x0, y0, x1, y1)).convert("RGB"), np.float32) for im in ims]
+    g = np.mean([_hp(c.mean(-1)) for c in crops], 0)
+    tool = str(b.get("tool") or "").lower()
+    best = None
+    for name in ("meta",) if "meta" in tool else ("gemini",) if "gemini" in tool or "google" in tool else ("gemini", "meta"):
+        base = template(1.0, name).shape[1]
+        lo, hi = max(16, .3 * max(bw, bh)), 1.15 * bw
+        ws = np.unique(np.round(np.geomspace(lo, max(lo, hi), 40)).astype(int))
+        r = [(*_match(g, w / base, name), w) for w in ws]
+        w = max(r)[3]
+        r = max((*_match(g, v / base, name), v) for v in range(max(16, w - 6), w + 7))
+        if r[0] >= SNAP[name] and (best is None or r[0] > best[0][0]):
+            best = r, name, base
+    if not best:
+        return None
+    (_, x, y, w), name, base = best
+    s = w / base
+    th, tw = template(s, name).shape
+    k = float(np.median([level(c, x, y, s, name) for c in crops]))
+    if k <= KEEP or (name != "meta" and k > .85):
+        return None  # gần như không có, hoặc đặc kín: không còn nền phía sau để tính ngược
+    o = {**b, "mark": name, "mx": round((x0 + x) / W, 6), "my": round((y0 + y) / H, 6), "ms": round(s, 5)}
+    (X, Y, _, _), ic, _ = boxes_px(o, W, H)
+    l, t, r, d = (X, Y, X + tw, Y + th) if not ic else (min(X, ic[0]), min(Y, ic[1]), X + tw, max(Y + th, ic[1] + ic[3]))
+    l, t = max(0, l), max(0, t)
+    return {**o, "box": [round(v, 5) for v in (l / W, t / H, (r - l) / W, (d - t) / H)]}
+
+
+def _match(h, s, name):
+    """(điểm khớp, x, y) của mẫu cỡ s trong mảnh đã lọc nền h."""
+    t = _probe_tpl(s, name)
+    H, W = h.shape
+    if H < t.shape[0] or W < t.shape[1]:
+        return -1.0, 0, 0
+    f = np.fft.irfft2(np.fft.rfft2(h, h.shape) * np.conj(np.fft.rfft2(t, h.shape)), h.shape)[:H - t.shape[0] + 1, :W - t.shape[1] + 1]
+    c = np.pad(np.cumsum(np.cumsum(h.astype(np.float64) ** 2, 0), 1), ((1, 0), (1, 0)))
+    th, tw = t.shape
+    e = c[th:, tw:] - c[:-th, tw:] - c[th:, :-tw] + c[:-th, :-tw]
+    v = f / np.sqrt(np.maximum(e, 1.0) + th * tw * .25)
+    y, x = np.unravel_index(int(np.argmax(v)), v.shape)
+    return float(v[y, x]), int(x) + PADN, int(y) + PADN
 
 
 # ------------------------------------------------------------------ đọc luồng khung hình từ ffmpeg
@@ -181,7 +274,7 @@ def find(exe, path, size, fps):
             m = int(fps * .3)  # lấn thêm 0,3 giây mỗi đầu cho đoạn mờ dần
             a, b = int(max(0, a - m)), int(min(len(g), b + m))
             mx, my = x0 / W, y0 / H
-            _, ic, _ = boxes_px({"mx": mx, "my": my}, W, H)
+            _, ic, _ = boxes_px({"mark": "meta", "mx": mx, "my": my}, W, H)
             bx = [ic[0] / W, min(ic[1], y0) / H, (x0 + tw - ic[0]) / W, max(ic[3] + 1, th) / H]
             bx[0] = max(0.0, bx[0])
             out.append({"tool": "Meta AI", "mark": "meta", "box": [round(float(v), 5) for v in bx], "mx": round(float(mx), 6), "my": round(float(my), 6),
@@ -225,15 +318,21 @@ def _runs(on, gap):
 def patch_video(exe, path, b, size, fps, dst):
     """Video nhỏ chỉ gồm mảnh chữ đã gỡ dấu (nén không mất), để chồng lại đúng chỗ. Trả (x, y)."""
     (x, y, w, h), _, s = boxes_px(b, *size)
-    fr = [f for f in _stream(exe, path, f"fps={fps},format=rgb24,crop={w}:{h}:{x}:{y}", w, h, 3)]
-    g = np.array([strength(f.astype(np.float32), s) for f in fr])
+    name = b["mark"]
+    m = 0 if name == "meta" else min(max(4, round(w * .12)), x, y, size[0] - x - w, size[1] - y - h)
+    big = [f for f in _stream(exe, path, f"fps={fps},format=rgb24,crop={w + 2 * m}:{h + 2 * m}:{x - m}:{y - m}", w + 2 * m, h + 2 * m, 3)]
+    g = np.array([level(f, m, m, s, name) for f in big])
+    fr = [f[m:m + h, m:m + w] for f in big]
     g = _smooth(g) if len(g) else g
     lo, hi = (0 if b.get("t0") is None else b["t0"]) * fps, (1e9 if b.get("t1") is None else b["t1"]) * fps
+    if name != "meta" and len(g):  # dấu đứng yên, độ đậm không đổi: lấy chung một mức cho cả đoạn, nền động không làm nhấp nháy
+        k = float(np.median(g[int(lo):int(min(hi, len(g))) + 1])) if lo < len(g) else 0
+        g = np.where(g > k * .4, k, 0)
     p = subprocess.Popen([exe, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-framerate", str(fps), "-i", "-",
                           "-c:v", "ffv1", "-pix_fmt", "bgr0", dst], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
     for i, f in enumerate(fr):
-        k = _snap(float(g[i]))
-        p.stdin.write((unmark(f.astype(np.float32), k, s) if lo <= i <= hi and k > KEEP / 2 else f).tobytes())
+        k = _snap(float(g[i]), name)
+        p.stdin.write((unmark(f.astype(np.float32), k, s, name) if lo <= i <= hi and k > KEEP / 2 else f).tobytes())
     p.stdin.close()
     if p.wait():
         raise RuntimeError("ffmpeg patch")
