@@ -60,6 +60,7 @@ FEATURES = {
     "mai_doc": "Đọc tài liệu đào tạo",
     "events": "Thu thập sự kiện tự động",
     "cinema": "Lịch chiếu phim",
+    "campus_news": "Tin của trường trên kiosk trường học",
     "mai_cards_img": "Duyệt ảnh thẻ foodtour",
     "go_design": "Đọc thiết kế poster (Go!)",
     "mai_voice": "Hỏi Mai bằng giọng nói (dự phòng Whisper)",

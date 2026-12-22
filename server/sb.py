@@ -269,7 +269,15 @@ def screen_info(code):
     if not slug:
         return None, None
     b, _ = building(slug)
-    return slug, next((s for s in b.get("screens") or [] if s.get("code") == code), {"code": code})
+    scr = next((s for s in b.get("screens") or [] if s.get("code") == code), {"code": code})
+    try:  # quản trị chọn chiều màn ở Đội màn hình (devices.config.orient) thì thắng hồ sơ toà nhà
+        r = q("SELECT config FROM devices WHERE code=?", (code,), one=True)
+        o = (json.loads(r["config"] or "{}") or {}).get("orient") if r else None
+        if o in ("portrait", "landscape"):
+            scr = dict(scr, orientation=o)
+    except Exception:
+        pass
+    return slug, scr
 
 
 # ------------------------------------------------------------------ tính năng hiệu lực

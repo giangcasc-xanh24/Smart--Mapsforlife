@@ -737,6 +737,10 @@ def _fleet_item(dev, dv, t):
                     online=bool(dv["last_seen"] and t - dv["last_seen"] < ONLINE_SEC), metrics=metrics["metrics"],
                     info=metrics["info"], paired_at=dv["paired_at"], paired_by=dv["paired_by"], has_pin=bool(dv["pin_hash"]))
     item["display"] = device_display(dev)
+    try:
+        item["orient"] = (json.loads(dev["config"] or "{}") or {}).get("orient") or ""
+    except Exception:
+        item["orient"] = ""
     item["power"] = device_power(dev)
     item["power_text"] = device_power_mod.summary(item["power"])
     return item
@@ -837,6 +841,19 @@ def fleet_update(uid):
             conf.pop("display", None)
         ex("UPDATE devices SET config=? WHERE code=?", (json.dumps(conf, ensure_ascii=False), dv["device_code"]))
         changed["display"] = disp
+    if "orient" in d:  # chiều màn kiosk toà nhà: "" = theo hồ sơ toà nhà
+        if d["orient"] not in ("", "portrait", "landscape"):
+            return _err("Chiều màn không hợp lệ")
+        dev = _device_row(dv["device_code"])
+        try:
+            conf = json.loads((dev["config"] if dev else None) or "{}") or {}
+        except Exception:
+            conf = {}
+        conf.pop("orient", None)
+        if d["orient"]:
+            conf["orient"] = d["orient"]
+        ex("UPDATE devices SET config=? WHERE code=?", (json.dumps(conf, ensure_ascii=False), dv["device_code"]))
+        changed["orient"] = d["orient"] or "theo hồ sơ"
     if "power" in d:
         pw = device_power_mod.clean_power(d.get("power"))
         if isinstance(pw, str):

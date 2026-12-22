@@ -70,6 +70,9 @@ def short(slug, key):
     import sb
     b = sb.building(slug)[0] if sb.SLUG_RE.match(slug) else None
     to = target(b, key, "en" if request.args.get("l") == "en" else "vi") if is_campus(b) else None
+    if not to and is_campus(b) and key.startswith("tin-"):
+        import campus_news
+        to = campus_news.target(b, key)
     resp = redirect(to or "/")
     resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -88,7 +91,8 @@ def bundle(b):
         xu = tui_xu.enabled()
     except Exception:
         xu = False
-    return {"links": links, "xu": xu, **{k: c.get(k) or [] for k in ("prompts", "learn", "explore", "contacts")},
+    import campus_news
+    return {"links": links, "xu": xu, "news": campus_news.public(b), **{k: c.get(k) or [] for k in ("prompts", "learn", "explore", "contacts")},
             "sites": [dict(s, qr=_qr(s["url"])) for s in c.get("sites") or [] if str(s.get("url") or "").startswith("https://")]}
 
 
@@ -158,8 +162,9 @@ def faq(b):
 
 
 def brief(b):
+    import campus_news
     return (f"Trường: {b.get('name')} ({b.get('alt_name') or ''}), địa chỉ {b.get('address')}. Giới thiệu: {b.get('intro') or ''} "
-            "Người hỏi chủ yếu là sinh viên.")
+            "Người hỏi chủ yếu là sinh viên." + campus_news.brief(b))
 
 
 RULES = """

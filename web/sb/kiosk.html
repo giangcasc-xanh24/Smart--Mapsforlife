@@ -2005,7 +2005,7 @@ function vkbShow(i) {
   vkbDraw();
   VKB.el.classList.add("on"); document.body.classList.add("vkb");
   if (NATIVE && X24Go.hideIme) { try { X24Go.hideIme(); } catch (e) {} } // app mới: chắc chắn tắt bàn phím Android nếu nó vẫn bật
-  requestAnimationFrame(() => { document.body.style.setProperty("--vkbh", VKB.el.offsetHeight + "px"); try { i.scrollIntoView({block: "center", behavior: "smooth"}); } catch (e) {} });
+  requestAnimationFrame(() => { document.body.style.setProperty("--vkbh", VKB.el.offsetHeight + "px"); try { i.scrollIntoView({block: document.body.classList.contains("land") ? "start" : "center", behavior: "smooth"}); } catch (e) {} });
 }
 function vkbHide() {
   if (!VKB.el) return;

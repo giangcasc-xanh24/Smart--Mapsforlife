@@ -65,6 +65,14 @@
  "reception": {"name": "Quầy lễ tân, bảo vệ", "place": "Sảnh tầng 1", "phone": "024 3771 9960"},
  "exits": {"1": "Cửa chính ra phố Nguyễn Huy Tưởng"},
  "campus": {
+  "news": {
+   "site": "https://hdiu.edu.vn/", "name": "hdiu.edu.vn",
+   "pages": ["https://hdiu.edu.vn/", "https://hdiu.edu.vn/danh-muc/tin-tuc-su-kien-30.html", "https://hdiu.edu.vn/danh-muc/hoat-dong-sinh-vien-108.html"],
+   "link_re": "/tin-tuc/[a-z0-9-]+-(\\d+)\\.html$",
+   "date_re": "class=\"date\".{0,200}?(\\d{1,2})-(\\d{1,2})-(20\\d\\d)", "body": ["<h3 class=\"blog-details-title", "Bình luận ("], "delay": 10,
+   "skip": ["toàn văn sau bảo vệ", "luận án tiến sĩ", "nghiên cứu sinh", "mời thầu", "chào giá", "tin buồn"],
+   "img_skip": "/uploads/files/logo/", "days": 45, "show": 8
+  },
   "contacts": [
    {"vi": "Tổng đài", "en": "Switchboard", "value": "024 3771 9960"},
    {"vi": "Tuyển sinh", "en": "Admissions", "value": "0983 282 282"},

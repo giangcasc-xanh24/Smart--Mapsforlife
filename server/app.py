@@ -40,6 +40,7 @@ from m4l_demo import demo as m4l_demo  # noqa: E402
 from device_v1 import device_v1, download_page_items, download_site_items, init_device_v1, ad_sound  # noqa: E402
 from sb import init_sb, sb  # noqa: E402
 from sb_campus import campus as sb_campus_bp  # noqa: E402
+from campus_news import news as campus_news_bp  # noqa: E402
 from sb_mai import init_mai, mai  # noqa: E402
 from ai_usage import aiu, init_usage  # noqa: E402
 from mai_qa import qa as mai_qa_bp, init_qa  # noqa: E402
@@ -102,6 +103,7 @@ app.register_blueprint(m4l_demo)
 app.register_blueprint(device_v1)
 app.register_blueprint(sb)
 app.register_blueprint(sb_campus_bp)
+app.register_blueprint(campus_news_bp)
 app.register_blueprint(mai)
 app.register_blueprint(aiu)
 app.register_blueprint(mai_qa_bp)
