@@ -65,6 +65,11 @@ with app.app_context():
     check('leisure"="park' in __import__('urllib.parse').parse.unquote(over[-1]), "công viên không bị nhầm thành bệnh viện")
     r = A.act("Tìm cho tôi quán cà phê gần đây", geo=HERE)
     check('amenity"="cafe' in __import__('urllib.parse').parse.unquote(over[-1]), "'cho tôi' không bị nhầm thành chợ")
+    n0 = len(over)
+    r = A.act("Quanh đây có quán phở nào ngon không Mai", geo=HERE)
+    check(len(over) > n0 and 'amenity"="restaurant' in __import__('urllib.parse').parse.unquote(over[-1]),
+          "'quán phở quanh đây' → tìm quán ăn gần, không rơi xuống AI")
+    check("quán phở" not in str(A.act("Thành phố có gì hay gần đây", geo=HERE) or ""), "'thành phố' không bị hiểu là phở")
 
     # Overpass máy chính hết giờ → máy dự phòng trả lời (hỏi song song, lấy kết quả về trước)
     _ok_get = A._get

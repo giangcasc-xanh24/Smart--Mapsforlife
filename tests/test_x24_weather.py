@@ -120,6 +120,18 @@ r = sb_mai.think("ocean-park", "đi ra ngoài giờ có ổn không em", "vi")
 check(r.get("weather") and r["kind"] == "answer", "Mai kiosk: AI nhận ra câu thời tiết → số liệu thật tại toà nhà")
 W._cache.clear(); W._http = boom
 check(c.get("/api/public/weather").status_code == 503, "nguồn lỗi → 503 (kiosk giữ số liệu cũ)")
+# "Hà Nam": tên trùng tỉnh Hà Nam (Henan) của Trung Quốc → phải ra tỉnh Hà Nam, Việt Nam
+g = W.geocode("Hà Nam")
+check(g[0] == "Hà Nam" and abs(g[1] - 20.54) < 0.1, "Hà Nam: bảng tỉnh Việt Nam, không ra Henan (Trung Quốc)")
+W._cache.clear()
+W._http = lambda url, params, timeout=6.0: {"results": [
+    {"name": "Thị Trấn X", "latitude": 34.0, "longitude": 113.0, "country_code": "CN", "country": "Trung Quốc"},
+    {"name": "Thị Trấn X", "latitude": 21.1, "longitude": 105.9, "country_code": "VN", "country": "Việt Nam"}]}
+g = W.geocode("Thị trấn X")
+check(g and abs(g[1] - 21.1) < 0.01, "geocoding nhiều nơi trùng tên: ưu tiên nơi ở Việt Nam")
+W._http = lambda url, params, timeout=6.0: {"results": [{"name": "Kyoto Y", "latitude": 35.0, "longitude": 135.7, "country_code": "JP", "country": "Nhật Bản"}]}
+g = W.geocode("Kyoto Y")
+check(g and "(Nhật Bản)" in g[0], "nơi ngoài Việt Nam: tên kèm tên nước")
 os.environ["XANH24_WEATHER"] = "0"
 check(c.get("/api/public/weather").status_code == 404 and W.answer("thời tiết hôm nay") is None, "XANH24_WEATHER=0 tắt hẳn")
 print(f"OK {ok} checks")

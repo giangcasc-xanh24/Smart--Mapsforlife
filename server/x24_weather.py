@@ -58,6 +58,24 @@ CITIES = [
     (("lao cai",), "Lào Cai", 22.4856, 103.9707),
     (("cao bang",), "Cao Bằng", 22.6657, 106.2577),
     (("con dao",), "Côn Đảo", 8.6829, 106.6089),
+    # các tỉnh quanh Hà Nội (tên tiếng Việt dễ trùng nơi khác: "Hà Nam" = tỉnh Hà Nam của Trung Quốc trong từ điển địa danh)
+    (("ha nam", "phu ly"), "Hà Nam", 20.5411, 105.9139),
+    (("nam dinh",), "Nam Định", 20.4388, 106.1621),
+    (("thai binh",), "Thái Bình", 20.4463, 106.3366),
+    (("bac ninh",), "Bắc Ninh", 21.1861, 106.0763),
+    (("hung yen",), "Hưng Yên", 20.6464, 106.0511),
+    (("hai duong",), "Hải Dương", 20.9373, 106.3146),
+    (("vinh phuc", "vinh yen"), "Vĩnh Phúc", 21.3089, 105.6049),
+    (("thai nguyen",), "Thái Nguyên", 21.5942, 105.8482),
+    (("bac giang",), "Bắc Giang", 21.2731, 106.1946),
+    (("phu tho", "viet tri"), "Phú Thọ", 21.3227, 105.4019),
+    (("hoa binh",), "Hoà Bình", 20.8172, 105.3376),
+    (("lang son",), "Lạng Sơn", 21.8537, 106.7615),
+    (("son la",), "Sơn La", 21.3256, 103.9188),
+    (("dien bien",), "Điện Biên", 21.3860, 103.0230),
+    (("tuyen quang",), "Tuyên Quang", 21.8233, 105.2140),
+    (("yen bai",), "Yên Bái", 21.7229, 104.9113),
+    (("bac kan",), "Bắc Kạn", 22.1470, 105.8348),
     (("bangkok",), "Bangkok", 13.7563, 100.5018),
     (("singapore",), "Singapore", 1.3521, 103.8198),
     (("seoul",), "Seoul", 37.5665, 126.978),
@@ -150,14 +168,18 @@ def geocode(name):
         return None
 
     def go():
-        j = _http("https://geocoding-api.open-meteo.com/v1/search", {"name": raw, "count": 1, "language": "vi", "format": "json"})
-        r = (j.get("results") or [None])[0]
-        if not r:
+        j = _http("https://geocoding-api.open-meteo.com/v1/search", {"name": raw, "count": 10, "language": "vi", "format": "json"})
+        b = _norm(raw)
+        ok = [r for r in (j.get("results") or []) if _norm(r.get("name") or "").strip()
+              and (_norm(r.get("name") or "") in b or b in _norm(r.get("name") or ""))]  # tên phải khớp chữ khách gõ
+        if not ok:
             return None
-        a, b = _norm(r.get("name") or ""), _norm(raw)
-        if not a.strip() or (a not in b and b not in a):  # tên trả về phải khớp chữ khách gõ, tránh "đoán" ra nơi khác
-            return None
-        return r.get("name") or raw, float(r["latitude"]), float(r["longitude"])
+        # tên tiếng Việt hay trùng địa danh nước ngoài (VD "Hà Nam" = Henan, Trung Quốc): ưu tiên nơi ở Việt Nam
+        r = next((x for x in ok if (x.get("country_code") or "").upper() == "VN"), ok[0])
+        name = r.get("name") or raw
+        if (r.get("country_code") or "").upper() not in ("VN", "") and r.get("country"):
+            name = f"{name} ({r['country']})"  # nơi ngoài Việt Nam: nói rõ nước để khách không nhầm
+        return name, float(r["latitude"]), float(r["longitude"])
     try:
         return _cached(("geo", raw.lower()), go, ttl=7 * 86400)
     except Exception:

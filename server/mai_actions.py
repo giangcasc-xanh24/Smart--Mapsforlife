@@ -30,7 +30,9 @@ NEAR_KINDS = [
     (("cay xang", "tram xang", "do xang", "bom xang"), "cây xăng", ['amenity"="fuel'], ("xang",)),
     (("tram sac", "sac xe", "sac dien"), "trạm sạc xe điện", ['amenity"="charging_station'], ("tram sac",)),
     (("ca phe", "cafe", "cafe", "coffee", "quan nuoc"), "quán cà phê", ['amenity"="cafe'], ("ca phe", "cafe", "coffee")),
-    (("nha hang", "quan an", "an trua", "an toi", "an sang", "an gi", "do an", "an uong"), "quán ăn",
+    (("nha hang", "quan an", "an trua", "an toi", "an sang", "an gi", "do an", "an uong", "an vat", "an dem", "quan pho", "an pho",
+      "pho bo", "pho ga", "quan bun", "bun cha", "bun bo", "bun rieu", "banh mi", "banh cuon", "quan com", "com tam", "quan lau",
+      "quan nuong", "quan chay"), "quán ăn",
      ['amenity"="restaurant', 'amenity"="fast_food'], ("nha hang", "quan an", "am thuc")),
     (("khach san", "nha nghi", "homestay", "cho ngu", "luu tru"), "khách sạn", ['tourism"="hotel', 'tourism"="guest_house'], ("khach san", "homestay")),
     (("sieu thi", "cua hang tien loi", "tien loi", "circle k", "winmart"), "siêu thị / cửa hàng tiện lợi",
@@ -68,8 +70,12 @@ FEATURES = [
 # từ khoá tìm trên Google Maps cho từng loại chỗ, và theo bữa (ăn sáng → "quán ăn sáng")
 SEARCH_WORD = {"quán ăn": "quán ăn", "quán cà phê": "quán cà phê", "siêu thị / cửa hàng tiện lợi": "cửa hàng tiện lợi",
                "đình, đền, chùa": "chùa", "nhà vệ sinh công cộng": "nhà vệ sinh công cộng"}
-MEAL_WORD = ((" an sang ", "quán ăn sáng"), (" an trua ", "quán cơm trưa"), (" an toi ", "nhà hàng ăn tối"), (" an vat ", "quán ăn vặt"),
-             (" pho ", "quán phở"), (" bun ", "quán bún"), (" banh mi ", "bánh mì"), (" lau ", "quán lẩu"), (" nuong ", "quán nướng"))
+MEAL_WORD = ((" quan pho ", "quán phở"), (" an pho ", "quán phở"), (" pho bo ", "quán phở"), (" pho ga ", "quán phở gà"),
+             (" bun cha ", "bún chả"), (" bun bo ", "bún bò"), (" bun rieu ", "bún riêu"), (" quan bun ", "quán bún"),
+             (" banh cuon ", "bánh cuốn"), (" banh mi ", "bánh mì"), (" com tam ", "cơm tấm"), (" quan com ", "quán cơm"),
+             (" lau ", "quán lẩu"), (" nuong ", "quán nướng"), (" chay ", "quán chay"),
+             (" an sang ", "quán ăn sáng"), (" an trua ", "quán cơm trưa"), (" an toi ", "nhà hàng ăn tối"), (" an vat ", "quán ăn vặt"),
+             (" an dem ", "quán ăn đêm"))
 OPEN_RE = re.compile(r"^(mo|vao|xem|cho (toi|minh|em) (xem|vao)|dua (toi|minh|em) (toi|den|vao))\b|"
                      r"(o dau|cho nao|lam sao de|lam the nao de|cach nao de|muon (mo|vao|doi|dang|quet))")
 
