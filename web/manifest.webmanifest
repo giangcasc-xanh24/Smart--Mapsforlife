@@ -1,7 +1,11 @@
 {
   "name": "Xanh24 Go!",
   "short_name": "Xanh24 Go!",
+  "id": "/",
   "start_url": "/",
+  "related_applications": [
+    { "platform": "webapp", "url": "/manifest.webmanifest", "id": "https://www.xanh24.com/" }
+  ],
   "display": "standalone",
   "background_color": "#FFFFFF",
   "theme_color": "#008B3E",
