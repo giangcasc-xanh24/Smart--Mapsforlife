@@ -62,6 +62,16 @@ _mem = OrderedDict()
 _lock = threading.Lock()
 _rate = {}
 _day = {"d": "", "n": 0}
+_down = {}  # khoá bị nhà cung cấp từ chối (401/403) → lúc được thử lại; trong lúc đó trang dùng ngay giọng dự phòng, khỏi chờ
+DOWN_FOR = 600
+
+
+def _kid(key):
+    return hashlib.sha256((key or "").encode()).hexdigest()[:16]
+
+
+def _key_down(key):
+    return time.time() < _down.get(_kid(key), 0)
 
 
 def provider():
@@ -199,7 +209,11 @@ def _synth_fptai(key, text, voice, lang):
             break
         except urllib.error.HTTPError as e:
             if e.code in (401, 403, 404) and i < len(urls) - 1:  # cổng này không nhận khoá → thử cổng kia
-                print(f"  (mai tts: {url} → HTTP {e.code}, thử cổng khác)")
+                try:
+                    why = e.read().decode("utf-8", "replace")[:160]
+                except Exception:
+                    why = ""
+                print(f"  (mai tts: {url} → HTTP {e.code} {why}, thử cổng khác)")
                 continue
             raise
     if "json" in ctype or data[:1] == b"{":  # phòng khi trả JSON (link / lỗi) thay vì âm thanh
@@ -266,7 +280,7 @@ def _ip():
     return (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
 
 
-def _rate_ok(key, limit=30, per=60):
+def _rate_ok(key, limit=90, per=60):  # mỗi câu trả lời nay là vài đoạn ngắn
     t = time.time()
     with _lock:
         arr = [x for x in _rate.get(key, []) if t - x < per]
@@ -307,13 +321,18 @@ def speak(text, lang="vi"):
     hit = cache_get(h)
     if hit:
         return hit, True
+    if _key_down(key):
+        raise PermissionError("key")
     if ai_usage.blocked():
         raise PermissionError("budget")
     if not _daily_ok():
         raise PermissionError("daily")
     try:
         data = SYNTH[name](key, t, voice, lang)
-    except Exception:
+    except Exception as e:
+        if isinstance(e, urllib.error.HTTPError) and e.code in (401, 403):
+            _down[_kid(key)] = time.time() + DOWN_FOR
+            print(f"  (mai tts: {name} từ chối khoá, HTTP {e.code}: kiểm tra khoá và số dư; thử lại sau {DOWN_FOR // 60} phút)")
         ai_usage.record("mai_tts", voice, {}, ok=False, note=f"{name} lỗi", usd=0)
         raise
     if not data or len(data) < 200:

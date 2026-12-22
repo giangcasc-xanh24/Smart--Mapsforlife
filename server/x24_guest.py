@@ -301,19 +301,20 @@ def ask(token):
         return jsonify(ok=False, error="Bạn hỏi nhanh quá, thử lại sau ít phút"), 429
     d = request.get_json(silent=True) or {}
     import sb_mai
-    gen = general(r)
-    question = str(d.get("q") or "").strip()
-    question = re.sub(r"[ \t\r\f\v]+", " ", question) if gen else re.sub(r"\s+", " ", question)
     import mai_general
-    if not question or len(question) > (mai_general.MAX_Q_WEB if gen else sb_mai.MAX_Q):
+    question = mai_general._tidy(d.get("q"), 20000)
+    if not question:
         return jsonify(ok=False, error="Câu hỏi không hợp lệ"), 400
+    if len(question) > mai_general.MAX_Q_WEB:
+        return jsonify(ok=False, error=f"Đoạn này dài quá, Mai đọc được tối đa {mai_general.MAX_Q_WEB:,} ký tự mỗi lần. Bạn chia nhỏ ra giúp Mai nhé."
+                       .replace(",", ".", 1)), 400
     try:
         msgs = json.loads(r["msgs"] or "[]")
     except ValueError:
         msgs = []
-    hist = [{"q": m["q"], "a": m["a"]} for m in msgs[-3:]]
+    hist = [{"q": m["q"], "a": m["a"]} for m in msgs[-mai_general.HIST_N:] if isinstance(m, dict) and m.get("q")]
     lang = r["lang"] or "vi"
-    if gen:
+    if general(r) or len(question) > sb_mai.MAX_Q:  # dán văn bản dài ở phiên toà nhà: việc soạn / tóm tắt, không phải câu hỏi về toà nhà
         geo = d.get("geo") if isinstance(d.get("geo"), (list, tuple)) and len(d.get("geo")) == 2 else None
         out = _ask_general(question, lang, hist, geo, uid)
     elif sb_mai.chat_on():
@@ -329,6 +330,10 @@ def ask(token):
             m[k] = out[k]
     if out.get("intent"):
         m["it"] = str(out["intent"])[:60]  # chủ đề khách hay hỏi → Mai ghi nhớ thói quen (mai_shop.prefs)
+    need = out.pop("travel_need", None)
+    if need:
+        import mai_travel
+        out["travel_job"] = mai_travel.job(need, token)
     sp = out.pop("shop_spec", None)
     out.pop("learn", None)
     if uid and m.get("learn"):
@@ -376,18 +381,19 @@ def _nearby_only(done):
 def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None):
     import mai_general
     import sb_mai
-    if sb_mai.chat_on():
+    task = sb_mai.chat_on() and mai_general.is_task(question, hist)
+    if sb_mai.chat_on() and not task:
         try:  # hỏi về một điểm du lịch (Sa Pa, Đà Lạt…) → Mai tư vấn: thời tiết thật, mùa đẹp, đi lại, ảnh, tour đối tác
             import mai_travel
-            dest = mai_travel.detect(question, hist) if len(question) <= 300 else None  # văn bản dài khách dán ≠ hỏi du lịch
+            dest = mai_travel.detect(question, hist)
             if dest:
                 return dict(mai_travel.answer(question, dest, lang, hist, person), ok=True, units=[])
         except Exception as e:
             print(f"  (mai travel: {type(e).__name__}: {e})")
     try:  # Mai tự làm được (tìm chỗ gần đây, chỉ đường, mở chức năng) → trả thẻ để chọn, không gọi AI
         import mai_actions
-        # câu lệnh ngắn ("quán phở gần đây", "chỉ đường tới…"); văn bản dài khách dán để tóm tắt / soạn thì để AI làm (B8)
-        done = mai_actions.act(question, lang, geo, hist, uid) if len(question) <= 160 else None
+        # văn bản dán vào / nhờ soạn, dạy, dịch → để AI làm (mục B8), không dò lệnh chỉ đường, thời tiết… trong đó
+        done = None if task else mai_actions.act(question, lang, geo, hist, uid)
     except Exception as e:
         print(f"  (mai actions: {type(e).__name__}: {e})")
         done = None
@@ -425,7 +431,7 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
     if near is not None and res["kind"] in ("unknown", "refused"):  # AI không giúp được → vẫn trả câu + thẻ tìm quanh đây
         return _nearby_only(done)
     out = {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
-    for k in ("spots", "cards", "tour", "choices", "shop_spec", "learn", "go_ad", "weather", "travel", "stay"):  # thẻ quán Mai gợi ý / foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
+    for k in ("spots", "cards", "tour", "choices", "shop_spec", "learn", "go_ad", "weather", "travel", "travel_need", "stay"):  # thẻ quán Mai gợi ý / foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
         if res.get(k):
             out[k] = res[k]
     if near is not None:  # + thẻ tìm tất cả quanh vị trí khách trên Google Maps
@@ -467,6 +473,38 @@ def feedback(token):
         m["clk"] = sorted(set((m.get("clk") or []) + [clk]))[:6]
     ex("UPDATE x24_guest_chats SET msgs=? WHERE id=?", (json.dumps(msgs, ensure_ascii=False), r["id"]))
     return jsonify(ok=True, fb=m.get("fb", 0), clk=m.get("clk") or [])
+
+
+@xg.route("/api/public/guest/<token>/travel", methods=["POST"])
+def travel(token):
+    """Bản tin + ảnh cho điểm đến Mai vừa trả lời (phiếu do /ask ký): tìm ở bước riêng để câu trả lời không phải chờ."""
+    if not enabled():
+        return jsonify(ok=False), 404
+    r = _row(token)
+    if not r or not _can_read(r, _account()):
+        return jsonify(ok=False, error="Cuộc trò chuyện đã hết hạn"), 403
+    import mai_travel
+    d = request.get_json(silent=True) or {}
+    label = mai_travel.read_job(d.get("job"), token)
+    mid = str(d.get("mid") or "")[:16]
+    if not label or not mid:
+        return jsonify(ok=False, error="Phiếu đã hết hạn"), 400
+    if not _rate_ok("gtrv|" + _ip(), limit=8, per=600):
+        return jsonify(ok=False, error="Mai đang tìm nhiều quá"), 429
+    b = mai_travel.brief(label)
+    if not b:
+        return jsonify(ok=False, error="Mai chưa tìm được bản tin lúc này"), 503
+    card = mai_travel.card(label, b, r["lang"] or "vi")
+    r2 = q("SELECT msgs FROM x24_guest_chats WHERE id=?", (r["id"],), one=True)  # đọc lại: khách có thể đã hỏi tiếp
+    try:
+        cur = json.loads(r2["msgs"] or "[]")
+    except (TypeError, ValueError):
+        cur = []
+    hit = [x for x in cur if isinstance(x, dict) and x.get("id") == mid]
+    if hit:
+        hit[0]["travel"] = card
+        ex("UPDATE x24_guest_chats SET msgs=? WHERE id=?", (json.dumps(cur, ensure_ascii=False), r["id"]))
+    return jsonify(ok=True, travel=card)
 
 
 @xg.route("/api/public/guest/<token>/shop", methods=["POST"])

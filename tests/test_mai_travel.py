@@ -75,7 +75,7 @@ def fake_claude(body, timeout=110):
             raise sb_mai.AIError("down")
         sysd = body["system"][1]["text"]
         if "ĐIỂM ĐẾN: Sa Pa" in sysd:
-          check("THỜI TIẾT THẬT (Open-Meteo): Sa Pa" in sysd and "khá lạnh" in sysd and "Xe limousine từ Hà Nội 5–6 giờ 300.000–450.000đ" in sysd, "lời trò chuyện dựa trên số liệu thật + bản tin")
+          check("THỜI TIẾT THẬT (Open-Meteo): Sa Pa" in sysd and "khá lạnh" in sysd and ("Xe limousine từ Hà Nội 5–6 giờ 300.000–450.000đ" in sysd) != ("BẢN TIN ĐIỂM ĐẾN: đang tìm" in sysd), "lời trò chuyện dựa trên số liệu thật + bản tin")
           check(("Giảm 20% tour Sa Pa" in sysd) == bool(MODE.get("offer")), "AI biết có / không có ưu đãi đối tác")
         if f == "mai_kiosk":
             check("MÀN HÌNH CÔNG CỘNG" in body["system"][0]["text"], "kiosk: lời ngắn, nhắc quét QR")
@@ -94,7 +94,15 @@ mai_cards._save_img = lambda data: {"url": "/media/mai-cards/sp.jpg", "thumb": "
 
 r = x24_guest._ask_general0("Lạnh thế này, không biết trên sapa thế nào nhỉ", "vi", [], None, None, None, None)
 check(r["ok"] and r["text"].startswith("Sa Pa lúc này 8°C") and "săn mây" in r["text"], "web: Mai trò chuyện về Sa Pa (thời tiết thật + cảm xúc + đi lại)")
-check(calls.count("mai_travel_brief") == 1 and "mai_travel" in calls, "tìm web 1 lần cho bản tin, 1 lần viết lời")
+check("mai_travel_brief" not in calls and "mai_travel" in calls and r["travel_need"] == "Sa Pa" and not r["travel"]["image"],
+      "nơi chưa có bản tin: trả lời ngay, không bắt khách chờ tìm web")
+check(T.read_job(T.job("Sa Pa", "tok"), "tok") == "Sa Pa" and not T.read_job(T.job("Sa Pa", "tok"), "khac") and not T.read_job("x.y", "tok"),
+      "phiếu tìm bản tin có chữ ký, chỉ dùng cho đúng cuộc trò chuyện")
+jb = c.post("/api/public/sb/ocean-park/mai/travel", json={"job": T.job("Sa Pa", "sb:ocean-park")}).get_json()
+check(jb["ok"] and jb["travel"]["image"] and calls.count("mai_travel_brief") == 1, "bước sau: tìm web 1 lần, trả thẻ có ảnh")
+check(c.post("/api/public/sb/ocean-park/mai/travel", json={"job": "gia.mao"}).status_code == 400, "phiếu giả → 400")
+r = x24_guest._ask_general0("Lạnh thế này, không biết trên sapa thế nào nhỉ", "vi", [], None, None, None, None)
+check("travel_need" not in r, "đã có bản tin mới → không tìm nữa")
 tv = r["travel"]
 
 check(tv["place"] == "Sa Pa" and tv["image"] == "/media/mai-cards/sp.jpg" and tv["credit"]["author"] == "Nguyễn A" and fetched[-1].endswith("b.jpg"),
@@ -137,7 +145,7 @@ MODE["talk"] = "ok"
 MODE["general"] = {"kind": "travel", "place": "Phú Yên", "text": ""}
 calls.clear()
 r = MG.think("Mình đang tính ra Phú Yên chơi mấy hôm", "vi")
-check(r.get("travel", {}).get("place") == "Phú Yên" and "mai_travel_brief" in calls, "điểm đến ngoài bảng: AI nhận ra → tìm bản tin Phú Yên")
+check(r.get("travel", {}).get("place") == "Phú Yên" and r["travel_need"] == "Phú Yên" and "mai_travel_brief" not in calls, "điểm đến ngoài bảng: AI nhận ra → trả lời ngay, giao phiếu tìm bản tin")
 check("B4c" in MG.SYSTEM and '"travel"' in sb_mai.CHAT_SYSTEM, "lời dặn AI có loại câu 'travel' (web + kiosk)")
 
 # ---- cron làm mới bản tin

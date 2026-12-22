@@ -1222,8 +1222,11 @@ function askBot(qs, kid) {
   const hist = CHAT.filter(x => x.q && x.a).slice(-3).map(x => ({q: x.q, a: x.a}));
   maiAsk(qs, hist).then(r => {
     if (r.weather) WX = r.weather.place === (WX || {}).place ? r.weather : WX;
-    m.html = tourHero(r.tour) + travelHero(r.travel) + stayKiosk(r.stay) + esc(r.text).replace(/\n/g, "<br>") + wxCard(r.weather) + tourCards(r.cards) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
-      + maiCards(r) + (r.kind === "unknown" ? `<button data-call="1">${ic("phone")}${t("callB")}</button>` : "");
+    const paint = () => { m.html = tourHero(r.tour) + travelHero(r.travel) + stayKiosk(r.stay) + esc(r.text).replace(/\n/g, "<br>") + wxCard(r.weather) + tourCards(r.cards) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
+      + maiCards(r) + (r.kind === "unknown" ? `<button data-call="1">${ic("phone")}${t("callB")}</button>` : ""); };
+    paint();
+    if (r.travel_job) fetch("/api/public/sb/" + SLUG + "/mai/travel", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({job: r.travel_job})})
+      .then(x => x.ok ? x.json() : null).then(j => { if (j && j.travel && CHAT.includes(m)) { r.travel = j.travel; paint(); if (inSession) drawChat(); } }).catch(() => {});
     if (r.kind === "answer" || r.kind === "general") { m.q = qs; m.a = r.text; }
     (r.films || []).forEach(f => { if (!(D.films || []).some(x => x.id == f.id)) (D.films = D.films || []).push(f); });
     m.gq = qs; m.ga = r.text; m.units = r.units || []; m.t = Math.floor(Date.now() / 1000); guestSync();

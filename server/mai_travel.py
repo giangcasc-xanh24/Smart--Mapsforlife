@@ -1,5 +1,7 @@
 """Mai tư vấn du lịch: khách hỏi về một điểm đến (Sa Pa, Đà Lạt, Hạ Long…) → Mai trò chuyện như người bạn đã hiểu nơi đó.
 
+Khách không phải chờ: nơi chưa có bản tin → Mai trả lời ngay bằng thời tiết thật + hiểu biết chung, trang gọi tiếp một phiếu có chữ ký
+(job) để tìm bản tin + ảnh rồi gắn vào thẻ. (Trước 22/12/2026 khách phải chờ 30–45 giây.)
 Một câu trả lời gồm:
   - thời tiết thật lúc này (Open-Meteo, server/x24_weather.py) + câu nhận xét;
   - "bản tin điểm đến" tìm trên mạng (Claude + web_search): mùa đẹp, điều đặc biệt thời điểm này, điểm chơi, món ngon,
@@ -224,6 +226,23 @@ def brief(label, make=True):
         return nb
 
 
+def job(label, scope):
+    """Phiếu tìm bản tin có chữ ký (khách không tự tạo được → không lạm dụng chi phí tìm web)."""
+    import mai_shop
+    return mai_shop.job({"travel": label}, scope)
+
+
+def read_job(tok, scope):
+    import mai_shop
+    d = mai_shop.read_job(tok, scope)
+    label = (d or {}).get("travel")
+    return label if isinstance(label, str) and label.strip() else None
+
+
+def fresh(b):
+    return bool(b) and time.time() - (b.get("at") or 0) < int(os.environ.get("TRAVEL_TTL", str(3 * 86400)))
+
+
 def card(label, b, lang="vi"):
     """Thẻ điểm đến cho trang Khách / kiosk."""
     b = b or {}
@@ -267,6 +286,9 @@ def _ctx(label, wa, b, offers, lang, stay_line=""):
         if b.get("transport"):
             lines.append("ĐI LẠI: " + "; ".join(" ".join(x for x in (t.get("mode"), "từ " + t["from"] if t.get("from") else "", t.get("time"),
                                                                      t.get("price"), t.get("note")) if x) for t in b["transport"]))
+    else:
+        lines.append("BẢN TIN ĐIỂM ĐẾN: đang tìm, sẽ hiện ở thẻ bên dưới sau ít giây. Lúc này dùng hiểu biết chung chắc chắn về nơi đó; "
+                     "nêu phương tiện và thời gian đi ước chừng, không nêu giá.")
     if stay_line:
         lines.append(stay_line)
     if offers:
@@ -308,7 +330,7 @@ def answer(question, dest, lang="vi", hist=None, person=None, kiosk=False):
         wa = x24_weather.answer(question, lang, place=label, force=True)
     except Exception as e:
         print(f"  (mai travel weather: {type(e).__name__}: {e})")
-    b = brief(label)
+    b = brief(label, make=False)  # chỉ đọc bản đã lưu (hết hạn vẫn dùng tạm), không bắt khách chờ tìm web
     offers = (wa or {}).get("offers")
     if offers is None:
         try:
@@ -317,6 +339,10 @@ def answer(question, dest, lang="vi", hist=None, person=None, kiosk=False):
             offers = []
     res = {"kind": "answer", "intent": "du lịch " + label, "links": mai_offers.links(offers), "offers": offers,
            "travel": card(label, b, lang)}
+    if not fresh(b):
+        import sb_mai
+        if sb_mai.ai_key():
+            res["travel_need"] = label  # máy chủ ký thành phiếu, trang gọi tiếp để tìm bản tin + ảnh
     if wa and wa.get("weather"):
         res["weather"] = wa["weather"]
     st, stay_line = None, ""

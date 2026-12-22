@@ -72,8 +72,10 @@ check(n["q"] == 2 and "đang học tiếng Anh" in sent[-1]["system"][-1]["text"
 mai_shop._prefs = real_prefs
 
 sp = open(os.path.join(ROOT, "web/js/mai-speak.js"), encoding="utf-8").read()
-check("function chunks(" in sp and "fetchPart(i + 1)" in sp, "đọc theo từng đoạn: câu đầu phát ngay, đoạn sau tải trước")
-check('addEventListener("visibilitychange", hush)' in sp and '"pagehide"' in sp, "rời trang / chuyển app: Mai im ngay")
+check("function split(" in sp and "part(i + 1);" in sp, "đọc theo từng đoạn: câu đầu phát ngay, đoạn sau tải trước")
+check('addEventListener("visibilitychange"' in sp and "document.hidden) leave()" in sp and '"pagehide"' in sp, "rời trang / chuyển app: Mai im ngay")
 g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()
-check('maxlength="${isBld() ? 300 : 3000}"' in g, "ô chat web nhận văn bản dài (kiosk toà nhà vẫn 300 ký tự)")
+check('<textarea id="qI"' in g and 'maxlength="3000"' in g, "ô chat web nhận văn bản dài, nhiều dòng")
+home, hjs = (open(os.path.join(ROOT, "web", *p), encoding="utf-8").read() for p in (("home", "index.html"), ("js", "x24-home.js")))
+check('id="askI" maxlength="3000"' in home and "x24_long_q" in hjs and "x24_long_q" in g, "ô hỏi ở trang chủ cũng nhận văn bản dài")
 print(f"OK {ok} kiểm tra")

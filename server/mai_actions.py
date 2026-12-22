@@ -48,7 +48,7 @@ NEAR_KINDS = [
 ]
 NEAR_RE = re.compile(r"\b(gan (day|nhat|toi|minh|em|cho|khu|ben)|quanh (day|toi|minh|khu)|xung quanh|lan can|o gan|gan nhat)\b")
 DIR_RE = re.compile(r"(chi (giup |dum |ho )?(toi |minh |em |anh |chi )?duong|duong (di )?(toi|den|ra|vao|sang)|"
-                    r"dan (toi |minh |em |anh |chi )?(toi|den|di)|lam (sao|the nao) (de )?(di|toi|den)|cach (di|toi|den)|"
+                    r"(?<!cong )(?<!nguoi )(?<!nhan )\bdan (toi |minh |em |anh |chi )?(toi|den|di) |lam (sao|the nao) (de )?(di|toi|den)|cach (di|toi|den)|"
                     r"\bdi (toi|den|ra) .*(the nao|nhu nao|ra sao|duong nao)|\bdirections?\b|how (do i |to )?get to)")
 TARGET_RE = re.compile(r"(?:tới|đến|ra|vào|sang|qua|to)\s+(.+)$")
 # chức năng của nền tảng: người dùng muốn mở / làm gì → nút mở thẳng trang đó
