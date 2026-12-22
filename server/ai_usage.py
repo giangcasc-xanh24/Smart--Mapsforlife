@@ -51,6 +51,7 @@ CREATE INDEX IF NOT EXISTS ai_usage_at ON ai_usage(at)
 
 FEATURES = {
     "mai_web": "Mai trên web/app (xanh24.com/guest)",
+    "mai_tone": "Mai nói lại câu soạn sẵn cho tự nhiên (thời tiết, quanh đây…)",
     "mai_travel": "Mai tư vấn du lịch (điểm đến)",
     "mai_travel_brief": "Bản tin điểm đến du lịch (tìm web, lưu 3 ngày)",
     "mai_stay_plan": "Mai lên lịch trình du lịch (khách sạn + tour)",

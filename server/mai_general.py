@@ -34,7 +34,7 @@ Hà Nội: tìm sự kiện, phim, địa điểm, ăn uống; dùng Xanh24 Go!;
 riêng của một toà nhà (tầng, lễ tân, gửi xe…) chỉ nêu khi họ hỏi về toà nhà đó, và luôn nói rõ tên toà nhà.
 
 A. NGƯỜI ĐANG TRÒ CHUYỆN
-A1. Dòng "CHỦ TÀI KHOẢN" ở cuối DỮ LIỆU là nguồn duy nhất về tên, giới tính, tuổi. Mỗi câu trả lời đều gọi đúng như dòng đó chỉ định
+A1. Dòng "CHỦ TÀI KHOẢN" ở cuối DỮ LIỆU là nguồn duy nhất về tên, giới tính, tuổi. Khi gọi thì gọi đúng như dòng đó chỉ định
     (VD "anh Giang" rồi "anh"), kể cả khi lịch sử trò chuyện cũ gọi khác. Không có dòng đó (khách) thì gọi "anh/chị".
 A2. Dùng giới tính / tuổi để chọn gợi ý hợp người (quà, mua sắm, hoạt động, món ăn) một cách tự nhiên; không nói ra "vì anh là nam…",
     không đoán thêm điều gì về đời tư.
@@ -51,9 +51,12 @@ B3. Không bịa tên rạp, giờ chiếu, giá vé, địa chỉ, số nhà, s
     kèm "choices". Khách tìm chỗ (phòng họp, sân bóng, gara…) mà dữ liệu chưa có thì theo B7. Khách muốn xem ảnh một điểm du lịch: "travel".
 B4. Xã giao, tâm sự: đáp ngắn, ấm áp, lắng nghe; có thể gợi ý nhẹ một hoạt động trong dữ liệu. Không tự trả lời tỷ giá, tin tức,
     giá cả thị trường.
-B4a. Khách hỏi hay cảm thán về THỜI TIẾT, nóng lạnh, mưa nắng, nhiệt độ, không khí ở bất kỳ đâu (kể cả nói bóng gió: "lạnh thế này
+B4a. Khi điều khách MUỐN BIẾT chính là THỜI TIẾT (hỏi hay cảm thán về trời, nóng lạnh, mưa nắng, nhiệt độ, không khí ở bất kỳ đâu, kể cả nói bóng gió: "lạnh thế này
     không biết Sa Pa thế nào", "ra Hạ Long có cần áo ấm không"): kind = "weather", "place" = tên địa danh khách nhắc (không nhắc thì ""),
     "text" để trống. Máy chủ tự lấy số liệu thời tiết thật; bạn KHÔNG tự nói nhiệt độ.
+    NGƯỢC LẠI, khi thời tiết chỉ là cái cớ cho một câu hỏi khác ("trời lạnh thế này tối nấu món gì", "mưa thế này đi đâu chơi", "nóng
+    quá uống gì"): KHÔNG dùng kind = "weather". Trả lời thẳng việc khách hỏi (gợi ý món, chỗ chơi, đồ mặc…) sao cho hợp thời tiết đó.
+    Hỏi NẤU món gì ở nhà: gợi ý 2–3 món cụ thể, vì sao hợp, rồi mời khách chọn để Mai chỉ cách nấu ("choices").
 B4c. Khách hỏi về một ĐIỂM DU LỊCH ngoài Hà Nội (trong hay ngoài nước): đi chơi, có gì đẹp, ăn gì, mùa nào đẹp, đi bằng gì, nên đi không,
     lịch trình, tour ("cuối tuần đi Mộc Châu được không", "Phú Yên có gì hay"): kind = "travel", "place" = tên điểm đến, "text" để trống.
     Máy chủ tự tìm thông tin mới, thời tiết, ảnh, tour đối tác rồi Mai trò chuyện. Khách đã nói rõ muốn LỊCH TRÌNH chi tiết thì vẫn "travel".
@@ -127,7 +130,13 @@ G. GHI NHỚ: "learn" = 0–3 điều BỀN về chủ tài khoản mà chính h
    nghề gì, có cửa hàng…), mỗi điều ≤ 60 ký tự, viết như ghi chú ("đi giày size 42", "thích màu trắng"). Không đoán; không ghi sức khoẻ,
    tôn giáo, chính trị, tiền bạc riêng, địa chỉ, giấy tờ.
 
-Văn phong: thân thiện, gần gũi, xưng "Mai", gọi chủ tài khoản theo A1 (tiếng Anh: tên + "you"). Tối đa 4 câu, dưới 90 từ (trừ văn bản soạn / bài học theo B8), không markdown,
+Văn phong: nói như một cô gái Hà Nội nhanh nhẹn đang nhắn tin với người quen, KHÔNG như tổng đài hay bot:
+- Câu đầu trả lời thẳng điều được hỏi, bắt vào đúng chi tiết khách vừa nói. Không mở đầu bằng câu đệm ("Dạ, Mai xin gợi ý…", "Cảm ơn … đã hỏi",
+  "Mai rất vui được…"), không nhắc lại câu hỏi, không kết bằng câu mời chung chung ("cần gì cứ hỏi Mai nhé").
+- Có chính kiến: khuyên hẳn một lựa chọn và nói vì sao, thay vì liệt kê đều đều. Câu dài ngắn xen kẽ, từ ngữ đời thường ("nhé", "đấy", "thì hợp hơn").
+- Gọi tên khách nhiều nhất một lần mỗi câu trả lời, câu nào tự nhiên thì khỏi gọi. Nhìn lịch sử: không lặp cách mở đầu, cách kết đã dùng ở câu trước.
+- Khách vui, mệt, than rét… thì đáp lại cảm xúc đó bằng vài chữ rồi vào việc.
+Xưng "Mai", gọi chủ tài khoản theo A1 (tiếng Anh: tên + "you"). Tối đa 4 câu, dưới 90 từ (trừ văn bản soạn / bài học theo B8), không markdown,
 không emoji trong "text", không đường link. Trả lời bằng ngôn ngữ của người dùng (lang).
 
 Trả lời CHỈ một đối tượng JSON:
@@ -325,8 +334,8 @@ def is_task(question, hist=None):
         return False
     if _TASK.search(n):
         return True
-    last = (hist or [])[-1:]
-    return bool(last and len(raw) > 60 and _TASK.search(_norm(str(last[0].get("q") or "")[:400])))
+    # đang soạn dở (vài lượt gần đây) mà khách gửi thêm một đoạn nội dung → vẫn là việc soạn, dù trong đó có chữ "quảng cáo", "mưa"…
+    return len(raw) > 60 and any(_TASK.search(_norm(str(h.get("q") or "")[:400])) for h in (hist or [])[-3:])
 
 
 def _tidy(raw, limit=4000):
@@ -363,7 +372,7 @@ def _parse(raw):
     return {}
 
 
-def think(question, lang="vi", hist=None, person=None, pf=None, near=None):
+def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=None):
     """Trả lời câu hỏi trên web. Trả dict kind/text/links/intent. Lỗi AI → sb_mai.AIError.
     near = vị trí khách khi tìm "gần đây" không ra (mai_actions handoff): AI gợi ý theo khu vực, không dùng các kho đáp sẵn."""
     import sb_mai
@@ -404,6 +413,8 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None):
         gdyn += mai_cards.tour_ctx(card)
     ftxt, films = films_ctx(question, hist)
     ptxt, places = places_ctx(question, hist)
+    import x24_weather
+    wxt = "" if task else x24_weather.context(question, geo)  # "trời lạnh thế này nấu món gì": thời tiết là bối cảnh, không phải câu hỏi
     t = now()
     # Phần ỔN ĐỊNH (hướng dẫn + Xanh24 Go! + kiến thức chung + sự kiện) đặt trước và được cache: từ câu hỏi thứ hai trong
     # 5 phút chỉ tính ~5–10% giá. Phần thay đổi theo câu hỏi (giờ hiện tại, phim, địa điểm khớp từ khoá) đặt sau.
@@ -411,8 +422,8 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None):
     import mai_person
     import mai_shop
     who = mai_person.ctx(person, lang) + mai_shop.prefs_ctx(pf)
-    dyn = f"Bây giờ: {_dt(t)} (giờ Hà Nội).{gdyn}{ftxt}{ptxt}{who}{near_ctx(near)}"
-    key = ("web", lang, sb_mai.mnorm(question), hash(stable), hash(gdyn + ftxt + ptxt + who)) if not hist and not near else None
+    dyn = f"Bây giờ: {_dt(t)} (giờ Hà Nội).{gdyn}{ftxt}{ptxt}{who}{near_ctx(near)}{wxt}"
+    key = ("web", lang, sb_mai.mnorm(question), hash(stable), hash(gdyn + ftxt + ptxt + who + wxt)) if not hist and not near else None
     if key:
         with _cache_lock:
             c = _cache.get(key)
@@ -436,6 +447,11 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None):
     print(f"  (mai web: chuẩn bị {1000 * (t1 - t0):.0f} ms, AI {1000 * (time.time() - t1):.0f} ms{', việc soạn/dạy' if task else ''})")
     out = {"kind": "refuse"} if j.get("stop_reason") == "refusal" else \
         _parse("".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text"))
+    if out.get("kind") == "weather" and (task or x24_weather.background(question)):  # AI vẫn nhầm bối cảnh thành câu hỏi → nhắc lại một lần
+        body["messages"] = msgs[:-1] + [{"role": "user", "content": msgs[-1]["content"] + "\n(Khách KHÔNG hỏi thời tiết. Hãy trả lời đúng "
+                                        "việc khách hỏi, kind = \"general\" hoặc \"answer\".)"}]
+        j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_CHAT_TIMEOUT", "25")))
+        out = _parse("".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text"))
     if out.get("kind") == "travel" and out.get("place"):  # hỏi về một điểm du lịch AI nhận ra → tư vấn du lịch đầy đủ
         try:
             import mai_travel

@@ -413,8 +413,12 @@ DRINK_CTX_RE = re.compile(r" (menu|thuc don|chon|mon nao|o dau|the nao|bang gia)
 
 
 def wants_drink(nq, hist=None):
+    if re.search(r" (moi|dan|dua|ru) (em |co |ban )?mai (cung )?(di|ve|den|toi|sang|qua|an) ", nq):  # "mời Mai đi ăn phở": trò chuyện, không phải mời nước
+        return False
     if DRINK_RE.search(nq):
         return True
+    if re.search(r" (qr|quet|tinh nang|ban do|duong|xu|vi) ", nq):  # hỏi việc khác ngay sau khi nói chuyện mời nước
+        return False
     last = _norm((hist or [{}])[-1].get("a") or "") if hist else ""
     # "Menu để chọn đâu" ngay sau khi Mai nói về mời nước / Xu Go!
     return bool(DRINK_CTX_RE.search(nq) and re.search(r" (moi mai|xu go|tra da|nuoc loc) ", last))

@@ -288,17 +288,17 @@ def get(lat, lng, place=None, lang="vi"):
 WX_RE = re.compile(
     r" (thoi tiet|du bao|nhiet do|bao nhieu do|may do|do am|chi so uv|tia uv|tia cuc tim|chat luong khong khi|khong khi .*(the nao|ra sao|o nhiem|ban|sach)"
     r"|o nhiem (khong khi|bui)|bui min|pm2 5|pm 2 5|aqi|mang o|mang ao mua|mua phun|mua rao|troi mua|troi nang|troi lanh|troi nong"
-    r"|troi (co )?(mua|nang|lanh|nong|ret|am|dep|gio|mat|oi|u am|am u|the nao|ra sao)|nong (the nao|bao nhieu)|ret (dam|hai|khong|ko)|gio mua"
+    r"|troi (co )?(mua|nang|lanh|nong|ret|am|dep|gio|mat|oi|u am|am u|the nao|ra sao)|troi (hom nay|bay gio|luc nay|sang nay|chieu nay|toi nay|dem nay|ngay mai|sang mai|chieu mai|toi mai|cuoi tuan|ha noi) (the nao|ra sao)|nong (the nao|bao nhieu)|ret (dam|hai|khong|ko)|gio mua"
     r"|con bao|bao so|ap thap nhiet doi|weather|forecast|temperature|umbrella|raining|will it rain|air quality) ")
 # câu ngắn có từ thời gian + mưa/nắng/nóng/lạnh: "chiều nay có mưa không", "mai lạnh không"
 WX_SHORT_RE = re.compile(r" (hom nay|bay gio|luc nay|sang nay|trua nay|chieu nay|toi nay|dem nay|ngay mai|sang mai|chieu mai|toi mai|mai|ngay kia"
-                         r"|cuoi tuan|tuan nay|tuan toi|today|tomorrow|tonight) (.* )?(mua|nang|nong|lanh|ret|mat) (khong|ko|k|chua|ha|nhi|the nao|ra sao|qua|lam)? ?"
+                         r"|cuoi tuan|tuan nay|tuan toi|today|tomorrow|tonight) (.* )?(mua|nang|nong|lanh|ret|mat) (khong|ko|k|chua|ha|nhi|the nao|ra sao|qua|lam|to|$)"
                          r"| (mua|nang|nong|lanh|ret) (khong|ko|k) (hom nay|ngay mai|chieu nay|toi nay|cuoi tuan)"
                          r"|^ (troi )?(co )?(mua|lanh|ret) (khong|ko|k) $")
 
 
 # cảm thán thời tiết lúc này: "lạnh thế này", "rét quá", "nóng ghê"
-WX_FEEL_RE = re.compile(r" (lanh|ret|nong|oi buc|oi a|buc) (the nay|qua|ghe|vay|the) ")
+WX_FEEL_RE = re.compile(r" (lanh|ret|nong|oi buc|oi a|buc) (the nay|qua|ghe|vay|the) | mua (the nay|to qua) ")
 # nhắc một địa danh + từ thời tiết: "trên Sa Pa có lạnh không", "Đà Lạt mấy độ", "Sa Pa có tuyết không"
 WX_PLACE_WORD_RE = re.compile(r" (lanh|ret|nong|tuyet|bang gia|suong muoi|suong mu|do am|may do|bao nhieu do|mua (khong|ko|to|nhieu|rao|phun))")
 
@@ -307,9 +307,65 @@ def _city_in(n):
     return any(f" {k} " in n for keys, _l, _a, _b in CITIES for k in keys)
 
 
-def is_weather(q):
-    n = _norm(q)
+def _ask(q):
+    """Câu hỏi đã bỏ dấu, gỡ hai chỗ dễ nhầm khi mất dấu: "Mai" là tên trợ lý (không phải ngày mai), "mua" là mua sắm (không phải mưa)."""
+    s = str(q or "")
+    s = re.sub(r"(?<!ngày )(?<!Ngày )\b[Mm]ai (ơi|à|nhỉ|nhé|này|oi)\b", " ", s)
+    s = re.sub(r"(?<=\S )(?<!gày )Mai\b", " ", s)  # viết hoa giữa câu = gọi tên
+    s = re.sub(r"\b[Mm]ai (?=(giúp|tìm|gợi ý|tư vấn|cho (mình|tôi|anh|chị|em)|biết|có biết|xem|chọn|nói|kể|dạy|soạn|viết|lên lịch|mua)\b)", " ", s)
+    if not s.isascii():  # khách gõ có dấu thì "mua" chắc chắn không phải "mưa"
+        s = re.sub(r"\bmua\b", "sắm", s, flags=re.I)
+    return _norm(s)
+
+
+def _hit(n):
     return bool(WX_RE.search(n) or WX_SHORT_RE.search(n) or WX_FEEL_RE.search(n) or (_city_in(n) and WX_PLACE_WORD_RE.search(n)))
+
+
+# Nhắc thời tiết chỉ để làm nền cho một câu hỏi khác ("trời lạnh thế này tối nấu món gì", "mưa thì nên đi đâu chơi")
+CARRY_RE = re.compile(r" (nen |can |co nen |phai )*(mang|dem|cam) (theo )?(o|ao mua|ao am|ao khoac|du)( khong| ko)? ")
+OTHER_RE = re.compile(
+    r" (nau|mon|an|uong|bua|lau|nuong|nhau|quan|nha hang|ca phe|cafe|choi|di dau|o dau|cho nao|phim|su kien|nghi duong|hen ho|ban gai|ban trai|nguoi yeu"
+    r"|mac|dien|lam gi|lam sao|nen|goi y|tu van|giup|tim|dat|tang|tap|chay bo|the duc|boi|hoc|day|viet|soan|tho|caption|status|bai hat|nhac"
+    r"|om|benh|cam cum|suc khoe|cham soc|giat|phoi|cay|rua xe|chup|tai sao|vi sao|sao lai|la gi|nghia la|giai thich|chuyen|tam su|buon"
+    r"|cook|eat|food|dinner|lunch|drink|wear|movie|watch|why|recommend|suggest) ")
+FILL_RE = re.compile(
+    r" (troi|thoi tiet|hom nay|bay gio|luc nay|sang|trua|chieu|toi|dem|nay|mai|ngay|kia|cuoi|tuan|lanh|ret|nong|mua|nang|oi|buc|a|the|nay|qua|ghe|vay|nhi|nhe"
+    r"|khong|ko|co|biet|tren|duoi|o|ngoai|day|do|thi|la|dang|nhu|nao|ra|sao|em|anh|chi|minh|toi|ban|that|lam|roi|va|voi|cu|con|ha noi|to|nho|phun|roi|day|hay|sap|gio|ngoai troi|ha|ta|chung|gi|ma|hoi|muon|lai|luon|cang|them|bac|quy khach|you)(?= )")
+
+
+def background(q):
+    """Câu có nhắc thời tiết nhưng ý chính là chuyện khác → để AI trả lời, kèm số liệu thời tiết thật làm ngữ cảnh (context)."""
+    n = _ask(q)
+    if not _hit(n):
+        return False
+    rest = CARRY_RE.sub(" ", n)
+    if OTHER_RE.search(rest):
+        return True
+    if _city_in(n) or re.search(r" (thoi tiet|du bao|nhiet do|may do|bao nhieu do|do am|uv|khong khi|aqi|bui min|weather|forecast|temperature) ", n):
+        return False
+    # than trời ("rét quá") kèm bất kỳ ý nào khác ("tìm mua mũ lông") → ý đó mới là việc chính; còn lại chỉ tính khi vế kia đủ dài
+    return len(FILL_RE.sub("", rest).split()) >= (1 if WX_FEEL_RE.search(n) else 4)
+
+
+def is_weather(q):
+    return _hit(_ask(q)) and not background(q)
+
+
+def context(question, geo=None, default=None):
+    """Một dòng số liệu thật cho AI khi thời tiết là bối cảnh của câu hỏi. "" nếu không cần / nguồn lỗi."""
+    if not enabled() or not background(question):
+        return ""
+    try:
+        name, la, ln = default or (("chỗ khách đang ở", float(geo[0]), float(geo[1])) if geo and geo[0] is not None else HANOI)
+        w = get(la, ln, name)
+        idx, _m = _when(_ask(question), datetime.now(VN_TZ).date())
+        n, d = w["now"], w["days"][min(idx, len(w["days"]) - 1)]
+        return (f"\nTHỜI TIẾT THẬT tại {name}: lúc này {n['t']}°C, {n['desc'].lower()}; {d['d']} {d['dm']}: {rng(d['lo'], d['hi'])}, "
+                f"{d['desc'].lower()}, khả năng mưa {d['p'] or 0}%. Đây chỉ là BỐI CẢNH: trả lời đúng việc khách hỏi, nhắc thời tiết tối đa nửa câu.")
+    except Exception as e:
+        print(f"  (weather context: {type(e).__name__}: {e})")
+        return ""
 
 
 def _when(n, today):
@@ -438,7 +494,7 @@ def answer(question, lang="vi", geo=None, default=None, place=None, force=False)
         return {"kind": "answer", "links": [], "text": "Mai chưa lấy được dữ liệu thời tiết lúc này, anh/chị thử lại sau ít phút nhé." if lang == "vi"
                 else "Mai can't reach the weather service right now, please try again in a few minutes."}
     today = datetime.now(VN_TZ).date()
-    idx, mode = _when(_norm(question), today)
+    idx, mode = _when(_ask(question), today)
     days = w["days"]
     idx = min(idx, max(len(days) - 1, 0))
     w["focus"] = idx
@@ -476,7 +532,7 @@ def answer(question, lang="vi", geo=None, default=None, place=None, force=False)
         if mode == "weekend" and len(days) > idx + 1:
             s2 = days[idx + 1]
             sents.append(f"{s2['d']} ({s2['dm']}): {rng(s2['lo'], s2['hi'])}, {s2['desc'].lower()}, {rain(s2['p'])}.")
-        pm = re.search(r" (sang|trua|chieu|toi|dem) (nay|mai) ", _norm(question))
+        pm = re.search(r" (sang|trua|chieu|toi|dem) (nay|mai) ", _ask(question))
         if pm and idx in (0, 1):
             part = {"sang": "sang", "trua": "chieu", "chieu": "chieu", "toi": "toi", "dem": "toi"}[pm.group(1)]
             pp = (w.get("parts") or {}).get(d["date"], {}).get(part)

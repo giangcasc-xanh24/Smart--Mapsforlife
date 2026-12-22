@@ -63,7 +63,7 @@ LEX_SIM = 0.90
 MAX_ROWS = 3000  # mỗi phạm vi + ngôn ngữ
 
 # Dữ liệu sống / chuyện riêng: không lưu, không dùng lại (so trên chữ đã bỏ dấu, nguyên cụm)
-_LIVE_PHRASES = ["hom nay", "toi nay", "sang nay", "chieu nay", "dem nay", "ngay mai", "hom qua", "cuoi tuan", "tuan nay", "tuan sau",
+_LIVE_PHRASES = ["the nay", "troi lanh", "troi ret", "troi nong", "troi mua", "troi nang", "hom nay", "toi nay", "sang nay", "chieu nay", "dem nay", "ngay mai", "hom qua", "cuoi tuan", "tuan nay", "tuan sau",
                  "thang nay", "bay gio", "luc nay", "hien gio", "dang mo", "con mo", "sap toi", "dien ra", "su kien", "le hoi",
                  "suat chieu", "lich chieu", "bao nhieu tien", "ty gia", "khuyen mai", "giam gia", "tui xu", "so du", "tai khoan",
                  "don hang", "cua toi", "cua minh", "lich su giao dich", "lich su dat", "lich su mua", "dang ky", "dat cho", "dat ban", "dat lich", "qua tang", "tang qua",
