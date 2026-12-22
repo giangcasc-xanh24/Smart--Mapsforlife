@@ -17,6 +17,7 @@ function InstallGuide({ file }) {
         <li><b>Bấm Cài đặt, sau đó bấm Mở.</b> Kiosk sẽ hiện mã 6 số để ghép nối trong Đội màn hình.</li>
       </ol>
       <p>Tệp chỉ nặng {formatSize(file.size)} nên tải xong rất nhanh. Không cần bấm tải nhiều lần.</p>
+      <p><b>Máy báo “Tải xuống không thành công”?</b> Tải tệp trên máy tính, chép vào USB, cắm USB vào kiosk rồi mở tệp bằng ứng dụng quản lý tệp.</p>
     </div>);
 }
 function AppCard({ file, selected }) {

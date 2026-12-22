@@ -23,7 +23,7 @@ nên sửa kiosk trường không đụng tới Ocean Park.
 2. Tải thẻ "LCD Kiosk · Đại học Đông Đô" ở `xanh24.com/download` (là app Xanh24 Go! SB bản mới nhất, khai ở `SITE_DOWNLOADS` trong `server/device_v1.py`), ghép máy với mã `DDU-01`.
 3. Máy đang chạy bản cũ (`vn.xanh24.kiosk.dongdo`) có thể còn đăng ký lưu trong máy: xuất ra trước khi gỡ, vì gỡ ứng dụng là mất.
 
-4. Tệp tải về nằm ở thông báo "đã tải xong" hoặc thư mục Download của máy. Android không cho trang web tự cài, phải chạm vào tệp và cho phép "nguồn không xác định" một lần. Trang tải hiện sẵn 3 bước này sau khi bấm "Tải và cài".
+4. Tệp tải về nằm ở thông báo "đã tải xong" hoặc thư mục Download của máy. Android không cho trang web tự cài, phải chạm vào tệp và cho phép "nguồn không xác định" một lần. Trang tải hiện sẵn 3 bước này sau khi bấm "Tải và cài". Kiosk báo "Tải xuống không thành công" thì tải trên máy tính, chép qua USB rồi mở tệp trên kiosk.
 
 Màn `DDU-02` (kiosk thứ hai) làm y như trên, ghép với mã `DDU-02`. Máy đặt ở tầng 2, toà nhà Roman Plaza (Giang xác nhận 22/12/2026).
 

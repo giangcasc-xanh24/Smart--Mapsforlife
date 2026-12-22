@@ -34,7 +34,8 @@ function installGuide(file) {
       <li><b>Cho phép cài.</b> Nếu máy báo nguồn không xác định, bấm Cài đặt, bật “Cho phép từ nguồn này” rồi quay lại.</li>
       <li><b>Bấm Cài đặt, sau đó bấm Mở.</b> Kiosk sẽ hiện mã 6 số để ghép nối trong Đội màn hình.</li>
     </ol>
-    <p>Tệp chỉ nặng ${formatSize(file.size)} nên tải xong rất nhanh. Không cần bấm tải nhiều lần.</p>`;
+    <p>Tệp chỉ nặng ${formatSize(file.size)} nên tải xong rất nhanh. Không cần bấm tải nhiều lần.</p>
+    <p><b>Máy báo “Tải xuống không thành công”?</b> Tải tệp trên máy tính, chép vào USB, cắm USB vào kiosk rồi mở tệp bằng ứng dụng quản lý tệp.</p>`;
   box.querySelector('.guide-file').textContent = file.name;
   return box;
 }
