@@ -377,9 +377,20 @@ def kiosk_kb(slug):
     """Phần kiến thức của Mai trong gói dữ liệu kiosk (/api/public/sb/<slug>/bundle)."""
     kb = kb_file(slug)
     its = items_for(slug)
-    ids = {x["id"] for x in its}
-    return {"items": [{k: x[k] for k in ("id", "q", "k", "a", "a_en") if x.get(k)} for x in its],
-            "suggested": [s for s in kb.get("suggested") or [] if s.get("id") in ids],
+    by = {x["id"]: x for x in its}
+    sug = []
+    for s in kb.get("suggested") or []:
+        if s.get("id") not in by:
+            continue
+        # câu Giang / Ban quản lý đã viết lại ở /admin (trùng đúng câu hỏi trên nút) thay cho câu gốc trong mã
+        new = next((x for x in reversed(its) if x.get("learned") and mnorm(s["vi"]) in [mnorm(y) for y in x.get("q") or []]), None)
+        if new:
+            if by[s["id"]].get("qr"):
+                new["qr"] = by[s["id"]]["qr"]
+            s = dict(s, id=new["id"])
+        sug.append(s)
+    return {"items": [{k: x[k] for k in ("id", "q", "k", "a", "a_en", "qr") if x.get(k)} for x in its],
+            "suggested": sug,
             "bad_raw": BAD_RAW, "bad_norm": BAD_NORM, "stop": sorted(STOP), "log": enabled(), "ai": chat_on()}
 
 

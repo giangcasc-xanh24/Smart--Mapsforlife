@@ -119,6 +119,20 @@ check(sb.partner_ads({"partner_ads": False}) is False, "hồ sơ vẫn khoá đ�
 check(any("DDU-01" in g["codes"] for g in nets) and any("OP-01" in g["codes"] for g in nets), "màn trường nằm trong nhóm màn bán quảng cáo")
 venues = go_venue.building_screens()
 check(venues["DDU-01"]["partner_ads"] is True and venues["OP-01"]["partner_ads"] is True, "đối tác chọn được màn trường")
+# --- câu có sẵn "Làm sao quảng cáo trên màn hình này?" trên kiosk; /admin viết lại được
+import sb_mai
+with app.app_context():
+    kb = sb_mai.kiosk_kb("dong-do")
+    first = kb["suggested"][0]; it = next(x for x in kb["items"] if x["id"] == first["id"])
+    check(first["vi"] == "Làm sao quảng cáo trên màn hình này?" and it["qr"] == "partner" and "99.000" in it["a"], "kiosk có sẵn câu hỏi về quảng cáo, kèm mã QR")
+    import go_logic
+    check(go_logic.price(1, False, 15, 1, 1)[1] == 99000, "giá Mai nói khớp giá trang đặt quảng cáo")
+    for qn in ("giá quảng cáo ở đây bao nhiêu", "tôi muốn đăng quảng cáo", "lam sao quang cao tren man hinh nay"):
+        check((sb_mai.match(qn, kb["items"]) or {}).get("id") == "ads", f"mất mạng vẫn trả lời: {qn}")
+    if sb_mai.enabled():
+        sb_mai.save_answer("dong-do", ["Làm sao quảng cáo trên màn hình này?"], [], "Câu Giang viết lại.", "", "", "nhập tay", "t")
+        kb = sb_mai.kiosk_kb("dong-do"); it = next(x for x in kb["items"] if x["id"] == kb["suggested"][0]["id"])
+        check(it["a"] == "Câu Giang viết lại." and it["qr"] == "partner", "câu viết ở /admin thay câu gốc trên nút gợi ý, vẫn có mã QR")
 # --- trang /download: thẻ Đông Đô là app SB mới nhất, tệp cũ không còn
 import device_v1
 os.environ["XANH24_DOWNLOAD_PIN"] = "123456"
