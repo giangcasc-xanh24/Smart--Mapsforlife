@@ -13,7 +13,7 @@ nên gia hạn / thu hồi có hiệu lực ngay. Quên quét ra thì tự đón
 
 Barrier (gói nâng cao, cần hạ tầng "gate"): POST /api/barrier/scan với khoá riêng từng cổng (X-Gate-Key). Chiều ra luôn mở.
 
-Bảng cs_* chỉ tạo khi XANH24_CONSOLE=1 (SQL xem trước: server/migrations_main/0016_console.sql).
+Bảng cs_* chỉ tạo khi XANH24_CONSOLE=1 (SQL xem trước: server/migrations_main/0017_console.sql).
 Thông báo, giao hàng, bật/tắt tính năng dùng bảng sb_* nên cần thêm XANH24_SB=1; huấn luyện Mai cần XANH24_MAI=1.
 """
 import functools

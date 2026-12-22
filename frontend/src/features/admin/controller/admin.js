@@ -710,23 +710,114 @@ const screenPickerWire = () => {
 };
 const screenPickerValue = () => [...$$('#a_dev input:checked')].map(i => i.value);
 
+// ---- Rà soát quảng cáo (server/ad_review.py): che logo công cụ AI, rà nội dung để tự duyệt. AR.enabled = false thì mọi thứ như cũ.
+let AR = { enabled: false, settings: {}, items: {} };
+const arOwn = (u) => /^\/(uploads|media)\/[^?#]+\.(jpe?g|png|webp|mp4|webm|mov|m4v)$/i.test(u || '');
+const arTools = (r) => [...new Set((r.boxes || []).map(b => b.tool).filter(Boolean))].join(', ');
+function arHtml(r) { // kết quả rà của một tệp, dùng chung cho thẻ quảng cáo, hộp sửa và tab đối tác
+  if (!r) return '';
+  const t = arTools(r), out = [];
+  if (r.logo === 'covered') out.push(`<span class="tag green">Đã che logo AI${t ? ': ' + esc(t) : ''}</span>`);
+  if (r.logo === 'found') out.push(`<span class="tag amber">Có logo AI chưa che${t ? ': ' + esc(t) : ''}</span>`);
+  if (r.logo === 'left') out.push('<span class="tag amber">Logo AI chưa che hết</span>');
+  if (r.logo === 'big') out.push('<span class="tag amber">Logo AI quá lớn, cần khoanh tay</span>');
+  if (r.logo === 'none') out.push('<span class="tag">Không thấy logo AI</span>');
+  if (r.verdict === 'ok') out.push('<span class="tag green">Nội dung đạt</span>');
+  if (r.verdict === 'hold') out.push('<span class="tag amber">Nội dung cần người xem</span>');
+  if (r.sound === 'unheard') out.push('<span class="tag amber">Chưa nghe được tiếng</span>');
+  const why = (r.flags || []).map(f => `<li><b>${esc(f.label)}</b>: ${esc(f.why)}</li>`).join('');
+  return `<div class="ar-tags">${out.join('')}</div>${r.summary ? `<div class="sub ar-sum">${esc(r.summary)}</div>` : ''}${why ? `<ul class="ar-why">${why}</ul>` : ''}`
+    + (r.orig_url ? `<div class="sub ar-sum"><a href="${esc(r.orig_url)}" target="_blank" rel="noopener">Xem bản gốc</a></div>` : '');
+}
+// Rà rồi che một tệp. say(chữ) báo tiến độ. Trả kết quả cuối; AI lỗi → ném lỗi, nơi gọi vẫn cho lưu (chờ người duyệt).
+async function arRun(url, say) {
+  const both = !can('ads.publish');
+  say(both ? 'AI đang tìm logo và rà nội dung, video mất khoảng nửa phút…' : 'AI đang tìm logo AI, video mất khoảng nửa phút…');
+  let r = (await api('/api/admin/ad-review/scan', { method: 'POST', body: { url } })).review;
+  AR.items[r.url] = r;
+  if (r.logo === 'found') {
+    say(`Thấy logo ${esc(arTools(r) || 'AI')}, đang che…`);
+    r = (await api('/api/admin/ad-review/clean', { method: 'POST', body: { url } })).review;
+    AR.items[r.url] = r;
+  }
+  return r;
+}
+const arWants = () => AR.enabled && (AR.settings.logo || !can('ads.publish'));
+// Tự khoanh vùng che. Luôn làm trên bản gốc để không che chồng lên bản đã che.
+function arEditor(ad) {
+  const r = AR.items[ad.media_url], src = r?.orig_url || ad.media_url, vid = ad.media_type === 'video';
+  const boxes = (r && ['found', 'big', 'left', 'covered'].includes(r.logo) ? r.boxes : []).map(b => ({ ...b }));
+  modal(`<div class="mh"><h3>Che logo AI</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
+    <p class="sub" style="margin:0 0 10px">Kéo chuột (hoặc ngón tay) trên hình để khoanh vùng cần che.${vid ? ' Tua video tới đoạn có logo trước khi khoanh.' : ''}</p>
+    <div class="ar-stage"><div class="ar-fit">${vid ? `<video id="arM" src="${esc(src)}" muted playsinline preload="auto"></video>` : `<img id="arM" src="${esc(src)}" alt="" draggable="false">`}<div class="ar-ov" id="arOv"></div></div></div>
+    ${vid ? '<div class="ar-seek"><input type="range" id="arT" min="0" max="1" step="0.05" value="0" aria-label="Tua video"><span id="arTt">0,0 giây</span></div>' : ''}
+    <div id="arL"></div>
+    <label class="ar-chk"><input type="checkbox" id="arLb" ${AR.settings.label ? 'checked' : ''}> Gắn nhãn nhỏ “Tạo bằng AI” thay cho logo</label></div>
+    <div class="mf"><button class="btn sec" data-close>Huỷ</button><button class="btn pri" id="arGo">Che và thay tệp</button></div>`, { wide: true });
+  const ov = $('#arOv'), m = $('#arM'), sec = (t) => (+t).toFixed(1).replace('.', ',');
+  const now = () => vid ? m.currentTime : 0, active = (b) => (b.t0 == null || now() >= b.t0) && (b.t1 == null || now() <= b.t1);
+  const box = (b, i) => `<div class="ar-box" style="left:${b.box[0] * 100}%;top:${b.box[1] * 100}%;width:${b.box[2] * 100}%;height:${b.box[3] * 100}%"><i>${i + 1}</i></div>`;
+  const drawOv = () => { ov.innerHTML = boxes.map((b, i) => active(b) ? box(b, i) : '').join(''); };
+  const draw = () => {
+    drawOv(); $('#arGo').disabled = !boxes.length;
+    $('#arL').innerHTML = boxes.map((b, i) => `<div class="ar-row"><b>Vùng ${i + 1}</b><span class="sub">${esc(b.tool || 'tự khoanh')}</span>
+      ${vid ? `<label>từ giây <input class="in" type="number" min="0" step="0.1" data-t="t0" data-i="${i}" value="${b.t0 ?? ''}" placeholder="đầu"></label><label>đến <input class="in" type="number" min="0" step="0.1" data-t="t1" data-i="${i}" value="${b.t1 ?? ''}" placeholder="cuối"></label>` : ''}
+      <button class="btn no sm" data-rm="${i}">Bỏ</button></div>`).join('') || '<div class="sub" style="margin:10px 0">Chưa có vùng nào.</div>';
+    $$('#arL [data-rm]').forEach(x => { x.onclick = () => { boxes.splice(+x.dataset.rm, 1); draw(); }; });
+    $$('#arL [data-t]').forEach(x => { x.onchange = () => { boxes[+x.dataset.i][x.dataset.t] = x.value === '' ? null : +x.value; drawOv(); }; });
+  };
+  let from = null;
+  const at = (e) => { const c = ov.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - c.left) / c.width)), Math.min(1, Math.max(0, (e.clientY - c.top) / c.height))]; };
+  const rect = (p) => [Math.min(from[0], p[0]), Math.min(from[1], p[1]), Math.abs(p[0] - from[0]), Math.abs(p[1] - from[1])];
+  ov.onpointerdown = (e) => { e.preventDefault(); ov.setPointerCapture(e.pointerId); from = at(e); };
+  ov.onpointermove = (e) => { if (from) { drawOv(); ov.insertAdjacentHTML('beforeend', box({ box: rect(at(e)) }, boxes.length)); } };
+  ov.onpointerup = (e) => { if (!from) return; const b = rect(at(e)); from = null; if (b[2] > .006 && b[3] > .006) boxes.push({ tool: '', box: b, t0: null, t1: null }); draw(); };
+  ov.onpointercancel = () => { from = null; drawOv(); };
+  if (vid) {
+    m.onloadedmetadata = () => { $('#arT').max = m.duration || 1; };
+    m.ontimeupdate = m.onseeked = () => { $('#arTt').textContent = sec(m.currentTime) + ' giây'; drawOv(); };
+    $('#arT').oninput = () => { m.currentTime = +$('#arT').value; };
+  }
+  draw();
+  $('#arGo').onclick = async () => {
+    const b = $('#arGo'); b.disabled = true; b.textContent = 'Đang che…';
+    try { await api('/api/admin/ad-review/clean', { method: 'POST', body: { url: src, boxes, label: $('#arLb').checked, ad_id: ad.id } }); if (b.isConnected) closeModal(); toast('Đã che và thay tệp, bản gốc vẫn giữ', 'ok'); if (location.hash.startsWith('#/ads')) PAGES.ads(); }
+    catch (e) { fail(e); b.disabled = false; b.textContent = 'Che và thay tệp'; }
+  };
+}
+
 PAGES.ads = async () => {
   setHead('Quảng cáo màn hình chờ', 'Nội dung phát khi kiosk không có thao tác (idle)', can('ads.propose') ? `<button class="btn pri sm" id="adNew">${icon('plus', 16)} Thêm nội dung</button>` : '');
-  const [d, devs, fleet, web] = await Promise.all([api('/api/admin/ads'), api('/api/admin/devices'), api('/api/admin/fleet').catch(() => null), api('/api/admin/web-ads').catch(() => null)]);
+  const [d, devs, fleet, web, ar] = await Promise.all([api('/api/admin/ads'), api('/api/admin/devices'), api('/api/admin/fleet').catch(() => null), api('/api/admin/web-ads').catch(() => null), api('/api/admin/ad-review').catch(() => null)]);
+  AR = ar || { enabled: false, settings: {}, items: {} };
   // Video: tuỳ chọn âm thanh lưu dạng JSON trong cột html (cột này chỉ dùng cho loại HTML) → không cần đổi cấu trúc CSDL
   const adSound = (a) => { try { return JSON.parse(a.html || '{}').sound !== false; } catch (e) { return true; } };
   const prev = (a) => a.media_type === 'image' ? `<img src="${esc(a.media_url)}">` : a.media_type === 'video' ? `<video src="${esc(a.media_url)}" muted></video>` : a.media_type === 'url' ? `<div class="empty" style="color:#fff">${esc(a.media_url)}</div>` : a.html;
-  $('#page').innerHTML = `<div class="note info" style="margin-bottom:16px">Nội dung phát theo thứ tự ưu tiên (cao trước). Co-worker tạo nội dung ở trạng thái chờ duyệt; Admin S1 duyệt để phát. Có thể giới hạn theo thời gian, thiết bị hoặc phường.</div>
+  $('#page').innerHTML = `<div class="note info" style="margin-bottom:16px">Nội dung phát theo thứ tự ưu tiên (cao trước). ${AR.enabled && AR.settings.auto_staff ? 'Nội dung co-worker gửi được AI rà soát: đạt thì phát luôn, còn vướng thì chờ Admin S1 duyệt.' : 'Co-worker tạo nội dung ở trạng thái chờ duyệt; Admin S1 duyệt để phát.'} Có thể giới hạn theo thời gian, thiết bị hoặc phường.</div>
     ${web ? `<div class="card" style="margin-bottom:16px;border-left:4px solid #C2410C"><div class="card-b" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
       <div style="flex:1;min-width:240px"><b>🌐 Nền tảng Xanh24 Go! (web xanh24.com)</b><div class="sub" style="font-size:.82rem;margin-top:4px">Vùng quảng cáo trên bản đồ, Sự kiện, Mai, trang Cá nhân và cổng Đối tác. Chọn màn <b>WEB</b> khi đăng nội dung để chỉ phát trên web. Đối tác cũng chọn được nền tảng này khi đặt chiến dịch. Đang hiện: <b>${web.live}</b> nội dung.</div></div>
       <label style="display:flex;gap:6px;align-items:center;font-size:.88rem"><input type="checkbox" id="wOn" ${web.settings.on ? 'checked' : ''} ${can('ads.publish') ? '' : 'disabled'}> Bật vùng quảng cáo trên web</label>
       <label style="display:flex;gap:6px;align-items:center;font-size:.88rem" title="Nội dung không chọn màn nào (đang phát trên mọi màn công cộng) cũng hiện trên web"><input type="checkbox" id="wGen" ${web.settings.general ? 'checked' : ''} ${can('ads.publish') ? '' : 'disabled'}> Hiện cả quảng cáo chung đang phát</label></div></div>` : ''}
+    ${AR.enabled && can('ads.publish') ? `<div class="card" style="margin-bottom:16px;border-left:4px solid #17A673"><div class="card-b"><b>AI rà soát quảng cáo tải lên</b>
+      <div class="sub" style="font-size:.82rem;margin:4px 0 10px">Tệp do admin tải chỉ qua bước che logo. Tệp của co-worker và đối tác được rà thêm nội dung, có điểm nào vướng thì chờ bạn duyệt.</div>
+      <div class="ar-set">${[['logo', 'Tìm và che logo AI'], ['label', 'Gắn nhãn “Tạo bằng AI” chỗ logo'], ['auto_staff', 'Tự duyệt nội dung của co-worker'], ['auto_partner', 'Tự duyệt quảng cáo đối tác đã trả tiền']].map(([k, l]) => `<label class="ar-chk"><input type="checkbox" data-ars="${k}" ${AR.settings[k] ? 'checked' : ''}> ${l}</label>`).join('')}</div></div></div>` : ''}
     <div class="grid g3">${d.items.map(a => `<div class="card"><div class="card-b"><div class="adprev">${prev(a)}</div>
       <div style="display:flex;gap:8px;align-items:center;margin-top:12px"><b style="flex:1">${esc(a.title)}</b>${statusTag(a.status === 'published' ? 'published' : a.status)}</div>
       <div class="sub muted" style="font-size:.8rem">${esc(a.media_type)} · ${a.duration_sec}s · ưu tiên ${a.priority}${a.start_at ? ' · từ ' + fmtTime(a.start_at) : ''}${a.end_at ? ' đến ' + fmtTime(a.end_at) : ''}${a.target_devices?.length ? ' · ' + esc(a.target_devices.join(', ')) : ' · <span style="color:#b54708" title="Màn toà nhà (SB) chỉ phát quảng cáo chọn đúng màn">mọi màn công cộng' + (web && web.settings.on && web.settings.general ? ' + web' : '') + ', không gồm màn toà nhà</span>'}${a.media_type === 'video' ? (adSound(a) ? ' · 🔊 có tiếng' : ' · 🔇 tắt tiếng') : ''}</div>
-      <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">${can('ads.propose') ? `<button class="btn sec sm" data-edit="${a.id}">${icon('edit', 16)} Sửa</button>` : ''}${can('ads.publish') && a.status !== 'published' ? `<button class="btn ok sm" data-ad="${a.id}" data-a="approve">Duyệt phát</button>` : ''}${can('ads.publish') && a.status === 'published' ? `<button class="btn sec sm" data-ad="${a.id}" data-a="archive">Dừng phát</button>` : ''}${can('ads.publish') ? `<button class="btn no sm icon" data-del="${a.id}">${icon('trash', 16)}</button>` : ''}</div></div></div>`).join('') || '<div class="empty">Chưa có nội dung</div>'}</div>`;
+      ${AR.enabled ? arHtml(AR.items[a.media_url]) : ''}
+      <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">${can('ads.propose') ? `<button class="btn sec sm" data-edit="${a.id}">${icon('edit', 16)} Sửa</button>` : ''}${can('ads.publish') && a.status !== 'published' ? `<button class="btn ok sm" data-ad="${a.id}" data-a="approve">Duyệt phát</button>` : ''}${can('ads.publish') && a.status === 'published' ? `<button class="btn sec sm" data-ad="${a.id}" data-a="archive">Dừng phát</button>` : ''}${AR.enabled && can('ads.publish') && arOwn(a.media_url) ? `<button class="btn sec sm" data-arscan="${a.id}">AI rà soát</button><button class="btn sec sm" data-arbox="${a.id}">Che logo</button>` : ''}${can('ads.publish') ? `<button class="btn no sm icon" data-del="${a.id}">${icon('trash', 16)}</button>` : ''}</div></div></div>`).join('') || '<div class="empty">Chưa có nội dung</div>'}</div>`;
   const wSave = async () => { try { await api('/api/admin/web-ads', { method: 'PUT', body: { on: $('#wOn').checked, general: $('#wGen').checked } }); toast('Đã lưu cài đặt quảng cáo trên web', 'ok'); } catch (e) { fail(e); } };
   $('#wOn') && ($('#wOn').onchange = wSave); $('#wGen') && ($('#wGen').onchange = wSave);
+  $$('[data-ars]').forEach(c => { c.onchange = async () => { try { AR.settings = (await api('/api/admin/ad-review/settings', { method: 'PUT', body: { [c.dataset.ars]: c.checked } })).settings; toast('Đã lưu cài đặt rà soát', 'ok'); } catch (e) { c.checked = !c.checked; fail(e); } }; });
+  $$('[data-arbox]').forEach(b => { b.onclick = () => arEditor(d.items.find(x => x.id === +b.dataset.arbox)); });
+  $$('[data-arscan]').forEach(b => { b.onclick = async () => {
+    const a = d.items.find(x => x.id === +b.dataset.arscan); b.disabled = true; b.textContent = 'Đang rà…';
+    try {
+      const r = (await api('/api/admin/ad-review/scan', { method: 'POST', body: { url: a.media_url, content: true } })).review;
+      if (r.logo === 'found') { b.textContent = 'Đang che logo…'; await api('/api/admin/ad-review/clean', { method: 'POST', body: { url: a.media_url, ad_id: a.id } }); }
+      toast('Đã rà xong', 'ok'); if (b.isConnected) PAGES.ads();
+    } catch (e) { fail(e); b.disabled = false; b.textContent = 'AI rà soát'; }
+  }; });
   $$('[data-ad]').forEach(b => b.onclick = async () => { try { await api(`/api/admin/ads/${b.dataset.ad}/${b.dataset.a}`, { method: 'POST' }); toast('Đã cập nhật', 'ok'); PAGES.ads(); } catch (e) { fail(e); } });
   $$('[data-del]').forEach(b => b.onclick = async () => { if (await confirmBox('Xoá nội dung', 'Xoá nội dung quảng cáo này?', { danger: true, okText: 'Xoá' }) === null) return; await api(`/api/admin/ads/${b.dataset.del}`, { method: 'DELETE' }); PAGES.ads(); });
   const edit = (a = { title: '', media_type: 'image', duration_sec: 10, priority: 0, target_devices: [], target_wards: [] }) => {
@@ -740,12 +831,33 @@ PAGES.ads = async () => {
       <div class="row2"><div class="field"><label>Bắt đầu</label><input class="in" type="datetime-local" id="a_start" value="${dt(a.start_at)}"></div><div class="field"><label>Kết thúc</label><input class="in" type="datetime-local" id="a_end" value="${dt(a.end_at)}"></div></div>
       <div class="field" style="grid-column:1/-1"><label>Phát trên màn (tích chọn; để trống = mọi màn công cộng${web && web.settings.on && web.settings.general ? ' và web' : ''}, <b>không</b> gồm màn toà nhà)</label>${screenPicker(devs, fleet, a.target_devices)}</div></div>
       <div class="mf"><button class="btn sec" data-close>Huỷ</button>${can('ads.publish') ? `<button class="btn sec" id="a_save">Lưu (chờ duyệt)</button><button class="btn pri" id="a_pub">Lưu & phát ngay</button>` : `<button class="btn pri" id="a_save">${icon('send', 16)} Gửi duyệt</button>`}</div>`);
-    const media = () => { const tp = $('#a_type').value; $('#a_media').innerHTML = tp === 'html' ? `<div class="field"><label>Nội dung HTML</label><textarea class="in" id="a_html" rows="6" style="font-family:monospace;font-size:.8rem">${esc((a.media_type === 'html' && a.html) || "<div class='ad-hero ad-g1'><div class='ad-kicker'>Thông báo</div><h1>Tiêu đề lớn</h1><p>Nội dung ngắn gọn.</p></div>")}</textarea><span class="hint">Lớp có sẵn: ad-hero, ad-kicker, ad-g1/ad-g2/ad-g3 (nền thương hiệu)</span></div>` : `<div class="field"><label>${tp === 'url' ? 'Địa chỉ trang' : 'Tệp'}</label><div style="display:flex;gap:8px"><input class="in" id="a_url" value="${esc(a.media_url || '')}">${tp !== 'url' ? `<button class="btn sec" id="a_up">${icon('upload', 16)}</button>` : ''}</div><span class="hint">Khuyến nghị 1920×1080 (ngang) hoặc 1080×1920 (dọc)</span></div>${tp === 'video' ? `<div class="field"><label>Âm thanh khi phát</label><select class="in" id="a_snd">${opt('1', '🔊 Có tiếng', adSound(a) ? '1' : '0')}${opt('0', '🔇 Tắt tiếng', adSound(a) ? '1' : '0')}</select><span class="hint">Video luôn phát hết độ dài; "Thời lượng" chỉ áp dụng cho ảnh. Banner khi khách đang thao tác luôn tắt tiếng.</span></div>` : ''}`; $('#a_up') && ($('#a_up').onclick = async () => { const [f] = await pickFiles(tp === 'video' ? 'video/*' : 'image/*', false); if (!f) return; try { toast('Đang tải…'); $('#a_url').value = (await upload(f, tp)).url; } catch (e) { fail(e); } }); };
+    const media = () => { const tp = $('#a_type').value; $('#a_media').innerHTML = tp === 'html' ? `<div class="field"><label>Nội dung HTML</label><textarea class="in" id="a_html" rows="6" style="font-family:monospace;font-size:.8rem">${esc((a.media_type === 'html' && a.html) || "<div class='ad-hero ad-g1'><div class='ad-kicker'>Thông báo</div><h1>Tiêu đề lớn</h1><p>Nội dung ngắn gọn.</p></div>")}</textarea><span class="hint">Lớp có sẵn: ad-hero, ad-kicker, ad-g1/ad-g2/ad-g3 (nền thương hiệu)</span></div>` : `<div class="field"><label>${tp === 'url' ? 'Địa chỉ trang' : 'Tệp'}</label><div style="display:flex;gap:8px"><input class="in" id="a_url" value="${esc(a.media_url || '')}">${tp !== 'url' ? `<button class="btn sec" id="a_up">${icon('upload', 16)}</button>` : ''}</div><span class="hint">Khuyến nghị 1920×1080 (ngang) hoặc 1080×1920 (dọc)</span><div id="a_ar">${AR.enabled && tp !== 'url' ? arHtml(AR.items[a.media_url]) : ''}</div></div>${tp === 'video' ? `<div class="field"><label>Âm thanh khi phát</label><select class="in" id="a_snd">${opt('1', '🔊 Có tiếng', adSound(a) ? '1' : '0')}${opt('0', '🔇 Tắt tiếng', adSound(a) ? '1' : '0')}</select><span class="hint">Video luôn phát hết độ dài; "Thời lượng" chỉ áp dụng cho ảnh. Banner khi khách đang thao tác luôn tắt tiếng.</span></div>` : ''}`; $('#a_up') && ($('#a_up').onclick = async () => { const [f] = await pickFiles(tp === 'video' ? 'video/*' : 'image/*', false); if (!f) return; try { toast('Đang tải…'); $('#a_url').value = (await upload(f, tp)).url; } catch (e) { fail(e); return; } if (arWants()) await arCheck(); }); };
+    let arBusy = null; // đang rà: nút lưu bị khoá để không lưu nhầm bản còn logo
+    const arCheck = () => {
+      const u = $('#a_url'), start = u.value.trim();
+      if (!arOwn(start)) return null;
+      const btns = ['#a_save', '#a_pub', '#a_up'].map(x => $(x)).filter(Boolean), say = (h) => { const el = $('#a_ar'); if (u.isConnected && el) el.innerHTML = h; };
+      btns.forEach(x => { x.disabled = true; }); u.readOnly = true; $('#a_type').disabled = true;
+      arBusy = arRun(start, (t) => say(`<div class="ar-run">${t}</div>`)).then((r) => { if (u.isConnected) { u.value = r.url; say(arHtml(r) + (r.logo === 'covered' ? `<div class="sub ar-sum"><a href="${esc(r.url)}" target="_blank" rel="noopener">Xem bản đã che</a></div>` : '')); } })
+        .catch((e) => say(`<div class="note warn" style="margin-top:8px">${esc(e.message)}. ${can('ads.publish') ? 'Bạn vẫn lưu được như thường.' : 'Bạn vẫn gửi được, nội dung sẽ chờ admin duyệt.'}</div>`))
+        .finally(() => { arBusy = null; btns.forEach(x => { x.disabled = false; }); u.readOnly = false; if ($('#a_type')) $('#a_type').disabled = false; });
+      return arBusy;
+    };
     $('#a_type').onchange = media; media(); screenPickerWire();
     const save = async (publish) => {
+      if (arBusy) return;
+      const mu = $('#a_url')?.value.trim();
+      if (AR.enabled && !can('ads.publish') && ['image', 'video'].includes($('#a_type').value) && arOwn(mu) && !['ok', 'hold'].includes(AR.items[mu]?.verdict)) await arCheck();
+      if (!$('#a_title')) return; // đã đóng hộp trong lúc rà
+      const sb = $('#a_save'), st0 = sb.innerHTML; sb.disabled = true; if (AR.enabled && !can('ads.publish')) sb.textContent = 'Đang gửi…';
       const ts = (v) => v ? Math.floor(new Date(v).getTime() / 1000) : null;
       const body = { title: $('#a_title').value, media_type: $('#a_type').value, duration_sec: +$('#a_dur').value || 10, priority: +$('#a_pri').value || 0, media_url: $('#a_url')?.value || '', html: $('#a_type').value === 'video' ? JSON.stringify({ sound: ($('#a_snd')?.value ?? '1') === '1' }) : ($('#a_html')?.value || (wasVideo ? '' : a.html || '')), start_at: ts($('#a_start').value), end_at: ts($('#a_end').value), target_devices: screenPickerValue(), publish };
-      try { await api('/api/admin/ads' + (a.id ? '/' + a.id : ''), { method: a.id ? 'PUT' : 'POST', body }); closeModal(); toast('Đã lưu', 'ok'); PAGES.ads(); } catch (e) { fail(e); }
+      try { await api('/api/admin/ads' + (a.id ? '/' + a.id : ''), { method: a.id ? 'PUT' : 'POST', body }).then((x) => {
+        closeModal(); PAGES.ads();
+        if (!AR.enabled || can('ads.publish')) toast('Đã lưu', 'ok');
+        else if (x.status === 'published') toast('AI đã rà đạt, nội dung đang phát', 'ok');
+        else modal(`<div class="mh"><h3>Đã gửi, chờ admin duyệt</h3></div><div class="mb"><p style="margin:0 0 6px">Nội dung chưa phát ngay vì:</p><ul class="ar-why">${(x.why || []).map(w => `<li>${esc(w)}</li>`).join('')}</ul></div><div class="mf"><button class="btn pri" data-close>Đã hiểu</button></div>`);
+      }); } catch (e) { fail(e); sb.disabled = false; sb.innerHTML = st0; }
     };
     $('#a_save').onclick = () => save(false); $('#a_pub') && ($('#a_pub').onclick = () => save(true));
   };
@@ -869,7 +981,7 @@ PLAYS_EXTRA.review = async (tabs) => {
         ${row('Lịch', `${esc(c.starts_on || '')} → ${esc(c.ends_on || '')}${c.play_now ? ' (phát ngay)' : ' · khung: ' + esc((c.slot_keys || []).join(', '))} · ${c.dur_sec} giây/lượt`)}
         ${row(`Màn (${(c.screens || []).length})`, scr)}
         ${(c.building_opinions || []).map(o => row('Ban quản lý', `<span class="tag ${o.decision === 'ok' ? 'green' : 'red'}">${o.decision === 'ok' ? 'Đồng ý phát' : 'Đề nghị không phát'}</span> ${esc(o.building)} · ${esc(o.author)}${o.note ? ': ' + esc(o.note) : ''}`)).join('')}
-        ${c.review_note ? row('Ghi chú duyệt', esc(c.review_note)) : ''}</tbody></table>
+        ${c.review_note ? row('Ghi chú duyệt', esc(c.review_note)) : ''}${c.ai_review ? row('AI rà soát', arHtml({ ...c.ai_review, orig_url: '' })) : ''}</tbody></table>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
           ${rev ? `<button class="btn pri sm" data-rv="approve" data-id="${c.id}">${icon('check', 16)} Duyệt và lên lịch</button><button class="btn no sm" data-rv="reject" data-id="${c.id}">Từ chối và hoàn tiền</button>` : ''}
           ${pend ? `<button class="btn sec sm" data-rv="pay" data-id="${c.id}">Xác nhận đã nhận tiền</button>` : ''}

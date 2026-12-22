@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Thử máy quét QR · Xanh24 Go!</title>
+<style>
+:root{--tx:#0F1E2E;--mu:#5B6B7C;--li:#DCE4EC;--cy:#007F77}
+*{box-sizing:border-box}
+body{margin:0;background:#F7F9FB;color:var(--tx);font:16px/1.55 "Be Vietnam Pro",Inter,system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:28px 18px 60px}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 6px}h2{font-size:1.15rem;margin:34px 0 10px}
+p{margin:0 0 12px;max-width:68ch}.mu{color:var(--mu)}
+.out{background:#fff;border:1px solid var(--li);border-radius:16px;padding:18px}
+.out.ok{border-color:var(--cy);box-shadow:0 0 0 3px #D5F3F0}
+.out b.big{display:block;font-size:1.25rem}
+dl{display:grid;grid-template-columns:9em 1fr;gap:6px 12px;margin:12px 0 0}dt{color:var(--mu)}dd{margin:0;font-weight:600;word-break:break-all}
+.warn{color:#9A3412;font-weight:600;margin:12px 0 0}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.c{background:#fff;border:1px solid var(--li);border-radius:16px;padding:16px;text-align:center}
+.c .q{width:100%;max-width:210px;margin:0 auto 10px}.c svg{width:100%;height:auto;display:block}.c b{display:block}.c span{font-size:.9rem;color:var(--mu)}
+@media print{.np{display:none}.c{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<h1>Thử máy quét QR</h1>
+<p class="mu">Mở trang này trên điện thoại rồi đưa từng mã vào máy quét của kiosk. Hoặc cắm máy quét vào máy tính đang mở trang này để xem kết quả ngay bên dưới.</p>
+<section class="np"><h2>Kết quả khi cắm vào máy tính này</h2><div class="out" id="out" aria-live="polite"><b class="big">Chưa nhận được mã nào</b><span class="mu">Quét một mã bên dưới. Không cần bấm vào ô nào trước.</span></div></section>
+<h2>Mã mẫu</h2>
+<div class="g" id="g"></div>
+<h2>Mã chào tên</h2>
+<p>Mã này đổi liên tục nên không in được. Trên điện thoại đã đăng nhập, mở <a href="/scan/#ma-cua-toi">Mã của tôi</a> rồi đưa vào máy quét.</p>
+</main>
+<script src="/js/x24-scan.js"></script>
+<script type="module">
+import { qrSVG } from '/js/qr.js';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const S = [
+  ["X24-TEST-1", "1. Mở màn kiểm tra", "Kiosk mở màn “Kiểm tra máy quét QR”. Quét các mã sau khi đang ở màn đó để xem chi tiết."],
+  ["https://www.xanh24.com/events/", "2. Liên kết Xanh24", "Kiosk báo đây là mã của Xanh24."],
+  ["CI-2222", "3. Mã check-in không có thật", "Kiosk báo không thấy mã này trong hôm nay."],
+  ["https://example.com/thu", "4. Liên kết lạ", "Kiosk không mở, chỉ báo Mai chưa dùng được mã này."],
+];
+document.querySelector("#g").innerHTML = S.map(x => `<div class="c"><div class="q"></div><b>${esc(x[1])}</b><span>${esc(x[2])}</span></div>`).join("");
+document.querySelectorAll(".q").forEach((e, i) => { e.innerHTML = qrSVG(S[i][0], {size: 210, margin: 4, dark: '#000'}); });
+X24Scan.listen({slow: true, on: r => {
+  const k = X24Scan.classify(r.text).kind, o = document.querySelector("#out"); o.classList.add("ok");
+  const w = [r.ime && "Bộ gõ tiếng Việt (UniKey, EVKey…) đang làm sai chữ. Tắt bộ gõ rồi quét lại.", !r.end && "Máy quét không bấm Enter sau mã. Kiosk vẫn nhận, nhưng nên bật hậu tố Enter (CR) theo sách hướng dẫn của máy.", r.avg > 60 && "Máy quét gõ chậm hơn mức kiosk nhận (60 ms mỗi ký tự). Tăng tốc độ gõ trong sách hướng dẫn của máy."].filter(Boolean);
+  o.innerHTML = `<b class="big">Máy quét hoạt động</b><dl><dt>Loại mã</dt><dd>${esc(X24Scan.NAME[k])}</dd><dt>Nội dung</dt><dd>${esc(X24Scan.show(r.text, k))}</dd><dt>Độ dài</dt><dd>${r.text.length} ký tự</dd><dt>Tốc độ</dt><dd>${r.avg} ms mỗi ký tự</dd><dt>Phím kết thúc</dt><dd>${r.end || "Không có"}</dd></dl>` + w.map(x => `<p class="warn">${esc(x)}</p>`).join("");
+}});
+</script>
+</body>
+</html>

@@ -7,7 +7,8 @@
   "outputDirectory": "web",
   "functions": {
     "api/index.py": {
-      "includeFiles": "{server/**,web/**,frontend/dist/**}"
+      "includeFiles": "{server/**,web/**,frontend/dist/**}",
+      "excludeFiles": "{.vercel_python_packages/**,frontend/node_modules/**,frontend/src/**,docs/**,tests/**,tools/**,.git/**,.github/**}"
     }
   },
   "routes": [
@@ -21,6 +22,12 @@
       "schedule": "0 6 * * *",
       "timezone": "Asia/Ho_Chi_Minh",
       "path": "/api/public/mai/kpi/cron",
+      "requestMethod": "GET"
+    },
+    "ad-review": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/public/ad-review/cron",
       "requestMethod": "GET"
     },
     "campus-news": {

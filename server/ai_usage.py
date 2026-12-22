@@ -63,6 +63,7 @@ FEATURES = {
     "campus_news": "Tin của trường trên kiosk trường học",
     "mai_cards_img": "Duyệt ảnh thẻ foodtour",
     "go_design": "Đọc thiết kế poster (Go!)",
+    "ad_review": "Rà quảng cáo tải lên (logo AI + nội dung)",
     "mai_voice": "Hỏi Mai bằng giọng nói (dự phòng Whisper)",
     "mai_tts": "Mai đọc câu trả lời (giọng nữ miền Bắc)",
     "mai_shop": "Mai tìm & so sánh hàng cho khách (tìm web)",
@@ -77,6 +78,8 @@ FEATURES = {
 # USD / 1 triệu token: (vào, ra, đọc cache, ghi cache 5 phút). Bảng giá niêm yết Anthropic 11/2026; sửa ở đây khi giá đổi.
 PRICES = {
     "claude-fable-5-2": (8.0, 40.0, 0.20, 10.0),
+    "claude-opus-5-6": (4.0, 20.0, 0.20, 5.0),
+    "claude-sonnet-5-6": (2.0, 10.0, 0.10, 2.5),
     "claude-opus-5-5": (4.0, 20.0, 0.20, 5.0),
     "claude-opus-5": (5.0, 25.0, 0.50, 6.25),
     "claude-opus-4-8": (5.0, 25.0, 0.50, 6.25),
@@ -98,14 +101,16 @@ PRICES = {
 }
 WEB_SEARCH_USD = 10.0 / 1000
 MODELS = [("claude-haiku-5-5", "Haiku 5.5 — rẻ nhất ($0.10 / $0.50)"), ("claude-sonnet-5-5", "Sonnet 5.5 — cân bằng ($2 / $10)"),
-          ("claude-opus-5-5", "Opus 5.5 — mạnh nhất ($4 / $20)")]
+          ("claude-opus-5-5", "Opus 5.5 — mạnh ($4 / $20)"),
+          ("claude-sonnet-5-6", "Sonnet 5.6 — cân bằng, mới ($2 / $10)"), ("claude-opus-5-6", "Opus 5.6 — mới nhất, mạnh nhất ($4 / $20)")]
 try:
     from ai_provider import EXTRA_MODELS as _EXTRA
     MODELS = MODELS + list(_EXTRA)
 except Exception:  # pragma: no cover
     pass
 MODEL_KEYS = {"chat": "Mai trả lời (web + kiosk)", "chat_hard": "Mai câu khó (lịch trình, so sánh, giải thích, nhiều lượt)", "doc": "Đọc tài liệu & soạn nháp", "events": "Thu thập sự kiện", "images": "Duyệt ảnh thẻ foodtour",
-              "shop": "Mai tìm & so sánh hàng (có tìm web)", "kpi": "Báo cáo KPI hằng ngày của Mai"}
+              "shop": "Mai tìm & so sánh hàng (có tìm web)", "kpi": "Báo cáo KPI hằng ngày của Mai",
+              "ads": "Rà quảng cáo tải lên (logo AI + nội dung)"}
 
 
 def enabled():
@@ -400,6 +405,7 @@ def admin_usage():
                         "doc": os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
                         "events": os.environ.get("EVENTS_AI_MODEL") or os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
                         "images": os.environ.get("MAI_IMG_MODEL") or "claude-haiku-5-5",
+                        "ads": os.environ.get("AD_REVIEW_MODEL") or "claude-opus-5-6",
                         "shop": "giống Mai trả lời", "chat_hard": "giống Mai trả lời"}}
     try:
         import ai_provider

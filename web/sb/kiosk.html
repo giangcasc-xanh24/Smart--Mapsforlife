@@ -351,6 +351,16 @@ header .wxc span{font-size:calc(var(--u)*1.6);color:var(--mu);white-space:nowrap
 #idle .maib{display:flex;align-items:center;flex:none}
 #idle .maib .mai{width:calc(var(--u)*9.6);height:calc(var(--u)*9.6)}
 #idle .maib p{display:none}
+/* Mai vẫy chào: người đứng nhô khỏi vòng tròn, phía trên thanh dưới. Ảnh động WebP nền trong suốt nên không chiếm bộ giải mã video của quảng cáo */
+#idle .maib.wv{position:relative;width:calc(var(--u)*20);height:calc(var(--u)*9.6)}
+#idle .wv .ring,#idle .wv .disc{position:absolute;left:0;bottom:calc(var(--u)*-1.2);width:calc(var(--u)*20);height:calc(var(--u)*20);border-radius:50%}
+#idle .wv .disc{background:radial-gradient(circle at 50% 28%,#D9FFFA,#38D6C8 58%,#0C9D94);box-shadow:0 0 0 calc(var(--u)*.45) #fff,0 calc(var(--u)*.8) calc(var(--u)*3) rgba(0,0,0,.4)}
+#idle .wv .ring{border:calc(var(--u)*.5) solid #5FF3E6;animation:wvr 2.4s ease-out infinite}
+@keyframes wvr{0%{transform:scale(1);opacity:.9}80%,100%{transform:scale(1.28);opacity:0}}
+#idle .wv .fig{position:absolute;left:0;bottom:calc(var(--u)*-1.2);width:100%;height:calc(var(--u)*28);overflow:hidden;border-radius:0 0 calc(var(--u)*10) calc(var(--u)*10)}
+#idle .wv .fig img{position:absolute;left:-4%;bottom:0;width:112%;height:auto;object-fit:fill;background:none}
+#idle .wv .say{position:absolute;left:82%;bottom:calc(var(--u)*17);background:#fff;color:#0F1E2E;font-weight:800;font-size:calc(var(--u)*2.5);white-space:nowrap;padding:calc(var(--u)*1) calc(var(--u)*2);border-radius:calc(var(--u)*2.2) calc(var(--u)*2.2) calc(var(--u)*2.2) calc(var(--u)*.4);box-shadow:0 calc(var(--u)*.6) calc(var(--u)*2) rgba(0,0,0,.3);transform-origin:0 100%;animation:wvs 8s ease-in-out infinite}
+@keyframes wvs{0%,4%{transform:scale(0);opacity:0}9%{transform:scale(1.08);opacity:1}12%,52%{transform:scale(1);opacity:1}57%,100%{transform:scale(0);opacity:0}}
 #idle .maib p{margin:0;font-size:calc(var(--u)*2.1);line-height:1.4;color:var(--mu)}
 #idle .maib p b{color:var(--tx);font-size:calc(var(--u)*2.5);display:block}
 #idle .qrc{display:flex;align-items:center;gap:calc(var(--u)*1);font-size:calc(var(--u)*1.5);font-weight:800;color:#fff;flex:none;max-width:calc(var(--u)*20)}
@@ -501,6 +511,7 @@ body.mobile #vkb{display:none}
   <div class="ex"><div id="emgX" style="font-size:calc(var(--u)*3)"></div><div>Không dùng thang máy · Do not use lifts</div></div></div>
 <div id="off"></div>
 <script src="/js/mai-speak.js"></script>
+<script src="/js/x24-scan.js"></script>
 <script>
 "use strict";
 // ---------------------------------------------------------------- tham số
@@ -810,7 +821,7 @@ function go(v, arg) { VIEW = [v, arg]; render(); const m = $("#main"); if (m) m.
 function render() {
   const [v, arg] = VIEW;
   maiStop();
-  const f = {home, find, directory, events, notices, assistant, delivery, dpick, dform, dwait, about, wifi, ads: ads_}[v] || (window.SB_VIEWS || {})[v] || home;
+  const f = {home, find, directory, events, notices, assistant, delivery, dpick, dform, dwait, about, wifi, scantest, ads: ads_}[v] || (window.SB_VIEWS || {})[v] || home;
   $("#main").innerHTML = f(arg) || "";
   if (v === "assistant") chatInit();
   if (v === "home") homeMai();
@@ -1159,7 +1170,7 @@ function maiBadge() {
 // Chữ cạnh QR: chiều 1 (khách tiếp tục trên điện thoại) + chiều 2 khi toà nhà bật nhận diện (khách có tài khoản → Mai chào tên, check-in)
 function maiQRText() {
   const g = GUEST || {};
-  return `<b>${t("scanMai")}</b><span>${t("scanMaiS")}</span>${g.identify ? `<span class="mb-id">${ic("user")}${t(g.checkin ? "scanIdC" : "scanId")}</span>` : ""}`;
+  return `<b>${t("scanMai")}</b><span>${t("scanMaiS")}</span>${g.identify ? `<span class="mb-id">${ic("user")}${t(g.checkin ? "scanIdC" : "scanId")}</span>${SCANNER ? `<span class="mb-id">${ic("mobile")}${t("scMe")}</span>` : ""}` : ""}`;
 }
 function guestMsgs() { return CHAT.filter(x => (x.gq || x.q) && (x.ga || x.a)).map(x => ({q: x.gq || x.q, a: x.ga || x.a, units: x.units || [], t: x.t || Math.floor(Date.now() / 1000), src: "kiosk"})); }
 function guestEnsure() {
@@ -1202,6 +1213,84 @@ function whoPoll() {
     WHO = w;
   }).catch(() => {}).finally(() => { if (GUEST === g && inSession) whoT = setTimeout(whoPoll, WHO && WHO.status === "checked_in" ? 8000 : 3000); });
 }
+// ---- máy quét QR cắm vào kiosk (/js/x24-scan.js, docs/MAY_QUET_QR.md): đưa mã vào là chạy, kể cả khi đang ở màn chờ.
+// Màn hình công cộng: không hiện nội dung mã của khách, không mở liên kết lạ; nhật ký chỉ ghi loại mã.
+Object.assign(T.vi, {wvHi: "Chào bạn!", scMe: "Hoặc mở xanh24.com/scan, bấm “Mã của tôi” rồi đưa vào máy quét", scWait: "Đang nhận mã…", scT: "Kiểm tra máy quét QR",
+  scTl: "Đưa mã bất kỳ vào máy quét. Kết quả hiện ở đây.", scTn: "Chưa nhận được mã nào.", scTh: "Máy quét phải ở chế độ bàn phím USB (HID Keyboard) và bấm Enter sau mỗi mã.", scOk: "Máy quét hoạt động", scOut: "Thoát kiểm tra",
+  scM: {expired: ["Mã đã hết hạn", "Bạn mở lại “Mã của tôi” trên điện thoại để lấy mã mới rồi quét lại nhé."], invalid: ["Mã không hợp lệ", "Bạn mở xanh24.com/scan trên điện thoại, bấm “Mã của tôi” rồi quét lại nhé."],
+    net: ["Chưa kiểm tra được mã", "Màn hình đang mất kết nối. Bạn thử lại sau ít phút, hoặc chạm để hỏi Mai."], off: ["Màn hình này chưa nhận mã tài khoản", "Bạn vẫn hỏi Mai trên màn hình như bình thường nhé."],
+    ci: ["Đã nhận mã check-in"], nf: ["Không thấy mã check-in này trong hôm nay", "Bạn kiểm tra lại mã trên điện thoại, hoặc nhờ lễ tân hỗ trợ."],
+    cccd: ["Đây là mã trên CCCD", "Mai không đọc và không lưu thông tin giấy tờ. Để được chào tên, bạn dùng “Mã của tôi” ở xanh24.com/scan nhé."], pay: ["Đây là mã thanh toán", "Màn hình này không nhận thanh toán. Bạn quét mã bằng app ngân hàng nhé."],
+    x24: ["Đây là mã của Xanh24", "Bạn quét mã này bằng camera điện thoại để mở nhé."], other: ["Mai chưa dùng được mã này", "Mai nhận “Mã của tôi” ở xanh24.com/scan, mã check-in và mã sự kiện của Xanh24."]}});
+Object.assign(T.en, {wvHi: "Hello!", scMe: "Or open “Mã của tôi” (My code) at xanh24.com/scan and show it to the scanner", scWait: "Reading your code…", scT: "QR scanner test",
+  scTl: "Show any code to the scanner. The result appears here.", scTn: "No code received yet.", scTh: "The scanner must be in USB keyboard (HID) mode and send Enter after each code.", scOk: "The scanner works", scOut: "Leave test",
+  scM: {expired: ["This code has expired", "Open your code on your phone again and scan the new one."], invalid: ["This code is not valid", "Open “Mã của tôi” at xanh24.com/scan on your phone and try again."],
+    net: ["The code could not be checked", "This screen is offline. Try again shortly, or touch to ask Mai."], off: ["This screen does not accept account codes yet", "You can still ask Mai here."],
+    ci: ["Check-in code received"], nf: ["No check-in with this code today", "Check the code on your phone or ask the front desk."],
+    cccd: ["This is an ID card code", "Mai does not read or keep ID details. To be greeted by name, use your code at xanh24.com/scan."], pay: ["This is a payment code", "This screen does not take payments. Please use your banking app."],
+    x24: ["This is a Xanh24 code", "Scan it with your phone camera to open it."], other: ["Mai cannot use this code", "Mai accepts your Xanh24 account code, check-in codes and Xanh24 event codes."]}});
+let SCANNER = false, SCLOG = [], scLast = "", scAt = 0, scT = null;
+try { SCANNER = localStorage.getItem("x24sb.scanner") === "1"; } catch (e) {}
+function scanMsg(k, html) { // hộp thông báo ngắn, tự đóng
+  const m = t("scM")[k] || t("scM").other;
+  $("#modalB").className = "box";
+  $("#modalB").innerHTML = `<button class="x" data-close="1" aria-label="${esc(t("close"))}">${ic("close")}</button><div style="text-align:center;padding:calc(var(--u)*2) calc(var(--u)*1)"><span class="bub" style="color:#00A39A;background:#E0F7F5">${ic(k === "ci" ? "check" : "qr")}</span>
+    <div class="h1" style="margin:calc(var(--u)*2) 0 calc(var(--u)*1)">${esc(m[0])}</div>${html || `<p style="font-size:calc(var(--u)*2.5);line-height:1.45;margin:0">${esc(m[1])}</p>`}</div>`;
+  $("#modal").classList.add("on");
+  clearTimeout(scT); if (!html) { const box = $("#modalB").firstChild; scT = setTimeout(() => { if (box.isConnected) closeModal(); }, 9000); }
+}
+// Gửi mã lên máy chủ kèm khoá kiosk của phiên (tạo phiên nếu chưa có)
+function scanSend(code) {
+  guestEnsure();
+  return Promise.resolve(GUEST_P).then(() => {
+    const g = GUEST; if (!g) throw "net"; if (!g.kkey) throw "off";
+    return fetch("/api/public/guest/" + g.token + "/scan", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({k: g.kkey, code})})
+      .catch(() => { throw "net"; }).then(r => r.json().catch(() => ({})).then(j => { if (r.ok) return j; throw j.code || (r.status === 429 ? "net" : "invalid"); }));
+  });
+}
+const SCERR = {code_expired: "expired", expired: "net", invalid: "invalid", not_found: "nf", net: "net", off: "off", feature_off: "off"};
+function scanMe(code, again) {
+  MAI_SEEN = true; closeModal(); // bỏ video tự giới thiệu: Mai chào tên ngay
+  if (VIEW[0] !== "assistant") go("assistant");
+  scanSend(code).then(() => { lastTouch = Date.now(); whoPoll(); }).catch(e => {
+    if (e === "busy" && !again) { goIdle(); startSession(true); return scanMe(code, true); } // người mới quét: kết thúc phiên của người trước
+    if (inSession) scanMsg(SCERR[e] || "invalid");
+  });
+}
+function scanCi(code) {
+  scanSend(code).then(j => { const v = j.visit || {};
+    scanMsg("ci", `<p style="font-size:calc(var(--u)*2.8);line-height:1.5;margin:0 0 calc(var(--u)*2.4)"><b>${esc(v.unit || "")}</b>${v.floor ? `<br>${esc(t("floor"))} ${esc(v.floor)}` : ""}</p>${D.features.wayfinding && v.unit ? `<button class="btn p" data-route="${esc(v.unit)}">${ic("find")}${esc(t("showRoute"))}</button>` : ""}`);
+  }).catch(e => { if (inSession) scanMsg(SCERR[e] || "invalid"); });
+}
+function scantest() {
+  const N = X24Scan.NAME, x = SCLOG[0];
+  const row = (a, b) => `<div class="kv"><span class="mu" style="flex:none;width:9em">${a}</span><b style="word-break:break-all">${b}</b></div>`;
+  return subHead("assistant", t("scT")) + `<div class="card" style="text-align:center;font-size:calc(var(--u)*2.6);margin-bottom:calc(var(--u)*2)">${x ? `<div class="h1" style="color:#008C82">${ic("check")} ${esc(t("scOk"))}</div>` : `<div class="h1">${esc(t("scTn"))}</div>`}<p style="margin:calc(var(--u)*1) 0 0">${esc(t("scTl"))}</p></div>`
+    + (x ? `<div class="card" style="font-size:calc(var(--u)*2.3);margin-bottom:calc(var(--u)*2)">${row("Loại mã", esc(N[x.kind]))}${row("Nội dung", esc(x.show))}${row("Độ dài", x.n + " ký tự")}${row("Tốc độ", x.avg + " ms mỗi ký tự")}${row("Phím kết thúc", x.end || "Không có (nên bật Enter)")}</div>` : "")
+    + (x && x.ime ? `<div class="note" style="margin-bottom:calc(var(--u)*2)">${ic("alert")}<span>Bộ gõ tiếng Việt đang làm sai chữ. Tắt bộ gõ rồi quét lại.</span></div>` : "")
+    + (SCLOG.length > 1 ? `<div class="card" style="font-size:calc(var(--u)*2);margin-bottom:calc(var(--u)*2)">${SCLOG.slice(1).map(y => row(y.at, esc(N[y.kind]) + " · " + y.n + " ký tự")).join("")}</div>` : "")
+    + `<div class="note c">${ic("info")}<span>${esc(t("scTh"))}</span></div><div class="btns"><button class="btn p" data-go="home">${esc(t("scOut"))}</button></div>`;
+}
+function onScan(r) {
+  if (!D || $("#emg").classList.contains("on")) return;
+  const now = Date.now(); if (r.text === scLast && now - scAt < 2500) { scAt = now; return; } // máy quét tự động đọc lặp cùng một mã
+  scLast = r.text; scAt = now; lastTouch = now;
+  if ($("#warn").classList.contains("on")) { clearInterval(warnT); $("#warn").classList.remove("on"); }
+  if (!SCANNER) { SCANNER = true; try { localStorage.setItem("x24sb.scanner", "1"); } catch (e) {} }
+  const c = X24Scan.classify(r.text), k = c.kind;
+  if (NATIVE && X24Go.log) { try { X24Go.log("scanner", "Máy quét: " + k + ", " + r.text.length + " ký tự, " + r.avg + " ms/ký tự" + (r.end ? "" : ", không có Enter")); } catch (e) {} }
+  const fresh = !inSession; if (fresh) startSession(true);
+  vkbHide();
+  if (VIEW[0] === "scantest" || k === "test") {
+    SCLOG.unshift({kind: k, show: X24Scan.show(r.text, k), n: r.text.length, avg: r.avg, end: r.end, ime: r.ime, at: new Date().toTimeString().slice(0, 8)}); SCLOG = SCLOG.slice(0, 8);
+    closeModal(); return go("scantest");
+  }
+  if (k === "me") return D.features.assistant ? scanMe(c.code) : scanMsg("off");
+  if (k === "ci") return scanCi(c.code);
+  if (k === "event" && (D.events || []).some(e => e.event_id == c.id)) { go("events"); return evOpen(c.id); }
+  scanMsg({event: "x24", x24: "x24", cccd: "cccd", pay: "pay"}[k] || "other");
+}
+if (!MOBILE && window.X24Scan) X24Scan.listen({on: onScan, enabled: () => !POWER_OFF});
 function chatInit() {
   maiPlay(); guestEnsure();
   if (!CHAT.length) CHAT.push({bot: true, html: esc(t("hello"))});
@@ -1496,10 +1585,24 @@ function buildIdle() {
   SL.promo = promo;
   memSync();
   $("#iName").textContent = bName();
-  $("#iMai").innerHTML = MAI + `<p><b>${t("maiHi")}</b>${t("maiS")}</p>`;
+  waveMai();
   $("#iTouchIc").innerHTML = ic("hand");
   $("#iQr").innerHTML = D.features.ads_selfbook && D.partner_qr ? qrSvg(D.partner_qr, vmin(9)) + `<span>${t("ads")}</span>` : "";
   requestAnimationFrame(() => { const d = $("#idle .dock"); if (d) $("#dots").style.bottom = (d.offsetHeight + vmin(4)) + "px"; });
+}
+// Mai vẫy chào cạnh nút "Chạm để bắt đầu". Ảnh lưu sẵn trên máy (localStorage) để mất mạng vẫn vẫy; không tải được thì về ảnh tĩnh.
+const WKEY = "x24sb.wave";
+function waveMai() {
+  const el = $("#iMai"), u = (D.mai || {}).wave, still = () => { el.className = "maib"; el.innerHTML = MAI + `<p><b>${t("maiHi")}</b>${t("maiS")}</p>`; };
+  if (!u) return still();
+  let c = null; try { c = JSON.parse(localStorage.getItem(WKEY) || "null"); } catch (e) {}
+  const key = u + "|" + LANG; if (el.dataset.k === key && el.classList.contains("wv")) return; // đang vẫy: không vẽ lại cho khỏi giật
+  el.dataset.k = key; el.className = "maib wv";
+  el.innerHTML = `<span class="ring"></span><span class="disc"></span><span class="fig"><img alt="Mai"></span><span class="say">${esc(t("wvHi"))}</span>`;
+  const im = el.querySelector("img"); let local = false;
+  im.onerror = () => { if (!local && c && c.u === u) { local = true; im.src = c.d; } else still(); };
+  im.src = u;
+  if (!c || c.u !== u) fetch(u).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => { const f = new FileReader(); f.onload = () => { try { localStorage.setItem(WKEY, JSON.stringify({u, d: f.result})); } catch (e) {} }; f.readAsDataURL(b); }).catch(() => {});
 }
 // chấm chuyển quảng cáo: mỗi quảng cáo (hoặc slide thông tin khi chưa có quảng cáo) một chấm
 function idleDots(s) {
@@ -1817,7 +1920,7 @@ function goIdle() {
   vkbHide();
   guestSync(true); GUEST = null; WHO = null; clearTimeout(whoT);
   if (window.MaiSpeak) MaiSpeak.stop();
-  inSession = false; CHAT = []; MAI_SEEN = false; maiStop(); VIEW = ["home"]; WHEEL = false; FS = {fl: "", unit: "", route: false, q: ""}; dReset(); closeModal();
+  inSession = false; CHAT = []; SCLOG = []; MAI_SEEN = false; maiStop(); VIEW = ["home"]; WHEEL = false; FS = {fl: "", unit: "", route: false, q: ""}; dReset(); closeModal();
   if (LANG !== "vi") setLang("vi");
   $("#main").innerHTML = ""; $("#warn").classList.remove("on"); clearInterval(warnT); clearTimeout(bTimer); $("#spon").innerHTML = "";
   if (pending) { const p = pending; pending = null; D = null; apply(p, true); return; }
@@ -1836,11 +1939,11 @@ function say(txt) {
   const s = window.speechSynthesis; if (!s || !window.SpeechSynthesisUtterance) return;
   try { const u = new SpeechSynthesisUtterance(txt); u.lang = LANG === "vi" ? "vi-VN" : "en-US"; const v = s.getVoices().find(x => x.lang && x.lang.toLowerCase().startsWith(LANG)); if (v) u.voice = v; s.cancel(); s.speak(u); } catch (e) {}
 }
-function startSession() {
+function startSession(quiet) {
   document.querySelectorAll("#stage video").forEach(v => { v.muted = true; v.pause(); }); reportPlay();
   if (NATIVE && X24Go.showing) { try { X24Go.showing("0"); } catch (e) {} }
   clearTimeout(slideTimer); $("#idle").classList.remove("on"); $("#stage").innerHTML = ""; inSession = true; lastTouch = Date.now(); go("home");
-  say((D.session || {}).welcome_text || t("welcomeVoice"));
+  if (quiet !== true) say((D.session || {}).welcome_text || t("welcomeVoice"));
 }
 function tick() {
   const d = new Date(), hm = d.toTimeString().slice(0, 5);
@@ -1857,7 +1960,7 @@ function tick() {
   if (MOBILE) return;
   const ss = D.session || {}, waiting = VIEW[0] === "dwait" && DV.visit && ["waiting", "escalated"].includes(DV.visit.status);
   const ciWait = !!(WHO && GUEST && GUEST.checkin && WHO.status !== "checked_in"); // khách đang điền check-in trên điện thoại: chờ tối đa 2 phút
-  const idle = (waiting ? 240 : ciWait ? 120 : (window.SB_STAY && SB_STAY(VIEW)) || (ss.timeout_seconds || D.building.idle_timeout || 30)) * 1000, warn = (ss.warn_seconds || D.building.warn_sec || 5) * 1000, el = Date.now() - lastTouch;
+  const idle = (waiting ? 240 : ciWait ? 120 : VIEW[0] === "scantest" ? 180 : (window.SB_STAY && SB_STAY(VIEW)) || (ss.timeout_seconds || D.building.idle_timeout || 30)) * 1000, warn = (ss.warn_seconds || D.building.warn_sec || 5) * 1000, el = Date.now() - lastTouch;
   if (el > idle && !$("#warn").classList.contains("on")) {
     $("#warn").classList.add("on");
     let n = Math.round(warn / 1000); $("#warnN").textContent = n;

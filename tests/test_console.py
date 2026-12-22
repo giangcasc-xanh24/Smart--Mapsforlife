@@ -70,6 +70,8 @@ j = visit(); check(not scan(j["pass_url"], "out")["ok"] and scan(j["pass_url"], 
 check(c.post(A + "scan", headers=T1, json={"qr": tok}).status_code == 403, "doanh nghiệp thuê không dùng được máy quét")
 check(c.get("/pass/" + tok).status_code == 200 and c.get("/api/public/pass/" + tok).json["qr"] is None, "trang mã QR: lượt đã xong thì không còn mã")
 p = c.get("/api/public/pass/" + j["pass_url"].rsplit("/", 1)[1]).json
+import x24_checkin as XC
+with app.app_context(): check(XC.scan_lookup("ocean-park", j["pass_url"])["unit"] == U1 and XC.scan_lookup("ocean-park", tok) == {}, "kiosk đọc mã ra vào chỉ để chỉ đường, mã đã xong thì báo không thấy")
 check(p["qr"] and "0912345678" not in str(p), "trang mã QR của khách không lộ số điện thoại")
 
 # --- duyệt khách, doanh nghiệp chỉ thấy khách của mình

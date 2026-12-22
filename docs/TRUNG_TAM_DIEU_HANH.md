@@ -4,7 +4,7 @@ Trang quản trị cho Ban quản lý, lễ tân và doanh nghiệp thuê. Giai 
 
 ## Bật trên máy chủ (Vercel)
 
-1. Thêm biến `XANH24_CONSOLE=1`. Lần chạy đầu tự tạo các bảng `cs_*` (nội dung ở `server/migrations_main/0016_console.sql`).
+1. Thêm biến `XANH24_CONSOLE=1`. Lần chạy đầu tự tạo các bảng `cs_*` (nội dung ở `server/migrations_main/0017_console.sql`).
 2. Thêm `XANH24_SB=1` nếu chưa có. Thiếu biến này thì thông báo, giao hàng và bật / tắt tính năng chưa dùng được, phần còn lại vẫn chạy.
 3. Deploy lại, rồi chạy lại `server/migrations_main/enable_rls.sql` trong Supabase.
 4. Mở `https://www.xanh24.com/console`, đăng nhập bằng tên và mật khẩu quản trị Xanh24, chọn toà nhà, vào **Phân quyền** tạo tài khoản Ban quản lý đầu tiên. Mật khẩu tạm chỉ hiện một lần.

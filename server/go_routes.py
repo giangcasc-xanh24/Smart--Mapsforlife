@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Response, g, jsonify, redirect, request, send_from_directory
 
+import ad_review
 import geocode
 import geoutil
 import go_design
@@ -632,6 +633,72 @@ def register(app, ctx, h, web_dir):
             cur.execute("UPDATE partner.campaigns SET status='in_review', updated_at=now() WHERE id=%s", (cid,))
     h.after_paid_hooks.append(after_paid)
 
+    # ---- AI rà chiến dịch đang chờ duyệt (server/ad_review.py, cron 5 phút): che logo AI trên ảnh của khách, nội dung đạt thì tự duyệt
+    def ai_texts(name, c):
+        """Mọi chữ khách nhập (sẽ hiện trên màn hoặc trong trang quản lý) + link mã QR."""
+        u = c.get("utpl") or {}
+        t = {"tên chiến dịch": name, "tên": c.get("a"), "tên 2": c.get("b"), "tiêu đề": c.get("h"), "dòng phụ": c.get("sub"),
+             "link mã QR": c.get("qr"), "ô chữ": c.get("lay"), "tên mẫu": u.get("name"), "thương hiệu": u.get("brand"),
+             "lớp chữ": [x.get("text") for x in u.get("layers") or []], "cấu hình ảnh động": u.get("spec")}
+        return json.dumps({k: v for k, v in t.items() if v}, ensure_ascii=False)
+
+    def ai_one(cid):
+        with tx() as cur:
+            cur.execute("SELECT name, content FROM partner.campaigns WHERE id=%s AND status='in_review'", (cid,))
+            r = cur.fetchone()
+            if not r:
+                return "gone"
+            name, content, img = r[0], dict(r[1] or {}), None
+            if content.get("asset"):
+                cur.execute("SELECT mime, data, account_id FROM partner.assets WHERE id=%s", (uuid.UUID(content["asset"]),))
+                img = cur.fetchone()
+        # gọi AI ngoài giao dịch, không giữ khoá CSDL trong lúc chờ
+        res, data = ad_review.review_go(bytes(img[1]) if img else None, img[0] if img else "", ai_texts(name, content))
+        done = False
+        with tx() as cur:
+            cur.execute("SELECT c.status, o.id, o.status, c.content, c.name FROM partner.campaigns c JOIN partner.orders o ON o.id=c.order_id "
+                        "WHERE c.id=%s FOR UPDATE OF c, o", (cid,))
+            cst, oid, ost, now_content, now_name = cur.fetchone()
+            if cst != "in_review" or ost != "in_review" or dict(now_content or {}) != content or now_name != name:
+                return "changed"  # admin đã xử lý hoặc nội dung đã đổi trong lúc AI đọc
+            if data and len(data) <= MAX_IMG * 2:
+                # giữ bản gốc thành một dòng riêng (trạng thái rejected nên không phục vụ công khai), rồi thay ảnh đang dùng
+                cur.execute("INSERT INTO partner.assets(account_id, mime, width, height, data, status) "
+                            "SELECT account_id, mime, width, height, data, 'rejected' FROM partner.assets WHERE id=%s", (uuid.UUID(content["asset"]),))
+                cur.execute("UPDATE partner.assets SET data=%s WHERE id=%s", (data, uuid.UUID(content["asset"])))
+            if res["verdict"] == "ok":
+                approve(cur, cid, oid, ost, "system:ai", "AI đã rà nội dung, tự động duyệt")
+                done = True
+        ad_review.save(f"go:{cid}", "go", res, "cron")
+        return "approved" if done else "hold"
+
+    def ai_run(budget):
+        t0, out = datetime.now(timezone.utc), {}
+        with tx() as cur:
+            cur.execute("SELECT c.id FROM partner.campaigns c JOIN partner.orders o ON o.id=c.order_id "
+                        "WHERE c.kind='go' AND c.status='in_review' AND o.status='in_review' ORDER BY o.paid_at NULLS LAST, c.id LIMIT 200")
+            ids = [r[0] for r in cur.fetchall()]
+        for cid in ids:
+            if ad_review.latest(f"go:{cid}"):
+                continue  # đã rà, đang chờ người duyệt
+            if ad_review.fails(f"go:{cid}") >= 3:
+                continue  # lỗi 3 lần liền: thôi gọi AI (tránh tốn tiền), để người duyệt
+            if (datetime.now(timezone.utc) - t0).total_seconds() > budget - 90:
+                break
+            try:
+                out[cid] = ai_one(cid)
+            except Exception as e:  # AI lỗi tạm thời, hết chỗ phát…: để nguyên chờ duyệt, lượt sau thử lại
+                print(f"  (rà quảng cáo đối tác {cid}: {type(e).__name__}: {str(e)[:200]})")
+                out[cid] = "error"
+                ad_review.fail(f"go:{cid}", "cron")
+        if "approved" in out.values():
+            try:
+                go_mail.flush(tx, 5)
+            except Exception:
+                pass
+        return {"campaigns": out}
+    ad_review.go_run = ai_run
+
     def creative(cur, cid, public):
         cur.execute("SELECT status, content, dur_sec FROM partner.campaigns WHERE id=%s AND kind='go'", (cid,))
         r = cur.fetchone()
@@ -1083,6 +1150,8 @@ def register(app, ctx, h, web_dir):
             v = view(c, sl.get(c["id"], []), devs)
             p = prof.get(acc.get(c["id"]), ("", "", "", ""))
             v["partner"] = {"company": p[0], "contact": p[1], "phone": p[2], "email": p[3]}
+            rv = ad_review.latest(f"go:{c['id']}") if ad_review.enabled() else None
+            v["ai_review"] = ad_review.pub(rv) if rv else None
             out.append(v)
         try:
             with tx() as cur:

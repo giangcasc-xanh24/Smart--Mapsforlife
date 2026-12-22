@@ -118,6 +118,8 @@ from poi_enrich import pe as poi_enrich_bp  # noqa: E402
 app.register_blueprint(poi_enrich_bp)
 from poi_reviews import rv as poi_reviews_bp, init_reviews  # noqa: E402
 app.register_blueprint(poi_reviews_bp)
+import ad_review  # noqa: E402
+app.register_blueprint(ad_review.adr)
 app.register_blueprint(xev)
 app.register_blueprint(xea)
 app.register_blueprint(xcin)
@@ -1425,7 +1427,10 @@ def admin_ad_save(aid=None):
                   extra={"status": status, "updated_at": now(), **({"created_by": g.user["id"], "created_at": now()} if aid is None else {}),
                          **({"approved_by": g.user["id"]} if publish else {})})
     audit("ads.save", "ads", aid, {"status": status})
-    return jsonify(ok=True, id=aid, status=status)
+    why = []
+    if ad_review.enabled() and g.user["id"] and not has_perm(g.user, "ads.publish"):
+        status, why = ad_review.after_save(aid)  # co-worker (không tính khoá API): AI đã rà đạt thì phát luôn
+    return jsonify(ok=True, id=aid, status=status, why=why)
 
 
 @app.route("/api/admin/ads/<int:aid>/<action>", methods=["POST"])
@@ -1912,6 +1917,7 @@ def create_app():
         init_usage(log=lambda m: print(m))  # bảng ai_usage (chi phí AI) chỉ khi XANH24_AI_USAGE=1
         init_qa(log=lambda m: print(m))  # kho hỏi–đáp theo nghĩa của Mai chỉ khi XANH24_QA_CACHE=1
         init_kpi(log=lambda m: print(m))  # KPI + báo cáo hằng ngày của Mai (mai_reports, mai_lessons) chỉ khi XANH24_MAI_KPI=1
+        ad_review.init_ad_review(log=lambda m: print(m))  # rà soát quảng cáo (logo AI + nội dung) chỉ khi XANH24_AD_REVIEW=1
         init_reviews(log=lambda m: print(m))  # bảng poi_reviews (đánh giá địa điểm) chỉ khi XANH24_REVIEWS=1
         init_events(log=lambda m: print(m))  # chỉ tạo bảng x24_events* khi XANH24_EVENTS=1
         init_auto(log=lambda m: print(m))  # bảng thu thập tự động chỉ khi thêm XANH24_EVENTS_AUTO=1

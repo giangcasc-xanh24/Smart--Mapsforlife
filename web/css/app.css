@@ -287,7 +287,7 @@ mark{background:#FFF2B8;color:inherit;border-radius:3px;padding:0 1px}
 
 /* ---------------- idle / ads */
 .idle{position:fixed;inset:0;z-index:70;background:#0B1B3F;color:#fff;overflow:hidden;animation:fade .4s}
-.idle-stage{position:absolute;inset:0}
+.idle-stage{position:absolute;inset:0;isolation:isolate}
 .idle-slide{position:absolute;inset:0;opacity:0;will-change:transform,opacity}
 .idle-slide.on{opacity:1;z-index:2}
 .idle-slide.off{z-index:1}
@@ -325,6 +325,16 @@ mark{background:#FFF2B8;color:inherit;border-radius:3px;padding:0 1px}
 .idle-cta{position:relative;display:flex;align-items:center;gap:18px;padding:18px 34px 18px 20px;border-radius:999px;background:#fff;color:var(--navy);box-shadow:0 12px 40px rgba(0,0,0,.35);text-align:left}
 .idle-cta .pulse{position:absolute;inset:-6px;border-radius:999px;border:3px solid rgba(255,255,255,.7);animation:ctaPulse 2s infinite}
 @keyframes ctaPulse{0%{transform:scale(.96);opacity:1}100%{transform:scale(1.12);opacity:0}}
+/* Mai vẫy chào cạnh nút mở bản đồ ở màn chờ kiosk */
+.idle-cta:has(.idle-mai){margin-left:150px;margin-top:84px}
+.idle-mai{position:absolute;right:calc(100% - 6px);bottom:-14px;width:164px;height:236px}
+.idle-mai i,.idle-mai u{position:absolute;left:0;bottom:0;width:164px;height:164px;border-radius:50%}
+.idle-mai i{border:5px solid #5FF3E6;animation:maiRing 2.4s ease-out infinite}
+.idle-mai u{background:radial-gradient(circle at 50% 28%,#D9FFFA,#38D6C8 58%,#0C9D94);box-shadow:0 0 0 5px #fff,0 8px 28px rgba(0,0,0,.4)}
+.idle-mai span{position:absolute;inset:0;overflow:hidden;border-radius:0 0 82px 82px}
+.idle-mai img{position:absolute;left:-4%;bottom:0;width:112%}
+@keyframes maiRing{0%{transform:scale(1);opacity:.9}80%,100%{transform:scale(1.28);opacity:0}}
+@media(max-width:700px){.idle-cta:has(.idle-mai){margin-left:92px;margin-top:60px}.idle-mai{width:104px;height:150px}.idle-mai i,.idle-mai u{width:104px;height:104px}.idle-mai span{border-radius:0 0 52px 52px}}
 .idle-cta-ic{width:64px;height:64px;border-radius:50%;background:var(--grad);display:grid;place-items:center;color:#fff}
 .idle-cta b{display:block;font-size:1.5rem;font-weight:800}
 .idle-cta small{display:block;color:var(--muted);font-size:.9rem;margin-top:2px}
