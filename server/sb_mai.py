@@ -37,11 +37,12 @@ import unicodedata
 import urllib.error
 import urllib.request
 import zipfile
+from functools import lru_cache
 
 from flask import Blueprint, g, jsonify, request
 
 from auth import audit, require
-from db import connect, ex, get_setting, now, q, set_setting
+from db import DB_PATH, connect, ex, get_setting, now, q, set_setting
 
 mai = Blueprint("mai", __name__)
 
@@ -158,6 +159,11 @@ def is_bad(question):
 def mnorm(s):
     """Chuẩn hoá để so khớp: bỏ cụm "toà nhà" (có trong hầu hết câu hỏi, và tránh "toà nhà hạng" khớp nhầm
     "nhà hàng"); gộp "nhà hàng", "cửa hàng" thành một từ vì "nhà", "cửa" là từ dừng."""
+    return _mnorm(str(s or ""))
+
+
+@lru_cache(maxsize=20000)  # kho > 1.000 câu trả lời: chỉ chuẩn hoá một lần, không làm lại ở mỗi câu hỏi
+def _mnorm(s):
     n = (" " + norm(s) + " ").replace(" toa nha ", " ").replace(" nha hang ", " nhahang ").replace(" cua hang ", " cuahang ")
     return re.sub(r"\s+", " ", n).strip()
 
@@ -166,8 +172,13 @@ def tokens(n):
     return [w for w in n.split() if len(w) > 1 and w not in STOP]
 
 
+@lru_cache(maxsize=20000)
+def _tokset(s):
+    return frozenset(tokens(_mnorm(s)))
+
+
 def _prep(it):
-    vs = [set(tokens(mnorm(x))) for x in it.get("q") or []]
+    vs = [_tokset(str(x or "")) for x in it.get("q") or []]
     ks = [k for k in (mnorm(x) for x in it.get("k") or []) if k]
     vocab = set().union(*vs) if vs else set()
     for k in ks:
@@ -234,12 +245,28 @@ def _jl(s, default=None):
         return default
 
 
+_ans_cache = {"ver": None, "rows": {}}
+
+
+def _answers():
+    """Mọi câu đã duyệt, theo địa điểm: {building: [dòng]}. Giữ trong bộ nhớ; mỗi lần dùng chỉ hỏi CSDL "có gì đổi không"
+    (một dòng), có đổi mới đọc lại cả bảng."""
+    r = q("SELECT COUNT(*) n, MAX(id) m, MAX(updated_at) u, SUM(active) a, SUM(LENGTH(answer)+LENGTH(questions)+LENGTH(keywords)+7*LENGTH(building)) l FROM sb_mai_answers", one=True)
+    ver = (DB_PATH, r["n"], r["m"], r["u"], r["a"], r["l"])
+    if _ans_cache["ver"] != ver:
+        by = {}
+        for x in q("SELECT * FROM sb_mai_answers WHERE active=1 ORDER BY id"):
+            by.setdefault(x["building"], []).append(x)
+        _ans_cache.update(ver=ver, rows=by)
+    return _ans_cache["rows"]
+
+
 def learned(slug):
     """Câu trả lời đã duyệt trong /admin cho toà nhà (rỗng nếu chưa bật CSDL)."""
     if not enabled():
         return []
     try:
-        rows = q("SELECT * FROM sb_mai_answers WHERE building=? AND active=1 ORDER BY id", (slug,))
+        rows = _answers().get(slug) or []
     except Exception as e:
         print(f"  (mai: không đọc được sb_mai_answers: {type(e).__name__})")
         return []
@@ -284,13 +311,15 @@ def general_ctx(question="", hist=None, full_max=None):
     words = set(tokens(mnorm(text)))
     scored = []
     for it in its:
-        strong = set(tokens(mnorm(" ".join((it.get("q") or []) + (it.get("k") or []) + [it.get("t") or ""]))))
-        weak = set(tokens(mnorm(it.get("a") or "")))
+        strong = _tokset(" ".join((it.get("q") or []) + (it.get("k") or []) + [it.get("t") or ""]))
+        weak = _tokset(it.get("a") or "")
         sc = 3 * len(words & strong) + len(words & weak)
         if sc:
             scored.append((sc, it))
     scored.sort(key=lambda x: -x[0])
-    pick = [it for _, it in scored[:25]]
+    # 14 mục sát nhất (trước 25): câu lệnh ngắn hơn thì Mai trả lời nhanh hơn; mục xếp sau chỉ cần phần đầu
+    pick = [it if i < 6 or len(it.get("a") or "") <= 500 else dict(it, a=it["a"][:500].rsplit(" ", 1)[0] + "…")
+            for i, (_, it) in enumerate(scored[:14])]
     topics = {}
     for it in its:
         topics[it.get("t") or "Khác"] = topics.get(it.get("t") or "Khác", 0) + 1
@@ -310,7 +339,7 @@ def located_items():
     names, out = _loc_names(), []
     if enabled():
         try:
-            rows = q("SELECT * FROM sb_mai_answers WHERE active=1 AND building<>? ORDER BY id", (GENERAL,))
+            rows = sorted((r for b, rs in _answers().items() if b != GENERAL for r in rs), key=lambda r: r["id"])
         except Exception as e:
             print(f"  (mai: không đọc được sb_mai_answers: {type(e).__name__})")
             rows = []
@@ -322,7 +351,7 @@ def located_items():
     return out
 
 
-def located_ctx(question, hist=None, limit=12):
+def located_ctx(question, hist=None, limit=8):
     """Mai web: các mục gắn địa điểm liên quan câu hỏi (phần thay đổi của prompt). Trả (văn bản, danh sách địa điểm)."""
     text = " ".join([str(question or "")] + [str(h.get("q") or "") for h in (hist or [])[-1:] if isinstance(h, dict)])
     words = set(tokens(mnorm(text)))
@@ -332,8 +361,8 @@ def located_ctx(question, hist=None, limit=12):
         return "", locs
     scored = []
     for it in its:
-        strong = set(tokens(mnorm(" ".join((it.get("q") or []) + (it.get("k") or []) + [it.get("t") or "", it["loc"]]))))
-        sc = 3 * len(words & strong) + len(words & set(tokens(mnorm(it.get("a") or ""))))
+        strong = _tokset(" ".join((it.get("q") or []) + (it.get("k") or []) + [it.get("t") or "", it["loc"]]))
+        sc = 3 * len(words & strong) + len(words & _tokset(it.get("a") or ""))
         if sc >= 3:
             scored.append((sc, it))
     scored.sort(key=lambda x: -x[0])
@@ -769,7 +798,24 @@ def public_ask(slug):
         return (jsonify(**w), 200) if w else (jsonify(ok=False, error="AI chưa bật"), 503)
     out, code = ask_core(slug, question, "en" if d.get("lang") == "en" else "vi",
                          d.get("hist") if isinstance(d.get("hist"), list) else None, str(d.get("screen") or "")[:20] or None)
+    if out.get("travel_need"):  # điểm đến mới: trả lời ngay, trang tự gọi tiếp để tìm ảnh + bản tin
+        import mai_travel
+        out["travel_job"] = mai_travel.job(out.pop("travel_need"), "sb:" + slug)
     return jsonify(**out), code
+
+
+@mai.route("/api/public/sb/<slug>/mai/travel", methods=["POST"])
+def public_travel(slug):
+    """Kiosk: tìm bản tin + ảnh cho điểm đến khách vừa hỏi (phiếu do /mai/ask ký), trả thẻ điểm đến."""
+    import mai_travel
+    label = mai_travel.read_job((request.get_json(silent=True) or {}).get("job"), "sb:" + slug)
+    if not label:
+        return jsonify(ok=False, error="Phiếu không hợp lệ"), 400
+    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
+    if not _rate_ok("trv|" + ip, limit=6, per=600):
+        return jsonify(ok=False, error="Quá nhiều yêu cầu"), 429
+    b = mai_travel.brief(label)
+    return jsonify(ok=bool(b), travel=mai_travel.card(label, b)) if b else (jsonify(ok=False), 503)
 
 
 def weather(slug, question, lang="vi"):
@@ -837,7 +883,7 @@ def ask_core(slug, question, lang="vi", hist=None, screen=None):
     out["ads"] = [{k: a[k] for k in ("id", "title", "kind", "url")} | {"place": _with_qr(a.get("place"))} for a in res.get("ads") or []]
     out["places"] = [_with_qr(p) for p in res.get("places") or []]
     out["films"] = res.get("films") or []
-    for k in ("cards", "tour", "weather", "travel", "links", "choices"):  # thẻ foodtour / hành trình khách đã chọn (server/mai_cards.py), thẻ thời tiết
+    for k in ("cards", "tour", "weather", "travel", "travel_need", "links", "choices"):  # thẻ foodtour / hành trình khách đã chọn (server/mai_cards.py), thẻ thời tiết
         if res.get(k):
             out[k] = res[k]
     out["ok"] = True
@@ -1149,6 +1195,7 @@ def save_answer(slug, questions, keywords, text, text_en="", topic="", source=""
 
 def _qa_changed(slug):
     """Kiến thức đã duyệt vừa đổi → bỏ các câu AI đã lưu trong kho hỏi–đáp của phạm vi đó (server/mai_qa.py)."""
+    _ans_cache["ver"] = None
     try:
         import mai_qa
         mai_qa.invalidate(slug)

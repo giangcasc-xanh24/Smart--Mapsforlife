@@ -75,8 +75,8 @@ check(len(rows) == 2 and rows[0]["model"] == "vi-VN-HoaiMyNeural" and rows[0]["u
 check("mai_tts" in ai_usage.FEATURES, "trang Chi phí AI có tên chức năng")
 
 check(post("   🚗  ").status_code == 400, "chữ rỗng → 400")
-codes = [post(f"câu {i}", ip="9.9.9.9").status_code for i in range(31)]
-check(codes[-1] == 429, "quá 30 lượt/phút mỗi IP → 429")
+codes = [post(f"câu {i}", ip="9.9.9.9").status_code for i in range(91)]
+check(codes[-1] == 429, "quá 90 lượt/phút mỗi IP → 429")
 
 # --- Google Chirp 3 HD khi không có Azure
 os.environ.pop("AZURE_SPEECH_KEY"); os.environ["GOOGLE_TTS_KEY"] = "g-test"

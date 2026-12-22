@@ -2,6 +2,7 @@
  *
  * MaiSpeak.say(text, lang, {onStart, onEnd}) đọc một câu; MaiSpeak.stop() dừng; MaiSpeak.prime() gọi ngay trong lúc
  * khách bấm/chạm (Safari iPhone chỉ cho phát tiếng sau một thao tác của người dùng).
+ * Câu trả lời được cắt theo câu: đọc ngay đoạn đầu trong lúc thu các đoạn sau; chuyển app / khoá máy thì im ngay.
  * Chọn giọng theo thứ tự hay nhất trước:
  *  1. server — giọng nữ miền Bắc trên máy chủ (/api/public/mai/tts: Microsoft HoaiMy / Google Chirp HD / FPT.AI banmai), có lưu đệm.
  *  2. native — app kiosk Android (X24Go.speak, giọng Google TTS của máy).
@@ -118,20 +119,37 @@
   function spokenBrand(t) { return String(t).replace(/\bXanh24\b/g, "Xanh hai tư").replace(/\bGo\b/g, "Gâu"); }
   function plain(text) {
     var d = document.createElement("div"); d.innerHTML = String(text || "");
-    return (d.textContent || "").replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim();
+    return (d.textContent || "").replace(/[*_`#>|]+/g, " ").replace(/([.!?…:;,]?)\s*\n\s*(?:[-•·]\s*)?/g, function (_, p) { return (p || ".") + " "; }).replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim();
   }
-  /** Chia câu trả lời thành đoạn để đọc nối tiếp: đoạn đầu là câu đầu (≤ 160 ký tự), các đoạn sau ≤ 420 ký tự, cắt ở cuối câu. */
-  function chunks(t) {
-    var sents = String(t).match(/[^.!?…\n]+(?:[.!?…]+|\n|$)/g) || [t], out = [], curp = "";
-    sents.forEach(function (x) {
-      x = x.trim(); if (!x) return;
-      var lim = out.length ? 420 : 160;
-      if (curp && (curp + " " + x).length > lim) { out.push(curp); curp = x; }
-      else curp = curp ? curp + " " + x : x;
+  /** Cắt câu trả lời thành từng đoạn ngắn theo câu: đoạn đầu ngắn nhất để Mai cất tiếng ngay, các đoạn sau dài hơn cho liền mạch.
+   *  Trước đây gửi cả bài đi thu âm một lần: bài càng dài càng chờ lâu (có lần 16 giây) mới nghe tiếng. */
+  function split(t) {
+    var parts = String(t).match(/[^.!?…]+(?:[.!?…]+(?=\s|$)|[.!?…]+(?=\S)[^\s]*|$)\s*/g) || [String(t)], out = [], buf = "";
+    var max = function () { return out.length ? 220 : 110; }, min = function () { return out.length ? 90 : 24; };
+    var push = function () { if (buf.trim()) out.push(buf.trim()); buf = ""; };
+    parts.forEach(function (s) {
+      if (buf && buf.length + s.length > max()) push();
+      while (s.length > max() + 40) { // câu quá dài: cắt ở dấu phẩy / khoảng trắng gần nhất
+        var lim = max(), head = s.slice(0, lim), k = Math.max(head.lastIndexOf(", "), head.lastIndexOf("; "), head.lastIndexOf(": "));
+        if (k < 24) k = head.lastIndexOf(" ");
+        if (k < 1) k = lim - 1;
+        buf += s.slice(0, k + 1); s = s.slice(k + 1); push();
+      }
+      buf += s;
+      if (buf.length >= min() && !/(?:^|\s)\p{Lu}\p{L}?\.\s*$/u.test(buf)) push(); // "TP.", "Q.", "BS." chưa phải hết câu
     });
-    if (curp) out.push(curp);
-    return out.length ? out : [t];
+    push();
+    return out;
   }
+  var ttsDown = 0; // máy chủ đọc đang lỗi: dùng ngay giọng dự phòng, 3 phút sau mới thử lại
+  function fetchPart(t, lang) {
+    return fetch("/api/public/mai/tts", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: t, lang: lang || "vi"})})
+      .then(function (r) {
+        if (!r.ok) { if (r.status >= 500 && !/^en/i.test(lang || "vi")) ttsDown = Date.now(); throw r.status; }
+        return r.blob();
+      });
+  }
+  function hidden() { return !!(W.document && document.hidden); }
   /** Đọc [text]. opts.onStart/onEnd: cập nhật nút loa; opts.onNoVoice: máy không có giọng đúng ngôn ngữ (không đọc).
    *  Trả về Promise (xong khi bắt đầu đọc; false khi không đọc được). */
   function say(text, lang, opts) {
@@ -140,47 +158,65 @@
     if (!/^en/i.test(lang || "vi")) t = spokenBrand(spokenMoney(t));
     t = t.slice(0, 2400);
     stop();
-    if (!t) return Promise.resolve(false);
-    var id = cur;
+    if (!t || hidden()) return Promise.resolve(false); // khách đã rời trang / tắt màn hình: không đọc
+    var id = cur, parts = split(t), got = [];
     var done = function () { if (onEndCur && id === cur) { var f = onEndCur; onEndCur = null; f(); } };
     onEndCur = opts.onEnd || function () {};
     if (opts.onStart) opts.onStart();
-    return server().then(function (ok) {
+    var part = function (i) {
+      if (i < parts.length && !got[i]) { got[i] = fetchPart(parts[i], lang); got[i].catch(function () {}); }
+      return got[i];
+    };
+    // Phần còn lại (từ đoạn i) đọc bằng giọng có sẵn trên máy
+    var fallback = function (i) {
       if (id !== cur) return false;
-      if (!ok) throw 0;
-      // Đọc theo từng đoạn: câu đầu ngắn được tổng hợp và phát ngay, các đoạn sau tải trước trong lúc Mai đang nói
-      // (trước đây chờ máy chủ đọc xong cả câu trả lời dài mới bắt đầu nói, nên tiếng chậm hơn chữ rất nhiều).
-      var parts = chunks(t), got = [];
-      var fetchPart = function (i) {
-        if (!got[i]) got[i] = fetch("/api/public/mai/tts", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: parts[i], lang: lang || "vi"})})
-          .then(function (r) { if (!r.ok) throw r.status; return r.blob(); });
-        return got[i];
-      };
-      var playPart = function (i, first) {
-        if (i >= parts.length) { done(); return Promise.resolve(true); }
-        return fetchPart(i).then(function (b) {
-          if (id !== cur) return false;
-          if (i + 1 < parts.length) fetchPart(i + 1).catch(function () {});
-          if (!audio) audio = new Audio();
-          var url = URL.createObjectURL(b);
-          audio.onended = function () { URL.revokeObjectURL(url); if (id === cur) playPart(i + 1).catch(function () { done(); }); };
-          audio.onerror = function () { URL.revokeObjectURL(url); done(); };
-          audio.src = url;
-          return audio.play().then(function () { return true; });
-        }, function (e) { if (first) throw e; done(); return false; });
-      };
-      return playPart(0, true);
-    }).catch(function () {
-      if (id !== cur) return false;
-      var n = native();
-      if (n) { try { n.speak(t, /^en/i.test(lang) ? "en-US" : "vi-VN"); } catch (e) {} setTimeout(done, Math.min(30000, 900 + t.length * 75)); return true; }
+      var r = parts.slice(i).join(" "), n = native();
+      if (n) { try { n.speak(r, /^en/i.test(lang) ? "en-US" : "vi-VN"); } catch (e) {} setTimeout(done, Math.min(30000, 900 + r.length * 75)); return true; }
       return voicesReady().then(function () {
         if (id !== cur) return false;
         var ok = true;
-        viaBrowser(t, lang, id, done, function () { ok = false; if (opts.onNoVoice) opts.onNoVoice(); });
+        viaBrowser(r, lang, id, done, function () { ok = false; if (opts.onNoVoice) opts.onNoVoice(); });
         return ok;
       });
-    });
+    };
+    var play = function (i) {
+      return part(i).then(function (b) {
+        if (id !== cur) return false;
+        if (!audio) audio = new Audio(); // cùng một thẻ audio cho mọi đoạn: iPhone chỉ mở khoá thẻ đã phát lúc khách bấm
+        var url = URL.createObjectURL(b), over = false;
+        var next = function () {
+          if (over) return; over = true; URL.revokeObjectURL(url);
+          if (id !== cur) return;
+          if (i + 1 >= parts.length) return done();
+          play(i + 1).catch(function () { return fallback(i + 1); });
+        };
+        audio.onended = audio.onerror = next;
+        audio.src = url;
+        part(i + 1); // thu sẵn đoạn kế trong lúc đang đọc đoạn này
+        return audio.play().then(function () { return true; }, function (e) {
+          if (over) return true;
+          over = true; URL.revokeObjectURL(url); throw e;
+        });
+      });
+    };
+    return server().then(function (ok) {
+      if (id !== cur) return false;
+      if (!ok || Date.now() - ttsDown < 180000) throw 0;
+      return play(0);
+    }).catch(function () { return fallback(0); });
+  }
+  /* Rời trang, chuyển app, khoá màn hình: Mai ngừng nói và ngừng nghe ngay; video đang có tiếng cũng dừng, quay lại thì chạy tiếp. */
+  function leave() {
+    stop();
+    if (W.MaiVoice && W.MaiVoice.cancel) try { W.MaiVoice.cancel(); } catch (e) {}
+    try { document.querySelectorAll("video").forEach(function (v) { if (!v.paused && !v.muted) { v.pause(); v.setAttribute("data-x24-held", "1"); } }); } catch (e) {}
+  }
+  function back() {
+    try { document.querySelectorAll("video[data-x24-held]").forEach(function (v) { v.removeAttribute("data-x24-held"); var p = v.play(); if (p && p.catch) p.catch(function () {}); }); } catch (e) {}
+  }
+  if (W.document && W.document.addEventListener && W.addEventListener) {
+    document.addEventListener("visibilitychange", function () { if (document.hidden) leave(); else back(); });
+    W.addEventListener("pagehide", leave);
   }
   function available(lang) {
     return server().then(function (ok) {
@@ -189,18 +225,5 @@
       return voicesReady().then(function () { return !!pickVoice(lang || "vi"); });
     });
   }
-  W.MaiSpeak = {spokenMoney: spokenMoney, say: say, stop: stop, prime: prime, available: available, server: server};
-  /* Khách tắt web / chuyển sang app khác (điện thoại) / đóng tab: Mai im ngay, video có tiếng của Mai tắt tiếng và dừng. */
-  function hush() {
-    if (document.visibilityState === "visible" && arguments[0] && arguments[0].type === "visibilitychange") return;
-    stop();
-    try {
-      [].forEach.call(document.querySelectorAll("video,audio"), function (m) {
-        if (m === audio) return;
-        if (!m.muted && !m.paused) { m.muted = true; if (m.tagName === "AUDIO") m.pause(); }
-      });
-    } catch (e) {}
-  }
-  document.addEventListener("visibilitychange", hush);
-  W.addEventListener("pagehide", hush);
+  W.MaiSpeak = {spokenMoney: spokenMoney, split: split, say: say, stop: stop, prime: prime, available: available, server: server};
 })();

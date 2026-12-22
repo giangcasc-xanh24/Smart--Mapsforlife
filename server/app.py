@@ -60,6 +60,7 @@ from auth import (PERMISSIONS, ROLE_LABEL, audit, check_password, current_user, 
                   secret as auth_secret, ward_allowed)
 from db import (BASE_DIR, DATA_DIR, IS_PG, POI_JSON, UPLOAD_DIR, all_settings, ex, get_setting, init_db, load_media, now, q,  # noqa: E402
                 row2dict, set_setting)
+import db as db_mod  # noqa: E402
 from geoutil import area_km2, bbox, centroid, haversine_m, point_in_geom, validate_geometry  # noqa: E402
 from media import direct_upload_ticket, media_signed_url, save_upload  # noqa: E402
 from seed import seed_all  # noqa: E402
@@ -507,6 +508,9 @@ def go(provider):
     return send_from_directory(WEB_DIR, "go.html")
 
 
+EDGE_EXT = (".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".ico", ".woff", ".woff2", ".webmanifest")  # không gồm html, mp4
+
+
 @app.route("/<path:p>")
 def static_files(p):
     full = os.path.join(WEB_DIR, p)
@@ -518,7 +522,15 @@ def static_files(p):
     if not os.path.isfile(os.path.join(root, p)):
         abort(404)
     max_age = 3600 if p.startswith(("vendor/", "assets/")) else 0
-    return send_from_directory(root, p, max_age=max_age)
+    resp = send_from_directory(root, p, max_age=max_age)
+    if p.lower().endswith(EDGE_EXT):
+        # Tệp tĩnh: CDN của Vercel giữ bản sao (khoá đệm theo từng bản triển khai → triển khai mới là có bản mới ngay). Trước đây
+        # mỗi ảnh / js / css đều gọi vào hàm Python; lúc máy chủ vừa thức dậy, trang phải chờ tới 6–9 giây mới đủ hình.
+        # Trình duyệt vẫn hỏi lại như cũ (max-age=0), chỉ là CDN trả lời thay máy chủ.
+        resp.headers["Vercel-CDN-Cache-Control"] = "max-age=31536000"
+        if not max_age:
+            resp.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
+    return resp
 
 
 # ======================================================================= public API
@@ -1844,6 +1856,37 @@ def not_found(e):
 
 
 # ======================================================================= bootstrap
+BOOT_KEY = "boot_done"
+
+
+def _boot_id():
+    return os.environ.get("VERCEL_DEPLOYMENT_ID", "").strip() if IS_PG else ""
+
+
+def _boot_done():
+    """Bản triển khai này đã khởi tạo CSDL xong ở một máy khác chưa? (đọc một dòng settings; lỗi gì cũng coi như chưa)."""
+    if not _boot_id():
+        return False
+    try:
+        d = get_setting(BOOT_KEY)
+        if not isinstance(d, dict) or d.get("dep") != _boot_id() or not d.get("tables"):
+            return False
+        db_mod.ID_TABLES.update(d["tables"])  # bảng có cột id tự tăng của các module (bình thường ghi nhận lúc CREATE TABLE)
+        return True
+    except Exception as e:
+        print(f"  (boot: khởi tạo đầy đủ vì {type(e).__name__})")
+        return False
+
+
+def _mark_boot():
+    if not _boot_id():
+        return
+    try:
+        set_setting(BOOT_KEY, {"dep": _boot_id(), "tables": sorted(db_mod.ID_TABLES), "at": now()})
+    except Exception as e:
+        print(f"  (boot: không ghi được dấu khởi tạo: {type(e).__name__})")
+
+
 def create_app():
     app.secret_key = auth_secret()
     app.config.update(
@@ -1853,6 +1896,12 @@ def create_app():
         SESSION_COOKIE_SECURE=os.environ.get("XANH24_SESSION_COOKIE_SECURE", "").lower() == "true"
         or bool(os.environ.get("VERCEL")),
     )
+    if _boot_done():  # bản triển khai này đã tạo bảng + dữ liệu mẫu: các máy sau vào việc ngay, không xếp hàng chờ khoá
+        with app.app_context():
+            init_m4l(log=lambda m: print(m))
+            from modules import load_plugins
+            load_plugins(app)
+        return app
     # Postgres: khoá tư vấn để nhiều tiến trình khởi động cùng lúc (VD: Vercel) không tạo dữ liệu mẫu trùng
     _t0 = time.time()
     if IS_PG:
@@ -1890,6 +1939,7 @@ def create_app():
     finally:
         if IS_PG:
             ex("SELECT pg_advisory_unlock(2424)")
+    _mark_boot()
     if IS_PG:
         print(f"  (khởi tạo CSDL Postgres xong trong {time.time() - _t0:.1f}s)")
     return app

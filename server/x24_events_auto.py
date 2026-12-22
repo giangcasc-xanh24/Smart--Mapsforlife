@@ -1263,12 +1263,13 @@ def act(eid):
         if old:
             ex("UPDATE x24_event_acts SET dwell=?, updated_at=? WHERE id=?", (max(old["dwell"] or 0, dwell), t, old["id"]))
         else:
-            ex("INSERT INTO x24_event_acts(who,event_id,kind,dwell,created_at,updated_at) VALUES(?,?,'view',?,?,?)", (w, eid, dwell, t, t))
+            ex("INSERT INTO x24_event_acts(who,event_id,kind,dwell,created_at,updated_at) VALUES(?,?,'view',?,?,?) "
+               "ON CONFLICT DO NOTHING", (w, eid, dwell, t, t))  # trang gửi hai lượt gần như cùng lúc khi khách rời đi
         return jsonify(ok=True)
     on = bool(d.get("on", True))
     if on:
         if not q("SELECT 1 FROM x24_event_acts WHERE who=? AND event_id=? AND kind=?", (w, eid, kind), one=True):
-            ex("INSERT INTO x24_event_acts(who,event_id,kind,dwell,created_at,updated_at) VALUES(?,?,?,0,?,?)", (w, eid, kind, t, t))
+            ex("INSERT INTO x24_event_acts(who,event_id,kind,dwell,created_at,updated_at) VALUES(?,?,?,0,?,?) ON CONFLICT DO NOTHING", (w, eid, kind, t, t))
     else:
         ex("DELETE FROM x24_event_acts WHERE who=? AND event_id=? AND kind=?", (w, eid, kind))
     return jsonify(ok=True, on=on, logged_in=bool(uid))

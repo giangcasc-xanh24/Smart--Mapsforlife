@@ -390,14 +390,20 @@ def _py_val(v):
     return v
 
 
+_schema_ready = False  # tạo schema một lần mỗi tiến trình, khỏi thêm một lượt đi–về CSDL ở mọi request
+
+
 class _PgConn:
     def __init__(self):
+        global _schema_ready
         import psycopg  # pip install "psycopg[binary]"
         # prepare_threshold=None: tương thích PgBouncer / pooler của Neon, Supabase, Vercel Postgres
         self.c = psycopg.connect(DATABASE_URL, autocommit=True, prepare_threshold=None, connect_timeout=15)
         if PG_SCHEMA:
             with self.c.cursor() as cur:
-                cur.execute(f'CREATE SCHEMA IF NOT EXISTS "{PG_SCHEMA}"')
+                if not _schema_ready:
+                    cur.execute(f'CREATE SCHEMA IF NOT EXISTS "{PG_SCHEMA}"')
+                    _schema_ready = True
                 cur.execute(f'SET search_path TO "{PG_SCHEMA}", public')
 
     def execute(self, sql, args=()):
