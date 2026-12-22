@@ -800,7 +800,8 @@ PAGES.ads = async () => {
       <label style="display:flex;gap:6px;align-items:center;font-size:.88rem" title="Nội dung không chọn màn nào (đang phát trên mọi màn công cộng) cũng hiện trên web"><input type="checkbox" id="wGen" ${web.settings.general ? 'checked' : ''} ${can('ads.publish') ? '' : 'disabled'}> Hiện cả quảng cáo chung đang phát</label></div></div>` : ''}
     ${AR.enabled && can('ads.publish') ? `<div class="card" style="margin-bottom:16px;border-left:4px solid #17A673"><div class="card-b"><b>AI rà soát quảng cáo tải lên</b>
       <div class="sub" style="font-size:.82rem;margin:4px 0 10px">Tệp do admin tải chỉ qua bước che logo. Tệp của co-worker và đối tác được rà thêm nội dung, có điểm nào vướng thì chờ bạn duyệt.</div>
-      <div class="ar-set">${[['logo', 'Tìm và che logo AI'], ['label', 'Gắn nhãn “Tạo bằng AI” chỗ logo'], ['auto_staff', 'Tự duyệt nội dung của co-worker'], ['auto_partner', 'Tự duyệt quảng cáo đối tác đã trả tiền']].map(([k, l]) => `<label class="ar-chk"><input type="checkbox" data-ars="${k}" ${AR.settings[k] ? 'checked' : ''}> ${l}</label>`).join('')}</div></div></div>` : ''}
+      <div class="ar-set">${[['logo', 'Tìm và che logo AI'], ['label', 'Gắn nhãn “Tạo bằng AI” chỗ logo'], ['auto_staff', 'Tự duyệt nội dung của co-worker'], ['auto_partner', 'Tự duyệt quảng cáo đối tác đã trả tiền']].map(([k, l]) => `<label class="ar-chk"><input type="checkbox" data-ars="${k}" ${AR.settings[k] ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+      ${AR.settings.logo ? `<div class="ar-sweep"><button class="btn pri sm" id="arAll">Quét logo AI tất cả quảng cáo</button><span class="sub" id="arAllS">${AR.todo ? `Còn ${AR.todo} tệp chưa quét, gồm cả đang phát, đã dừng và do admin tải. Hệ thống tự quét dần 5 phút một lượt; bấm để quét ngay.` : 'Mọi quảng cáo đã được quét. Bấm để quét lại từ đầu.'}</span></div>` : ''}</div></div>` : ''}
     <div class="grid g3">${d.items.map(a => `<div class="card"><div class="card-b"><div class="adprev">${prev(a)}</div>
       <div style="display:flex;gap:8px;align-items:center;margin-top:12px"><b style="flex:1">${esc(a.title)}</b>${statusTag(a.status === 'published' ? 'published' : a.status)}</div>
       <div class="sub muted" style="font-size:.8rem">${esc(a.media_type)} · ${a.duration_sec}s · ưu tiên ${a.priority}${a.start_at ? ' · từ ' + fmtTime(a.start_at) : ''}${a.end_at ? ' đến ' + fmtTime(a.end_at) : ''}${a.target_devices?.length ? ' · ' + esc(a.target_devices.join(', ')) : ' · <span style="color:#b54708" title="Màn toà nhà (SB) chỉ phát quảng cáo chọn đúng màn">mọi màn công cộng' + (web && web.settings.on && web.settings.general ? ' + web' : '') + ', không gồm màn toà nhà</span>'}${a.media_type === 'video' ? (adSound(a) ? ' · 🔊 có tiếng' : ' · 🔇 tắt tiếng') : ''}</div>
@@ -809,6 +810,25 @@ PAGES.ads = async () => {
   const wSave = async () => { try { await api('/api/admin/web-ads', { method: 'PUT', body: { on: $('#wOn').checked, general: $('#wGen').checked } }); toast('Đã lưu cài đặt quảng cáo trên web', 'ok'); } catch (e) { fail(e); } };
   $('#wOn') && ($('#wOn').onchange = wSave); $('#wGen') && ($('#wGen').onchange = wSave);
   $$('[data-ars]').forEach(c => { c.onchange = async () => { try { AR.settings = (await api('/api/admin/ad-review/settings', { method: 'PUT', body: { [c.dataset.ars]: c.checked } })).settings; toast('Đã lưu cài đặt rà soát', 'ok'); } catch (e) { c.checked = !c.checked; fail(e); } }; });
+  $('#arAll') && ($('#arAll').onclick = async () => {
+    const b = $('#arAll'), say = (h) => { const el = $('#arAllS'); if (b.isConnected && el) el.innerHTML = h; }, n = { covered: 0, none: 0, hand: 0, error: 0 };
+    b.disabled = true; b.textContent = 'Đang quét…';
+    try {
+      let x = await api('/api/admin/ad-review/sweep', { method: 'POST', body: { count: true } }), again = 0;
+      if (!x.left) {
+        again = x.now; x = await api('/api/admin/ad-review/sweep', { method: 'POST', body: { count: true, again } });
+        if (!x.left || await confirmBox('Quét lại tất cả', `Quét lại ${x.left} tệp đã rà trước đó? Mỗi tệp tốn một lượt gọi AI.`, { okText: 'Quét lại' }) === null) { PAGES.ads(); return; }
+      }
+      const all = x.left; let k = 0;
+      while (x.left && k < all + 5 && b.isConnected) { // rời trang thì dừng, phần còn lại lịch tự quét
+        say(`<span class="ar-run">Đang quét ${Math.min(k + 1, all)}/${all}. Đã che ${n.covered} tệp. Bạn có thể rời trang, hệ thống sẽ tự quét tiếp.</span>`);
+        x = await api('/api/admin/ad-review/sweep', { method: 'POST', body: { again } }); k++;
+        if (x.done) n[{ covered: 'covered', none: 'none', left: 'hand', big: 'hand' }[x.done.logo] || 'error']++;
+      }
+      if (!b.isConnected) return;
+      toast(`Đã quét ${k} tệp: che logo ${n.covered}, không có logo ${n.none}${n.hand ? `, cần khoanh tay ${n.hand}` : ''}${n.error ? `, lỗi ${n.error}` : ''}`, n.error ? '' : 'ok'); PAGES.ads();
+    } catch (e) { fail(e); b.disabled = false; b.textContent = 'Quét logo AI tất cả quảng cáo'; say('Quét bị ngắt giữa chừng, bấm để quét tiếp.'); }
+  });
   $$('[data-arbox]').forEach(b => { b.onclick = () => arEditor(d.items.find(x => x.id === +b.dataset.arbox)); });
   $$('[data-arscan]').forEach(b => { b.onclick = async () => {
     const a = d.items.find(x => x.id === +b.dataset.arscan); b.disabled = true; b.textContent = 'Đang rà…';

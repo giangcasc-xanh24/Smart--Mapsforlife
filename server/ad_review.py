@@ -14,6 +14,9 @@ Quảng cáo đối tác (/go, ảnh của khách): sau khi nhận tiền, cron 
 Nguyên tắc: chỉ tự duyệt khi MỌI thứ đều đạt. AI lỗi, video dài, có tiếng mà không nghe được, tệp ngoài hệ thống… → người duyệt.
 Chỉ che dấu của công cụ AI. Dấu bản quyền kho ảnh, logo thương hiệu khác thì KHÔNG che, chuyển người duyệt.
 
+Quét toàn bộ (Giang 22/12: "quét và che logo bao gồm cả các video/ảnh từ tài khoản admin", cả đã phát lẫn đang chờ): sweep_one() xử lý từng
+tệp trong bảng ads chưa từng rà, thay tệp bằng bản đã che; chạy theo cron và theo nút "Quét tất cả". Không đụng tới trạng thái duyệt/phát.
+
 Bật bằng XANH24_AD_REVIEW=1 (tạo bảng ad_reviews; SQL: migrations_main/0016_ad_reviews.sql). Chưa bật thì mọi thứ chạy như cũ.
 """
 import base64
@@ -204,22 +207,22 @@ def fetch(url, folder):
     return dst
 
 
-def store_video(path):
-    """Lưu video đã che: lên kho Supabase nếu có, nếu không thì /uploads."""
+def store_file(path, ext=".mp4", mime="video/mp4"):
+    """Lưu tệp đã che: lên kho Supabase nếu có, nếu không thì /uploads."""
     url, key, bucket = media.storage_cfg()
     if not url or not key:
         with open(path, "rb") as f:
-            return media.save_file_bytes(f.read(), ".mp4")["url"]
-    rel = time.strftime("%Y/%m/") + uuid.uuid4().hex[:16] + ".mp4"
+            return media.save_file_bytes(f.read(), ext)["url"]
+    rel = time.strftime("%Y/%m/") + uuid.uuid4().hex[:16] + ext
     with open(path, "rb") as f:
         req = urllib.request.Request(f"{url}/storage/v1/object/{bucket}/media/{rel}", data=f, method="POST", headers={
-            "Authorization": f"Bearer {key}", "apikey": key, "Content-Type": "video/mp4", "Content-Length": str(os.path.getsize(path)),
+            "Authorization": f"Bearer {key}", "apikey": key, "Content-Type": mime, "Content-Length": str(os.path.getsize(path)),
             "Cache-Control": "max-age=2592000"})
         try:
             with urllib.request.urlopen(req, timeout=90) as r:
                 r.read()
         except Exception as e:
-            raise ReviewError(f"Không lưu được video đã che lên kho ({type(e).__name__})")
+            raise ReviewError(f"Không lưu được tệp đã che lên kho ({type(e).__name__})")
     return "/media/" + rel
 
 
@@ -694,8 +697,8 @@ def fail(url, who):
     save("err:" + url, "go", {"logo": "none", "boxes": [], "verdict": "hold", "flags": [], "summary": "", "sound": "none", "speech": "", "model": ""}, who)
 
 
-def fails(url):
-    return q("SELECT COUNT(*) AS n FROM ad_reviews WHERE url=?", ("err:" + url,), one=True)["n"]
+def fails(url, since=0):
+    return q("SELECT COUNT(*) AS n FROM ad_reviews WHERE url=? AND created_at>=?", ("err:" + url, since), one=True)["n"]
 
 
 def scan_url(url, content, who):
@@ -705,6 +708,8 @@ def scan_url(url, content, who):
     with tempfile.TemporaryDirectory() as d:
         r = analyze(fetch(url, d), kind, content=content, logos=settings()["logo"])
     prev = latest(url)
+    if prev and not content:  # chỉ quét logo: giữ kết luận nội dung đã có
+        r.update({k: prev[k] for k in ("verdict", "summary", "sound", "speech")}, flags=_jl(prev["flags"]))
     if prev and prev["orig_url"]:  # rà lại một bản đã che: vẫn nhớ bản gốc và các ô đã che
         if r["logo"] == "none":
             r.update(logo="covered", boxes=_jl(prev["boxes"]))
@@ -737,11 +742,18 @@ def clean_url(url, boxes, who, manual=False, label=None):
                 im.paste(lb, (x, y), lb)
             b = io.BytesIO()
             im.save(b, "PNG") if im.mode == "RGBA" else im.convert("RGB").save(b, "JPEG", quality=95)
-            new = media.save_image_bytes(b.getvalue())["url"]
+            if max(im.size) > media.MAX_IMAGE_SIDE:  # ảnh lớn cho màn LED: giữ nguyên kích thước, không để bước lưu ảnh thu nhỏ
+                ext, mime = (".png", "image/png") if im.mode == "RGBA" else (".jpg", "image/jpeg")
+                big = os.path.join(d, "out" + ext)
+                with open(big, "wb") as f:
+                    f.write(b.getvalue())
+                new = store_file(big, ext, mime)
+            else:
+                new = media.save_image_bytes(b.getvalue())["url"]
         else:
             out = os.path.join(d, "out.mp4")
             cover_video(src, out, boxes, label, raw[0][1].size, info)
-            new = store_video(out)
+            new = store_file(out)
     r = {"logo": "covered" if clean else "left", "boxes": boxes, "verdict": "skip", "flags": [], "summary": "", "sound": "none", "speech": "", "model": ""}
     if prev:
         r.update({k: prev[k] for k in ("verdict", "summary", "sound", "speech", "model")}, flags=_jl(prev["flags"]))
@@ -837,7 +849,7 @@ def admin_state():
         r = latest(a["media_url"])
         if r:
             out[a["media_url"]] = pub(r)
-    return jsonify(enabled=True, settings=settings(), items=out)
+    return jsonify(enabled=True, settings=settings(), items=out, todo=len(todo()))
 
 
 @adr.route("/api/admin/ad-review/settings", methods=["PUT"])
@@ -902,7 +914,63 @@ def admin_clean():
     return jsonify(ok=True, review=pub(r))
 
 
-def review_go(img, mime, text):
+def todo(again=0):
+    """Các tệp trong bảng ads cần quét logo, đang phát xếp trước. again = mốc giờ: quét lại cả tệp đã rà trước mốc đó."""
+    out, seen = [], set()
+    for a in q("SELECT media_url, status FROM ads WHERE media_type IN ('image','video') AND media_url<>'' ORDER BY CASE status WHEN 'published' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, id DESC"):
+        u = a["media_url"]
+        if u in seen or not is_own(u) or not kind_of(u):
+            continue
+        seen.add(u)
+        r = latest(u)
+        if r and r["logo"] != "found" and r["created_at"] >= again:
+            continue
+        if fails(u, again) >= (1 if again else 3):
+            continue  # tệp hỏng hoặc video quá dài: không thử mãi
+        out.append(u)
+    return out
+
+
+def sweep_one(url, who):
+    """Quét một tệp, có logo thì che và thay vào mọi quảng cáo đang dùng tệp đó. Trạng thái duyệt/phát giữ nguyên."""
+    try:
+        r = latest(url)
+        if not r or r["logo"] != "found":
+            r = scan_url(url, False, who)
+        if r["logo"] != "found":
+            return {"url": url, "logo": r["logo"]}
+        n = clean_url(url, _jl(r["boxes"]), who)
+        if n["logo"] == "left":  # che chưa sạch: không thay tệp đang phát, để người khoanh tay
+            save(url, r["kind"], {**{k: r[k] for k in ("verdict", "summary", "sound", "speech", "model")}, "flags": _jl(r["flags"]), "logo": "left", "boxes": _jl(n["boxes"])}, who, orig=r["orig_url"] or "")
+            return {"url": url, "logo": "left"}
+        ex("UPDATE ads SET media_url=?, updated_at=? WHERE media_url=?", (n["url"], now(), url))
+        audit("ads.review_sweep", "media", n["url"], {"from": url})
+        return {"url": url, "logo": "covered", "new": n["url"]}
+    except Exception as e:
+        print(f"  (quét logo {url}: {type(e).__name__}: {str(e)[:200]})")
+        fail(url, who)
+        return {"url": url, "logo": "error", "error": str(e)[:200] if isinstance(e, ReviewError) else "Lỗi xử lý tệp"}
+
+
+@adr.route("/api/admin/ad-review/sweep", methods=["POST"])
+@require("ads.publish")
+def admin_sweep():
+    """Mỗi lần gọi quét một tệp (trình duyệt gọi lặp tới khi left = 0). count: true → chỉ đếm."""
+    if not enabled():
+        return _off()
+    d = request.get_json(silent=True) or {}
+    try:
+        again = max(0, min(int(d.get("again") or 0), now()))
+    except (TypeError, ValueError):
+        again = 0
+    urls = todo(again)
+    if d.get("count") or not urls:
+        return jsonify(ok=True, left=len(urls), done=None, now=now())
+    done = sweep_one(urls[0], g.user["username"])
+    return jsonify(ok=True, left=len(todo(again)), done=done, now=now())
+
+
+def review_go(img, mime, text, content=True):
     """Rà một chiến dịch đối tác: ảnh khách tải (nếu có) + chữ. Trả (kết quả, bytes ảnh đã che hoặc None).
     Ảnh giữ nguyên kích thước và định dạng vì mẫu quảng cáo canh chữ theo ảnh gốc."""
     st, data = settings(), None
@@ -916,7 +984,7 @@ def review_go(img, mime, text):
         path = os.path.join(d, "in" + {"image/png": ".png", "image/webp": ".webp"}.get(mime, ".jpg"))
         with open(path, "wb") as f:
             f.write(img)
-        r = analyze(path, "image", content=True, text=text, logos=st["logo"])
+        r = analyze(path, "image", content=content, text=text, logos=st["logo"])
         if r["logo"] == "found":
             src = Image.open(path)
             boxes, clean = check_cover([(None, _flat(src))], r["boxes"])
@@ -946,6 +1014,13 @@ def cron():
     from cron_auth import cron_ok
     if not cron_ok():
         return jsonify(ok=False, error="Sai mã cron"), 401
-    if not enabled() or not settings()["auto_partner"] or not go_run:
+    if not enabled():
         return jsonify(ok=True, note="chưa bật")
-    return jsonify(ok=True, **go_run(200))
+    t0, swept = time.time(), []
+    if settings()["logo"]:  # mọi quảng cáo chưa quét, kể cả đã phát và do admin tải
+        for u in todo():
+            if time.time() - t0 > 100:
+                break
+            swept.append(sweep_one(u, "cron"))
+    out = go_run(220 - (time.time() - t0)) if go_run else {}
+    return jsonify(ok=True, swept=swept, **out)
