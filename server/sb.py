@@ -26,10 +26,11 @@ import time
 import unicodedata
 import urllib.request
 
-from flask import Blueprint, g, jsonify, request, send_from_directory
+from flask import Blueprint, Response, g, jsonify, request, send_from_directory
 
 from auth import audit, has_perm, require
 from db import connect, ex, now, q
+import sb_campus
 
 sb = Blueprint("sb", __name__)
 
@@ -460,6 +461,8 @@ def events(slug, t=None, limit=12, screen=None):
 
 def faq(b):
     """Câu hỏi thường gặp cho lễ tân ảo: sinh từ dữ liệu toà nhà (đã duyệt) + câu BQL tự thêm. Không trả lời ngoài dữ liệu này."""
+    if sb_campus.is_campus(b):
+        return sb_campus.faq(b)
     units = [(f["id"], u) for f in b.get("floors") or [] for u in f.get("units") or []]
 
     def where(cat):
@@ -490,7 +493,7 @@ def faq(b):
 
 
 # ------------------------------------------------------------------ gói dữ liệu cho kiosk
-PUBLIC_KEYS = ("slug", "name", "short", "display_name", "alt_name", "class", "address", "area", "facts", "city", "lat", "lng", "owner", "owner_url", "manager", "intro", "hours", "hotline", "lifts",
+PUBLIC_KEYS = ("slug", "kind", "name", "short", "display_name", "alt_name", "class", "address", "area", "facts", "city", "lat", "lng", "owner", "owner_url", "manager", "intro", "hours", "hotline", "lifts",
                "categories", "floors", "idle_timeout", "warn_sec", "languages", "theme", "reception", "delivery_point", "exits")
 
 
@@ -560,8 +563,10 @@ def bundle(slug, code=None):
            "faq": faq(b) if on["assistant"] else [], "mai": mai_media(b) if on["assistant"] else {},
            "mai_kb": _mai_kb(slug) if on["assistant"] else {}, "emergency": None, "ads": [], "server_time": now(),
            "ads_config": ads_config(b), "session": session_config(b), "route_base": _public_base() + "/sb/kiosk/?b=" + slug,
-           "page_rev": _page_rev()}
+           "page_rev": _page_rev(skin_of(b))}
     out["films"] = _films(b, code) if on["events"] else []
+    if sb_campus.is_campus(b):
+        out["campus"] = sb_campus.bundle(b)
     r = _db_row(slug)
     if r and r["emergency"]:
         try:
@@ -615,6 +620,8 @@ def public_networks():
     """Nhóm màn hình cho đối tác quảng cáo: từng toà nhà, cả mạng toà nhà, điểm công cộng, toàn hệ thống."""
     groups, all_b = [], []
     for slug, b in sorted(buildings().items()):
+        if not partner_ads(b):
+            continue
         codes = [s["code"] for s in b.get("screens") or [] if s.get("code")]
         all_b += codes
         groups.append({"key": f"building:{slug}", "label": b.get("name"), "kind": "building", "codes": codes})
@@ -630,12 +637,17 @@ def public_networks():
     return resp
 
 
+def partner_ads(b):
+    """Đối tác có được tự chọn màn của địa điểm này không. Trường học để false cho tới khi nhà trường đồng ý."""
+    return b.get("partner_ads", True) is not False
+
+
 def go_codes():
     """Mã màn hình đối tác được chọn khi đặt quảng cáo Go!: điểm công cộng CG-xx + màn của các toà nhà SB + nền tảng web (WEB)."""
     codes = set()
     try:
         codes = {r["code"] for r in q("SELECT code FROM devices WHERE active=1 AND code LIKE 'CG-%'")}
-        sb_codes = {s["code"] for b in buildings().values() for s in b.get("screens") or [] if s.get("code")}
+        sb_codes = {s["code"] for b in buildings().values() if partner_ads(b) for s in b.get("screens") or [] if s.get("code")}
         if sb_codes:
             codes |= {r["code"] for r in q("SELECT code FROM devices WHERE active=1") if r["code"] in sb_codes}
         if q("SELECT 1 FROM devices WHERE code='WEB' AND active=1", one=True):
@@ -645,20 +657,43 @@ def go_codes():
     return codes
 
 
-_PAGE_REV = None
+# Giao diện riêng theo loại địa điểm (hồ sơ có "skin": "campus"): web/sb/skins/<tên>/skin.css + skin.js, chèn thẳng vào trang kiosk
+# để app lưu một tệp HTML là đủ chạy khi mất mạng.
+SKIN_DIR = os.path.join(WEB_SB, "skins")
+_PAGES = {}
 
 
-def _page_rev():
-    """Dấu phiên bản của trang kiosk: trang đang chạy thấy khác thì tự tải lại khi về màn chờ
-    (WebView chạy cả ngày không bao giờ tự lấy mã mới sau khi deploy)."""
-    global _PAGE_REV
-    if _PAGE_REV is None:
-        try:
-            with open(os.path.join(WEB_SB, "kiosk.html"), "rb") as f:
-                _PAGE_REV = hashlib.sha256(f.read()).hexdigest()[:12]
-        except OSError:
-            _PAGE_REV = ""
-    return _PAGE_REV
+def skin_of(b):
+    k = str((b or {}).get("skin") or "")
+    return k if SLUG_RE.match(k) and os.path.isfile(os.path.join(SKIN_DIR, k, "skin.js")) else ""
+
+
+def _page(skin=""):
+    """(HTML trang kiosk, dấu phiên bản): trang đang chạy thấy dấu khác thì tự tải lại khi về màn chờ
+    (WebView chạy cả ngày không bao giờ tự lấy mã mới sau khi deploy). Đọc lại khi tệp đổi."""
+    files = [os.path.join(WEB_SB, "kiosk.html")] + ([os.path.join(SKIN_DIR, skin, f) for f in ("skin.css", "skin.js")] if skin else [])
+    try:
+        mt = tuple(os.path.getmtime(f) for f in files)
+        c = _PAGES.get(skin)
+        if c and c[0] == mt:
+            return c[1], c[2]
+        parts = []
+        for f in files:
+            with open(f, encoding="utf-8") as fh:
+                parts.append(fh.read())
+    except OSError:
+        return "", ""
+    html = parts[0]
+    if skin:
+        html = html.replace("</head>", "<style>\n" + parts[1] + "</style>\n</head>", 1)
+        html = html.replace("<body>", "<body>\n<script>\n" + parts[2] + "</script>", 1)
+    rev = hashlib.sha256(html.encode()).hexdigest()[:12]
+    _PAGES[skin] = (mt, html, rev)
+    return html, rev
+
+
+def _page_rev(skin=""):
+    return _page(skin)[1]
 
 
 @sb.route("/api/public/sb/<slug>/bundle")
@@ -679,7 +714,15 @@ def public_bundle(slug):
 @sb.route("/sb/kiosk")
 @sb.route("/sb/kiosk/")
 def kiosk_page():
-    resp = send_from_directory(WEB_SB, "kiosk.html")
+    slug = request.args.get("b") or ""
+    skin = skin_of(building(slug)[0]) if SLUG_RE.match(slug) else ""
+    if skin:
+        html, rev = _page(skin)
+        resp = Response(html, mimetype="text/html")
+        resp.set_etag(rev)
+        resp.make_conditional(request)
+    else:
+        resp = send_from_directory(WEB_SB, "kiosk.html")
     resp.headers["Cache-Control"] = "no-cache"
     resp.headers["X-Robots-Tag"] = "noindex"
     return resp

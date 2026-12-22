@@ -703,7 +703,7 @@ def think(slug, question, lang="vi", hist=None, screen=None):
     import x24_weather
     wxt = x24_weather.context(question, default=x24_weather.building_point(slug))
     body = {"_feature": "mai_kiosk", "model": _chat_model(ai_provider.is_hard(question, hist, card)), "max_tokens": 2500 if card else 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
-            "system": [{"type": "text", "text": CHAT_SYSTEM + _lessons("kiosk")},
+            "system": [{"type": "text", "text": CHAT_SYSTEM + _campus_rules(slug) + _lessons("kiosk")},
                        {"type": "text", "text": "DỮ LIỆU TOÀ NHÀ:\n" + ctx, "cache_control": {"type": "ephemeral"}}]
             + ([{"type": "text", "text": gdyn + wxt}] if gdyn + wxt else []),
             "messages": msgs}
@@ -999,6 +999,13 @@ def _json_from(text):
         return None
 
 
+def _campus_rules(slug):
+    """Địa điểm là trường học: thêm quy tắc riêng (server/sb_campus.py) sau quy tắc lễ tân toà nhà."""
+    import sb as sbm
+    import sb_campus
+    return sb_campus.rules(sbm.building(slug)[0])
+
+
 def _building_brief(slug):
     import sb as sbm
     if slug == GENERAL:
@@ -1006,6 +1013,9 @@ def _building_brief(slug):
                 "và trên màn hình ở mọi toà nhà. Người hỏi là người dân, khách du lịch, nhân viên văn phòng ở Hà Nội.")
     b, _ = sbm.building(slug)
     b = b or {}
+    import sb_campus
+    if sb_campus.is_campus(b):
+        return sb_campus.brief(b)
     return (f"Toà nhà: {b.get('name')} ({b.get('alt_name') or ''}), địa chỉ {b.get('address')}. Chủ đầu tư: {b.get('owner')}. "
             f"Quản lý vận hành: {b.get('manager')}. Giới thiệu: {b.get('intro') or ''}")
 
