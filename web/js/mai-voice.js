@@ -37,6 +37,7 @@
 
   // ---------------------------------------------------------------- phiên nghe
   var cur = null; // {stop(), cancel()}
+  var idle = null; // trả nút micro đang nghe về trạng thái thường
 
   function viaBrowser(o, cb) {
     var r = new SR(), heard = "", done = false;
@@ -167,7 +168,7 @@
         };
         base = "";
         input.value = "";
-        state("listen");
+        state("listen"); idle = function () { state("idle"); };
         try { cur = e === "native" ? viaNative({lang: lang}, cb) : e === "browser" ? viaBrowser({lang: lang}, cb) : viaRecord({lang: lang}, cb); }
         catch (err) { end(); if (e === "browser") broken.browser = true; state("idle", m("retry")); }
       });
@@ -175,5 +176,5 @@
     return {cancel: function () { if (cur) { cur.cancel(); cur = null; state("idle"); } }};
   }
 
-  W.MaiVoice = {attach: attach, engine: engine, cancel: function () { if (cur) { cur.cancel(); cur = null; } }};
+  W.MaiVoice = {attach: attach, engine: engine, cancel: function () { if (cur) { cur.cancel(); cur = null; if (idle) idle(); } }};
 })();

@@ -103,7 +103,7 @@
     if (!sheet) {
       sheet = document.createElement('div');
       sheet.id = 'x24mai'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-label', 'Trò chuyện với Mai');
-      sheet.innerHTML = '<div class="sheet"><button type="button" class="close" aria-label="Đóng">' + IC.x + '</button><iframe title="Trò chuyện với Mai" src="/guest/?embed=1" allow="clipboard-write"></iframe></div>';
+      sheet.innerHTML = '<div class="sheet"><button type="button" class="close" aria-label="Đóng">' + IC.x + '</button><iframe title="Trò chuyện với Mai" src="/guest/?embed=1" allow="microphone; clipboard-write; web-share"></iframe></div>';
       document.body.appendChild(sheet);
       sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('.close')) closeMai(); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMai(); });
@@ -114,6 +114,8 @@
   function closeMai() {
     if (!sheet) return;
     sheet.classList.remove('open');
+    // Khung chỉ bị ẩn chứ không tắt: phải bảo Mai ngừng nói, ngừng nghe
+    try { var w = sheet.querySelector('iframe').contentWindow; if (w.MaiSpeak) w.MaiSpeak.stop(); if (w.MaiVoice && w.MaiVoice.cancel) w.MaiVoice.cancel(); } catch (e) {}
     document.documentElement.style.overflow = '';
   }
   window.x24OpenMai = openMai;

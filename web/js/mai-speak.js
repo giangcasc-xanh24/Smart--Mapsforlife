@@ -149,7 +149,11 @@
         return r.blob();
       });
   }
-  function hidden() { return !!(W.document && document.hidden); }
+  /** Khách không còn nhìn thấy Mai: đã rời trang, hoặc đã đóng cửa sổ "Hỏi Mai" (khung /guest nhúng bị ẩn). */
+  function hidden() {
+    if (W.document && document.hidden) return true;
+    try { return !!(W.frameElement && !W.frameElement.getClientRects().length); } catch (e) { return false; }
+  }
   /** Đọc [text]. opts.onStart/onEnd: cập nhật nút loa; opts.onNoVoice: máy không có giọng đúng ngôn ngữ (không đọc).
    *  Trả về Promise (xong khi bắt đầu đọc; false khi không đọc được). */
   function say(text, lang, opts) {
