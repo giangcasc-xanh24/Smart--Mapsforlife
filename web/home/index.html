@@ -34,9 +34,17 @@ try{if(localStorage.getItem("x24_device")||localStorage.getItem("x24_kiosk")==="
     <a class="ask" href="#chat" data-focus><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Hỏi Mai...</a>
     <div class="act">
       <button class="btn app sm" data-app><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Tải app</button>
-      <a class="btn sec sm" href="/cms/login" id="hdIn">Đăng nhập</a>
+      <div class="lgm" id="hdIn">
+        <button class="btn sec sm" aria-expanded="false" aria-controls="lgmP">Đăng nhập <svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="pop" id="lgmP" hidden>
+          <a href="/cms/login"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.5 4-7 8-7s7.2 2.5 8 7"/></svg><span><b>Cá nhân</b><small>Trò chuyện với Mai, tích xu</small></span></a>
+          <a href="/console?vai-tro=bql"><svg class="i" viewBox="0 0 24 24"><path d="M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17M16 9h3a1 1 0 0 1 1 1v11M3 21h18M8.5 7h4M8.5 11h4M8.5 15h4"/></svg><span><b>Quản trị toà nhà</b><small>Ban quản lý, lễ tân</small></span></a>
+          <a href="/console?vai-tro=tenant"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3M3 12h18"/></svg><span><b>Doanh nghiệp thuê</b><small>Mời và duyệt khách</small></span></a>
+          <a href="/partner/"><svg class="i" viewBox="0 0 24 24"><path d="M3 10v4a1 1 0 0 0 1 1h3l9 4V5L7 9H4a1 1 0 0 0-1 1zM19.5 9.5a4 4 0 0 1 0 5"/></svg><span><b>Nhà quảng cáo</b><small>Đặt và theo dõi quảng cáo</small></span></a>
+        </div>
+      </div>
       <a class="btn pri sm" href="/cms/login?dang-ky=1" id="hdUp">Đăng ký miễn phí</a>
-      <button class="menu-b" aria-label="Mở menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button class="menu-b" aria-label="Mở menu" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
   </div>
 </header>

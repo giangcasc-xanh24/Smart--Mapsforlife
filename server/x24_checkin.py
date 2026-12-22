@@ -99,6 +99,15 @@ def _features(slug):
     return b, bool(fs.get("mai_identify", {}).get("on")), bool(fs.get("account_checkin", {}).get("on"))
 
 
+def _pass(token):
+    """Link mã QR ra vào đã cấp cho lượt check-in này (khi bật Trung tâm điều hành), không có thì None."""
+    try:
+        import console
+        return console.pass_of(token)
+    except Exception:
+        return None
+
+
 def _live(r):
     return bool(r and r["source"] == "kiosk" and r["kiosk_open"] and (r["updated_at"] or 0) > now() - LIVE_SEC)
 
@@ -141,6 +150,8 @@ def state_for_phone(r, uid):
     row = q("SELECT * FROM x24_checkins WHERE token=?", (r["token"],), one=True)
     if row and row["account_id"] == uid:
         out["hello"] = {"greet": row["greet"], "status": row["status"], "code": row["code"], "unit": row["unit"], "floor": row["floor"]}
+        if row["status"] == "checked_in":
+            out["hello"]["pass"] = _pass(row["token"])
     elif row:
         out["busy"] = True  # màn hình đang chào một tài khoản khác
     if out["checkin"]:
@@ -264,6 +275,11 @@ def me_link(code):
 
 def scan_lookup(slug, text):
     """Mã giấy tờ của toà nhà (hiện có CI-XXXX). Loại mã mới của toà nhà thì nối thêm ở đây."""
+    import console  # mã QR ra vào của trung tâm điều hành: kiosk chỉ chỉ đường, việc ghi vào / ra ở quầy và barrier
+    if console.enabled() and console.PASS_RE.search(str(text or "").strip()):
+        v = console.visit_by_pass(text)
+        ok = v and v["building"] == slug and v["status"] in ("issued", "inside") and v["expires_at"] > now()
+        return {"code": v["code"], "unit": v["unit"], "floor": v["floor"]} if ok else {}
     code = str(text or "").strip().upper()
     if not CI_RE.match(code):
         return None
@@ -336,7 +352,7 @@ def checkin(token):
     if not row or row["account_id"] != uid:
         return jsonify(ok=False, error="Bạn bấm \"Chào Mai trên màn hình\" trước nhé", code="hello_first"), 409
     if row["status"] == "checked_in":
-        return jsonify(ok=True, code=row["code"], unit=row["unit"], floor=row["floor"], again=True)
+        return jsonify(ok=True, code=row["code"], unit=row["unit"], floor=row["floor"], again=True, **{"pass": _pass(token)})
     if not _live(r):
         return jsonify(ok=False, error="Màn hình đã kết thúc phiên này. Bạn quét mã mới trên màn hình nhé.", code="expired"), 410
     d = request.get_json(silent=True) or {}
@@ -370,7 +386,13 @@ def checkin(token):
         xu = tui_xu.earn_safe(row["account_id"], "building_checkin", r["token"]) if tui_xu.enabled() else 0
     except Exception as e:
         print(f"  (checkin xu: {type(e).__name__}: {e})")
-    return jsonify(ok=True, code=code, unit=unit, floor=units[unit], xu=xu)
+    ps = None
+    try:  # Trung tâm điều hành toà nhà: tạo lượt khách + mã QR ra vào trên điện thoại (server/console.py)
+        import console
+        ps = console.from_checkin(r["building"], {"name": name, "phone": phone, "unit": unit, "purpose": purpose, "people": people, "note": note}, token)
+    except Exception as e:
+        print(f"  (checkin mã ra vào: {type(e).__name__}: {e})")
+    return jsonify(ok=True, code=code, unit=unit, floor=units[unit], xu=xu, **{"pass": ps})
 
 
 @xc.route("/api/public/guest/<token>/kiosk")

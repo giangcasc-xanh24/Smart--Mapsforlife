@@ -1219,14 +1219,14 @@ Object.assign(T.vi, {wvHi: "Chào bạn!", scMe: "Hoặc mở xanh24.com/scan, b
   scTl: "Đưa mã bất kỳ vào máy quét. Kết quả hiện ở đây.", scTn: "Chưa nhận được mã nào.", scTh: "Máy quét phải ở chế độ bàn phím USB (HID Keyboard) và bấm Enter sau mỗi mã.", scOk: "Máy quét hoạt động", scOut: "Thoát kiểm tra",
   scM: {expired: ["Mã đã hết hạn", "Bạn mở lại “Mã của tôi” trên điện thoại để lấy mã mới rồi quét lại nhé."], invalid: ["Mã không hợp lệ", "Bạn mở xanh24.com/scan trên điện thoại, bấm “Mã của tôi” rồi quét lại nhé."],
     net: ["Chưa kiểm tra được mã", "Màn hình đang mất kết nối. Bạn thử lại sau ít phút, hoặc chạm để hỏi Mai."], off: ["Màn hình này chưa nhận mã tài khoản", "Bạn vẫn hỏi Mai trên màn hình như bình thường nhé."],
-    ci: ["Đã nhận mã check-in"], nf: ["Không thấy mã check-in này trong hôm nay", "Bạn kiểm tra lại mã trên điện thoại, hoặc nhờ lễ tân hỗ trợ."],
+    ci: ["Đã nhận mã check-in"], pass: ["Đã nhận mã ra vào"], passNf: ["Mã ra vào này không còn dùng được", "Bạn kiểm tra lại mã trên điện thoại, hoặc nhờ lễ tân hỗ trợ."], nf: ["Không thấy mã check-in này trong hôm nay", "Bạn kiểm tra lại mã trên điện thoại, hoặc nhờ lễ tân hỗ trợ."],
     cccd: ["Đây là mã trên CCCD", "Mai không đọc và không lưu thông tin giấy tờ. Để được chào tên, bạn dùng “Mã của tôi” ở xanh24.com/scan nhé."], pay: ["Đây là mã thanh toán", "Màn hình này không nhận thanh toán. Bạn quét mã bằng app ngân hàng nhé."],
     x24: ["Đây là mã của Xanh24", "Bạn quét mã này bằng camera điện thoại để mở nhé."], other: ["Mai chưa dùng được mã này", "Mai nhận “Mã của tôi” ở xanh24.com/scan, mã check-in và mã sự kiện của Xanh24."]}});
 Object.assign(T.en, {wvHi: "Hello!", scMe: "Or open “Mã của tôi” (My code) at xanh24.com/scan and show it to the scanner", scWait: "Reading your code…", scT: "QR scanner test",
   scTl: "Show any code to the scanner. The result appears here.", scTn: "No code received yet.", scTh: "The scanner must be in USB keyboard (HID) mode and send Enter after each code.", scOk: "The scanner works", scOut: "Leave test",
   scM: {expired: ["This code has expired", "Open your code on your phone again and scan the new one."], invalid: ["This code is not valid", "Open “Mã của tôi” at xanh24.com/scan on your phone and try again."],
     net: ["The code could not be checked", "This screen is offline. Try again shortly, or touch to ask Mai."], off: ["This screen does not accept account codes yet", "You can still ask Mai here."],
-    ci: ["Check-in code received"], nf: ["No check-in with this code today", "Check the code on your phone or ask the front desk."],
+    ci: ["Check-in code received"], pass: ["Visitor pass received"], passNf: ["This visitor pass is no longer valid", "Check the code on your phone or ask the front desk."], nf: ["No check-in with this code today", "Check the code on your phone or ask the front desk."],
     cccd: ["This is an ID card code", "Mai does not read or keep ID details. To be greeted by name, use your code at xanh24.com/scan."], pay: ["This is a payment code", "This screen does not take payments. Please use your banking app."],
     x24: ["This is a Xanh24 code", "Scan it with your phone camera to open it."], other: ["Mai cannot use this code", "Mai accepts your Xanh24 account code, check-in codes and Xanh24 event codes."]}});
 let SCANNER = false, SCLOG = [], scLast = "", scAt = 0, scT = null;
@@ -1234,7 +1234,7 @@ try { SCANNER = localStorage.getItem("x24sb.scanner") === "1"; } catch (e) {}
 function scanMsg(k, html) { // hộp thông báo ngắn, tự đóng
   const m = t("scM")[k] || t("scM").other;
   $("#modalB").className = "box";
-  $("#modalB").innerHTML = `<button class="x" data-close="1" aria-label="${esc(t("close"))}">${ic("close")}</button><div style="text-align:center;padding:calc(var(--u)*2) calc(var(--u)*1)"><span class="bub" style="color:#00A39A;background:#E0F7F5">${ic(k === "ci" ? "check" : "qr")}</span>
+  $("#modalB").innerHTML = `<button class="x" data-close="1" aria-label="${esc(t("close"))}">${ic("close")}</button><div style="text-align:center;padding:calc(var(--u)*2) calc(var(--u)*1)"><span class="bub" style="color:#00A39A;background:#E0F7F5">${ic(k === "ci" || k === "pass" ? "check" : "qr")}</span>
     <div class="h1" style="margin:calc(var(--u)*2) 0 calc(var(--u)*1)">${esc(m[0])}</div>${html || `<p style="font-size:calc(var(--u)*2.5);line-height:1.45;margin:0">${esc(m[1])}</p>`}</div>`;
   $("#modal").classList.add("on");
   clearTimeout(scT); if (!html) { const box = $("#modalB").firstChild; scT = setTimeout(() => { if (box.isConnected) closeModal(); }, 9000); }
@@ -1257,10 +1257,10 @@ function scanMe(code, again) {
     if (inSession) scanMsg(SCERR[e] || "invalid");
   });
 }
-function scanCi(code) {
+function scanCi(code, k) { // k: "ci" mã check-in, "pass" mã ra vào. Kiosk chỉ chỉ đường, không ghi vào / ra
   scanSend(code).then(j => { const v = j.visit || {};
-    scanMsg("ci", `<p style="font-size:calc(var(--u)*2.8);line-height:1.5;margin:0 0 calc(var(--u)*2.4)"><b>${esc(v.unit || "")}</b>${v.floor ? `<br>${esc(t("floor"))} ${esc(v.floor)}` : ""}</p>${D.features.wayfinding && v.unit ? `<button class="btn p" data-route="${esc(v.unit)}">${ic("find")}${esc(t("showRoute"))}</button>` : ""}`);
-  }).catch(e => { if (inSession) scanMsg(SCERR[e] || "invalid"); });
+    scanMsg(k, `<p style="font-size:calc(var(--u)*2.8);line-height:1.5;margin:0 0 calc(var(--u)*2.4)"><b>${esc(v.unit || "")}</b>${v.floor ? `<br>${esc(t("floor"))} ${esc(v.floor)}` : ""}</p>${D.features.wayfinding && v.unit ? `<button class="btn p" data-route="${esc(v.unit)}">${ic("find")}${esc(t("showRoute"))}</button>` : ""}`);
+  }).catch(e => { if (inSession) scanMsg(e === "not_found" && k === "pass" ? "passNf" : SCERR[e] || "invalid"); });
 }
 function scantest() {
   const N = X24Scan.NAME, x = SCLOG[0];
@@ -1286,7 +1286,7 @@ function onScan(r) {
     closeModal(); return go("scantest");
   }
   if (k === "me") return D.features.assistant ? scanMe(c.code) : scanMsg("off");
-  if (k === "ci") return scanCi(c.code);
+  if (k === "ci" || k === "pass") return scanCi(c.code, k);
   if (k === "event" && (D.events || []).some(e => e.event_id == c.id)) { go("events"); return evOpen(c.id); }
   scanMsg({event: "x24", x24: "x24", cccd: "cccd", pay: "pay"}[k] || "other");
 }
@@ -1801,6 +1801,8 @@ function callDesk() {
     <button class="btn p" data-close="1" style="min-width:50%">${t("close")}</button></div>`;
   $("#modal").classList.add("on");
   if (NATIVE && X24Go.event) { try { X24Go.event("call_desk", SLUG); } catch (e) {} }
+  // báo sang màn lễ tân của Trung tâm điều hành (server/console.py); toà nhà chưa bật thì máy chủ trả 404, bỏ qua
+  if (D.screen && D.screen.code) fetch(`/api/public/sb/${SLUG}/call`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({screen: D.screen.code})}).catch(() => {});
 }
 function closeModal() { $("#modal").classList.remove("on"); }
 
