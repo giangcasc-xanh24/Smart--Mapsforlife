@@ -24,10 +24,12 @@ Số điện thoại khách luôn được che. Bấm "Xem số" thì lượt xe
 ## Máy quét QR cắm USB
 
 - Mua loại đọc được QR (2D) và "giả lập bàn phím" (USB HID keyboard). Không cần cài phần mềm.
+- Máy ở chế độ cổng COM (USB nối tiếp, hay gặp ở hộp quét thanh toán): bấm **Kiểm tra máy quét**, rồi **Nối cổng COM**. Dùng Chrome hoặc Edge trên máy tính, cho phép một lần.
+- Chế độ bàn phím chỉ nhận khi trang đang được chọn. Chế độ cổng COM nhận cả khi đang làm việc ở cửa sổ khác.
 - Cắm vào máy tính đang mở **Quầy lễ tân** hoặc trang bất kỳ của Ban quản lý, quét là ghi, không cần bấm vào ô nào.
 - **Tự động**: khách chưa vào thì ghi vào, đang ở trong thì ghi ra. Hai máy quét ở hai lối thì đặt **Chỉ vào** và **Chỉ ra** trên từng máy tính.
 - Quét dính hai lần trong 8 giây chỉ tính một.
-- Mã chỉ gồm chữ số nên bộ gõ tiếng Việt không làm sai. Thử máy quét ở **Cài đặt**.
+- Mã chỉ gồm chữ số nên bộ gõ tiếng Việt không làm sai. Thử máy quét bằng nút **Kiểm tra máy quét** ở trang Khách ra vào hoặc **Cài đặt**.
 - Đọc được: mã QR ra vào (`/pass/...`), QR check-in của khách có tài khoản, mã `K-1234`, `CI-XXXX`.
 
 ## Vòng đời một lượt khách
