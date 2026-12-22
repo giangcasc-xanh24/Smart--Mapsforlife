@@ -1130,7 +1130,7 @@ function assistant() {
 const MAIM = {}; let MAI_SEEN = false;
 function maiPrefetch() {
   const m = (D && D.mai) || {};
-  [m.video_intro, m.video_loop].forEach(u => {
+  [m.video_intro, m.video_loop, m.video_go].forEach(u => {
     if (!u || MAIM[u]) return; MAIM[u] = 1;
     fetch(u).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => { MAIM[u] = URL.createObjectURL(b); }).catch(() => { delete MAIM[u]; });
   });
@@ -1473,13 +1473,17 @@ function adHtml(a, muted) {
 // Vòng chờ (Pilot V2, 3.1): 4 slot quảng cáo + 1 slot thông tin toà nhà; ảnh/slide đổi sau 10 giây, video phát hết.
 // Thiếu quảng cáo trả phí thì slot QC phát quảng cáo nhà "Đặt quảng cáo tại đây"; thông báo BQL luôn đứng đầu slot thông tin.
 let PAID = [], INFO = [], pi = -1, ii = -1;
+// Video dọc Mai giới thiệu Xanh24 Go!: một lượt trong slot thông tin, chỉ khi màn đứng và video đã nằm trọn trong RAM (mất mạng vẫn phát)
+const goVid = () => ((D && D.mai) || {}).video_go || "";
+const goReady = () => !document.body.classList.contains("land") && typeof MAIM[goVid()] === "string" && !(BAD[goVid()] && Date.now() - BAD[goVid()] < 600e3);
 function buildIdle() {
   const ac = D.ads_config || {idle_ads_percent: 80, max_spot_seconds: 15};
   // ảnh/slide tự đổi sau 10 giây (đặt được bằng ads_config.image_seconds); video vẫn phát hết
   const step = Math.min(ac.max_spot_seconds || 15, ac.image_seconds || 10);
   PAID = D.features.ads_idle ? activeAds() : [];
   const house = houseSlides();
-  INFO = house.filter(h => !h.promo); const promo = house.filter(h => h.promo);
+  INFO = house.filter(h => !h.promo); if (goVid()) INFO.splice(Math.min(1, INFO.length), 0, {house: true, vid: goVid()});
+  const promo = house.filter(h => h.promo);
   const adSlots = Math.round(5 * (ac.idle_ads_percent || 80) / 100);
   SL = [];
   for (let k = 0; k < 5; k++) SL.push(k < adSlots ? {slot: "ad", max: step} : {slot: "info", dur: step});
@@ -1533,7 +1537,12 @@ function nextSlide() {
     if (a) s = {ad: a, dur: Math.min(a.duration_sec || 10, slot.max)};
     else if (!(SL.promo || []).length && !INFO.length) s = {html: "", dur: 5};
     else { const pr = SL.promo || []; s = Object.assign({}, pr[(pi = (pi + 1) % Math.max(pr.length, 1))] || INFO[0], {dur: slot.max}); }
-  } else { ii = (ii + 1) % Math.max(INFO.length, 1); s = Object.assign({}, INFO[ii] || {html: ""}, {dur: slot.dur}); }
+  } else {
+    ii = (ii + 1) % Math.max(INFO.length, 1);
+    if (INFO[ii] && INFO[ii].vid && !goReady()) ii = (ii + 1) % INFO.length;
+    s = Object.assign({}, INFO[ii] || {html: ""}, {dur: slot.dur});
+    if (s.vid) s.html = goReady() ? adHtml({kind: "video", url: maiSrc(s.vid)}, true) : "";
+  }
   const st = $("#stage"), el = document.createElement("div"), old = [...st.children];
   // cùng một slide thông tin lặp lại (VD chỉ có 1 slide): giữ nguyên, không chạy hiệu ứng chuyển cảnh vào chính nó
   if (!s.ad && old.length === 1 && old[0].dataset.html === s.html) { curAd = null; slideTimer = setTimeout(nextSlide, Math.max(s.dur || 8, 3) * 1000); return; }
@@ -1563,13 +1572,14 @@ function nextSlide() {
     plog("ad_fail", `QC ${s.ad && s.ad.id} (${s.ad && s.ad.kind}) không phát được: ${typeof why === "string" ? why : (v && v.error ? "lỗi video " + v.error.code : "lỗi tải")}${shown ? " (giữa chừng)" : ""}${vs}`, s.ad && s.ad.id);
     // Video đọc từ ổ máy qua app không lên hình (app 0.2.x trên một số máy MTK): từ giờ tải bản qua mạng vào RAM rồi phát
     if (v && src === "ổ máy" && s.ad && !DISKBAD[s.ad.url]) { DISKBAD[s.ad.url] = 1; diskBadVideo(); delete MEMFAIL[s.ad.url]; memFetch(s.ad); plog("disk_bad", `QC ${s.ad.id}: bản trên ổ máy không phát được, chuyển sang tải qua mạng`, s.ad.id); }
+    if (s.vid) BAD[goVid()] = Date.now();
     if (shown) return nextSlide();
     markBad(s.ad); curAd = null; el.remove(); nextSlide();
   };
   const ready = dur => { if (shown) return; clearTimeout(slideTimer); requestAnimationFrame(reveal); slideTimer = setTimeout(nextSlide, dur); };
   if (v) {
     // Màn chờ: video có tiếng theo cấu hình toà nhà (mặc định bật). Banner khi khách đang thao tác luôn tắt tiếng.
-    const ac = D.ads_config || {}, snd = ac.idle_sound !== 0 && s.ad && s.ad.sound !== false; // tắt tiếng riêng từng video ở /admin → Quảng cáo chờ
+    const ac = D.ads_config || {}, snd = ac.idle_sound !== 0 && (s.vid || (s.ad && s.ad.sound !== false)); // tắt tiếng riêng từng video ở /admin → Quảng cáo chờ
     v.muted = !snd; v.volume = Math.max(0, Math.min(1, (ac.sound_volume == null ? 80 : ac.sound_volume) / 100));
     v.onended = nextSlide; v.onerror = fail;
     // trình duyệt chặn tự phát có tiếng (ngoài app) → phát tắt tiếng thay vì đứng hình
@@ -1577,7 +1587,7 @@ function nextSlide() {
     // Video luôn phát hết (không cắt theo "thời lượng" 10–15 giây đặt cho ảnh); hẹn giờ chỉ để phòng video treo
     v.addEventListener("playing", () => ready(isFinite(v.duration) && v.duration > 0 ? Math.min(v.duration, 600) * 1000 + 3000 : Math.max(s.dur, 5) * 1000 + 600), {once: true});
     // Tệp nằm sẵn trên máy (ổ / RAM): máy yếu cần thêm thời gian giải mã khung đầu → chờ 8 giây; phát qua mạng: 5 giây
-    const local = s.ad && (onDiskOnly(s.ad) || MEM[s.ad.url]), waitMs = local ? 8000 : 5000;
+    const local = s.vid || (s.ad && (onDiskOnly(s.ad) || MEM[s.ad.url])), waitMs = local ? 8000 : 5000;
     slideTimer = setTimeout(() => fail(`quá ${waitMs / 1000} giây chưa có hình`), waitMs);
   } else if (im) {
     if (im.complete && im.naturalWidth) ready(Math.max(s.dur || 8, 3) * 1000);

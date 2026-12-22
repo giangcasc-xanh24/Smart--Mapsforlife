@@ -187,6 +187,7 @@ check("QC Ocean Park" in titles and "QC chung" not in titles, "màn toà nhà ch
 mai = c.get("/api/public/sb/ocean-park/bundle?device=OP-01").json["mai"]
 check(mai["video_intro"] == "/sb/media/mai-intro.mp4" and mai["poster"].endswith(".jpg"), "lễ tân ảo có video chào của Mai")
 check(mai["video_loop"] == "" or os.path.isfile(os.path.join(sb.MAI_MEDIA, "mai-loop.mp4")), "video lặp chưa có thì để trống (giữ khung hình cuối)")
+check(mai["video_go"] == "/assets/home/hero-mai-9x16.mp4" and c.get(mai["video_go"]).status_code == 200, "màn chờ có video dọc Mai giới thiệu Xanh24 Go!")
 rv = c.get("/sb/media/mai-intro.mp4", headers={"Range": "bytes=0-99"})
 check(rv.status_code == 206 and len(rv.data) == 100 and rv.headers.get("Content-Type", "").startswith("video/mp4"), "video Mai phục vụ được theo Range")
 check(c.get("/sb/media/../kiosk.html").status_code == 404, "không đọc được tệp ngoài thư mục media")
