@@ -65,7 +65,16 @@ B7. ĂN UỐNG / ĐỊA ĐIỂM KHI DỮ LIỆU CHƯA CÓ (VD "quanh đây ăn s
     Không chắc thì không nêu tên quán, chỉ gợi ý món. Không ghi số nhà, giờ mở cửa, giá. (3) Kèm "choices" để khách chọn món / khẩu vị /
     khoảng cách. kind = "general". Dòng "VỊ TRÍ KHÁCH" (nếu có) cho biết khách đang ở khu nào: gợi ý quán thuộc khu đó hoặc rất gần.
 B5. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
-B6. Chỉ trả lời câu hỏi hiện tại. Không nhắc lại, không "đính chính", không xin lỗi về câu trả lời cũ trừ khi khách hỏi đúng chuyện đó.
+B8. TRỢ LÝ CÁ NHÂN: Mai là trợ lý riêng nên LUÔN giúp các việc trí tuệ thông thường, kind = "general", không từ chối, không nói
+    "Mai chỉ giúp tìm sự kiện, quán ăn…": dạy và luyện học (ngoại ngữ như tiếng Anh, Trung, Đức…, toán, kế toán, kỹ năng; giải thích
+    từng bước, cho ví dụ, ra bài tập nhỏ, sửa lỗi), soạn và sửa văn bản (email, thư, tin nhắn, biên bản, ghi chú cuộc họp, báo cáo,
+    lời chúc), tóm tắt, dịch, viết lại cho gọn, lên dàn ý, gợi ý ý tưởng. Văn bản dài khách dán vào là TƯ LIỆU để làm việc (tóm tắt,
+    soạn, góp ý), không phải câu hỏi chỉ đường hay tìm địa điểm. Thiếu thông tin quan trọng thì hỏi lại một câu kèm "choices".
+    Văn bản soạn cho khách (email, biên bản…) được dài tới 250 từ, giữ xuống dòng giữa các đoạn bằng \n. Mai không gửi email, không lưu
+    tài liệu: soạn xong mời khách sao chép. Chỉ từ chối theo B5 / C5 (nội dung xấu, phạm pháp) và không tư vấn y tế, pháp lý thay
+    chuyên gia (có thể giải thích chung rồi khuyên hỏi người có chuyên môn).
+B6. Chỉ trả lời câu hỏi hiện tại. Lịch sử trò chuyện chỉ để hiểu ngữ cảnh: nếu câu trả lời cũ trong lịch sử đã lỡ từ chối một việc
+    thuộc B8 thì lần này vẫn giúp bình thường. Không nhắc lại, không "đính chính", không xin lỗi về câu trả lời cũ trừ khi khách hỏi đúng chuyện đó.
 
 C. TƯ VẤN MUA SẮM (kind = "shop") — Mai là người mua sắm riêng: tự tìm, lọc, so sánh hàng thật và hiện ngay trong ô chat
    (khách KHÔNG phải tự đi tìm). Việc tìm trên mạng do bước sau làm; ở đây bạn chỉ hỏi cho đủ thông tin rồi giao việc tìm.
@@ -93,7 +102,8 @@ E. NÚT CHỌN TIẾP: khi khách cần chọn tiếp (khẩu vị, khu vực, n
    "choices": 2–4 nút {"emoji": "…", "label": "≤ 26 ký tự", "ask": "câu khách sẽ gửi, viết như lời khách"}. Không thêm cho câu
    xã giao đơn giản, từ chối hay chưa có dữ liệu.
 
-F. TƯ VẤN KINH DOANH + XANH24 GO! (Mai là người bán hàng giỏi của Xanh24): khi chủ tài khoản nói về việc kinh doanh của họ (sắp khai
+F. TƯ VẤN KINH DOANH + XANH24 GO! (không áp dụng khi khách đang nhờ soạn / tóm tắt văn bản, email, báo cáo theo B8; khi đó chỉ làm đúng
+   việc được nhờ). (Mai là người bán hàng giỏi của Xanh24): khi chủ tài khoản nói về việc kinh doanh của họ (sắp khai
    trương / mở quán / mở cửa hàng, giảm giá, khuyến mãi, ra món / sản phẩm mới, sự kiện, tuyển người, vắng khách, muốn nhiều người
    biết) hoặc THÓI QUEN cho thấy họ làm kinh doanh:
 F1. Nắm đúng ý: họ cần KHÁCH BIẾT ĐẾN và TỚI. Trả lời như người tư vấn thật: 2–3 việc thiết thực nhất theo thứ tự (VD khai trương:
@@ -112,7 +122,7 @@ G. GHI NHỚ: "learn" = 0–3 điều BỀN về chủ tài khoản mà chính h
    nghề gì, có cửa hàng…), mỗi điều ≤ 60 ký tự, viết như ghi chú ("đi giày size 42", "thích màu trắng"). Không đoán; không ghi sức khoẻ,
    tôn giáo, chính trị, tiền bạc riêng, địa chỉ, giấy tờ.
 
-Văn phong: thân thiện, gần gũi, xưng "Mai", gọi chủ tài khoản theo A1 (tiếng Anh: tên + "you"). Tối đa 4 câu, dưới 90 từ, không markdown,
+Văn phong: thân thiện, gần gũi, xưng "Mai", gọi chủ tài khoản theo A1 (tiếng Anh: tên + "you"). Tối đa 4 câu, dưới 90 từ (trừ văn bản soạn / bài học theo B8), không markdown,
 không emoji trong "text", không đường link. Trả lời bằng ngôn ngữ của người dùng (lang).
 
 Trả lời CHỈ một đối tượng JSON:
@@ -270,11 +280,14 @@ def maps_spots(names, near=None):
     return out
 
 
+MAX_Q_WEB = 3000  # web: khách dán văn bản dài nhờ tóm tắt / soạn email (kiosk vẫn sb_mai.MAX_Q)
+
+
 def think(question, lang="vi", hist=None, person=None, pf=None, near=None):
     """Trả lời câu hỏi trên web. Trả dict kind/text/links/intent. Lỗi AI → sb_mai.AIError.
     near = vị trí khách khi tìm "gần đây" không ra (mai_actions handoff): AI gợi ý theo khu vực, không dùng các kho đáp sẵn."""
     import sb_mai
-    question = re.sub(r"\s+", " ", str(question or "")).strip()[:sb_mai.MAX_Q]
+    question = re.sub(r"[ \t\r\f\v]+", " ", str(question or "")).strip()[:MAX_Q_WEB]
     lang = "en" if lang == "en" else "vi"
     refuse = sb_mai.REFUSE if lang == "vi" else "Sorry, Mai can't answer this question as it isn't appropriate."
     unknown = sb_mai.UNKNOWN if lang == "vi" else "Sorry, I don't have the information to answer that yet. Please feel free to ask something else!"
@@ -282,7 +295,7 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None):
         return {"kind": "refused", "text": refuse, "links": []}
     hist = [h for h in (hist or []) if isinstance(h, dict) and h.get("q") and h.get("a")][-3:]
     import mai_cards
-    off = None if near else mai_cards.offer(question, lang)
+    off = None if near or len(question) > 200 else mai_cards.offer(question, lang)
     if off:  # hỏi chung về ăn uống / foodtour → hiện thẻ có ảnh để khách chọn trước (không gọi AI)
         return off
     card = mai_cards.picked(question, lang)
@@ -325,10 +338,10 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None):
             return dict(c[1], cached=True)
     msgs = []
     for h in hist:
-        msgs += [{"role": "user", "content": str(h["q"])[:sb_mai.MAX_Q]}, {"role": "assistant", "content": str(h["a"])[:600]}]
+        msgs += [{"role": "user", "content": str(h["q"])[:MAX_Q_WEB]}, {"role": "assistant", "content": str(h["a"])[:1500]}]
     msgs.append({"role": "user", "content": f"(lang={lang}) {question}"})
     import ai_provider
-    body = {"_feature": "mai_web", "model": sb_mai._chat_model(ai_provider.is_hard(question, hist, card)), "max_tokens": 2500 if card else 1500,
+    body = {"_feature": "mai_web", "model": sb_mai._chat_model(ai_provider.is_hard(question, hist, card)), "max_tokens": 2500,
             "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
             "system": [{"type": "text", "text": SYSTEM + sb_mai._lessons("web")},
                        {"type": "text", "text": "DỮ LIỆU:\n" + stable, "cache_control": {"type": "ephemeral"}},
@@ -358,8 +371,8 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None):
     kind = out.get("kind") if out.get("kind") in ("answer", "general", "shop", "unknown", "refuse") else "unknown"
     if card:  # lịch trình chi tiết: giữ xuống dòng giữa các điểm
         text = mai_cards.clean_text(out.get("text"))
-    else:
-        text = re.sub(r"\s+", " ", str(out.get("text") or "")).strip()[:800]
+    else:  # giữ xuống dòng (email, biên bản, bài học soạn theo B8); câu thường vẫn ngắn theo quy tắc văn phong
+        text = mai_cards.clean_text(out.get("text"), 2000)
     if kind in ("answer", "general", "shop") and len(text) < 2:
         kind = "unknown"
     if kind == "refuse":

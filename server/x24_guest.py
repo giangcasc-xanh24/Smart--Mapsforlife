@@ -301,8 +301,11 @@ def ask(token):
         return jsonify(ok=False, error="Bạn hỏi nhanh quá, thử lại sau ít phút"), 429
     d = request.get_json(silent=True) or {}
     import sb_mai
-    question = re.sub(r"\s+", " ", str(d.get("q") or "")).strip()
-    if not question or len(question) > sb_mai.MAX_Q:
+    gen = general(r)
+    question = str(d.get("q") or "").strip()
+    question = re.sub(r"[ \t\r\f\v]+", " ", question) if gen else re.sub(r"\s+", " ", question)
+    import mai_general
+    if not question or len(question) > (mai_general.MAX_Q_WEB if gen else sb_mai.MAX_Q):
         return jsonify(ok=False, error="Câu hỏi không hợp lệ"), 400
     try:
         msgs = json.loads(r["msgs"] or "[]")
@@ -310,7 +313,7 @@ def ask(token):
         msgs = []
     hist = [{"q": m["q"], "a": m["a"]} for m in msgs[-3:]]
     lang = r["lang"] or "vi"
-    if general(r):
+    if gen:
         geo = d.get("geo") if isinstance(d.get("geo"), (list, tuple)) and len(d.get("geo")) == 2 else None
         out = _ask_general(question, lang, hist, geo, uid)
     elif sb_mai.chat_on():
@@ -328,6 +331,12 @@ def ask(token):
         m["it"] = str(out["intent"])[:60]  # chủ đề khách hay hỏi → Mai ghi nhớ thói quen (mai_shop.prefs)
     sp = out.pop("shop_spec", None)
     out.pop("learn", None)
+    if uid and m.get("learn"):
+        try:
+            import mai_shop
+            mai_shop.prefs_forget(uid)
+        except Exception:
+            pass
     if sp:  # Mai đi tìm, lọc, so sánh hàng thật: trang gọi tiếp /shop với phiếu có chữ ký
         import mai_shop
         out["shop_job"] = mai_shop.job(sp, token)
@@ -370,14 +379,15 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
     if sb_mai.chat_on():
         try:  # hỏi về một điểm du lịch (Sa Pa, Đà Lạt…) → Mai tư vấn: thời tiết thật, mùa đẹp, đi lại, ảnh, tour đối tác
             import mai_travel
-            dest = mai_travel.detect(question, hist)
+            dest = mai_travel.detect(question, hist) if len(question) <= 300 else None  # văn bản dài khách dán ≠ hỏi du lịch
             if dest:
                 return dict(mai_travel.answer(question, dest, lang, hist, person), ok=True, units=[])
         except Exception as e:
             print(f"  (mai travel: {type(e).__name__}: {e})")
     try:  # Mai tự làm được (tìm chỗ gần đây, chỉ đường, mở chức năng) → trả thẻ để chọn, không gọi AI
         import mai_actions
-        done = mai_actions.act(question, lang, geo, hist, uid)
+        # câu lệnh ngắn ("quán phở gần đây", "chỉ đường tới…"); văn bản dài khách dán để tóm tắt / soạn thì để AI làm (B8)
+        done = mai_actions.act(question, lang, geo, hist, uid) if len(question) <= 160 else None
     except Exception as e:
         print(f"  (mai actions: {type(e).__name__}: {e})")
         done = None
@@ -507,6 +517,8 @@ def shop(token):
         m["learn"] = list(dict.fromkeys((m.get("learn") or []) + lr))[:5]
     m["shop"] = res
     m["a"] = (m["a"] + " " + res["text"]).strip()[:2000]
+    if uid:
+        mai_shop.prefs_forget(uid)
     r2 = q("SELECT msgs FROM x24_guest_chats WHERE id=?", (r["id"],), one=True)  # đọc lại: khách có thể đã hỏi tiếp trong lúc tìm
     try:
         cur = json.loads(r2["msgs"] or "[]")
