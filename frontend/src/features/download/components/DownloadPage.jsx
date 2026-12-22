@@ -7,7 +7,20 @@ async function readError(response, fallback) {
     const data = await response.json().catch(() => ({}));
     return data.error || fallback;
 }
+// Trang web không tự cài được APK (Android bắt người dùng xác nhận), nên bấm tải là hiện luôn cách mở tệp và cài.
+function InstallGuide({ file }) {
+    return (<div className="install-guide" role="status">
+      <h4>Đang tải về máy. Cài đặt theo 3 bước:</h4>
+      <ol>
+        <li><b>Mở tệp vừa tải.</b> Vuốt từ mép trên màn hình xuống, chạm vào thông báo có tên <span className="guide-file">{file.name}</span>. Không thấy thông báo thì mở mục Tải xuống của trình duyệt, hoặc thư mục <b>Download</b> trong ứng dụng quản lý tệp.</li>
+        <li><b>Cho phép cài.</b> Nếu máy báo nguồn không xác định, bấm Cài đặt, bật “Cho phép từ nguồn này” rồi quay lại.</li>
+        <li><b>Bấm Cài đặt, sau đó bấm Mở.</b> Kiosk sẽ hiện mã 6 số để ghép nối trong Đội màn hình.</li>
+      </ol>
+      <p>Tệp chỉ nặng {formatSize(file.size)} nên tải xong rất nhanh. Không cần bấm tải nhiều lần.</p>
+    </div>);
+}
 function AppCard({ file, selected }) {
+    const [started, setStarted] = useState(false);
     const target = new URL('/download', window.location.origin);
     target.searchParams.set('app', file.id);
     useEffect(() => {
@@ -22,11 +35,12 @@ function AppCard({ file, selected }) {
         <p className="app-meta">Android · {formatSize(file.size)} · APK</p>
         <p className="app-filename">{file.name}</p>
       </div>
-      <a className="download-link" href={file.url} aria-label={`Tải ${file.name}`}>Tải ứng dụng <span aria-hidden="true">↓</span></a>
+      <a className="download-link" href={file.url} aria-label={`Tải ${file.name}`} onClick={() => setStarted(true)}>{started ? 'Tải lại' : 'Tải và cài'} <span aria-hidden="true">↓</span></a>
       <div className="qr-column">
         <div className="qr-image" aria-label={`Mã QR mở trang tải ${file.name}`} dangerouslySetInnerHTML={{ __html: qrSVG(target.toString(), { size: 76, margin: 3 }) }}/>
         <span className="qr-caption">Quét để mở trang này</span>
       </div>
+      {started && <InstallGuide file={file}/>}
     </article>);
 }
 export function DownloadPage() {

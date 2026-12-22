@@ -23,6 +23,22 @@ function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+// Trang web không tự cài được APK (Android bắt người dùng xác nhận), nên bấm tải là hiện luôn cách mở tệp và cài.
+function installGuide(file) {
+  const box = document.createElement('div');
+  box.className = 'install-guide';
+  box.setAttribute('role', 'status');
+  box.innerHTML = `<h4>Đang tải về máy. Cài đặt theo 3 bước:</h4>
+    <ol>
+      <li><b>Mở tệp vừa tải.</b> Vuốt từ mép trên màn hình xuống, chạm vào thông báo có tên <span class="guide-file"></span>. Không thấy thông báo thì mở mục Tải xuống của trình duyệt, hoặc thư mục <b>Download</b> trong ứng dụng quản lý tệp.</li>
+      <li><b>Cho phép cài.</b> Nếu máy báo nguồn không xác định, bấm Cài đặt, bật “Cho phép từ nguồn này” rồi quay lại.</li>
+      <li><b>Bấm Cài đặt, sau đó bấm Mở.</b> Kiosk sẽ hiện mã 6 số để ghép nối trong Đội màn hình.</li>
+    </ol>
+    <p>Tệp chỉ nặng ${formatSize(file.size)} nên tải xong rất nhanh. Không cần bấm tải nhiều lần.</p>`;
+  box.querySelector('.guide-file').textContent = file.name;
+  return box;
+}
+
 function appCard(file) {
   const card = document.createElement('article');
   card.className = 'app-card';
@@ -51,12 +67,17 @@ function appCard(file) {
   const download = document.createElement('a');
   download.className = 'download-link';
   download.href = file.url;
-  download.textContent = 'Tải ứng dụng';
+  const label = document.createElement('span');
+  label.textContent = 'Tải và cài';
   download.setAttribute('aria-label', `Tải ${file.name}`);
   const arrow = document.createElement('span');
   arrow.setAttribute('aria-hidden', 'true');
   arrow.textContent = '↓';
-  download.append(arrow);
+  download.append(label, arrow);
+  download.addEventListener('click', () => {
+    label.textContent = 'Tải lại';
+    if (!card.querySelector('.install-guide')) card.append(installGuide(file));
+  });
 
   const qrColumn = document.createElement('div');
   qrColumn.className = 'qr-column';
