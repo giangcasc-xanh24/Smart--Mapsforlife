@@ -288,7 +288,7 @@ def get(lat, lng, place=None, lang="vi"):
 WX_RE = re.compile(
     r" (thoi tiet|du bao|nhiet do|bao nhieu do|may do|do am|chi so uv|tia uv|tia cuc tim|chat luong khong khi|khong khi .*(the nao|ra sao|o nhiem|ban|sach)"
     r"|o nhiem (khong khi|bui)|bui min|pm2 5|pm 2 5|aqi|mang o|mang ao mua|mua phun|mua rao|troi mua|troi nang|troi lanh|troi nong"
-    r"|troi (co )?(mua|nang|lanh|nong|ret|am|dep|gio|mat|oi|u am|am u|the nao|ra sao)|nong (the nao|bao nhieu)|ret (dam|hai|khong|ko)|gio mua"
+    r"|troi (co )?(mua|nang|lanh|nong|ret|am|dep|gio|mat|oi|u am|am u|the nao|ra sao)|troi (hom nay|bay gio|luc nay|sang nay|chieu nay|toi nay|dem nay|ngay mai|sang mai|chieu mai|toi mai|cuoi tuan|ha noi) (the nao|ra sao)|nong (the nao|bao nhieu)|ret (dam|hai|khong|ko)|gio mua"
     r"|con bao|bao so|ap thap nhiet doi|weather|forecast|temperature|umbrella|raining|will it rain|air quality) ")
 # câu ngắn có từ thời gian + mưa/nắng/nóng/lạnh: "chiều nay có mưa không", "mai lạnh không"
 WX_SHORT_RE = re.compile(r" (hom nay|bay gio|luc nay|sang nay|trua nay|chieu nay|toi nay|dem nay|ngay mai|sang mai|chieu mai|toi mai|mai|ngay kia"

@@ -70,7 +70,7 @@ W.get = lambda la, ln, name=None, lang="vi": {"place": name, "now": {"t": 16, "d
 sent, replies = [], []
 def fake(body, timeout=25):
     sent.append(body)
-    return {"model": "fake", "stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(replies.pop(0), ensure_ascii=False)}]}
+    return {"model": "fake", "stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(replies.pop(0) if replies else {}, ensure_ascii=False)}]}
 sb_mai._claude = fake; sb_mai.chat_on = lambda: True
 st = c.post("/api/public/guest/start", json={}).get_json()["token"]
 def ask(q):
@@ -97,7 +97,7 @@ check("mũ lông" in j["text"] and not j.get("weather") and j["choices"][0]["lab
       and "THỜI TIẾT THẬT" in sent[-1]["system"][-1]["text"], "tìm mua mũ lông: Mai tư vấn mua, không đọc thời tiết")
 n = len(sent)
 j = ask("tối nay có lạnh không em")
-check(j.get("weather") and len(sent) == n, "hỏi thời tiết thật: vẫn trả ngay bằng số liệu, không gọi AI")
+check(j.get("weather") and all(b["_feature"] == "mai_tone" for b in sent[n:]), "hỏi thời tiết thật: số liệu lấy thẳng, AI chỉ viết lại lời")
 
 # các lối tắt khác bắt nhầm (câu thật trong lịch sử)
 N = mai_actions._norm

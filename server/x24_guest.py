@@ -328,6 +328,9 @@ def ask(token):
     for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad", "weather", "travel", "stay"):
         if out.get(k):
             m[k] = out[k]
+    by = out.pop("by", None)
+    if by:
+        m["by"] = by  # câu đi qua lối tắt: "mau" = câu soạn sẵn, "mau+ai" = AI viết lại lời (để đếm tỷ lệ)
     if out.get("intent"):
         m["it"] = str(out["intent"])[:60]  # chủ đề khách hay hỏi → Mai ghi nhớ thói quen (mai_shop.prefs)
     need = out.pop("travel_need", None)
@@ -403,6 +406,9 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
         if not sb_mai.chat_on():
             return _nearby_only(done)
     elif done:
+        import mai_tone  # số liệu thật giữ nguyên, lời do AI viết lại theo đúng câu hỏi cho bớt máy móc
+        done = mai_tone.say(question, done, lang, hist, person)
+        done["by"] = "mau+ai" if done.pop("toned", None) else "mau"
         return dict(done, ok=True, units=[], links=done.get("links") or [])
     if not sb_mai.chat_on():
         return {"ok": True, "kind": "unknown", "text": "Mai đang tạm nghỉ, anh/chị quay lại sau ít phút nhé." if lang == "vi"
@@ -430,10 +436,17 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
         print(f"  (mai web log: {type(e).__name__}: {e})")
     if near is not None and res["kind"] in ("unknown", "refused"):  # AI không giúp được → vẫn trả câu + thẻ tìm quanh đây
         return _nearby_only(done)
+    by = None
+    if res.get("weather") or (res.get("cards") and not res.get("model")):  # AI nhận ra câu thời tiết / thẻ ăn uống chọn trước: lời vẫn là câu mẫu
+        import mai_tone
+        res = mai_tone.say(question, res, lang, hist, person)
+        by = "mau+ai" if res.get("toned") else "mau"
     out = {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
     for k in ("spots", "cards", "tour", "choices", "shop_spec", "learn", "go_ad", "weather", "travel", "travel_need", "stay"):  # thẻ quán Mai gợi ý / foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
         if res.get(k):
             out[k] = res[k]
+    if by:
+        out["by"] = by
     if near is not None:  # + thẻ tìm tất cả quanh vị trí khách trên Google Maps
         out["spots"] = (out.get("spots") or []) + (done.get("spots") or [])
     return out

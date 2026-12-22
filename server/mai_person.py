@@ -42,7 +42,7 @@ def ctx(p, lang="vi"):
     if lang == "en":
         return f"\nACCOUNT OWNER: {p['name']} (gender: {p['gender'] or 'not given'}{a}). Address them by name."
     return (f"\nCHỦ TÀI KHOẢN (người đang trò chuyện): {p['full_name'] or p['name']} — giới tính {g}{a}. "
-            f"Luôn gọi là \"{p['call']}\" (lần đầu trong câu trả lời) rồi \"{p['pronoun']}\"; KHÔNG gọi \"anh/chị\" hay \"bạn\" chung chung.")
+            f"Khi gọi tên thì gọi \"{p['call']}\" (nhiều nhất một lần trong câu trả lời), còn lại là \"{p['pronoun']}\"; KHÔNG gọi \"anh/chị\" hay \"bạn\" chung chung.")
 
 
 def personalize(text, p):
