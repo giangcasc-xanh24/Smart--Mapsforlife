@@ -180,6 +180,15 @@ cfg = signed("/api/device/v1/config", {}).json["config"]
 check(cfg["profile"] == "sb" and cfg["building"] == "ocean-park" and "/sb/kiosk/?b=ocean-park&device=OP-01" in cfg["kiosk_url"], "cấu hình app SB trỏ tới kiosk Ocean Park")
 check(cfg["orientation"] == "portrait" and "building=ocean-park" in cfg["partner_url"], "màn dọc mặc định, QR đặt QC theo toà nhà")
 check(cfg["rotation"] == 90 and "&o=portrait" in cfg["kiosk_url"], "màn dọc: app ép dọc, trang kiosk tự xoay nếu máy vẫn báo ngang")
+# --- màn ngang: chọn ở Đội màn hình, app và trang kiosk nhận theo
+check(c.put(f"/api/admin/fleet/{uid}", headers=H, json={"orient": "landscape"}).status_code == 200, "chọn màn ngang cho Ocean Park ở Đội màn hình")
+cfg = signed("/api/device/v1/config", {}).json["config"]
+check(cfg["orientation"] == "landscape" and "&o=landscape" in cfg["kiosk_url"], "app nhận màn ngang, không ép dọc")
+check(c.get("/api/public/sb/ocean-park/bundle?device=OP-01").json["screen"]["orientation"] == "landscape", "trang kiosk nhận màn ngang")
+page = c.get("/sb/kiosk/?b=ocean-park&device=OP-01&o=landscape").get_data(as_text=True)
+check('classList.toggle("std"' in page and ".std .wf{" in page and "function fitSlide(" in page, "trang kiosk có bố cục ngang của toà nhà và chiếu trọn quảng cáo dọc")
+c.put(f"/api/admin/fleet/{uid}", headers=H, json={"orient": ""})
+check(signed("/api/device/v1/config", {}).json["config"]["orientation"] == "portrait", "bỏ chọn thì về màn dọc theo hồ sơ")
 db.ex("INSERT INTO ads(title,media_type,media_url,status,target_devices,target_wards,duration_sec,priority) VALUES(?,?,?,?,?,?,?,?)", ("QC chung", "image", "/x.png", "published", "[]", "[]", 10, 0))
 db.ex("INSERT INTO ads(title,media_type,media_url,status,target_devices,target_wards,duration_sec,priority) VALUES(?,?,?,?,?,?,?,?)", ("QC Ocean Park", "image", "/y.png", "published", '["OP-01"]', "[]", 10, 0))
 titles = [a["title"] for a in c.get("/api/public/sb/ocean-park/bundle?device=OP-01").json["ads"]]

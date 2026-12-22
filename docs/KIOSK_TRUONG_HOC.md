@@ -58,6 +58,6 @@ Kiểm tra: `python tests/test_campus_news.py`.
 
 ## Màn ngang
 
-Giao diện có hai bố cục, dọc và ngang. Đổi ở `/admin` → Đội màn hình → chọn màn → "Chiều màn hình". Màn đang bật đổi theo sau khoảng 1 phút, không cần cài lại ứng dụng. Để "Theo hồ sơ" thì dùng `orientation` trong hồ sơ trường (mặc định dọc). Lựa chọn lưu ở `devices.config.orient` và dùng được cho mọi kiosk SB.
+Giao diện có hai bố cục, dọc và ngang, cho cả trường học (`body.land` trong skin campus) và toà nhà như Ocean Park (`body.std` trong `web/sb/kiosk.html`). Quảng cáo dọc trên màn ngang được chiếu trọn khung, không cắt. Đổi ở `/admin` → Đội màn hình → chọn màn → "Chiều màn hình". Màn đang bật đổi theo sau khoảng 1 phút, không cần cài lại ứng dụng. Để "Theo hồ sơ" thì dùng `orientation` trong hồ sơ trường (mặc định dọc). Lựa chọn lưu ở `devices.config.orient` và dùng được cho mọi kiosk SB.
 
 Xem thử trên máy tính: `/sb/kiosk/?b=dong-do&device=DDU-01&o=landscape`.
