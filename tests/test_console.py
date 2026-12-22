@@ -123,7 +123,23 @@ check(b"console.js" in c.get("/", headers={"Host": "console.xanh24.com"}).data a
 # --- chưa bật trên máy chủ: báo rõ, không lỗi 500
 os.environ["XANH24_CONSOLE"] = ""; r = c.get(A + "me", headers=L); check(r.status_code == 503 and r.json["code"] == "off", "chưa bật thì báo rõ"); os.environ["XANH24_CONSOLE"] = "1"
 
+# --- email thông tin đăng nhập
+import email, glob, go_mail
+from email import policy
+def mails(): return [email.message_from_string(open(f, encoding="utf-8").read(), policy=policy.default) for f in glob.glob(os.path.join(os.environ["XANH24_DATA_DIR"], "go-mail-outbox", "*.eml"))]
+def mail_to(a): return [m.get_body(("plain",)).get_content() for m in mails() if m["To"] == a]
+os.environ["GO_MAIL_MODE"] = "outbox"
+r = c.post(A + "users", headers=B, json={"role": "tenant", "unit": U1, "name": "Kim Thử", "email": "kim@example.com", "phone": "0901000009"}).json; t = mail_to("kim@example.com")
+check(r["mail"] == "sent" and len(t) == 1 and all(x in t[0] for x in ("kim@example.com", "0901000009", r["password"], "Doanh nghiệp thuê", U1, "/console")), "tạo tài khoản: gửi email tên đăng nhập, mật khẩu, vai trò")
+r2 = c.post(A + f"users/{r['id']}", headers=B, json={"action": "reset", "email": "kim2@example.com"}).json; t = mail_to("kim2@example.com")
+check(r2["mail"] == "sent" and r2["password"] in t[0] and login("kim2@example.com", r2["password"]).status_code == 200 and login("kim2@example.com", r["password"]).status_code == 401, "gửi lại email: sửa được email, mật khẩu cũ hết hiệu lực")
+check(c.post(A + f"users/{r['id']}", headers=B, json={"action": "reset", "email": "letan@example.com"}).status_code == 409, "không đổi sang email của tài khoản khác")
+check(c.post(A + "users", headers=B, json={"role": "letan", "name": "Không Mail", "phone": "0901000010"}).json["mail"] == "no_email", "không có email thì báo rõ")
+keep, go_mail.deliver = go_mail.deliver, lambda *a, **k: (_ for _ in ()).throw(OSError("x"))
+r = c.post(A + "users", headers=B, json={"role": "letan", "name": "Lỗi Mail", "email": "loi@example.com"}); go_mail.deliver = keep
+check(r.status_code == 201 and r.json["mail"] == "failed" and login("loi@example.com", r.json["password"]).status_code == 200, "gửi thư lỗi vẫn tạo được tài khoản và báo rõ")
+
 # --- khoá tài khoản, dò mật khẩu
-u = next(u for u in c.get(A + "users", headers=B).json["items"] if u["role"] == "letan"); c.post(A + f"users/{u['id']}", headers=B, json={"action": "lock"}); check(c.get(A + "live", headers=L).status_code == 401, "khoá tài khoản là mất quyền ngay")
+u = next(u for u in c.get(A + "users", headers=B).json["items"] if u["email"] == "letan@example.com"); c.post(A + f"users/{u['id']}", headers=B, json={"action": "lock"}); check(c.get(A + "live", headers=L).status_code == 401, "khoá tài khoản là mất quyền ngay")
 codes = [login("t1@example.com", "sai" + str(i)).status_code for i in range(12)]; check(429 in codes, "nhập sai nhiều lần bị tạm khoá")
 print(f"OK {n_ok} kiểm tra · PDF {tmp}/r.pdf")
