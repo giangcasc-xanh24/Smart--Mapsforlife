@@ -217,10 +217,41 @@ check(c.get("/api/public/ad-review/cron").status_code == 401, "cron không có m
 HC = {"Authorization": "Bearer cr0n"}
 check(c.get("/api/public/ad-review/cron", headers=HC).status_code == 200, "cron đúng mã → 200")
 
+# ---- quét toàn bộ: tệp cũ, đang phát, đã dừng, do admin tải, chưa từng rà
+db.ex("DELETE FROM ads"); db.ex("DELETE FROM ad_reviews")
+def old(url, status, kind="image"):
+    return db.ex("INSERT INTO ads(title,media_type,media_url,html,duration_sec,priority,target_devices,target_wards,status,created_at,updated_at) VALUES('cũ',?,?,'',10,0,'[]','[]',?,1,1)", (kind, url, status))
+L, C = up(pic(), "o1.png", S0), up(pic(logo=False), "o2.png", S0)
+a1, a2, a3 = old(L, "published"), old(L, "archived"), old(C, "published")
+a4, a5 = old(up(mkv("z.mp4", box, 3), "z.mp4", S0), "pending", "video"), old("https://vi-du.com/x.jpg", "published")
+bad_url = up(mkv("y.mp4", box, 3), "y.mp4", S0); open(local(bad_url), "wb").write(b"hong"); old(bad_url, "archived", "video")
+sweep = lambda H, **k: c.post("/api/admin/ad-review/sweep", headers=H, json=k)
+check(sweep(CW).status_code == 403, "co-worker không quét toàn bộ được")
+check(sweep(S0, count=True).get_json()["left"] == 4 and c.get("/api/admin/ad-review", headers=S0).get_json()["todo"] == 4, "đếm đúng số tệp chưa quét, bỏ link ngoài")
+one = sweep(S0).get_json()
+check(one["left"] == 3, "mỗi lượt gọi quét một tệp")
+r = c.get("/api/public/ad-review/cron", headers=HC).get_json()
+check(len(r["swept"]) == 3, "lịch tự quét nốt phần còn lại")
+get = lambda i: db.q("SELECT media_url,status FROM ads WHERE id=?", (i,), one=True)
+check(get(a1)["media_url"] == get(a2)["media_url"] != L and get(a3)["media_url"] == C, "tệp có logo được thay ở mọi quảng cáo dùng nó, tệp sạch giữ nguyên")
+check([get(i)["status"] for i in (a1, a2, a3, a4)] == ["published", "archived", "published", "pending"], "trạng thái phát/dừng/chờ không đổi")
+check(get(a4)["media_url"].endswith(".mp4") and ar.latest(get(a4)["media_url"])["logo"] == "covered", "video đang chờ do admin tải cũng được che")
+check(ar.latest(get(a1)["media_url"])["orig_url"] == L and os.path.exists(local(L)), "bản gốc vẫn giữ")
+for _ in range(3): c.get("/api/public/ad-review/cron", headers=HC)
+check(ar.fails(bad_url) == 3 and sweep(S0, count=True).get_json()["left"] == 0, "tệp hỏng chỉ thử 3 lần")
+T = db.now() + 1
+check(len(ar.todo(T)) == 4 and ar.latest(C)["verdict"] == "skip", "quét lại từ đầu tính cả tệp đã rà")
+blind["left"] = True
+X = up(pic(), "o3.png", S0); a6 = old(X, "published")
+check(sweep(S0).get_json()["done"]["logo"] == "left" and get(a6)["media_url"] == X and ar.todo() == [], "che chưa sạch → không thay tệp đang phát, chờ khoanh tay")
+blind["left"] = False
+big = up(pic(), "o4.png", S0); Image.open(local(big)).resize((2000, 3000)).save(local(big), "JPEG")
+check(Image.open(local(ar.clean_url(big, [{"box": [.86, .9, .1, .07], "t0": None, "t1": None, "tool": ""}], "t", True)["url"])).size == (2000, 3000), "ảnh lớn cho màn LED giữ nguyên kích thước")
+
 if PG:
     import psycopg
     pg = psycopg.connect(PG); pg.autocommit = True; cur = pg.cursor()
-    cur.execute("DELETE FROM partner.orders WHERE code LIKE 'X24ADR%%'")
+    cur.execute("DELETE FROM partner.campaigns WHERE account_id=990001"); cur.execute("DELETE FROM partner.orders WHERE code LIKE 'X24ADR%%'")
     def camp(n, content, asset=None):
         acc = 990001
         if asset:
@@ -251,6 +282,13 @@ if PG:
     for _ in range(4): c.get("/api/public/ad-review/cron", headers=HC)
     check(len(calls) == n + 3 and stt(b3)[0] == "in_review", "AI lỗi → thử tối đa 3 lượt rồi để người duyệt")
     blind["err"] = ""
+    c.put("/api/admin/ad-review/settings", headers=S0, json={"auto_partner": False})
+    b4, _ = camp(4, {"h": "Chúc mừng"})
+    b5, s5 = camp(5, {"h": "Đang phát"}, pic())
+    cur.execute("UPDATE partner.campaigns SET status='live' WHERE id=%s", (b5,)); cur.execute("UPDATE partner.orders SET status='live' WHERE code='X24ADR5'")
+    r = c.get("/api/public/ad-review/cron", headers=HC).get_json()["campaigns"]
+    check(r == {str(b4): "hold", str(b5): "covered"} and stt(b4)[0] == "in_review" and stt(b5) == ("live", "live"), f"tắt tự duyệt: vẫn rà nhưng không duyệt; chiến dịch đang phát chỉ che logo {r}")
+    cur.execute("SELECT data FROM partner.assets WHERE id=%s", (s5,)); check(cur.fetchone()[0] != pic(), "ảnh chiến dịch đang phát đã che")
     pg.close()
 else:
     print("  (bỏ qua luồng đối tác: chưa đặt TEST_PARTNER_PG_URL)")

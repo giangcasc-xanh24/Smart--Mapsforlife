@@ -644,39 +644,41 @@ def register(app, ctx, h, web_dir):
 
     def ai_one(cid):
         with tx() as cur:
-            cur.execute("SELECT name, content FROM partner.campaigns WHERE id=%s AND status='in_review'", (cid,))
+            cur.execute("SELECT name, content, status FROM partner.campaigns WHERE id=%s", (cid,))
             r = cur.fetchone()
             if not r:
                 return "gone"
-            name, content, img = r[0], dict(r[1] or {}), None
+            name, content, st0, img = r[0], dict(r[1] or {}), r[2], None
             if content.get("asset"):
                 cur.execute("SELECT mime, data, account_id FROM partner.assets WHERE id=%s", (uuid.UUID(content["asset"]),))
                 img = cur.fetchone()
         # gọi AI ngoài giao dịch, không giữ khoá CSDL trong lúc chờ
-        res, data = ad_review.review_go(bytes(img[1]) if img else None, img[0] if img else "", ai_texts(name, content))
+        waiting = st0 == "in_review"  # đã lên lịch/đang phát: chỉ che logo, không xét lại nội dung người đã duyệt
+        res, data = ad_review.review_go(bytes(img[1]) if img else None, img[0] if img else "", ai_texts(name, content), content=waiting)
         done = False
         with tx() as cur:
             cur.execute("SELECT c.status, o.id, o.status, c.content, c.name FROM partner.campaigns c JOIN partner.orders o ON o.id=c.order_id "
                         "WHERE c.id=%s FOR UPDATE OF c, o", (cid,))
             cst, oid, ost, now_content, now_name = cur.fetchone()
-            if cst != "in_review" or ost != "in_review" or dict(now_content or {}) != content or now_name != name:
+            if cst != st0 or (waiting and ost != "in_review") or dict(now_content or {}) != content or now_name != name:
                 return "changed"  # admin đã xử lý hoặc nội dung đã đổi trong lúc AI đọc
-            if data and len(data) <= MAX_IMG * 2:
+            if data and len(data) <= MAX_IMG * 2 and (waiting or res["logo"] == "covered"):
                 # giữ bản gốc thành một dòng riêng (trạng thái rejected nên không phục vụ công khai), rồi thay ảnh đang dùng
                 cur.execute("INSERT INTO partner.assets(account_id, mime, width, height, data, status) "
                             "SELECT account_id, mime, width, height, data, 'rejected' FROM partner.assets WHERE id=%s", (uuid.UUID(content["asset"]),))
                 cur.execute("UPDATE partner.assets SET data=%s WHERE id=%s", (data, uuid.UUID(content["asset"])))
-            if res["verdict"] == "ok":
+            if waiting and res["verdict"] == "ok" and ad_review.settings()["auto_partner"]:
                 approve(cur, cid, oid, ost, "system:ai", "AI đã rà nội dung, tự động duyệt")
                 done = True
         ad_review.save(f"go:{cid}", "go", res, "cron")
-        return "approved" if done else "hold"
+        return "approved" if done else "hold" if waiting else res["logo"]
 
     def ai_run(budget):
         t0, out = datetime.now(timezone.utc), {}
         with tx() as cur:
             cur.execute("SELECT c.id FROM partner.campaigns c JOIN partner.orders o ON o.id=c.order_id "
-                        "WHERE c.kind='go' AND c.status='in_review' AND o.status='in_review' ORDER BY o.paid_at NULLS LAST, c.id LIMIT 200")
+                        "WHERE c.kind='go' AND ((c.status='in_review' AND o.status='in_review') OR (c.status IN ('scheduled','live') AND c.content ? 'asset' AND %s)) "
+                        "ORDER BY c.status='in_review' DESC, o.paid_at NULLS LAST, c.id DESC LIMIT 200", (ad_review.settings()["logo"],))
             ids = [r[0] for r in cur.fetchall()]
         for cid in ids:
             if ad_review.latest(f"go:{cid}"):

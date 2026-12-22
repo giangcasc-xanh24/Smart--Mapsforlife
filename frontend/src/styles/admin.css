@@ -236,3 +236,4 @@ a.btn,.side-logo,a.card{text-decoration:none}
 .ar-seek{display:flex;gap:10px;align-items:center;margin-top:10px}.ar-seek input{flex:1}
 .ar-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:.88rem}
 .ar-row .in{width:84px;display:inline-block}
+.ar-sweep{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}.ar-sweep .sub{flex:1;min-width:220px;font-size:.82rem}.ar-sweep .ar-run{margin:0}
