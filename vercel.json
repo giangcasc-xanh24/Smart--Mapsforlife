@@ -23,6 +23,12 @@
       "path": "/api/public/mai/kpi/cron",
       "requestMethod": "GET"
     },
+    "ad-review": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/public/ad-review/cron",
+      "requestMethod": "GET"
+    },
     "campus-news": {
       "schedule": "10 */2 * * *",
       "timezone": "Asia/Ho_Chi_Minh",

@@ -93,8 +93,9 @@ def _multipart(fields, file_field, filename, ctype, data):
     return b"".join(out), f"multipart/form-data; boundary={b}"
 
 
-def transcribe(data, ctype, lang="vi", name=None, key=None, opener=urllib.request.urlopen):
-    """Gửi âm thanh tới dịch vụ Whisper, trả về (chữ, model). Ném lỗi khi dịch vụ lỗi."""
+def transcribe(data, ctype, lang="vi", name=None, key=None, opener=urllib.request.urlopen, full=False):
+    """Gửi âm thanh tới dịch vụ Whisper, trả về (chữ, model). Ném lỗi khi dịch vụ lỗi.
+    full=True: trả nguyên văn, không cắt 300 ký tự và không bỏ câu rác (dùng khi rà lời nói trong video quảng cáo)."""
     if name is None:
         name, key = provider()
     if not name:
@@ -106,8 +107,10 @@ def transcribe(data, ctype, lang="vi", name=None, key=None, opener=urllib.reques
     body, ct = _multipart(fields, "file", "q." + ext, ctype.split(";")[0] or "audio/webm", data)
     req = urllib.request.Request(url, data=body, method="POST",
                                  headers={"Authorization": "Bearer " + key, "Content-Type": ct, "User-Agent": "Xanh24-Mai/1.0"})
-    with opener(req, timeout=20) as r:
+    with opener(req, timeout=60 if full else 20) as r:
         j = json.loads(r.read().decode("utf-8") or "{}")
+    if full:
+        return " ".join(str(j.get("text") or "").split()), model
     return clean(j.get("text") or ""), model
 
 

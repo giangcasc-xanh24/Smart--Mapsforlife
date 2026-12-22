@@ -217,3 +217,22 @@ a.btn,.side-logo,a.card{text-decoration:none}
 #pgActions .in{flex:1 1 180px;max-width:none!important;min-width:0}
 .card>.tbl{display:block;overflow-x:auto}
 }
+
+/* Rà soát quảng cáo: kết quả AI và khung khoanh vùng che logo */
+.ar-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ar-sum{font-size:.8rem;margin-top:6px}
+.ar-why{margin:6px 0 0;padding-left:18px;font-size:.82rem;color:#7A4A05}
+.ar-run{margin-top:8px;font-size:.85rem;color:#0B6B4A;display:flex;gap:8px;align-items:center}
+.ar-run::before{content:'';width:14px;height:14px;flex:none;border:2px solid #17A67355;border-top-color:#17A673;border-radius:50%;animation:arspin .9s linear infinite}
+@keyframes arspin{to{transform:rotate(360deg)}}
+.ar-set{display:flex;gap:8px 22px;flex-wrap:wrap}
+.ar-chk{display:flex;gap:8px;align-items:center;font-size:.88rem;margin-top:6px}
+.ar-stage{display:flex;justify-content:center;background:#0D2554;border-radius:10px;padding:8px}
+.ar-fit{position:relative;display:inline-block;line-height:0}
+.ar-fit img,.ar-fit video{display:block;max-width:100%;max-height:52vh}
+.ar-ov{position:absolute;inset:0;cursor:crosshair;touch-action:none}
+.ar-box{position:absolute;border:2px solid #FFB020;background:#FFB02033;pointer-events:none}
+.ar-box i{position:absolute;left:-2px;bottom:100%;font:700 11px/16px sans-serif;background:#FFB020;color:#1B1300;padding:0 5px}
+.ar-seek{display:flex;gap:10px;align-items:center;margin-top:10px}.ar-seek input{flex:1}
+.ar-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:.88rem}
+.ar-row .in{width:84px;display:inline-block}
