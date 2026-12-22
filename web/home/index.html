@@ -215,8 +215,9 @@ try{if(localStorage.getItem("x24_device")||localStorage.getItem("x24_kiosk")==="
           <h2>Mang Mai theo bên mình</h2>
           <p>Mở nhanh từ màn hình chính, hỏi Mai bằng giọng nói, nhận gợi ý sự kiện và ưu đãi quanh bạn.</p>
           <div class="bt">
-            <button class="store" data-app><svg class="i" viewBox="0 0 24 24"><path d="M5 3.5v17l9-8.5zM5 3.5l12 7-3 2M5 20.5l12-7-3-2"/></svg><span><small>Tải cho</small><b>Android</b></span></button>
-            <button class="store" data-app><svg class="i" viewBox="0 0 24 24"><path d="M16 3c-1.2.1-2.6.9-3.3 2-.7 1-.8 2.1-.7 2.9 1.3.1 2.6-.7 3.3-1.8.7-1 .9-2.1.7-3.1zM12 8.5c-1 0-2.3-.8-3.5-.8C6.2 7.7 4 9.8 4 13.4 4 17.6 7 21 8.7 21c1 0 1.6-.7 3.2-.7s2 .7 3.2.7c1.6 0 3.4-2.7 4-4.4-2-.8-2.7-3.6-1-5.3.6-.6 1.3-1 1.6-1.1-1-1.4-2.4-2.4-4-2.4-1.3 0-2.5.7-3.7.7z"/></svg><span><small>Tải cho</small><b>iPhone</b></span></button>
+            <button class="store" data-app="android"><svg class="i" viewBox="0 0 24 24"><path d="M5 3.5v17l9-8.5zM5 3.5l12 7-3 2M5 20.5l12-7-3-2"/></svg><span><small>Tải cho</small><b>Android</b></span></button>
+            <button class="store" data-app="ios"><svg class="i" viewBox="0 0 24 24"><path d="M16 3c-1.2.1-2.6.9-3.3 2-.7 1-.8 2.1-.7 2.9 1.3.1 2.6-.7 3.3-1.8.7-1 .9-2.1.7-3.1zM12 8.5c-1 0-2.3-.8-3.5-.8C6.2 7.7 4 9.8 4 13.4 4 17.6 7 21 8.7 21c1 0 1.6-.7 3.2-.7s2 .7 3.2.7c1.6 0 3.4-2.7 4-4.4-2-.8-2.7-3.6-1-5.3.6-.6 1.3-1 1.6-1.1-1-1.4-2.4-2.4-4-2.4-1.3 0-2.5.7-3.7.7z"/></svg><span><small>Tải cho</small><b>iPhone</b></span></button>
+            <button class="store" data-app="pc"><svg class="i" viewBox="0 0 24 24"><path d="M3 4h18v12H3zM9 20h6M12 16v4"/></svg><span><small>Cài cho</small><b>Máy tính</b></span></button>
           </div>
         </div>
         <div class="ph"><img src="/assets/home/hero-mai-3x4.jpg" alt=""></div>
@@ -274,10 +275,9 @@ try{if(localStorage.getItem("x24_device")||localStorage.getItem("x24_kiosk")==="
     <button class="x" aria-label="Đóng" data-close><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <div class="bdy">
       <span class="cnt">📲 Ứng dụng Xanh24 Go!</span>
-      <h4 id="apT">Cài Xanh24 Go! lên điện thoại</h4>
-      <div class="st"><span>1</span><div><b>Android:</b> bấm "Cài đặt ngay", máy tự thêm biểu tượng Xanh24 Go! ra màn hình chính. Nếu không thấy, mở menu ⋮ của Chrome, chọn "Cài đặt ứng dụng".</div></div>
-      <div class="st"><span>2</span><div><b>iPhone:</b> mở bằng Safari, bấm nút Chia sẻ, chọn "Thêm vào MH chính".</div></div>
-      <div class="bt"><button class="btn pri" id="apI">Cài đặt ngay</button><button class="btn sec" data-close>Để sau</button></div>
+      <h4 id="apT">Cài ứng dụng Xanh24 Go!</h4>
+      <div id="apS"></div>
+      <div class="bt"><button class="btn pri" id="apI">Cài đặt ngay</button><button class="btn sec" id="apX" data-close>Để sau</button></div>
     </div>
   </div>
 </div>
