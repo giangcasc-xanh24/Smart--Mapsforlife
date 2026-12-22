@@ -1223,7 +1223,7 @@ function askBot(qs, kid) {
   maiAsk(qs, hist).then(r => {
     if (r.weather) WX = r.weather.place === (WX || {}).place ? r.weather : WX;
     const paint = () => { m.html = tourHero(r.tour) + travelHero(r.travel) + stayKiosk(r.stay) + esc(r.text).replace(/\n/g, "<br>") + wxCard(r.weather) + tourCards(r.cards) + (r.units || []).map(u => `<button data-route="${esc(u)}">${ic("find")}${esc(u)}</button>`).join("")
-      + maiCards(r) + (r.kind === "unknown" ? `<button data-call="1">${ic("phone")}${t("callB")}</button>` : ""); };
+      + maiCards(r) + kbQr(r.ids) + (r.kind === "unknown" ? `<button data-call="1">${ic("phone")}${t("callB")}</button>` : ""); };
     paint();
     if (r.travel_job) fetch("/api/public/sb/" + SLUG + "/mai/travel", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({job: r.travel_job})})
       .then(x => x.ok ? x.json() : null).then(j => { if (j && j.travel && CHAT.includes(m)) { r.travel = j.travel; paint(); if (inSession) drawChat(); } }).catch(() => {});
@@ -1386,13 +1386,18 @@ function unitHits(qs, strict) {
   const generic = /visa|thi thuc|gui xe|do xe|an trua|an uong|nha hang|wifi|su kien|event/.test(n);
   return hit.length && (!generic || hit[0].m >= 2) ? hit : [];
 }
+// Mục kiến thức có "qr": "partner" (hỏi về đặt quảng cáo): kèm mã QR mở trang đặt quảng cáo cho đúng màn này
+function kbQr(ids) {
+  if (!D.partner_qr || !((D.mai_kb || {}).items || []).some(x => x.qr === "partner" && (ids || []).includes(x.id))) return "";
+  return `<div class="maic">${qrSvg(D.partner_qr, vmin(16))}<div style="min-width:0"><b>${esc(t("ads"))}</b><div class="mu">${esc(t("adsS"))}</div></div></div>`;
+}
 function botAnswer(qs, kid) {
   const n = " " + norm(qs) + " ";
   let ans = null;
   // 0) câu hỏi không phù hợp: từ chối ngay, báo về mục "Cảnh báo"
   if (maiBad(qs)) { maiLog(qs, "refused"); return esc(t("refuse")); }
   // câu hỏi gợi ý: đã có sẵn câu trả lời trong kho kiến thức
-  if (kid) { const it = ((D.mai_kb || {}).items || []).find(x => x.id === kid); if (it) { const a = LANG === "en" && it.a_en ? it.a_en : it.a; maiSay(a); return esc(a); } }
+  if (kid) { const it = ((D.mai_kb || {}).items || []).find(x => x.id === kid); if (it) { const a = LANG === "en" && it.a_en ? it.a_en : it.a; maiSay(a); return esc(a).replace(/\n/g, "<br>") + kbQr([it.id]); } }
   // 1) tên đơn vị: phải khớp gần đủ các từ có nghĩa của câu hỏi (>= 3/4), không chỉ 1–2 từ chung như "phòng", "thảo"
   const hit = unitHits(qs);
   if (hit.length) {

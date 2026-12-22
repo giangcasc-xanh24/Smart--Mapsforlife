@@ -116,6 +116,14 @@ with app.app_context():
     check(it["event_at"] is None, "ngày sự kiện không có trong bài thì không hiện")
     check(ed(show=False, why="tin buồn") == (None, "tin buồn"), "AI thấy không hợp màn chờ thì bỏ")
     def boom(*a, **k): raise sb_mai.AIError("hết tiền")
+    ans.clear(); ans.update(base, title="Lễ ra quân", summary="45 sinh viên bắt đầu thực tập.", event_date=None, event_time=None)
+    was = db.get_setting("campus_news:" + S)
+    cn.run(b)
+    y = next(x for x in cn.store(S)["items"] if x["id"] == 9011)
+    check(y["by"] == "ai" and y["title"] == "Lễ ra quân" and y["image"] and y["url"] and y["src_title"] == "Lễ ra quân thực tập", "tin đang dùng lời gốc được AI biên tập lại, giữ ảnh và link")
+    db.set_setting("campus_news:" + S, was)
+    sb_mai._claude = lambda body, timeout=0: {"stop_reason": "max_tokens", "content": [{"type": "text", "text": '{"show": true, "ti'}]}
+    check(cn.edit(raw, t)[0]["by"] == "goc", "AI trả lời dở dang thì dùng lời gốc")
     sb_mai._claude = boom
     check(cn.edit(raw, t)[0]["by"] == "goc", "AI lỗi vẫn có tin")
     sb_mai.ai_key = lambda: ""
