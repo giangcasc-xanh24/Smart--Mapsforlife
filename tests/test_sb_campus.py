@@ -118,4 +118,19 @@ check("OP-01" in codes and "DDU-01" not in codes, "đối tác không tự chọ
 check(not any("DDU-01" in g["codes"] for g in nets) and any("OP-01" in g["codes"] for g in nets), "màn trường không nằm trong nhóm màn bán quảng cáo")
 venues = go_venue.building_screens()
 check(venues["DDU-01"]["partner_ads"] is False and venues["OP-01"]["partner_ads"] is True, "trang chọn màn của đối tác lọc bỏ màn trường")
+# --- trang /download: thẻ Đông Đô là app SB mới nhất, tệp cũ không còn
+import device_v1
+os.environ["XANH24_DOWNLOAD_PIN"] = "123456"
+with app.app_context():
+    for vc, vn, ch in ((1001, "0.3.0.1", "stable"), (1002, "0.3.0.2", "pilot")):
+        db.ex("INSERT INTO dv_releases(app,channel,version_code,version_name,sha256,signer_sha256,size,storage,path,notes,active,created_at,created_by) "
+              "VALUES('go-sb',?,?,?,'a','b',97882,'supabase',?,'',1,?,'t')", (ch, vc, vn, f"go-sb/{vc}.apk", int(time.time())))
+check(c.get("/api/download/files").status_code == 401, "chưa nhập PIN thì không thấy tệp")
+c.post("/api/download/login", json={"pin": "123456"})
+files = c.get("/api/download/files").get_json()["files"]
+dd = [f for f in files if "Đông Đô" in f["title"]]
+check(len(dd) == 1 and files[0] is dd[0] and dd[0]["version"] == "0.3.0.2" and dd[0]["name"] == "LCD_kiosk_Dong_Do_ver_0.3.0.2.apk", "trang tải có một thẻ Đông Đô, bản mới nhất")
+check(c.get("/api/download/file/dong-do-2.0.0").status_code == 404, "tệp Đông Đô 2.0.0 cũ không tải được nữa")
+device_v1.release_url = lambda r: f"https://x.supabase.co/sign/{r['path']}?token=t"
+check(c.get(dd[0]["url"]).headers["Location"] == "https://x.supabase.co/sign/go-sb/1002.apk?token=t&download=LCD_kiosk_Dong_Do_ver_0.3.0.2.apk", "tải đúng tệp đã ký, tên tệp mang tên Đông Đô")
 print(f"OK {ok} kiểm tra")

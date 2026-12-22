@@ -37,7 +37,7 @@ from cms_password import password as cms_password  # noqa: E402
 from user_discovery import discovery  # noqa: E402
 from m4l import init_m4l, m4l  # noqa: E402
 from m4l_demo import demo as m4l_demo  # noqa: E402
-from device_v1 import device_v1, download_page_items, init_device_v1, ad_sound  # noqa: E402
+from device_v1 import device_v1, download_page_items, download_site_items, init_device_v1, ad_sound  # noqa: E402
 from sb import init_sb, sb  # noqa: E402
 from sb_campus import campus as sb_campus_bp  # noqa: E402
 from sb_mai import init_mai, mai  # noqa: E402
@@ -137,14 +137,6 @@ app.json.ensure_ascii = False
 app.json.sort_keys = False
 
 DOWNLOAD_APPS = (
-    {
-        "id": "dong-do-2.0.0",
-        "name": "LCD_kiosk_Dong_Do ver_2.0.0.apk",
-        "title": "LCD Kiosk · Đại học Đông Đô",
-        "version": "2.0.0",
-        "size": 1608323,
-        "drive_id": "1tT1yFbIZkpHeTgCT1CKqwFQgQjqp4RZf",
-    },
     {
         "id": "xanh24-kiosk-1.0.0",
         "name": "Xanh24-KioskMap.apk",
@@ -856,7 +848,7 @@ def download_logout():
 def download_files():
     if not download_authenticated():
         return err("Cần nhập mã PIN để xem danh sách tải xuống", 401)
-    return jsonify(files=[
+    return jsonify(files=download_site_items() + [
         {
             "id": item["id"],
             "name": item["name"],

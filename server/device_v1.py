@@ -1110,6 +1110,29 @@ def download_page_items():
         return []
 
 
+# Thẻ riêng cho từng nơi lắp kiosk trên trang /download: vẫn là app Xanh24 Go! SB đã ký, luôn trỏ tới bản mới nhất,
+# nên không phải đăng tệp tay mỗi lần nâng cấp. Khi ghép máy với mã màn của nơi đó, app tự mở đúng giao diện.
+SITE_DOWNLOADS = {
+    "dong-do": {"app": "go-sb", "title": "LCD Kiosk · Đại học Đông Đô", "file": "LCD_kiosk_Dong_Do_ver"},
+}
+
+
+def download_site_items():
+    if not enabled():
+        return []
+    try:
+        out = []
+        for key, s in SITE_DOWNLOADS.items():
+            r = latest_release("pilot", 0, s["app"])
+            if r:
+                out.append({"id": key, "name": f"{s['file']}_{r['version_name']}.apk", "title": s["title"], "version": r["version_name"],
+                            "size": r["size"], "url": f"/api/download/release/{r['id']}?site={key}", "sha256": r["sha256"]})
+        return out
+    except Exception as e:  # noqa
+        print(f"  (download: không đọc được bản phát hành: {type(e).__name__})")
+        return []
+
+
 @device_v1.route("/api/download/release/<int:rid>")
 def download_release(rid):
     from flask import redirect, session
@@ -1121,4 +1144,8 @@ def download_release(rid):
     url = release_url(r) if r else None
     if not url:
         return _err("Không tìm thấy bản phát hành", 404)
+    site = SITE_DOWNLOADS.get(request.args.get("site") or "")
+    if site and site["app"] == r["app"] and r["storage"] == "supabase":  # Supabase đặt tên tệp tải về theo tham số download
+        import urllib.parse
+        url += ("&" if "?" in url else "?") + "download=" + urllib.parse.quote(f"{site['file']}_{r['version_name']}.apk")
     return redirect(url, 302)
