@@ -89,6 +89,30 @@ t3 = c.post("/api/public/guest/handoff", json={"b": "ocean-park", "screen": "OP-
 db.ex("UPDATE x24_guest_chats SET updated_at=? WHERE token=?", (int(time.time()) - XC.LIVE_SEC - 5, t3))
 check(c.post(f"/api/public/guest/{t3}/hello", headers=UL).status_code == 410, "QR quá 20 phút không dùng → hết hiệu lực")
 
+# --- máy quét QR cắm vào kiosk: khách đưa "Mã của tôi" trên điện thoại vào máy quét
+check(c.get("/api/public/me/qr").status_code == 401, "chưa đăng nhập thì không có mã cá nhân")
+r = c.get("/api/public/me/qr", headers=UL).json
+check(r["ok"] and len(r["qr"]) >= 21 and r["ttl"] == XC.ME_TTL, "đăng nhập → có mã QR cá nhân, sống 2 phút")
+uid = db.q("SELECT id FROM cms_accounts WHERE username='lan01'", one=True)["id"]
+mine = "https://www.xanh24.com/me/" + XC.me_code(uid)[0]
+h4 = c.post("/api/public/guest/handoff", json={"b": "ocean-park", "screen": "OP-01"}).json
+scan = lambda code, k=h4["kkey"], t=h4["token"]: c.post(f"/api/public/guest/{t}/scan", json={"k": k, "code": code})
+check(scan(mine, "sai").status_code == 403, "không có khoá kiosk thì không gửi được mã quét")
+check(scan(mine[:-1] + ("0" if mine[-1] != "0" else "1")).json["code"] == "invalid", "mã bị sửa → từ chối")
+exp = int(time.time()) - 5
+check(scan(f"https://www.xanh24.com/me/{uid}.{exp}.{XC._me_sig(uid, exp)}").json["code"] == "code_expired", "mã quá 2 phút → báo hết hạn")
+r = scan(mine.upper()).json
+check(r["ok"] and r["greet"] == "chị Lan", "máy quét đọc mã (kể cả đang bật Caps Lock) → kiosk biết \"chị Lan\"")
+check(c.get(f"/api/public/guest/{h4['token']}/kiosk?k={h4['kkey']}").json["who"]["greet"] == "chị Lan", "Mai chào tên theo đúng luồng cũ")
+gid = db.q("SELECT id FROM cms_accounts WHERE username='giang01'", one=True)["id"]
+check(scan(XC.me_code(gid)[0]).json["code"] == "busy", "người thứ hai quét khi phiên còn mở → kiosk được báo để mở phiên mới")
+code = items[0]["code"]
+r = scan(code.lower()).json
+check(r["visit"]["unit"] == "VIMC Lines" and r["visit"]["floor"] and set(r["visit"]) == {"code", "unit", "floor"}, "quét mã CI-XXXX → đơn vị + tầng, không lộ tên hay số điện thoại")
+check(scan("CI-0000").status_code == 404, "mã CI không có → báo không thấy")
+check(c.get("/me/1.2.3").status_code == 302 and c.get("/sb/quet-thu").status_code == 200, "link mã cá nhân mở trang Quét QR; có trang mã mẫu")
+check(any(scan("CI-0001").status_code == 429 for _ in range(15)), "dò mã CI liên tục → bị chặn")
+
 # --- phiên web (không qua kiosk): không có thẻ màn hình
 s = c.post("/api/public/guest/start", json={}, headers=UL).json
 check(not c.get(f"/api/public/guest/{s['token']}", headers=UL).json.get("kiosk"), "trò chuyện trên web không có thẻ chào màn hình")

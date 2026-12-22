@@ -45,6 +45,11 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .res{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));background:#fff;color:#0F1E2E;border-radius:18px;padding:16px;box-shadow:0 14px 40px rgba(0,0,0,.35);z-index:9;display:none}
 .res.on{display:block}
 .res p{margin:0 0 10px;word-break:break-all;font-size:.9rem;color:#5B6B7C}
+.mine{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px 20px calc(24px + env(safe-area-inset-bottom));text-align:center;background:var(--bg)}
+.mine.on{display:flex}.mine [hidden]{display:none}
+.mine h2,.mine p{margin:0}.mine p{color:var(--mu);max-width:330px;line-height:1.5}.mine .t{font-size:.88rem;min-height:1.3em}
+.mqr{width:min(78vw,340px,52vh);aspect-ratio:1;background:#fff;border-radius:22px;padding:10px;display:none}.mqr.on{display:block}
+.mqr svg{width:100%;height:100%;display:block;stroke:none}
 .res h3{margin:0 0 6px}
 /* iPhone: ô nhập chữ dưới 16px làm Safari tự phóng to trang khi chạm vào và không thu lại → nội dung bị tràn, cắt mép phải */html{-webkit-text-size-adjust:100%;text-size-adjust:100%}@supports (-webkit-touch-callout:none){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}}
 </style>
@@ -61,10 +66,12 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 </section>
 <div class="foot">
   <div class="who" id="who"></div>
-  <div class="row"><label class="btn sec" for="pic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 13l3-3 4 4 2-2 4 4"/></svg>Quét từ ảnh</label></div>
+  <div class="row"><label class="btn sec" for="pic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 13l3-3 4 4 2-2 4 4"/></svg>Quét từ ảnh</label><button class="btn" id="mineB"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>Mã của tôi</button></div>
   <input type="file" id="pic" accept="image/*" hidden>
 </div>
 <div class="res" id="res"></div>
+<div class="mine" id="mine" role="dialog" aria-modal="true" aria-labelledby="mineT"><h2 id="mineT">Mã của tôi</h2><p id="mineP">Đưa mã này vào máy quét trên màn hình Xanh24. Mai sẽ chào bạn bằng tên.</p>
+  <div class="mqr" id="mineQ"></div><p class="t" id="mineS" aria-live="polite"></p><a class="btn" id="mineL" href="/guest/" hidden>Đăng nhập</a><button class="btn sec" id="mineX">Đóng</button></div>
 <canvas id="cv" hidden></canvas>
 <script>
 "use strict";
@@ -135,8 +142,25 @@ $("#pic").onchange = ev => {
   const img = new Image(); img.onload = () => loadJsQR().then(() => { const r = decodeCanvas(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(img.src); if (r) handle(r); else $("#hint").textContent = "Không thấy mã QR trong ảnh, bạn chụp gần và rõ hơn nhé."; });
   img.src = URL.createObjectURL(f); ev.target.value = "";
 };
-document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); else if (!DONE && !STREAM) start(); });
-start();
+/* "Mã của tôi": đưa vào máy quét gắn trên kiosk (server/x24_checkin.py, /api/public/me/qr). Mã sống 2 phút, trang tự đổi mã mỗi 60 giây. */
+let mineT = null;
+const mineOn = () => $("#mine").classList.contains("on");
+function mineLoad() {
+  clearTimeout(mineT); if (!mineOn()) return;
+  const say = (msg, login) => { $("#mineS").textContent = msg; $("#mineL").hidden = !login; $("#mineP").hidden = !!login; if (msg) $("#mineQ").classList.remove("on"); };
+  if (!TOKEN) return say("Bạn đăng nhập tài khoản Xanh24 để lấy mã nhé.", true);
+  fetch("/api/public/me/qr", {headers: {Authorization: "Bearer " + TOKEN}, cache: "no-store"}).then(r => r.json().then(j => [r.status, j])).then(([st, j]) => {
+    if (st === 401) return say("Phiên đăng nhập đã hết. Bạn đăng nhập lại để lấy mã nhé.", true);
+    if (!j.ok) return say("Chưa lấy được mã. Bạn thử lại sau ít phút nhé.");
+    const n = j.qr.length, q = 4; let d = ""; j.qr.forEach((row, y) => { for (let x = 0; x < n; x++) if (row[x] === "1") d += `M${x + q} ${y + q}h1v1h-1z`; });
+    say(""); $("#mineQ").innerHTML = `<svg viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" shape-rendering="crispEdges" role="img" aria-label="Mã QR của tôi"><path d="${d}" fill="#000"/></svg>`; $("#mineQ").classList.add("on");
+    mineT = setTimeout(mineLoad, 60000);
+  }).catch(() => { say("Mất kết nối mạng. Đang thử lại…"); mineT = setTimeout(mineLoad, 5000); });
+}
+$("#mineB").onclick = () => { stop(); $("#mine").classList.add("on"); mineLoad(); };
+$("#mineX").onclick = () => { clearTimeout(mineT); $("#mine").classList.remove("on"); $("#mineQ").classList.remove("on"); if (!DONE) start(); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); else if (mineOn()) mineLoad(); else if (!DONE && !STREAM) start(); });
+if (location.hash === "#ma-cua-toi") $("#mineB").click(); else start();
 </script>
 <script src="/js/x24-tabbar.js" defer></script>
 </body>
