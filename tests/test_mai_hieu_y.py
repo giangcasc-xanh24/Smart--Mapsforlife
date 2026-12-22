@@ -83,6 +83,18 @@ check("16°C" in sent[-1]["system"][-1]["text"] and "BỐI CẢNH" in sent[-1]["
 replies[:] = [{"kind": "weather", "place": "", "text": ""}, {"kind": "general", "text": "Trời này ăn lẩu là hợp nhất ạ."}]
 j = ask("Lạnh thế này ăn lẩu gì ngon")
 check("lẩu" in j["text"] and not j.get("weather") and len(sent) == 3, "AI lỡ xếp nhầm thành thời tiết → được nhắc lại, khách vẫn nhận đúng câu")
+# câu thứ hai của anh Giang: than rét + việc khác (mua sắm, đồ dùng…), kể cả việc không có trong danh sách từ khoá
+for x in ("Tôi muốn tìm mua mũ lông. Rét quá", "mua mu len, ret qua", "Hôm nay rét quá, có khăn len không", "Nóng quá muốn sắm quạt",
+          "trời rét quá shop nào bán mũ", "Lạnh quá, bật đèn sưởi thế nào", "Rét quá, giá áo khoác"):
+    check(W.background(x) and not W.is_weather(x), f"than trời kèm việc khác: {x}")
+for x in ("Rét quá Mai ơi", "Hôm nay rét quá nhỉ", "Mưa to quá", "Trời hôm nay nóng quá em ạ", "tôi muốn hỏi hôm nay lạnh không", "Sa Pa lạnh quá nhỉ"):
+    check(W.is_weather(x), f"chỉ than / hỏi về trời: {x}")
+n = len(sent)
+replies[:] = [{"kind": "shop", "text": "Rét thế này mũ lông là hợp lý. Anh/chị muốn tầm giá nào ạ?", "shop": {"stage": "ask"},
+               "choices": [{"emoji": "🧢", "label": "Dưới 200k", "ask": "Mũ lông dưới 200k"}, {"emoji": "✨", "label": "200–500k", "ask": "Mũ lông 200–500k"}]}]
+j = ask("Tôi muốn tìm mua mũ lông. Rét quá")
+check("mũ lông" in j["text"] and not j.get("weather") and j["choices"][0]["label"] == "Dưới 200k" and len(sent) == n + 1
+      and "THỜI TIẾT THẬT" in sent[-1]["system"][-1]["text"], "tìm mua mũ lông: Mai tư vấn mua, không đọc thời tiết")
 n = len(sent)
 j = ask("tối nay có lạnh không em")
 check(j.get("weather") and len(sent) == n, "hỏi thời tiết thật: vẫn trả ngay bằng số liệu, không gọi AI")

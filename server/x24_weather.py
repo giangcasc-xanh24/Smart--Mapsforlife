@@ -331,7 +331,7 @@ OTHER_RE = re.compile(
     r"|cook|eat|food|dinner|lunch|drink|wear|movie|watch|why|recommend|suggest) ")
 FILL_RE = re.compile(
     r" (troi|thoi tiet|hom nay|bay gio|luc nay|sang|trua|chieu|toi|dem|nay|mai|ngay|kia|cuoi|tuan|lanh|ret|nong|mua|nang|oi|buc|a|the|nay|qua|ghe|vay|nhi|nhe"
-    r"|khong|ko|co|biet|tren|duoi|o|ngoai|day|do|thi|la|dang|nhu|nao|ra|sao|em|anh|chi|minh|toi|ban|that|lam|roi|va|voi|cu|con|ha noi|to|nho|phun)(?= )")
+    r"|khong|ko|co|biet|tren|duoi|o|ngoai|day|do|thi|la|dang|nhu|nao|ra|sao|em|anh|chi|minh|toi|ban|that|lam|roi|va|voi|cu|con|ha noi|to|nho|phun|roi|day|hay|sap|gio|ngoai troi|ha|ta|chung|gi|ma|hoi|muon|lai|luon|cang|them|bac|quy khach|you)(?= )")
 
 
 def background(q):
@@ -344,7 +344,8 @@ def background(q):
         return True
     if _city_in(n) or re.search(r" (thoi tiet|du bao|nhiet do|may do|bao nhieu do|do am|uv|khong khi|aqi|bui min|weather|forecast|temperature) ", n):
         return False
-    return len(FILL_RE.sub("", rest).split()) >= 4  # câu kể dài, thời tiết chỉ là một vế
+    # than trời ("rét quá") kèm bất kỳ ý nào khác ("tìm mua mũ lông") → ý đó mới là việc chính; còn lại chỉ tính khi vế kia đủ dài
+    return len(FILL_RE.sub("", rest).split()) >= (1 if WX_FEEL_RE.search(n) else 4)
 
 
 def is_weather(q):
