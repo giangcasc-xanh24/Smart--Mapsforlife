@@ -37,6 +37,7 @@ console = Blueprint("console", __name__)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web", "console")
 VN = timezone(timedelta(hours=7))
+EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 ROLES = {"bql": "Ban quản lý", "letan": "Lễ tân / Bảo vệ", "tenant": "Doanh nghiệp thuê"}
 STATUS = {"pending": "Chờ duyệt", "issued": "Đã cấp mã", "inside": "Đang trong toà nhà", "out": "Đã checkout",
           "expired": "Hết hạn", "rejected": "Từ chối", "revoked": "Đã thu hồi"}
@@ -161,8 +162,8 @@ def init_console(log=print):
 
 
 # ------------------------------------------------------------------ tiện ích
-def _err(msg, code=400, **kw):
-    return jsonify(error=msg, **kw), code
+def _err(msg, status=400, **kw):
+    return jsonify(error=msg, **kw), status
 
 
 def _body():
@@ -1303,6 +1304,34 @@ def _user(r):
             "active": bool(r["active"]), "last_login": r["last_login"], "me": g.cs["kind"] == "user" and g.cs["id"] == r["id"]}
 
 
+def _mail_account(r, pw, again=False):
+    """Gửi tên đăng nhập, mật khẩu tạm và vai trò cho chủ tài khoản. Trả về sent | no_email | off | failed.
+    Thư lỗi không làm hỏng việc tạo tài khoản: người tạo vẫn thấy mật khẩu trên màn hình để gửi tay."""
+    if not r["email"]:
+        return "no_email"
+    import go_mail
+    if not go_mail.ready():
+        return "off"
+    place = g.b.get("display_name") or g.b.get("name") or g.slug
+    paras = [f"Chào {r['name']},",
+             f"Mật khẩu của bạn ở Trung tâm điều hành {place} vừa được đặt lại. Mật khẩu cũ không còn dùng được." if again else
+             f"Bạn vừa được cấp tài khoản Trung tâm điều hành {place}.",
+             f"Vai trò: {ROLES[r['role']]}{' · ' + r['unit'] if r['unit'] else ''}",
+             f"Tên đăng nhập: {r['email']}{' (hoặc số điện thoại ' + r['phone'] + ')' if r['phone'] else ''}",
+             f"Mật khẩu tạm: {pw}",
+             "Khi đăng nhập lần đầu, hệ thống sẽ yêu cầu bạn đặt mật khẩu mới. Bạn không chuyển tiếp thư này cho người khác nhé."]
+    try:
+        text, html = go_mail.compose("Thông tin đăng nhập Trung tâm điều hành", paras, ("Đăng nhập", sb._public_base() + "/console"),
+                                     footer="Xanh24 Go! · Trung tâm điều hành toà nhà")
+        go_mail.deliver(r["email"], f"Tài khoản Trung tâm điều hành {place}", text, html)
+    except Exception as e:
+        print(f"  (console: gửi thư tài khoản lỗi {type(e).__name__})")
+        log_event(g.slug, "admin.user", f"Chưa gửi được email đăng nhập cho {r['name']}", level="warn", actor=_actor())
+        return "failed"
+    log_event(g.slug, "admin.user", f"Đã gửi email đăng nhập cho {r['name']}", actor=_actor())
+    return "sent"
+
+
 def _temp_password():
     a = "abcdefghjkmnpqrstuvwxyz"
     return "".join(secrets.choice(a) for _ in range(5)).capitalize() + "".join(secrets.choice("23456789") for _ in range(5))
@@ -1320,7 +1349,7 @@ def users():
         return _err("Chọn vai trò")
     if len(name) < 2:
         return _err("Nhập họ tên")
-    if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+    if email and not EMAIL_RE.fullmatch(email):
         return _err("Email chưa đúng")
     if phone and not re.fullmatch(r"0\d{8,10}", phone):
         return _err("Số điện thoại chưa đúng")
@@ -1334,7 +1363,8 @@ def users():
     uid = ex("INSERT INTO cs_users(building,role,unit,name,email,phone,password_hash,must_change,active,created_at,created_by) VALUES(?,?,?,?,?,?,?,1,1,?,?)",
              (g.slug, role, unit, name, email, phone, hash_password(pw), now(), _actor()))
     log_event(g.slug, "admin.user", f"{_actor()} tạo tài khoản {name}", f"{ROLES[role]}{' · ' + unit if unit else ''}", actor=_actor())
-    return jsonify(ok=True, id=uid, password=pw), 201
+    mail = _mail_account({"name": name, "role": role, "unit": unit, "email": email, "phone": phone}, pw)
+    return jsonify(ok=True, id=uid, password=pw, mail=mail), 201
 
 
 @console.route("/api/console/users/<int:uid>", methods=["POST"])
@@ -1345,16 +1375,27 @@ def user_set(uid):
         return _err("Không tìm thấy tài khoản", 404)
     if g.cs["kind"] == "user" and g.cs["id"] == uid:
         return _err("Bạn không tự khoá hoặc đặt lại tài khoản của chính mình được")
-    act = _body().get("action")
+    d = _body()
+    act = d.get("action")
     if act in ("lock", "unlock"):
         ex("UPDATE cs_users SET active=? WHERE id=?", (1 if act == "unlock" else 0, uid))
         log_event(g.slug, "admin.user", f"{_actor()} {'mở khoá' if act == 'unlock' else 'khoá'} tài khoản {r['name']}", actor=_actor(), level="warn")
         return jsonify(ok=True)
     if act == "reset":
+        r = dict(r)
+        email = str(d.get("email") or "").strip().lower()[:120]
+        if email and email != (r["email"] or "").lower():  # bổ sung hoặc sửa email gõ sai lúc tạo
+            if not EMAIL_RE.fullmatch(email):
+                return _err("Email chưa đúng")
+            if q("SELECT 1 FROM cs_users WHERE LOWER(email)=? AND id<>?", (email, uid), one=True):
+                return _err("Email này đã có tài khoản", 409)
+            ex("UPDATE cs_users SET email=? WHERE id=?", (email, uid))
+            log_event(g.slug, "admin.user", f"{_actor()} đổi email của {r['name']}", actor=_actor(), level="warn")
+            r["email"] = email
         pw = _temp_password()
         ex("UPDATE cs_users SET password_hash=?, must_change=1 WHERE id=?", (hash_password(pw), uid))
         log_event(g.slug, "admin.user", f"{_actor()} đặt lại mật khẩu của {r['name']}", actor=_actor(), level="warn")
-        return jsonify(ok=True, password=pw)
+        return jsonify(ok=True, password=pw, mail=_mail_account(r, pw, again=bool(r["last_login"])), email=r["email"] or "")
     return _err("Thao tác không hợp lệ")
 
 

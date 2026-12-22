@@ -31,20 +31,23 @@ def _button(b):
             f'font-weight:700;padding:12px 22px;border-radius:10px;display:inline-block">{html.escape(b[0])}</a></p>')
 
 
-def _html(title, paragraphs, button=None, buttons=()):
+FOOTER = "Xanh24 Go! · Quảng cáo trên màn hình Công viên Cầu Giấy"
+
+
+def _html(title, paragraphs, button=None, buttons=(), footer=FOOTER):
     ps = "".join(f'<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#222">{html.escape(p)}</p>' for p in paragraphs)
     btn = "".join(_button(b) for b in ([button] if button else []) + list(buttons or ()))
     if btn:
         btn = f'<div style="margin:22px 0">{btn}</div>'
     return (f'<div style="font-family:system-ui,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px"><h2 style="margin:0 0 16px;font-size:20px">'
-            f'{html.escape(title)}</h2>{ps}{btn}<p style="margin:24px 0 0;font-size:12px;color:#777">Xanh24 Go! · Quảng cáo trên màn hình Công viên Cầu Giấy</p></div>')
+            f'{html.escape(title)}</h2>{ps}{btn}<p style="margin:24px 0 0;font-size:12px;color:#777">{html.escape(footer)}</p></div>')
 
 
-def compose(title, paragraphs, button=None, buttons=()):
+def compose(title, paragraphs, button=None, buttons=(), footer=FOOTER):
     """buttons: thêm nhiều nút (vd. mỗi tài khoản một nút), đặt sau `button`."""
     all_btn = ([button] if button else []) + list(buttons or ())
     text = "\n\n".join(paragraphs) + "".join(f"\n\n{b[0]}: {b[1]}" for b in all_btn) + "\n\nXanh24 Go!"
-    return text, _html(title, paragraphs, button, buttons)
+    return text, _html(title, paragraphs, button, buttons, footer)
 
 
 def _message(to, subject, text, html_body):
