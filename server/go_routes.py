@@ -1089,6 +1089,13 @@ def register(app, ctx, h, web_dir):
                 add_assets(cur, out)
         except Exception as e:
             return h.db_failure("go_admin_assets", e)
+        try:  # ý kiến của Ban quản lý toà nhà (Trung tâm điều hành), Xanh24 vẫn là bên duyệt cuối
+            import console
+            ops = console.opinions([v["id"] for v in out])
+            for v in out:
+                v["building_opinions"] = ops.get(v["id"], [])
+        except Exception as e:
+            print(f"    (go: không đọc được ý kiến toà nhà: {type(e).__name__})")
         return jsonify(items=out)
 
     @app.route(f"/api/modules/{KEY}/admin/go/campaigns/<int:cid>/creative", endpoint=f"mod_{KEY}_go_admin_creative")

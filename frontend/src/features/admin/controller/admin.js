@@ -868,6 +868,7 @@ PLAYS_EXTRA.review = async (tabs) => {
         ${row('Đơn', `${esc(o.code || '')} · <b>${VND(o.amount_vnd)}</b> · thanh toán: ${o.paid_at ? isoTime(o.paid_at) : '—'}${o.review_due_at ? ` · <b>hạn duyệt ${isoTime(o.review_due_at)}</b>` : ''}`)}
         ${row('Lịch', `${esc(c.starts_on || '')} → ${esc(c.ends_on || '')}${c.play_now ? ' (phát ngay)' : ' · khung: ' + esc((c.slot_keys || []).join(', '))} · ${c.dur_sec} giây/lượt`)}
         ${row(`Màn (${(c.screens || []).length})`, scr)}
+        ${(c.building_opinions || []).map(o => row('Ban quản lý', `<span class="tag ${o.decision === 'ok' ? 'green' : 'red'}">${o.decision === 'ok' ? 'Đồng ý phát' : 'Đề nghị không phát'}</span> ${esc(o.building)} · ${esc(o.author)}${o.note ? ': ' + esc(o.note) : ''}`)).join('')}
         ${c.review_note ? row('Ghi chú duyệt', esc(c.review_note)) : ''}</tbody></table>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
           ${rev ? `<button class="btn pri sm" data-rv="approve" data-id="${c.id}">${icon('check', 16)} Duyệt và lên lịch</button><button class="btn no sm" data-rv="reject" data-id="${c.id}">Từ chối và hoàn tiền</button>` : ''}

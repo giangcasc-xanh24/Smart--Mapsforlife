@@ -62,6 +62,7 @@ CATALOG = {
     "account_checkin": ("Check-in toà nhà bằng tài khoản Xanh24 (khách gửi thông tin từ điện thoại)", "Go Nâng cao", False, (), ("mai_identify",), False),
     "premium_checkin": ("Check-in khách + báo người được gặp", "Go Nâng cao", False, ("notify",), ("directory",), False),
     "pass_qr":         ("Mã xác nhận gặp mặt (QR)", "Go Nâng cao", False, (), ("premium_checkin",), False),
+    "barrier":         ("Barrier quét QR vào / ra (Trung tâm điều hành)", "Go Nâng cao", False, ("gate",), (), False),
     "lift_code":       ("Mã thang máy gọi theo tầng đích", "Go Nâng cao", False, ("elevator",), ("wayfinding",), False),
     "room_booking":    ("Đặt phòng họp + thanh toán QR", "Go Nâng cao", False, ("booking",), (), False),
     "incident_report": ("Báo sự cố (ticket BQL)", "Go Nâng cao", False, ("ticketing",), (), False),

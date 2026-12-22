@@ -1137,7 +1137,7 @@ function kioCard() {
     $("#kHi").onclick = kioHello; return;
   }
   if (h.status === "checked_in") {
-    box.innerHTML = `<div class="kio ok"><h3>${IC.ok}Đã check-in vào ${bn}</h3><div class="code">${esc(h.code)}</div><p style="margin:0">Đến gặp <b>${esc(h.unit)}</b>, tầng ${esc(h.floor)}. Đưa mã này cho lễ tân nếu được hỏi.</p></div>`;
+    box.innerHTML = `<div class="kio ok"><h3>${IC.ok}Đã check-in vào ${bn}</h3><div class="code">${esc(h.code)}</div><p style="margin:0">Đến gặp <b>${esc(h.unit)}</b>, tầng ${esc(h.floor)}. Đưa mã này cho lễ tân nếu được hỏi.</p>${h.pass ? `<a class="btn" style="margin-top:12px;display:inline-flex;text-decoration:none" target="_top" href="${esc(h.pass.url)}">${h.pass.status === "pending" ? "Xem trạng thái duyệt" : "Mở mã QR ra vào"}</a>` : ""}</div>`;
     return;
   }
   if (!k.checkin) { box.innerHTML = `<div class="kio ok"><h3>${IC.ok}Mai đã chào ${esc(h.greet)} trên màn hình</h3><p style="margin:0">Bạn hỏi tiếp Mai ở đây hoặc ngay trên màn hình nhé.</p></div>`; return; }
@@ -1152,7 +1152,7 @@ function kioCard() {
     <div class="err" id="kE">${k.err ? esc(k.err) : ""}</div><button class="btn" id="kB">Gửi check-in</button></form></div>`;
   $("#kF").onsubmit = ev => {
     ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target)); $("#kB").disabled = true; $("#kE").textContent = "";
-    api(`/api/public/guest/${CHAT.token}/checkin`, {method: "POST", body: d}).then(j => { k.err = ""; k.hello = Object.assign({}, h, {status: "checked_in", code: j.code, unit: j.unit, floor: j.floor}); kioCard(); })
+    api(`/api/public/guest/${CHAT.token}/checkin`, {method: "POST", body: d}).then(j => { k.err = ""; k.hello = Object.assign({}, h, {status: "checked_in", code: j.code, unit: j.unit, floor: j.floor, pass: j.pass}); kioCard(); })
       .catch(e => { $("#kE").textContent = e.message; $("#kB").disabled = false; });
   };
 }

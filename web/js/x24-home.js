@@ -81,6 +81,15 @@
     });
   }
 
+  /* ---------- Menu "Đăng nhập" theo vai trò + menu điện thoại ---------- */
+  [['.lgm .btn', '#lgmP', function (el, on) { el.hidden = !on; }], ['.menu-b', '.hd .nav', function (el, on) { el.classList.toggle('on', on); }]].forEach(function (m) {
+    var b = $(m[0]), p = $(m[1]); if (!b || !p) return;
+    var set = function (on) { m[2](p, on); b.setAttribute('aria-expanded', on); };
+    b.addEventListener('click', function () { set(b.getAttribute('aria-expanded') !== 'true'); });
+    document.addEventListener('click', function (e) { if (!b.contains(e.target) && !p.contains(e.target)) set(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && b.getAttribute('aria-expanded') === 'true') { set(false); b.focus(); } });
+  });
+
   /* ---------- Khách đã đăng nhập: chào tên + số Xu ---------- */
   if (TOKEN) {
     api('/api/cms/me').then(function (j) {

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0B1F4B">
+<title>Mã QR ra vào · Xanh24 Go!</title><link rel="icon" href="/assets/favicon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>*{box-sizing:border-box}body{margin:0;background:#0B1F4B;color:#12203F;font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:18px}
+.c{background:#fff;border-radius:24px;width:100%;max-width:400px;padding:24px 22px;text-align:center}.bd{font-weight:600;color:#5B6780}h1{font-size:26px;line-height:1.25;margin:4px 0;font-weight:800}p{margin:4px 0}
+svg{width:100%;max-width:300px;display:block;margin:12px auto}.st{display:inline-block;border-radius:10px;padding:6px 14px;font-weight:600;margin:10px 0;background:#EDF1F7}.st.issued{background:#E6EFFD;color:#164CA8}.st.inside{background:#E4F6EB;color:#0E6B35}.st.pending{background:#FFF0E3;color:#A63F05}.st.rejected,.st.revoked{background:#FDEAEA;color:#A61E1E}
+.code{font-size:28px;font-weight:800;letter-spacing:.04em}.mu{color:#5B6780;font-size:15px}.big{font-size:19px;font-weight:600;padding:26px 0}</style></head>
+<body><div class="c" id="c">Đang tải…</div>
+<script>
+"use strict";
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";"), tok = location.pathname.split("/").pop(), Z = {timeZone: "Asia/Ho_Chi_Minh"};
+const at = t => new Date(t * 1000).toLocaleString("vi-VN", {hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", ...Z}).replace("-", "/"), day = t => new Date(t * 1000).toLocaleDateString("vi-VN", {weekday: "long", day: "2-digit", month: "2-digit", ...Z}).replace("-", "/");
+let last = "", lock = null;
+function qr(rows) { const s = rows.length; let p = ""; rows.forEach((r, y) => [...r].forEach((c, x) => { if (+c) p += `M${x + 4} ${y + 4}h1v1h-1z`; })); return `<svg viewBox="0 0 ${s + 8} ${s + 8}" shape-rendering="crispEdges" role="img" aria-label="Mã QR ra vào"><rect width="100%" height="100%" fill="#fff"/><path d="${p}"/></svg>`; }
+const awake = async () => { try { if (navigator.wakeLock && !document.hidden && !(lock && !lock.released)) lock = await navigator.wakeLock.request("screen"); } catch (e) {} };
+async function load() {
+  let j; try { const r = await fetch("/api/public/pass/" + encodeURIComponent(tok), {cache: "no-store"}); j = await r.json(); if (!r.ok) { if (r.status === 404) document.querySelector("#c").innerHTML = `<p class="big">Không tìm thấy mã này. Bạn hỏi lễ tân giúp nhé.</p>`; return; } } catch (e) { return; }
+  const k = JSON.stringify(j); if (k === last) return; last = k;
+  const fut = j.status === "issued" && j.valid_from * 1000 > Date.now(), txt = {issued: fut ? "Hẹn " + day(j.valid_from) : "Sẵn sàng quét vào", inside: "Đang trong toà nhà, quét lại khi ra"}[j.status] || j.status_text;
+  const msg = {pending: "Yêu cầu của bạn đang chờ duyệt. Trang này tự hiện mã QR khi được duyệt.", out: "Lượt thăm đã kết thúc. Cảm ơn bạn đã ghé thăm.", expired: "Mã đã hết hạn. Bạn đăng ký lại tại kiosk hoặc lễ tân nhé.", rejected: "Yêu cầu chưa được chấp nhận." + (j.reason ? " Lý do: " + j.reason : ""), revoked: "Mã đã bị thu hồi. Bạn liên hệ lễ tân nhé."}[j.status];
+  document.querySelector("#c").innerHTML = `<div class="bd">${esc(j.building)}</div><h1>${esc(j.name)}</h1><p>Gặp <b>${esc(j.unit)}</b> · tầng ${esc(j.floor)}${j.people > 1 ? ` · ${j.people} người` : ""}</p><div class="st ${j.status}">${esc(txt)}</div>${j.qr ? qr(j.qr) + `<div class="code">${esc(j.code)}</div><p class="mu">Đưa mã vào máy quét khi vào và khi ra. Tăng độ sáng màn hình nếu máy khó đọc.<br>Dùng đến ${at(j.expires_at)}</p>` : `<p class="big">${esc(msg)}</p>`}${j.in_at ? `<p class="mu">Vào ${at(j.in_at)}${j.out_at ? " · Ra " + at(j.out_at) : ""}</p>` : ""}<p class="mu">${esc(j.address)}</p>`;
+  if (j.qr) awake();
+}
+load(); setInterval(() => { if (!document.hidden) load(); }, 4000); document.addEventListener("visibilitychange", () => { if (!document.hidden) { load(); awake(); } });
+</script></body></html>

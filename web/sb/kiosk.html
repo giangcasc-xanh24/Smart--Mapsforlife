@@ -1698,6 +1698,8 @@ function callDesk() {
     <button class="btn p" data-close="1" style="min-width:50%">${t("close")}</button></div>`;
   $("#modal").classList.add("on");
   if (NATIVE && X24Go.event) { try { X24Go.event("call_desk", SLUG); } catch (e) {} }
+  // báo sang màn lễ tân của Trung tâm điều hành (server/console.py); toà nhà chưa bật thì máy chủ trả 404, bỏ qua
+  if (D.screen && D.screen.code) fetch(`/api/public/sb/${SLUG}/call`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({screen: D.screen.code})}).catch(() => {});
 }
 function closeModal() { $("#modal").classList.remove("on"); }
 
