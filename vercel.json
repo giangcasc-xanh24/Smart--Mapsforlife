@@ -22,6 +22,12 @@
       "timezone": "Asia/Ho_Chi_Minh",
       "path": "/api/public/mai/kpi/cron",
       "requestMethod": "GET"
+    },
+    "campus-news": {
+      "schedule": "10 6-22/2 * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/public/campus-news/cron",
+      "requestMethod": "GET"
     }
   }
 }

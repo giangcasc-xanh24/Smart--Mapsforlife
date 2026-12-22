@@ -589,6 +589,7 @@ PAGES.fleet = async () => {
       <div class="field"><label>Kênh cập nhật</label><select class="in" id="fm_ch"><option value="stable" ${v.channel !== 'pilot' ? 'selected' : ''}>Chính thức</option><option value="pilot" ${v.channel === 'pilot' ? 'selected' : ''}>Thử nghiệm (nhận bản mới trước)</option></select></div></div>
       <div class="field"><label>PIN menu kỹ thuật (6–8 số, để trống nếu không đổi)</label><input class="in" id="fm_pin" inputmode="numeric" maxlength="8" autocomplete="off"></div>
       ${v.profile === 'led' ? ledDisplayForm(v) : ''}
+      ${v.profile === 'sb' ? `<div class="field"><label>Chiều màn hình</label><select class="in" id="fm_or">${[['', 'Theo hồ sơ toà nhà (mặc định: dọc)'], ['portrait', 'Màn dọc'], ['landscape', 'Màn ngang']].map(([k, l]) => `<option value="${k}" ${k === (v.orient || '') ? 'selected' : ''}>${l}</option>`).join('')}</select><p class="sub">Màn đang bật tự đổi giao diện trong khoảng 1 phút sau khi lưu.</p></div>` : ''}
       ${powerForm(v)}
       <p class="sub">Ghép lúc ${fmtTime(v.paired_at)} bởi ${esc(v.paired_by || '')} · mã thiết bị ${esc(v.uid)}</p>
       <div id="fm_logs" class="sub">Đang tải nhật ký…</div></div>
@@ -600,6 +601,7 @@ PAGES.fleet = async () => {
       try {
         const body = { profile: $('#fm_prof').value }; if ($('#fm_pin').value) body.pin = $('#fm_pin').value;
         if ($('#fd_box')) body.display = ledDisplayRead();
+        if ($('#fm_or') && $('#fm_or').value !== (v.orient || '')) body.orient = $('#fm_or').value;
         const pw = powerRead();
         if (pw.on && !pw.rules.length) return toast('Thêm ít nhất một khung giờ bật (chọn ngày, giờ bật, giờ tắt)', 'err');
         if (powerChanged(pw, v.power || {})) body.power = pw;

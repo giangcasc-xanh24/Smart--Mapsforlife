@@ -25,3 +25,23 @@ nên sửa kiosk trường không đụng tới Ocean Park.
 
 ## Thêm một trường khác
 Chép hai tệp JSON sang tên mới, đổi `slug`, `screens`, `screen_prefix`, toạ độ và nội dung. Giữ `"kind": "campus"`, `"skin": "campus"`.
+
+## Tin và sự kiện của trường trên màn chờ
+
+`server/campus_news.py` tự đọc trang web chính thức của trường, lấy tin và sự kiện mới, chiếu xen kẽ trên màn chờ (cứ một tin một slide khác) và trong mục "Tin của trường".
+
+- Lịch: Vercel Schedule `campus-news`, 2 giờ một lần từ 6:10 tới 22:10 giờ Việt Nam. Mỗi lượt lấy tối đa 6 bài mới, nghỉ 10 giây giữa hai lần tải theo `Crawl-delay` trong robots.txt của trang trường.
+- Quản trị: `/sb/admin?b=dong-do`, thẻ "Tin của trường trên màn chờ": quét ngay, ẩn hoặc hiện từng tin. Tin đã ẩn không tự hiện lại.
+- Biên tập: AI viết tiêu đề và tóm tắt ngắn từ bài gốc. Con số hay ngày không có trong bài thì bỏ bản AI, dùng lời của trang trường. Không có AI vẫn chạy.
+- Không chiếu: luận án, mời thầu, tin buồn, danh sách, nội dung có thông tin cá nhân. Tin quá 45 ngày tự rút; sự kiện sắp tới đứng đầu cho tới hết ngày diễn ra.
+- Lưu ở bảng `settings`, khoá `campus_news:<slug>`. Không cần migration, không cần biến môi trường mới.
+- Mã QR là link ngắn `/c/<slug>/tin-<mã bài>`, mở bài gốc trên trang của trường.
+- Thêm trường khác: khai `campus.news` trong hồ sơ (xem đầu tệp `server/campus_news.py`).
+
+Kiểm tra: `python tests/test_campus_news.py`.
+
+## Màn ngang
+
+Giao diện có hai bố cục, dọc và ngang. Đổi ở `/admin` → Đội màn hình → chọn màn → "Chiều màn hình". Màn đang bật đổi theo sau khoảng 1 phút, không cần cài lại ứng dụng. Để "Theo hồ sơ" thì dùng `orientation` trong hồ sơ trường (mặc định dọc). Lựa chọn lưu ở `devices.config.orient` và dùng được cho mọi kiosk SB.
+
+Xem thử trên máy tính: `/sb/kiosk/?b=dong-do&device=DDU-01&o=landscape`.

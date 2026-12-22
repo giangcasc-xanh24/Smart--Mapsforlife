@@ -19,7 +19,8 @@ window.SB_SKIN = function () {
     cJoinT: "Tạo tài khoản Xanh24 Go!", cJoinP: "Quét mã và đăng ký trên điện thoại của bạn. Bạn không cần nhập thông tin cá nhân trên màn hình này.",
     cB1: "Mai nhớ bạn", cB1S: "Trò chuyện cũ, món thích, việc đang làm dở đều còn đó.", cB2: "Lưu sự kiện", cB2S: "Lưu lại, thêm vào lịch, chỉ đường tới nơi.", cB3: "Mua sắm có người so giúp", cB3S: "Mai tìm hàng và so sánh theo túi tiền của bạn.", cB4: "Túi Xu", cB4S: "Nhận Xu thưởng khi dùng Xanh24 Go!.",
     cFindL: "Chạm vào phòng để xem cách đi.", cRoomN: "Thông tin phòng có thể thay đổi, bạn xem thêm biển chỉ dẫn ở từng tầng.", cIdleP: "Ăn gì, đi đâu, học sao cho nhẹ. Chạm vào màn hình hoặc quét mã để hỏi.", cIdleQ: "Quét để trò chuyện với Mai", cIdleN: "Đói chưa? Quán gần trường đây",
-    cIdleL: "Bài vở nhiều? Mai học cùng", cSup: "Bạn cần gặp người hỗ trợ?", cSupS: "Bạn tới quầy hoặc gọi số dưới đây.", cCont: "Liên hệ"
+    cIdleL: "Bài vở nhiều? Mai học cùng", cNews: "Tin của trường", cNewsK: {"su-kien": "Sự kiện của trường", "sinh-vien": "Hoạt động sinh viên", "thong-bao": "Thông báo của trường", tin: "Tin của trường"}, cNewsScan: "Quét mã để đọc cả bài", cNewsSrc: "Đăng trên {s}", cNewsPub: "Đăng ngày", cNewsUp: "Sắp diễn ra", cNewsNow: "Đang diễn ra", cNewsE: "Chưa có tin mới.", cNewsTo: "đến",
+    cSup: "Bạn cần gặp người hỗ trợ?", cSupS: "Bạn tới quầy hoặc gọi số dưới đây.", cCont: "Liên hệ"
   });
   Object.assign(T.en, {
     assistant: "Ask Mai", assistantS: "Ask Mai anything", callB: "Help", maiRole: "Xanh24 Go! assistant", maiOn: "Ready", maiHi: "Hi, I'm Mai", maiS: "",
@@ -35,17 +36,18 @@ window.SB_SKIN = function () {
     cJoinT: "Create a Xanh24 Go! account", cJoinP: "Scan and sign up on your own phone. No personal details needed on this screen.",
     cB1: "Mai remembers you", cB1S: "Past chats, tastes and unfinished tasks stay with you.", cB2: "Save events", cB2S: "Save, add to calendar, get directions.", cB3: "Shopping, compared", cB3S: "Mai finds and compares items within your budget.", cB4: "Xu wallet", cB4S: "Earn reward Xu as you use Xanh24 Go!.",
     cFindL: "Tap a room for directions.", cRoomN: "Rooms may change; please also check the signs on each floor.", cIdleP: "Food, fun, study help. Touch the screen or scan to ask.", cIdleQ: "Scan to chat with Mai", cIdleN: "Hungry? These are close by",
-    cIdleL: "Busy term? Study with Mai", cSup: "Need to talk to someone?", cSupS: "Visit the desk or call:", cCont: "Contact"
+    cIdleL: "Busy term? Study with Mai", cNews: "University news", cNewsK: {"su-kien": "University event", "sinh-vien": "Student life", "thong-bao": "University notice", tin: "University news"}, cNewsScan: "Scan to read the full story", cNewsSrc: "Published on {s}", cNewsPub: "Posted", cNewsUp: "Coming up", cNewsNow: "On now", cNewsE: "No news yet.", cNewsTo: "to",
+    cSup: "Need to talk to someone?", cSupS: "Visit the desk or call:", cCont: "Contact"
   });
   // ---- icon và màu
   Object.assign(ICP, {
     food: "M7 3v7a2.5 2.5 0 01-5 0V3M4.5 3v18M20 21V3c-3 1-4.5 4-4.5 8v3H20", cafe: "M4 9h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5V9zM17 10h2a2.5 2.5 0 010 5h-2M8 3v3M12 3v3", film: "M3 5h18v14H3zM8 5v14M16 5v14M3 9.5h5M3 14.5h5M16 9.5h5M16 14.5h5",
-    learn: "M3 8l9-4 9 4-9 4-9-4zM7 10v5c0 1.5 2.5 3 5 3s5-1.5 5-3v-5M21 8v6", compass: "M12 3a9 9 0 100 18 9 9 0 000-18zM15.5 8.5l-2 5-5 2 2-5 5-2z", gift: "M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7c-1.5-4-6-4-6-1.5S9 7 12 7zM12 7c1.5-4 6-4 6-1.5S15 7 12 7z",
+    learn: "M3 8l9-4 9 4-9 4-9-4zM7 10v5c0 1.5 2.5 3 5 3s5-1.5 5-3v-5M21 8v6", compass: "M12 3a9 9 0 100 18 9 9 0 000-18zM15.5 8.5l-2 5-5 2 2-5 5-2z", news: "M4 5h13v14H6a2 2 0 01-2-2V5zM17 9h3v8a2 2 0 01-2 2h-1M7.5 8.5h6v4h-6zM7.5 15.5h6", gift: "M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7c-1.5-4-6-4-6-1.5S9 7 12 7zM12 7c1.5-4 6-4 6-1.5S15 7 12 7z",
     talk: "M20 11a7 7 0 01-10 6.3L5 19l1.3-4A7 7 0 1120 11zM9.5 9.5h7M9.5 12.5h4", doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", mail: "M3 6h18v12H3zM3 7l9 6 9-6", lines: "M4 6h16M4 11h16M4 16h9", slides: "M3 4h18v11H3zM12 15v3M8 21l4-3 4 3M8 11V9M12 11V7M16 11V8",
     map: "M9 4L3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5L9 4zM9 4v13.5M15 6.5V20", bag: "M5 8h14l1 13H4L5 8zM9 8V6a3 3 0 016 0v2", heart: "M12 20s-8-5-8-11a4.5 4.5 0 018-2.5A4.5 4.5 0 0120 9c0 6-8 11-8 11z", school: "M3 21h18M5 21V10l7-5 7 5v11M10 21v-5h4v5M12 10.5h.01"
   });
   Object.assign(SVC, {
-    near: ["#C8501A", "#FFEBE0"], events: ["#6D3FE0", "#EFE9FE"], films: ["#B8326F", "#FDE7F1"], learn: ["#0B7F78", "#DDF5F2"], explore: ["#2563C9", "#E4EEFE"], join: ["#8A6100", "#FDF1D3"], find: ["#0D4A5E", "#E1EFF3"], school: ["#0D4A5E", "#E1EFF3"]
+    near: ["#C8501A", "#FFEBE0"], events: ["#6D3FE0", "#EFE9FE"], films: ["#B8326F", "#FDE7F1"], learn: ["#0B7F78", "#DDF5F2"], explore: ["#2563C9", "#E4EEFE"], join: ["#8A6100", "#FDF1D3"], find: ["#0D4A5E", "#E1EFF3"], news: ["#0D4A5E", "#E1EFF3"], school: ["#0D4A5E", "#E1EFF3"]
   });
   Object.assign(CATC, {study: ["#2563C9", "#E4EEFE"], office: ["#0B7F78", "#DDF5F2"], student: ["#C8501A", "#FFEBE0"], services: ["#5B6B7C", "#EEF2F6"]});
   const bubI = (icon, svc) => { const c = SVC[svc] || ["#5B6B7C", "#EEF2F6"]; return `<span class="bub" style="color:${c[0]};background:${c[1]}">${ic(icon)}</span>`; };
@@ -91,8 +93,33 @@ window.SB_SKIN = function () {
       <div class="ctiles">${tile("near", "food", "near", t("cNear"), nearText())}${f.events ? tile("events", "events", "events", t("cEv"), evS) + tile("films", "film", "films", t("cFm"), fm ? fill(t("cFmN"), {n: fm}) : t("cFmS")) : ""}
         ${tile("learn", "learn", "learn", t("cLearn"), t("cLearnS"))}${tile("explore", "compass", "explore", t("cExp"), t("cExpS"))}${tile("join", "gift", "join", t("cJoin"), t("cJoinS"))}</div>
       ${phone()}
-      <div class="cmore">${f.wayfinding ? `<button class="pill" data-go="find">${ic("find")}${esc(t("find"))}</button>` : ""}<button class="pill" data-go="about">${ic("school")}${esc(t("cSchool"))}</button><button class="pill" data-call="1">${ic("phone")}${esc(t("cHelp"))}</button></div></div>`;
+      <div class="cmore">${newsL().length ? `<button class="pill" data-go="news">${ic("news")}${esc(t("cNews"))}</button>` : ""}${f.wayfinding ? `<button class="pill" data-go="find">${ic("find")}${esc(t("find"))}</button>` : ""}<button class="pill" data-go="about">${ic("school")}${esc(t("cSchool"))}</button><button class="pill" data-call="1">${ic("phone")}${esc(t("cHelp"))}</button></div></div>`;
   };
+
+  // ---- tin và sự kiện trường đã đăng trên trang web của trường (server/campus_news.py)
+  const DAY = 86400, newsL = () => (C().news || []).filter(n => !n.event_at || (n.event_end || n.event_at) + DAY > Date.now() / 1000);
+  const dm = ts => `${dd(ts).d}/${dd(ts).m}`;
+  function newsWhen(n) { // ngày diễn ra (sự kiện sắp tới) hoặc ngày đăng
+    if (n.event_at) return dm(n.event_at) + (n.event_end && vnDay(n.event_end) > vnDay(n.event_at) ? ` ${t("cNewsTo")} ${dm(n.event_end)}` : n.event_hm ? ` · ${dd(n.event_at).hm}` : "");
+    return n.date ? t("cNewsPub") + " " + dm(n.date) : "";
+  }
+  const newsSoon = n => !n.event_at ? "" : t(vnDay(n.event_at) <= vnDay(Date.now() / 1000) ? "cNewsNow" : "cNewsUp");
+  const newsK = n => (t("cNewsK") || {})[n.kind] || t("cNews");
+  function newsHtml(n) {
+    const w = newsWhen(n), so = newsSoon(n);
+    return `<div class="cnews"><div class="ph${n.image ? "" : " none"}">${n.image ? `<div class="bl" style="background-image:url('${esc(n.image)}')"></div><img src="${esc(n.image)}" alt="">` : ic("school")}</div>
+      <div class="bx"><div class="k">${ic("news")}<span>${esc(newsK(n))}</span>${so ? `<i>${esc(so)}</i>` : ""}</div><h2>${esc(n.title)}</h2>
+        ${n.summary ? `<p>${esc(n.summary)}</p>` : ""}${w || n.place ? `<div class="w">${w ? `<b>${esc(w)}</b>` : ""}${n.place ? `<span>${ic("pin")}${esc(n.place)}</span>` : ""}</div>` : ""}
+        ${n.qr ? `<div class="sc">${qrSvg(n.qr, vmin(15))}<div>${esc(t("cNewsScan"))}<span>${esc(fill1(t("cNewsSrc"), n.source))}</span></div></div>` : ""}</div></div>`;
+  }
+  const fill1 = (s, v) => s.replace("{s}", v || "");
+  const news = () => head("news", "news", t("cNews")) + `<div class="cnl">${newsL().map(n => `<button class="nrow" data-nw="${esc(n.id)}"><span class="th"${n.image ? ` style="background-image:url('${esc(n.image)}')"` : ""}>${n.image ? "" : ic("school")}</span><span class="t"><span class="kk">${esc(newsSoon(n) || newsK(n))}${newsWhen(n) ? " · " + esc(newsWhen(n)) : ""}</span><b>${esc(n.title)}</b>${n.summary ? `<span class="mu" style="display:block">${esc(n.summary)}</span>` : ""}</span>${ic("chev")}</button>`).join("") || `<div class="empty">${esc(t("cNewsE"))}</div>`}</div>`;
+  function newsBox(id) {
+    const n = newsL().find(x => String(x.id) === String(id)); if (!n) return;
+    $("#modalB").className = "box";
+    $("#modalB").innerHTML = `<button class="x" data-close="1" aria-label="${esc(t("close"))}">${ic("close")}</button><div class="cbig nw"><div class="h1">${esc(n.title)}</div>${n.summary ? `<p>${esc(n.summary)}</p>` : ""}${qrSvg(n.qr, vmin(34))}<p style="margin:calc(var(--u)*1.4) auto 0"><b style="color:var(--tx)">${esc(t("cNewsScan"))}</b><br>${esc(fill1(t("cNewsSrc"), n.source))}</p><button class="btn" data-close="1" style="min-width:50%;margin-top:calc(var(--u)*2)">${esc(t("close"))}</button></div>`;
+    $("#modal").classList.add("on");
+  }
 
   // ---- các trang con riêng của trường
   const note = (icon, txt) => `<div class="note c" style="margin-top:calc(var(--u)*2.4)">${ic(icon)}<span>${esc(txt)}</span></div>`;
@@ -102,38 +129,38 @@ window.SB_SKIN = function () {
     const list = NEAR.filter(p => p.kind === nKind); list.forEach(p => { OUTP[p.id] = p; });
     const icon = (kinds.find(k => k[0] === nKind) || [])[2] || "pin";
     return head("food", "near", t("cNear")) + (kinds.length ? `<div class="chips" style="margin-bottom:calc(var(--u)*1.4)">${kinds.map(k => `<button class="chip${k[0] === nKind ? " on" : ""}" data-nk="${k[0]}">${ic(k[2])}${esc(t(k[1]))}</button>`).join("")}</div>` : "")
-      + (list.length ? list.map(p => `<button class="nrow" data-outp="${esc(p.id)}">${bubI(icon, "near")}<span class="t"><b>${esc(p.name)}</b><span class="mu" style="display:block">${esc([p.address, p.hours].filter(Boolean).join(" · ") || p.tag || "")}</span></span><span class="wk"><b>${p.walk_min}</b>${esc(t("cWalk"))}</span></button>`).join("")
+      + (list.length ? `<div class="cnl">` + list.map(p => `<button class="nrow" data-outp="${esc(p.id)}">${bubI(icon, "near")}<span class="t"><b>${esc(p.name)}</b><span class="mu" style="display:block">${esc([p.address, p.hours].filter(Boolean).join(" · ") || p.tag || "")}</span></span><span class="wk"><b>${p.walk_min}</b>${esc(t("cWalk"))}</span></button>`).join("") + `</div>`
         : `<div class="empty">${esc(t("cNearE"))}</div>`)
       + `<div class="btns" style="position:sticky;bottom:0"><button class="btn p" data-cq="an-gi" data-cqt="${esc(t("cNearA"))}">${ic("assistant")}${esc(t("cNearA"))}</button></div><p class="mu" style="font-size:calc(var(--u)*1.6);text-align:center">${esc(t("cNearSrc"))}</p>`;
   }
   const card = (x, svc) => `<button class="cc" ${x.key ? `data-cq="${esc(x.key)}" data-cqt="${esc(L(x))}"` : `data-cask="${esc(L(x, "ask"))}"`}>${bubI(x.icon, svc)}<b>${esc(L(x))}</b><span class="tx">${esc(L(x, "s"))}</span><span class="do">${ic(x.key ? "qr" : "assistant")}${esc(t(x.key ? "cStart" : "cAskNow"))}</span></button>`;
   const learn = () => `<div class="cpage">` + head("learn", "learn", t("cLearn")) + `<p class="clead">${esc(t("cLearnL"))}</p><div class="cgrid fill">${(C().learn || []).map(x => card(x, "learn")).join("")}</div>` + note("info", t("cLearnN")) + `</div>`;
-  const explore = () => `<div class="cpage">` + head("compass", "explore", t("cExp")) + `<p class="clead">${esc(t("cExpL"))}</p><div class="cgrid fill">${(C().explore || []).map(x => card(x, "explore")).join("")}</div>${phone()}</div>`;
+  const explore = () => `<div class="cpage">` + head("compass", "explore", t("cExp")) + `<p class="clead">${esc(t("cExpL"))}</p><div class="cgrid fill${(C().explore || []).length === 4 ? " q4" : ""}">${(C().explore || []).map(x => card(x, "explore")).join("")}</div>${phone()}</div>`;
   function join() {
     const b = [["assistant", "cB1", "learn"], ["events", "cB2", "events"], ["bag", "cB3", "explore"]].concat(C().xu ? [["gift", "cB4", "join"]] : []);
-    return head("gift", "join", t("cJoin")) + `<div class="cjoin">${qrSvg(link("tai-khoan"), vmin(46))}<div><div class="h1">${esc(t("cJoinT"))}</div><p>${esc(t("cJoinP"))}</p></div></div>
-      <div class="card">${b.map(x => `<div class="cben">${bubI(x[0], x[2])}<div><b>${esc(t(x[1]))}</b><span class="mu">${esc(t(x[1] + "S"))}</span></div></div>`).join("")}</div>`;
+    return head("gift", "join", t("cJoin")) + `<div class="c2"><div class="cjoin">${qrSvg(link("tai-khoan"), vmin(46))}<div><div class="h1">${esc(t("cJoinT"))}</div><p>${esc(t("cJoinP"))}</p></div></div>
+      <div class="card">${b.map(x => `<div class="cben">${bubI(x[0], x[2])}<div><b>${esc(t(x[1]))}</b><span class="mu">${esc(t(x[1] + "S"))}</span></div></div>`).join("")}</div></div>`;
   }
   const films = () => { const l = filmsLive(); return head("film", "films", t("cFm")) + (l.length ? l.map(fmRow).join("") : `<div class="empty">${esc(t("noFilms"))}</div>`); };
   T.vi.noFilms = "Hôm nay đã hết suất chiếu. Bạn hỏi Mai để xem lịch ngày mai nhé."; T.en.noFilms = "No more showings today.";
   events = () => head("events", "events", t("cEv")) + ((D.events || []).map(evRow).join("") || `<div class="empty">${esc(t("noEvents"))}</div>`);
   about = function () {
     const b = D.building;
-    return head("school", "school", bName()) + `<div class="card" style="font-size:calc(var(--u)*2.3);line-height:1.5;margin-bottom:calc(var(--u)*2)">${esc(b.intro || "")}</div>
-      <div class="card">${(b.facts || []).map(f => `<div class="kv"><span class="mu" style="flex:none;width:7em">${esc(f.label)}</span><b>${esc(f.value)}</b></div>`).join("")}<div class="kv"><span class="mu" style="flex:none;width:7em">${esc(t("address"))}</span><b>${esc(b.address || "")}</b></div></div>
-      <div class="card" style="margin-top:calc(var(--u)*2)"><div class="h2">${esc(t("cCont"))}</div>${(C().contacts || []).map(x => `<div class="kv"><span class="mu" style="flex:none;width:7em">${esc(L(x))}</span><b>${esc(x.value)}</b></div>`).join("")}</div>
-      <div class="csites">${(C().sites || []).map(s => `<div class="card">${qrSvg(s.qr, vmin(14))}<span>${esc(L(s))}</span></div>`).join("")}</div>
+    return head("school", "school", bName()) + `<div class="c2"><div><div class="card" style="font-size:calc(var(--u)*2.3);line-height:1.5;margin-bottom:calc(var(--u)*2)">${esc(b.intro || "")}</div>
+      <div class="card">${(b.facts || []).map(f => `<div class="kv"><span class="mu" style="flex:none;width:7em">${esc(f.label)}</span><b>${esc(f.value)}</b></div>`).join("")}<div class="kv"><span class="mu" style="flex:none;width:7em">${esc(t("address"))}</span><b>${esc(b.address || "")}</b></div></div></div>
+      <div><div class="card cct"><div class="h2">${esc(t("cCont"))}</div>${(C().contacts || []).map(x => `<div class="kv"><span class="mu" style="flex:none;width:7em">${esc(L(x))}</span><b>${esc(x.value)}</b></div>`).join("")}</div>
+      <div class="csites">${(C().sites || []).map(s => `<div class="card">${qrSvg(s.qr, vmin(14))}<span>${esc(L(s))}</span></div>`).join("")}</div></div></div>
       <div class="mu" style="font-size:calc(var(--u)*1.6);text-align:center;margin-top:calc(var(--u)*3)">Xanh24 Go!${APPVER ? " · app " + esc(APPVER) : ""}</div>`;
   };
   // Tìm phòng: danh sách theo tầng + các bước đi. Không vẽ mặt bằng vì trường chưa gửi bản vẽ.
   find = directory = function (arg) {
     if (arg && arg.unit) { const u = units().find(x => x.name === arg.unit); if (u) FS = {fl: u.floors[u.floors.length - 1], unit: u.name, route: true, q: ""}; VIEW[1] = null; }
     const fl = floorsDesc();
-    return head("find", "find", t("find")) + `<p class="clead">${esc(t("cFindL"))}</p>` + fl.map(f => `<div class="cfl"><div class="fln"><small>${esc(t("floor"))}</small>${esc(f.id)}</div><div class="rooms">${(f.units || []).map(u => `<button class="ul${u.name === FS.unit ? " on" : ""}" data-pick="${esc(u.name)}" data-fl2="${esc(f.id)}"><i style="background:${catC(u.cat)[0]}"></i><span>${esc(u.name)}</span>${ic("chev")}</button>`).join("")}</div></div>`).join("")
-      + (FS.unit ? `<div class="card"><div class="h2">${esc(FS.unit)}</div><ol class="steps">${routeSteps().map(s => `<li><div>${s}</div></li>`).join("")}</ol></div><div id="rq" style="margin-top:calc(var(--u)*1.6)"></div>` : "")
-      + `<p class="mu" style="font-size:calc(var(--u)*1.7);text-align:center">${esc(t("cRoomN"))}</p>`;
+    return head("find", "find", t("find")) + `<p class="clead">${esc(t("cFindL"))}</p><div class="${FS.unit ? "c2 cfd" : ""}"><div>` + fl.map(f => `<div class="cfl"><div class="fln"><small>${esc(t("floor"))}</small>${esc(f.id)}</div><div class="rooms">${(f.units || []).map(u => `<button class="ul${u.name === FS.unit ? " on" : ""}" data-pick="${esc(u.name)}" data-fl2="${esc(f.id)}"><i style="background:${catC(u.cat)[0]}"></i><span>${esc(u.name)}</span>${ic("chev")}</button>`).join("")}</div></div>`).join("") + `</div>`
+      + (FS.unit ? `<div class="rt"><div class="card"><div class="h2">${esc(FS.unit)}</div><ol class="steps">${routeSteps().map(s => `<li><div>${s}</div></li>`).join("")}</ol></div><div id="rq" style="margin-top:calc(var(--u)*1.6)"></div></div>` : "")
+      + `</div><p class="mu" style="font-size:calc(var(--u)*1.7);text-align:center">${esc(t("cRoomN"))}</p>`;
   };
-  pickUnit = function (name, fl) { FS = {fl: fl || "", unit: name, route: true, q: ""}; render(); const r = $("#rq"); if (r) r.scrollIntoView({block: "end"}); };
+  pickUnit = function (name, fl) { FS = {fl: fl || "", unit: name, route: true, q: ""}; render(); const r = $("#rq"); if (r && !document.body.classList.contains("land")) r.scrollIntoView({block: "end"}); };
   routeSteps = function () {
     const vi = LANG === "vi", here = (D.screen || {}).place || "Sảnh tầng 1", base = String((D.screen || {}).floor || "1"), s = [`${t("you")}: <b>${esc(here)}</b>`];
     if (FS.fl === base) s.push(vi ? `<b>${esc(FS.unit)}</b> ở ngay tầng này, bạn đi theo biển chỉ dẫn trong sảnh.` : `<b>${esc(FS.unit)}</b> is on this floor; follow the lobby signs.`);
@@ -150,7 +177,10 @@ window.SB_SKIN = function () {
   // Check-in sự kiện của trường: chỉ quét mã trên điện thoại, không nhập họ tên, số điện thoại ở màn hình công cộng
   const checkin0 = checkin;
   checkin = function (id) { checkin0(id); const f = $("#ciF"); if (f) f.outerHTML = `<button class="btn p" data-close="1" style="min-width:50%">${esc(t("close"))}</button>`; };
-  window.SB_VIEWS = {near, learn, explore, join, films};
+  // Trang Mai: bọc lại để màn ngang xếp Mai bên trái, trò chuyện bên phải (màn dọc giữ nguyên)
+  const asst0 = assistant;
+  assistant = function () { const h = asst0(), i = h.indexOf('<div class="chat" id="chat">'); const k = h.indexOf('<div class="maihead">'); return i < 0 || k < 0 ? h : h.slice(0, k) + `<div class="cmp">${h.slice(k, i)}<div class="cmr">${h.slice(i)}</div></div>`; };
+  window.SB_VIEWS = {near, learn, explore, join, films, news};
 
   // ---- cửa sổ mã QR + chạm
   function bigQr(key, title) {
@@ -160,23 +190,29 @@ window.SB_SKIN = function () {
     $("#modal").classList.add("on");
   }
   document.addEventListener("click", e => {
-    const g = e.target.closest("[data-cq],[data-nk],[data-cask]"); if (!g || $("#emg").classList.contains("on")) return;
+    const g = e.target.closest("[data-cq],[data-nk],[data-cask],[data-nw]"); if (!g || $("#emg").classList.contains("on")) return;
     if (g.dataset.nk) { nKind = g.dataset.nk; render(); $("#main").scrollTop = 0; }
+    else if (g.dataset.nw) newsBox(g.dataset.nw);
     else if (g.dataset.cq) bigQr(g.dataset.cq, g.dataset.cqt || "");
     else { go("assistant"); askBot(g.dataset.cask); }
   });
 
-  // ---- màn chờ: Mai, quán gần trường, học cùng Mai, xen sự kiện và phim thật
+  // ---- màn chờ: tin của trường xen với Mai, quán gần trường, học cùng Mai, sự kiện và phim ở Hà Nội
   houseSlides = function () {
     const c = C(), q = (k, a, b) => link(k) ? `<div class="sc">${qrSvg(link(k), vmin(22))}<div>${esc(a)}<span>${esc(b)}</span></div></div>` : "";
-    const S = html => ({house: true, dur: 10, html: `<div class="cidle">${html}</div>`});
-    const own = [S(`${(D.mai || {}).poster ? `<div class="pic" style="background-image:url('${esc(D.mai.poster)}')"></div>` : MAI}<h2>${esc(t("maiHi"))}</h2><p class="p">${esc(t("cIdleP"))}</p>${q("mai", t("cIdleQ"), "xanh24.com")}`)];
+    const S = (html, k) => ({house: true, dur: 10, html: `<div class="cidle ${k || ""}">${html}</div>`});
+    const own = [S(`${(D.mai || {}).poster ? `<div class="pic" style="background-image:url('${esc(D.mai.poster)}')"></div>` : MAI}<h2>${esc(t("maiHi"))}</h2><p class="p">${esc(t("cIdleP"))}</p>${q("mai", t("cIdleQ"), "xanh24.com")}`, "pc")];
     const e = eats().slice(0, 5);
-    if (e.length >= 3) own.push(S(`<h2>${esc(t("cIdleN"))}</h2><ul>${e.map(p => `<li>${ic(p.kind)}<span class="n">${esc(p.name)}<small>${esc(p.address || p.tag || "")}</small></span><em>${p.walk_min} ${esc(t("cWalk"))}</em></li>`).join("")}</ul>${q("an-gi", t("cNearA"), "xanh24.com")}`));
-    if ((c.learn || []).length) own.push(S(`<h2>${esc(t("cIdleL"))}</h2><ul>${c.learn.slice(0, 5).map(x => `<li>${ic(x.icon)}<span class="n">${esc(L(x))}<small>${esc(L(x, "s"))}</small></span></li>`).join("")}</ul>${q("mai", t("cIdleQ"), "xanh24.com")}`));
+    if (e.length >= 3) own.push(S(`<h2>${esc(t("cIdleN"))}</h2><ul>${e.map(p => `<li>${ic(p.kind)}<span class="n">${esc(p.name)}<small>${esc(p.address || p.tag || "")}</small></span><em>${p.walk_min} ${esc(t("cWalk"))}</em></li>`).join("")}</ul>${q("an-gi", t("cNearA"), "xanh24.com")}`, "ls"));
+    if ((c.learn || []).length) own.push(S(`<h2>${esc(t("cIdleL"))}</h2><ul>${c.learn.slice(0, 5).map(x => `<li>${ic(x.icon)}<span class="n">${esc(L(x))}<small>${esc(L(x, "s"))}</small></span></li>`).join("")}</ul>${q("mai", t("cIdleQ"), "xanh24.com")}`, "ls"));
     const feed = feedSlides().slice(0, 9).map(x => ({house: true, dur: 12, html: x.ev ? evHtml(x.ev) : fmHtml(x.fm)})), out = [];
     (D.notices || []).slice(0, 2).forEach(n => out.push(S(`${ic("bell")}<h2>${esc(n.title)}</h2>${n.body ? `<p class="p">${esc(n.body)}</p>` : ""}`)));
-    for (let k = 0; k < Math.max(own.length, feed.length); k++) { out.push(own[k % own.length]); if (feed[k]) out.push(feed[k]); }
+    const rest = [], nw = newsL().map(n => ({house: true, dur: 12, html: newsHtml(n)}));
+    for (let k = 0; k < Math.max(own.length, feed.length); k++) { rest.push(own[k % own.length]); if (feed[k]) rest.push(feed[k]); }
+    // tin của trường xen giữa các slide khác, cứ một tin một slide; ít tin thì tin quay lại sớm hơn chứ không dồn liền nhau
+    if (!nw.length) return out.concat(rest);
+    rest.forEach((x, k) => out.push(nw[k % nw.length], x));
+    for (let k = rest.length; k < nw.length; k++) out.push(nw[k]);
     return out;
   };
   const idle0 = buildIdle;

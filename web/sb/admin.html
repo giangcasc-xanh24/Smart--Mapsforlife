@@ -85,6 +85,8 @@ async function load() {
            <button class="btn d" id="emOn" ${ro ? "disabled" : ""}>Phát lên mọi kiosk của toà nhà</button> <span class="mu">Che toàn bộ quảng cáo, kiosk nhận trong 20 giây.</span>`}</div>
     ${(B.features.delivery || {}).on ? `<div class="card"><h2>📦 Giao hàng hôm nay <small>· shipper để hàng ở sảnh, lễ tân xác nhận thay người nhận khi chưa có Zalo ZNS / SMS</small></h2><div id="dls" class="mu">…</div></div>` : ""}
     ${(B.features.account_checkin || {}).on ? `<div class="card"><h2>🪪 Check-in bằng tài khoản Xanh24 <small>· khách quét QR cạnh Mai trên kiosk, gửi thông tin từ điện thoại · 2 ngày gần nhất</small></h2><div id="cks" class="mu">…</div></div>` : ""}
+    ${(b.campus || {}).news ? `<div class="card"><h2>📰 Tin của trường trên màn chờ <small>· tự lấy từ ${esc(b.campus.news.name || b.campus.news.site)} 2 giờ một lần, ban ngày</small></h2>
+      <div class="row"><button class="btn p" id="cnScan">Quét ngay</button><span class="mu" id="cnLast"></span></div><div id="cns" class="mu">…</div></div>` : ""}
     <div class="card"><h2>Tính năng <small>· cột "BQL bật" quyết định phím nào hiện trên trang chính kiosk (Tìm đường, Danh bạ, Sự kiện, Thông báo, Lễ tân ảo, Giao hàng) · gói ${esc((B.plans || {})[b.plan] || b.plan)} · cấu hình v${B.version}</small></h2>
       ${s0 ? `<div class="row" style="max-width:420px"><span>Gói dịch vụ</span><select class="in" id="plan" ${ro ? "disabled" : ""}>${Object.entries(B.plans).map(([k, v]) => `<option value="${k}" ${k === b.plan ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>` : ""}
       <table><tr><th>Tính năng</th>${s0 ? "<th>S0: cấp</th><th>S0: khoá bật</th>" : ""}<th>BQL bật</th><th>Hiệu lực</th></tr>
@@ -138,6 +140,24 @@ function bind() {
   $("#oP").onclick = () => { fr.classList.remove("land"); fr.firstElementChild.src = fr.firstElementChild.src.replace(/o=\w+/, "o=portrait"); };
   $("#oL").onclick = () => { fr.classList.add("land"); fr.firstElementChild.src = fr.firstElementChild.src.replace(/o=\w+/, "o=landscape"); };
 }
+// Tin của trường (server/campus_news.py): ẩn hoặc hiện từng tin, quét ngay
+async function schoolNews() {
+  if (!$("#cns")) return;
+  try {
+    const d = await api(`/api/admin/campus-news/${SLUG}`), l = d.last || {}, day = x => x ? new Date(x * 1000).toLocaleDateString("vi-VN", {timeZone: "Asia/Ho_Chi_Minh"}) : "";
+    $("#cnLast").textContent = l.at ? `Quét lần cuối ${new Date(l.at * 1000).toLocaleString("vi-VN")}: thêm ${l.added} tin, bỏ qua ${l.skipped}${(l.errors || []).length ? ` · ${l.errors.length} lỗi: ${l.errors[0]}` : ""}` : "Chưa quét lần nào.";
+    $("#cns").innerHTML = d.items.length ? `<table>${d.items.map(x => `<tr style="${x.hidden ? "opacity:.5" : ""}"><td style="width:92px">${x.image ? `<img src="${esc(x.image)}" alt="" style="width:84px;height:60px;object-fit:cover;border-radius:8px;display:block">` : ""}</td>
+      <td><b>${esc(x.title)}</b><div class="why">${esc(x.summary)}</div><div class="why">${esc(d.kinds[x.kind] || "")}${x.date ? " · đăng " + day(x.date) : ""}${x.event_at ? " · diễn ra " + day(x.event_at) : ""} · <a href="${esc(x.url)}" target="_blank" rel="noopener">bài gốc</a></div></td>
+      <td style="white-space:nowrap"><span class="${x.on ? "on" : "off"}">${x.on ? "● Đang chiếu" : x.hidden ? "○ Đã ẩn" : "○ Tin cũ"}</span></td>
+      <td><button class="btn s" data-cn="${x.id}" data-h="${x.hidden ? 0 : 1}">${x.hidden ? "Hiện lại" : "Ẩn"}</button></td></tr>`).join("")}</table>` : "Chưa có tin. Bấm Quét ngay để lấy tin đầu tiên.";
+    document.querySelectorAll("[data-cn]").forEach(b => b.onclick = async () => { b.disabled = true; try { await api(`/api/admin/campus-news/${SLUG}/${b.dataset.cn}`, {method: "PUT", body: {hidden: b.dataset.h === "1"}}); } catch (e) { alert(e.message); } schoolNews(); });
+    $("#cnScan").onclick = async () => {
+      const b = $("#cnScan"); b.disabled = true; b.textContent = "Đang quét, khoảng 2 phút…";
+      try { const r = await api(`/api/admin/campus-news/${SLUG}/scan`, {method: "POST"}); if (r.left) alert(`Đã thêm ${r.added} tin. Còn ${r.left} bài sẽ lấy ở lượt sau, hoặc bấm Quét ngay lần nữa.`); } catch (e) { alert(e.message); }
+      b.disabled = false; b.textContent = "Quét ngay"; schoolNews();
+    };
+  } catch (e) { $("#cns").textContent = e.message; }
+}
 let ckT = null;
 async function checkins() {
   clearTimeout(ckT);
@@ -166,7 +186,7 @@ async function deliveries() {
   dlT = setTimeout(deliveries, 10000);
 }
 async function lists() {
-  checkins();
+  checkins(); schoolNews();
   if (!B.enabled) { $("#nts").textContent = "Cần bật XANH24_SB=1."; $("#evs").textContent = "Cần bật XANH24_SB=1."; if ($("#dls")) $("#dls").textContent = "Cần bật XANH24_SB=1."; return; }
   deliveries();
   const n = await api(`/api/admin/sb/${SLUG}/notices`), now = Date.now() / 1000;
