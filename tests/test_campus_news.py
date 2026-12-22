@@ -82,6 +82,22 @@ with app.app_context():
     raw = cn.read(con, W + "tin-tuc/ngay-hoi-viec-lam-9010.html")
     check("menu dài" not in raw["text"] and "liên quan" not in raw["text"] and "12 doanh nghiệp" in raw["text"], "chỉ đọc phần bài, bỏ menu và bài liên quan")
 
+    # --- toàn văn
+    H = (f'<h3>Tên bài</h3><p>Đoạn một của bài.</p><p><strong>Đề mục</strong></p><p>Đoạn <b>hai</b> &amp; hết.</p><ul><li>Ý một</li><li>Ý hai</li></ul>'
+         f'<p><img src="/uploads/images/b.jpg"><br>Nguồn: Báo X</p><img src="https://khac.vn/z.jpg"><script>alert(1)</script><p>Link báo chí:</p><p><a href="#">https://bao.vn/1</a></p>')
+    bl = cn.blocks(con, H, W, "Tên bài")
+    check([(y["k"], y.get("t") or y["src"]) for y in bl] == [("p", "Đoạn một của bài."), ("h", "Đề mục"), ("p", "Đoạn hai & hết."), ("li", "Ý một"), ("li", "Ý hai"),
+          ("img", W + "uploads/images/b.jpg"), ("cap", "Nguồn: Báo X")], "tách bài thành đoạn, đề mục, ảnh; bỏ tiêu đề lặp, link trần, ảnh trang khác, mã script")
+    a = cn.article_public(b, 9011)
+    check(a["body"][0] == {"k": "p", "t": "Sáng 20/12, trường tổ chức lễ ra quân cho 45 sinh viên thực tập tại doanh nghiệp đối tác."} and all(y.get("t") or y["url"] == "/media/x.webp" for y in a["body"]), "có toàn văn của tin")
+    check(cn.article_public(b, 9012) is None, "bài không chiếu thì không đọc được")
+    db.ex("DELETE FROM settings WHERE key=?", (cn._bkey(S, 9011),))
+    keep = PAGES.pop("9011"); cn.run(b)
+    check(cn.body_of(S, 9011) is None, "đọc bài lỗi thì chưa chốt")
+    PAGES["9011"] = keep; cn.run(b)
+    check(cn.body_of(S, 9011)["blocks"], "tin cũ chưa có toàn văn được đọc bù ở lượt sau")
+    check(not any(k.startswith("campus_news_body") for k in db.all_settings()), "toàn văn không lẫn vào danh sách cài đặt chung")
+
     # --- có AI
     sb_mai.ai_key = lambda: "k"
     iso = lambda k: time.strftime("%Y-%m-%d", time.gmtime(time.time() + 25200 + k * 86400))
@@ -122,6 +138,13 @@ check(len(j["campus"]["news"]) == 3 and "url" not in j["campus"]["news"][0], "g�
 loc = lambda k: c.get(f"/c/{S}/{k}").headers["Location"]
 check(loc("tin-9011") == W + "tin-tuc/le-ra-quan-thuc-tap-9011.html" and loc("tin-1") == W and loc("tin-x") == "/", "mã QR mở đúng bài gốc trên trang của trường")
 check("campus" not in c.get("/api/public/sb/ocean-park/bundle").get_json(), "Ocean Park không đổi")
+
+r = c.get(f"/api/public/sb/{S}/news")
+check([x["id"] for x in r.get_json()["items"]] == [9010, 9011, 9005] and "qr" not in r.get_json()["items"][0], "điện thoại đọc được danh sách tin")
+r = c.get(f"/api/public/sb/{S}/news/9011").get_json()
+check(r["body"] and r["url"].startswith(W) and c.get(f"/api/public/sb/{S}/news/1").status_code == 404 and c.get("/api/public/sb/ocean-park/news").status_code == 404, "đọc một tin kèm toàn văn")
+check(c.get(f"/truong/{S}").status_code == 200 and c.get(f"/truong/{S}/9011").status_code == 200 and c.get("/truong/ocean-park").status_code == 404, "trang tin của trường trên điện thoại")
+check(loc("theo-doi").startswith(f"/events/?login=1&next=/truong/{S}&utm_"), "mã QR chân bài mở đăng nhập rồi về trang tin của trường")
 
 # --- quản trị
 check(c.get(f"/api/admin/campus-news/{S}").status_code == 401 and c.post(f"/api/admin/campus-news/{S}/scan").status_code == 401, "phải đăng nhập quản trị")

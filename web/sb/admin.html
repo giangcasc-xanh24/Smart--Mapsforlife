@@ -85,7 +85,7 @@ async function load() {
            <button class="btn d" id="emOn" ${ro ? "disabled" : ""}>Phát lên mọi kiosk của toà nhà</button> <span class="mu">Che toàn bộ quảng cáo, kiosk nhận trong 20 giây.</span>`}</div>
     ${(B.features.delivery || {}).on ? `<div class="card"><h2>📦 Giao hàng hôm nay <small>· shipper để hàng ở sảnh, lễ tân xác nhận thay người nhận khi chưa có Zalo ZNS / SMS</small></h2><div id="dls" class="mu">…</div></div>` : ""}
     ${(B.features.account_checkin || {}).on ? `<div class="card"><h2>🪪 Check-in bằng tài khoản Xanh24 <small>· khách quét QR cạnh Mai trên kiosk, gửi thông tin từ điện thoại · 2 ngày gần nhất</small></h2><div id="cks" class="mu">…</div></div>` : ""}
-    ${(b.campus || {}).news ? `<div class="card"><h2>📰 Tin của trường trên màn chờ <small>· tự lấy từ ${esc(b.campus.news.name || b.campus.news.site)} 2 giờ một lần, ban ngày</small></h2>
+    ${(b.campus || {}).news ? `<div class="card"><h2>📰 Tin của trường trên màn chờ <small>· tự lấy từ ${esc(b.campus.news.name || b.campus.news.site)} 2 giờ một lần</small></h2>
       <div class="row"><button class="btn p" id="cnScan">Quét ngay</button><span class="mu" id="cnLast"></span></div><div id="cns" class="mu">…</div></div>` : ""}
     <div class="card"><h2>Tính năng <small>· cột "BQL bật" quyết định phím nào hiện trên trang chính kiosk (Tìm đường, Danh bạ, Sự kiện, Thông báo, Lễ tân ảo, Giao hàng) · gói ${esc((B.plans || {})[b.plan] || b.plan)} · cấu hình v${B.version}</small></h2>
       ${s0 ? `<div class="row" style="max-width:420px"><span>Gói dịch vụ</span><select class="in" id="plan" ${ro ? "disabled" : ""}>${Object.entries(B.plans).map(([k, v]) => `<option value="${k}" ${k === b.plan ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>` : ""}

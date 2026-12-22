@@ -27,9 +27,9 @@ S = "dong-do"
 
 # --- hồ sơ và tính năng
 on = {k for k, v in sb.feature_state(b).items() if v["on"]}
-check({"events", "assistant", "wayfinding", "ads_idle"} <= on and not on & {"ads_selfbook", "ads_banner", "delivery", "account_checkin"},
+check({"events", "assistant", "wayfinding", "ads_idle", "ads_selfbook"} <= on and not on & {"ads_banner", "delivery", "account_checkin"},
       "Đông Đô bật Mai, sự kiện, tìm phòng; tắt giao hàng, check-in, tự đặt quảng cáo")
-check(sb.ads_config(b)["idle_ads_percent"] <= 25, "quảng cáo không quá 25% thời lượng như cam kết ở bản cũ")
+check(sb.ads_config(b)["idle_ads_percent"] == 60 and sb.ads_config(b)["idle_sound"] == 1, "quảng cáo chiếm 60% lượt màn chờ, video có tiếng")
 check(sb.screen_building("DDU-01") == S and sb.screen_building("DDU-02") == S and sb.screen_building("OP-01") == "ocean-park", "mã DDU-xx thuộc Đông Đô, OP-xx vẫn thuộc Ocean Park")
 
 # --- trang kiosk: chèn giao diện riêng cho trường, Ocean Park nhận đúng tệp gốc
@@ -41,7 +41,7 @@ check(c.get(f"/sb/kiosk/?b={S}", headers={"If-None-Match": page.headers["ETag"]}
 check(html.index("window.SB_SKIN = function") < html.index("if (window.SB_SKIN)") < html.rindex("load();"), "giao diện riêng chạy trước khi tải dữ liệu")
 j = c.get(f"/api/public/sb/{S}/bundle?device=DDU-01").get_json(); jo = c.get("/api/public/sb/ocean-park/bundle?device=OP-01").get_json()
 check(j["page_rev"] and j["page_rev"] != jo["page_rev"] and "campus" not in jo, "dấu phiên bản trang riêng cho từng loại địa điểm")
-check(j["building"]["kind"] == "campus" and "partner_qr" not in j and "verify" not in j["building"], "gói dữ liệu đúng loại trường, không lộ mục chờ xác nhận")
+check(j["building"]["kind"] == "campus" and j["partner_qr"] and "building=dong-do&screen=DDU-01" in j["partner_url"] and "verify" not in j["building"], "gói dữ liệu đúng loại trường, không lộ mục chờ xác nhận")
 js = os.path.join(ROOT, "web/sb/skins/campus/skin.js")
 check(subprocess.run(["node", "--check", js]).returncode == 0, "skin.js đúng cú pháp")
 
@@ -108,16 +108,17 @@ with app.app_context():
 c.post(f"/api/public/guest/{h['token']}/ask", json={"q": "quán ăn gần đây"})
 check(seen["geo"] is None, "sau 45 phút không giả định khách còn ở trường")
 
-# --- đối tác chưa đặt được quảng cáo lên màn của trường
+# --- đối tác đặt được quảng cáo lên màn của trường; hồ sơ vẫn có khoá partner_ads khi cần
 with app.app_context():
     for code in ("DDU-01", "OP-01"):
         db.ex("INSERT INTO devices(code,name,active,created_at) VALUES(?,?,1,?)", (code, code, int(time.time())))
     codes = sb.go_codes()
 nets = c.get("/api/public/sb/networks").get_json()["groups"]
-check("OP-01" in codes and "DDU-01" not in codes, "đối tác không tự chọn được màn của trường")
-check(not any("DDU-01" in g["codes"] for g in nets) and any("OP-01" in g["codes"] for g in nets), "màn trường không nằm trong nhóm màn bán quảng cáo")
+check({"OP-01", "DDU-01"} <= set(codes), "đối tác tự chọn được màn của trường")
+check(sb.partner_ads({"partner_ads": False}) is False, "hồ sơ vẫn khoá được khi cần")
+check(any("DDU-01" in g["codes"] for g in nets) and any("OP-01" in g["codes"] for g in nets), "màn trường nằm trong nhóm màn bán quảng cáo")
 venues = go_venue.building_screens()
-check(venues["DDU-01"]["partner_ads"] is False and venues["OP-01"]["partner_ads"] is True, "trang chọn màn của đối tác lọc bỏ màn trường")
+check(venues["DDU-01"]["partner_ads"] is True and venues["OP-01"]["partner_ads"] is True, "đối tác chọn được màn trường")
 # --- trang /download: thẻ Đông Đô là app SB mới nhất, tệp cũ không còn
 import device_v1
 os.environ["XANH24_DOWNLOAD_PIN"] = "123456"

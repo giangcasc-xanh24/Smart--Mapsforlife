@@ -98,7 +98,12 @@ const SHORTCUTS = [
   ['#saved', 'star', 'Địa điểm đã lưu', 'Những nơi bạn muốn ghé', '#b37800'],
 ];
 function shortcuts() {
-  const list = state.xu ? [...SHORTCUTS, ['#xu', 'star', 'Túi Xu “Xanh24 Go!”', `${state.xu.xu_mua + state.xu.xu_thuong + (state.xu.xu_qua || 0)} Xu Go! · mời Mai, đổi Voucher Xanh24`, '#15996b']] : SHORTCUTS;
+  let base = SHORTCUTS;
+  try { // trường mà sinh viên đã mở trang tin sau khi đăng nhập (web/truong/)
+    const s = JSON.parse(localStorage.getItem('x24_truong') || 'null');
+    if (s && /^[a-z0-9-]{2,40}$/.test(s.slug)) base = [[`/truong/${s.slug}`, 'calendar', 'Tin của trường', esc(s.name || 'Tin và sự kiện mới'), '#0D4A5E'], ...SHORTCUTS];
+  } catch (e) { /* trình duyệt chặn lưu trữ */ }
+  const list = state.xu ? [...base, ['#xu', 'star', 'Túi Xu “Xanh24 Go!”', `${state.xu.xu_mua + state.xu.xu_thuong + (state.xu.xu_qua || 0)} Xu Go! · mời Mai, đổi Voucher Xanh24`, '#15996b']] : base;
   return `<section class="section shortcut-section" aria-label="Tiện ích"><div class="shortcut-grid">${list.map(([href, ic, title, text, tint]) =>
     `<a class="shortcut" href="${href}" style="--tint:${tint}"><span class="shortcut-icon">${icon(ic, 22)}</span><span><b>${title}</b><small>${text}</small></span></a>`).join('')}</div></section>`;
 }

@@ -19,7 +19,7 @@ window.SB_SKIN = function () {
     cJoinT: "Tạo tài khoản Xanh24 Go!", cJoinP: "Quét mã và đăng ký trên điện thoại của bạn. Bạn không cần nhập thông tin cá nhân trên màn hình này.",
     cB1: "Mai nhớ bạn", cB1S: "Trò chuyện cũ, món thích, việc đang làm dở đều còn đó.", cB2: "Lưu sự kiện", cB2S: "Lưu lại, thêm vào lịch, chỉ đường tới nơi.", cB3: "Mua sắm có người so giúp", cB3S: "Mai tìm hàng và so sánh theo túi tiền của bạn.", cB4: "Túi Xu", cB4S: "Nhận Xu thưởng khi dùng Xanh24 Go!.",
     cFindL: "Chạm vào phòng để xem cách đi.", cRoomN: "Thông tin phòng có thể thay đổi, bạn xem thêm biển chỉ dẫn ở từng tầng.", cIdleP: "Ăn gì, đi đâu, học sao cho nhẹ. Chạm vào màn hình hoặc quét mã để hỏi.", cIdleQ: "Quét để trò chuyện với Mai", cIdleN: "Đói chưa? Quán gần trường đây",
-    cIdleL: "Bài vở nhiều? Mai học cùng", cNews: "Tin của trường", cNewsK: {"su-kien": "Sự kiện của trường", "sinh-vien": "Hoạt động sinh viên", "thong-bao": "Thông báo của trường", tin: "Tin của trường"}, cNewsScan: "Quét mã để đọc cả bài", cNewsSrc: "Đăng trên {s}", cNewsPub: "Đăng ngày", cNewsUp: "Sắp diễn ra", cNewsNow: "Đang diễn ra", cNewsE: "Chưa có tin mới.", cNewsTo: "đến",
+    cIdleL: "Bài vở nhiều? Mai học cùng", cNews: "Tin của trường", cNewsK: {"su-kien": "Sự kiện của trường", "sinh-vien": "Hoạt động sinh viên", "thong-bao": "Thông báo của trường", tin: "Tin của trường"}, cNewsScan: "Quét mã để đọc cả bài", cNewsSrc: "Đăng trên {s}", cNewsPub: "Đăng ngày", cNewsUp: "Sắp diễn ra", cNewsNow: "Đang diễn ra", cNewsE: "Chưa có tin mới.", cNewsTo: "đến", cAdQr: "Quét để quảng cáo trên màn hình", cArtLoad: "Đang mở bài viết…", cArtE: "Chưa tải được cả bài. Bạn quét mã bên dưới để đọc trên điện thoại nhé.", cArtJ: "Đừng bỏ lỡ tin mới của trường", cArtJS: "Mở camera quét mã, đăng ký hoặc đăng nhập xanh24.com. Tin và sự kiện mới của trường có ngay trên điện thoại của bạn.", cArtP: "Đọc bài này trên điện thoại", cArtM: "Xem tin khác",
     cSup: "Bạn cần gặp người hỗ trợ?", cSupS: "Bạn tới quầy hoặc gọi số dưới đây.", cCont: "Liên hệ"
   });
   Object.assign(T.en, {
@@ -36,7 +36,7 @@ window.SB_SKIN = function () {
     cJoinT: "Create a Xanh24 Go! account", cJoinP: "Scan and sign up on your own phone. No personal details needed on this screen.",
     cB1: "Mai remembers you", cB1S: "Past chats, tastes and unfinished tasks stay with you.", cB2: "Save events", cB2S: "Save, add to calendar, get directions.", cB3: "Shopping, compared", cB3S: "Mai finds and compares items within your budget.", cB4: "Xu wallet", cB4S: "Earn reward Xu as you use Xanh24 Go!.",
     cFindL: "Tap a room for directions.", cRoomN: "Rooms may change; please also check the signs on each floor.", cIdleP: "Food, fun, study help. Touch the screen or scan to ask.", cIdleQ: "Scan to chat with Mai", cIdleN: "Hungry? These are close by",
-    cIdleL: "Busy term? Study with Mai", cNews: "University news", cNewsK: {"su-kien": "University event", "sinh-vien": "Student life", "thong-bao": "University notice", tin: "University news"}, cNewsScan: "Scan to read the full story", cNewsSrc: "Published on {s}", cNewsPub: "Posted", cNewsUp: "Coming up", cNewsNow: "On now", cNewsE: "No news yet.", cNewsTo: "to",
+    cIdleL: "Busy term? Study with Mai", cNews: "University news", cNewsK: {"su-kien": "University event", "sinh-vien": "Student life", "thong-bao": "University notice", tin: "University news"}, cNewsScan: "Scan to read the full story", cNewsSrc: "Published on {s}", cNewsPub: "Posted", cNewsUp: "Coming up", cNewsNow: "On now", cNewsE: "No news yet.", cNewsTo: "to", cAdQr: "Scan to advertise on this screen", cArtLoad: "Opening the story…", cArtE: "The full story could not be loaded. Scan the code below to read it on your phone.", cArtJ: "Never miss university news", cArtJS: "Scan with your camera and sign up or log in at xanh24.com. New stories and events are then on your phone.", cArtP: "Read this story on your phone", cArtM: "More news",
     cSup: "Need to talk to someone?", cSupS: "Visit the desk or call:", cCont: "Contact"
   });
   // ---- icon và màu
@@ -114,12 +114,28 @@ window.SB_SKIN = function () {
   }
   const fill1 = (s, v) => s.replace("{s}", v || "");
   const news = () => head("news", "news", t("cNews")) + `<div class="cnl">${newsL().map(n => `<button class="nrow" data-nw="${esc(n.id)}"><span class="th"${n.image ? ` style="background-image:url('${esc(n.image)}')"` : ""}>${n.image ? "" : ic("school")}</span><span class="t"><span class="kk">${esc(newsSoon(n) || newsK(n))}${newsWhen(n) ? " · " + esc(newsWhen(n)) : ""}</span><b>${esc(n.title)}</b>${n.summary ? `<span class="mu" style="display:block">${esc(n.summary)}</span>` : ""}</span>${ic("chev")}</button>`).join("") || `<div class="empty">${esc(t("cNewsE"))}</div>`}</div>`;
-  function newsBox(id) {
-    const n = newsL().find(x => String(x.id) === String(id)); if (!n) return;
-    $("#modalB").className = "box";
-    $("#modalB").innerHTML = `<button class="x" data-close="1" aria-label="${esc(t("close"))}">${ic("close")}</button><div class="cbig nw"><div class="h1">${esc(n.title)}</div>${n.summary ? `<p>${esc(n.summary)}</p>` : ""}${qrSvg(n.qr, vmin(34))}<p style="margin:calc(var(--u)*1.4) auto 0"><b style="color:var(--tx)">${esc(t("cNewsScan"))}</b><br>${esc(fill1(t("cNewsSrc"), n.source))}</p><button class="btn" data-close="1" style="min-width:50%;margin-top:calc(var(--u)*2)">${esc(t("close"))}</button></div>`;
-    $("#modal").classList.add("on");
+
+  // Trang đọc một tin: ảnh, toàn bài, chân bài mời quét mã đăng ký hoặc đăng nhập xanh24.com
+  const ART = {};
+  function article(id) {
+    const n = newsL().find(x => String(x.id) === String(id)); if (!n) return news();
+    const a = ART[id];
+    if (!a) {
+      ART[id] = {wait: true};
+      fetch("/api/public/sb/" + SLUG + "/news/" + encodeURIComponent(id)).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { ART[id] = {body: j.body || [], title: j.full_title}; })
+        .catch(() => { ART[id] = {err: true}; setTimeout(() => { if ((ART[id] || {}).err) delete ART[id]; }, 20000); })
+        .then(() => { if (VIEW[0] === "article" && String(VIEW[1]) === String(id)) { const m = $("#main"), y = m.scrollTop; render(); m.scrollTop = y; } });
+    }
+    const s = ART[id], w = newsWhen(n), tag = {p: "p", h: "h3", li: "li", cap: "small"};
+    const body = (s.body || []).map(b => b.k === "img" ? `<img src="${esc(b.url)}" alt="">` : tag[b.k] ? `<${tag[b.k]}>${esc(b.t)}</${tag[b.k]}>` : "").join("").replace(/(?:<li>.*?<\/li>)+/g, x => `<ul>${x}</ul>`);
+    const first = ((s.body || []).find(b => b.k === "p") || {}).t || "", dup = !!n.summary && first.startsWith(n.summary.replace(/…$/, "").trim()); // tóm tắt lấy từ đoạn đầu thì không in hai lần
+    return `<div class="cart">` + subHead("news", t("cNews"), "news").replace(/<span class="bub"[\s\S]*?<\/span>/, () => bubI("news", "news"))
+      + `<article>${n.image ? `<img class="hero" src="${esc(n.image)}" alt="">` : ""}<div class="kk">${esc(newsSoon(n) || newsK(n))}${w ? " · " + esc(w) : ""}${n.place ? " · " + esc(n.place) : ""}</div><h1>${esc(/…$/.test(n.title) && s.title || n.title)}</h1>
+        ${n.summary && !dup ? `<p class="lead">${esc(n.summary)}</p>` : ""}${body || `<p class="st">${esc(t(s.wait ? "cArtLoad" : "cArtE"))}</p>`}<p class="src">${esc(fill1(t("cNewsSrc"), n.source))}</p></article>
+      <div class="cinv">${qrSvg(link("theo-doi"), vmin(24))}<div><h2>${esc(t("cArtJ"))}</h2><p>${esc(t("cArtJS"))}</p></div></div>
+      <div class="cinv s">${qrSvg(n.qr, vmin(13))}<div><b>${esc(t("cArtP"))}</b><p>${esc(fill1(t("cNewsSrc"), n.source))}</p></div><button class="btn" data-go="news">${esc(t("cArtM"))}</button></div></div>`;
   }
+  window.SB_STAY = v => v[0] === "article" ? 150 : 0; // đọc bài lâu hơn các trang khác: 150 giây không chạm mới hỏi "bạn còn đó không"
 
   // ---- các trang con riêng của trường
   const note = (icon, txt) => `<div class="note c" style="margin-top:calc(var(--u)*2.4)">${ic(icon)}<span>${esc(txt)}</span></div>`;
@@ -180,7 +196,7 @@ window.SB_SKIN = function () {
   // Trang Mai: bọc lại để màn ngang xếp Mai bên trái, trò chuyện bên phải (màn dọc giữ nguyên)
   const asst0 = assistant;
   assistant = function () { const h = asst0(), i = h.indexOf('<div class="chat" id="chat">'); const k = h.indexOf('<div class="maihead">'); return i < 0 || k < 0 ? h : h.slice(0, k) + `<div class="cmp">${h.slice(k, i)}<div class="cmr">${h.slice(i)}</div></div>`; };
-  window.SB_VIEWS = {near, learn, explore, join, films, news};
+  window.SB_VIEWS = {near, learn, explore, join, films, news, article: id => article(id)};
 
   // ---- cửa sổ mã QR + chạm
   function bigQr(key, title) {
@@ -192,7 +208,7 @@ window.SB_SKIN = function () {
   document.addEventListener("click", e => {
     const g = e.target.closest("[data-cq],[data-nk],[data-cask],[data-nw]"); if (!g || $("#emg").classList.contains("on")) return;
     if (g.dataset.nk) { nKind = g.dataset.nk; render(); $("#main").scrollTop = 0; }
-    else if (g.dataset.nw) newsBox(g.dataset.nw);
+    else if (g.dataset.nw) go("article", g.dataset.nw);
     else if (g.dataset.cq) bigQr(g.dataset.cq, g.dataset.cqt || "");
     else { go("assistant"); askBot(g.dataset.cask); }
   });
@@ -216,5 +232,12 @@ window.SB_SKIN = function () {
     return out;
   };
   const idle0 = buildIdle;
-  buildIdle = function () { idle0(); if (link("mai")) $("#iQr").innerHTML = qrSvg(link("mai"), vmin(9)) + `<span>${esc(t("cPhone"))}</span>`; };
+  window.SB_FEED_ADS = false; // sự kiện và phim đã nằm trong houseSlides
+  buildIdle = function () {
+    idle0();
+    // xen kẽ quảng cáo với tin và tiện ích thay vì dồn quảng cáo một chỗ
+    if (PAID.length) { const a = SL.filter(x => x.slot === "ad"), b = SL.filter(x => x.slot !== "ad"), promo = SL.promo; SL = []; while (a.length || b.length) { if (a.length) SL.push(a.shift()); if (b.length) SL.push(b.shift()); } SL.promo = promo; }
+    if (D.partner_qr) $("#iQr").innerHTML = qrSvg(D.partner_qr, vmin(9)) + `<span>${esc(t("cAdQr"))}</span>`;
+    else if (link("mai")) $("#iQr").innerHTML = qrSvg(link("mai"), vmin(9)) + `<span>${esc(t("cPhone"))}</span>`;
+  };
 };

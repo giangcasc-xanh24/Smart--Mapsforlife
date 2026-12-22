@@ -1528,7 +1528,8 @@ function nextSlide() {
   const slot = SL[si];
   let s;
   // Slot quảng cáo: xen kẽ quảng cáo và slide sự kiện (không có quảng cáo → toàn slide sự kiện)
-  const evNow = slot.slot === "ad" && feedSlides().length && (!PAID.length || (evTurn++ % 2 === 1)) ? nextEv() : null;
+  // (giao diện đã tự xen sự kiện vào slide thông tin thì đặt SB_FEED_ADS = false: slot quảng cáo chỉ phát quảng cáo)
+  const evNow = slot.slot === "ad" && feedSlides().length && (!PAID.length || (window.SB_FEED_ADS !== false && evTurn++ % 2 === 1)) ? nextEv() : null;
   if (evNow) s = Object.assign(evNow, {dur: Math.max(slot.max, 12)});
   else if (slot.slot === "ad") {
     // bỏ qua quảng cáo vừa không tải được (mất mạng, chưa có trên máy) trong 2 phút, thay bằng slot khác
@@ -1849,7 +1850,7 @@ function tick() {
   if (MOBILE) return;
   const ss = D.session || {}, waiting = VIEW[0] === "dwait" && DV.visit && ["waiting", "escalated"].includes(DV.visit.status);
   const ciWait = !!(WHO && GUEST && GUEST.checkin && WHO.status !== "checked_in"); // khách đang điền check-in trên điện thoại: chờ tối đa 2 phút
-  const idle = (waiting ? 240 : ciWait ? 120 : (ss.timeout_seconds || D.building.idle_timeout || 30)) * 1000, warn = (ss.warn_seconds || D.building.warn_sec || 5) * 1000, el = Date.now() - lastTouch;
+  const idle = (waiting ? 240 : ciWait ? 120 : (window.SB_STAY && SB_STAY(VIEW)) || (ss.timeout_seconds || D.building.idle_timeout || 30)) * 1000, warn = (ss.warn_seconds || D.building.warn_sec || 5) * 1000, el = Date.now() - lastTouch;
   if (el > idle && !$("#warn").classList.contains("on")) {
     $("#warn").classList.add("on");
     let n = Math.round(warn / 1000); $("#warnN").textContent = n;

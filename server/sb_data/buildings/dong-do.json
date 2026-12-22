@@ -48,19 +48,17 @@
    "exit": "Cửa chính ra phố Nguyễn Huy Tưởng"}
  ],
  "screen_prefix": "DDU-",
- "partner_ads": false,
  "plan": "co-so",
- "infra": {"crm": false, "desk": true, "notify": false, "gate": false, "elevator": false, "booking": false, "id_reader": false, "camera": false, "printer": false, "video": false, "ticketing": false},
+ "infra": {"crm": true, "desk": true, "notify": false, "gate": false, "elevator": false, "booking": false, "id_reader": false, "camera": false, "printer": false, "video": false, "ticketing": false},
  "features": {
   "emergency": {"locked_on": true},
   "ads_banner": {"s1_enabled": false},
-  "ads_selfbook": {"s1_enabled": false},
   "delivery": {"s1_enabled": false},
   "account_checkin": {"s1_enabled": false}
  },
  "faq": [],
  "languages": ["vi", "en"],
- "ads": {"idle_ads_percent": 20, "idle_info_percent": 80, "max_spot_seconds": 15, "image_seconds": 10, "idle_sound": 0},
+ "ads": {"idle_ads_percent": 60, "idle_info_percent": 40, "max_spot_seconds": 15, "image_seconds": 10, "idle_sound": 1},
  "session": {"timeout_seconds": 40, "warn_seconds": 8},
  "reception": {"name": "Quầy lễ tân, bảo vệ", "place": "Sảnh tầng 1", "phone": "024 3771 9960"},
  "exits": {"1": "Cửa chính ra phố Nguyễn Huy Tưởng"},
@@ -103,6 +101,7 @@
   ],
   "links": {
    "mai": {"to": "/guest/"},
+   "theo-doi": {"to": "/events/?login=1&next=/truong/dong-do"},
    "tai-khoan": {"to": "/events/?login=1&next=/dashboard/user"},
    "su-kien": {"to": "/events"},
    "phim": {"to": "/events/phim"},
@@ -122,7 +121,6 @@
   "Danh sách phòng ban, số phòng và tầng",
   "Giờ mở cửa toà nhà, Wi-Fi cho sinh viên",
   "Số điện thoại và email tuyển sinh còn dùng",
-  "Có cho phát quảng cáo đối tác trên màn hình không (partner_ads)",
   "Lối thoát hiểm gần kiosk nhất"
  ],
  "source": "Hồ sơ bàn giao kiosk ĐH Đông Đô v2.2.0 (Giang gửi 22/12/2026), nguồn gốc hdiu.edu.vn"

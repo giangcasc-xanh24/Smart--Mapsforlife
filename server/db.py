@@ -598,7 +598,8 @@ def set_setting(key, value):
 
 def all_settings():
     out = {}
-    for r in q("SELECT key,value FROM settings"):
+    # toàn văn bài của trường (server/campus_news.py) nằm riêng từng khoá, chỉ đọc khi có người mở bài
+    for r in q("SELECT key,value FROM settings WHERE key NOT LIKE ?", ("campus_news_body:%",)):
         try:
             out[r["key"]] = json.loads(r["value"])
         except Exception:
