@@ -107,4 +107,32 @@ check(mai_actions.wants_drink(N("Mời Mai cà phê")) and mai_actions.wants_dri
 email = [{"q": "Soạn email gửi báo cáo công việc", "a": "Anh cho Mai nội dung nhé"}, {"q": "Tên người nhận: anh Bình", "a": "Dạ"}]
 check(MG.is_task("Kết quả gói thầu trạm màn hình led quảng cáo tại công viên đã hoàn thiện và nộp thành công.", email), "gửi thêm nội dung cho email đang soạn: không bật thẻ quảng cáo")
 check(not MG.is_task("thời tiết hôm nay thế nào", email), "đang soạn mà hỏi câu ngắn khác: vẫn xử lý bình thường")
+# hỏi đích danh món: chỉ đưa quán có món đó (thử thật 22/12: "Quán phở gần đây" ra toàn quán cà phê)
+for q_, want in (("Quán phở gần đây", "quán phở"), ("quan pho gan day", "quán phở"), ("Chỗ nào bán phở gần đây", "quán phở"), ("quán lẩu quanh đây", "quán lẩu"),
+                 ("Quán ăn gần đây", None), ("Quán ăn ở phố Huế gần đây", None), ("quán ăn gần đây chạy xe bao lâu", None), ("Ăn trưa gần đây", None)):
+    d = mai_actions._dish(q_, N(q_))
+    check((d and d[3]) == want, f"món khách hỏi: {q_} → {want}")
+with app.app_context():
+    import db as _db
+    _cat = (_db.q("SELECT id FROM categories WHERE id='an-uong'", one=True) or _db.q("SELECT id FROM categories LIMIT 1", one=True))["id"]
+    _cols = {r["name"]: r for r in _db.q("PRAGMA table_info(pois)")}
+    for i, (nm, tg) in enumerate([("Helio Coffee ẩm thực", "quán cà phê, ẩm thực"), ("Nhà hàng Phố Cổ", "quán ăn, nhà hàng"), ("Cơm Văn Phòng", "quán ăn, nhà hàng"),
+                                  ("Phở Sướng", "quán ăn, nhà hàng"), ("Pho Ga 26", "quán ăn, nhà hàng, món Việt"), ("Quán Bà Lan", "quán ăn, nhà hàng, bún phở")]):
+        row = {"id": f"tq{i}", "name": nm, "tags": tg, "category": _cat, "lat": 10.5 + i / 10000, "lng": 106.5, "status": "published", "address": "", "description": ""}
+        row = {k: v for k, v in row.items() if k in _cols and not (k == "id" and "INT" in _cols["id"]["type"].upper())}
+        for k, c_ in _cols.items():
+            if c_["notnull"] and c_["dflt_value"] is None and k not in row and not c_["pk"]:
+                row[k] = 0 if "INT" in c_["type"].upper() or "REAL" in c_["type"].upper() else f"x{i}"
+        _db.q(f"INSERT INTO pois ({','.join(row)}) VALUES ({','.join('?' * len(row))})", tuple(row.values()))
+    _db.get_db().commit() if hasattr(_db, "get_db") else None
+    calls, _old = [], mai_actions._overpass
+    mai_actions._overpass = lambda *a, **k: calls.append(a) or []
+    names = lambda r: [x["name"] for x in r["spots"] if not x.get("ext")]
+    r = mai_actions.act("Quán phở gần đây", geo=(10.5, 106.5))
+    check(names(r) == ["Phở Sướng", "Pho Ga 26", "Quán Bà Lan"] and "3 quán phở" in r["text"] and not calls, "hỏi quán phở: chỉ ra quán phở, đủ quán thì không chờ OSM")
+    r = mai_actions.act("Quán ăn gần đây", geo=(10.5, 106.5))
+    check(names(r)[0] == "Nhà hàng Phố Cổ" and not any("Coffee" in x for x in names(r)), "hỏi quán ăn: không đưa quán cà phê")
+    r = mai_actions.act("Quán bún chả gần đây", geo=(10.5, 106.5))
+    check(calls and r.get("handoff") and r["near"]["what"] == "quán bún chả" and "bún chả" in r["spots"][0]["name"], "không có quán bún chả: chuyển AI kèm thẻ tìm đúng món, không đưa quán khác")
+    mai_actions._overpass = _old
 print(f"OK {ok} kiểm tra")
