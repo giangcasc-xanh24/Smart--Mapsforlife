@@ -171,16 +171,62 @@
   }).catch(function () { $('#plL').innerHTML = ''; });
 
   /* ---------- Tải app (cài ứng dụng web Xanh24 Go!) ---------- */
-  var deferred = null;
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
-  var root = document.documentElement;
-  $$('[data-app]').forEach(function (b) { b.addEventListener('click', function () { root.classList.add('show-app'); }); });
-  $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { root.classList.remove('show-app'); }); });
-  $('.ov.ap').addEventListener('click', function (e) { if (e.target === this) root.classList.remove('show-app'); });
+  var root = document.documentElement, UA = navigator.userAgent;
+  var IOS = /iphone|ipad|ipod/i.test(UA) || (/macintosh/i.test(UA) && navigator.maxTouchPoints > 1);
+  var HERE = IOS ? 'ios' : /android/i.test(UA) ? 'android' : 'pc';
+  var EDGE = /\bEdg\//.test(UA), CHROME = /\bChrome\//.test(UA) && !/\bOPR\//.test(UA);
+  var deferred = null, installed = false, target = HERE;
+  var OPEN_STEPS = EDGE ? [
+    'Mở menu <b>Start</b> của Windows, gõ <b>Xanh24</b> rồi bấm vào biểu tượng Xanh24 Go!.',
+    'Muốn có biểu tượng ngoài màn hình: trong menu Start, giữ chuột vào Xanh24 Go! rồi kéo ra màn hình.'
+  ] : [
+    'Bấm <b>"Mở trong ứng dụng"</b> ở bên phải thanh địa chỉ để mở Xanh24 Go! trong cửa sổ riêng.',
+    'Muốn có biểu tượng ngoài màn hình: mở thẻ mới, gõ <b>chrome://apps</b>, bấm chuột phải vào Xanh24 Go!, chọn <b>"Tạo lối tắt"</b>.'
+  ];
+  function guide() {
+    var here = target === HERE;
+    if (here && installed) return {t: 'Máy này đã cài Xanh24 Go!', s: HERE === 'pc' ? OPEN_STEPS : ['Tìm biểu tượng <b>Xanh24 Go!</b> trên màn hình chính hoặc trong danh sách ứng dụng rồi bấm để mở.']};
+    if (here && deferred) return {t: HERE === 'pc' ? 'Cài Xanh24 Go! lên máy tính' : 'Cài Xanh24 Go! lên điện thoại', go: true, s: [
+      'Bấm <b>"Cài đặt ngay"</b> ở dưới.',
+      'Trình duyệt hiện hộp hỏi, bấm <b>"Cài đặt"</b>. ' + (HERE === 'pc' ? 'Xanh24 Go! mở trong cửa sổ riêng như một phần mềm.' : 'Biểu tượng Xanh24 Go! hiện ở màn hình chính.')]};
+    if (target === 'ios') return {t: 'Cài Xanh24 Go! lên iPhone', s: [
+      here ? 'Mở trang này bằng <b>Safari</b>.' : 'Trên iPhone, mở <b>xanh24.com</b> bằng Safari.',
+      'Bấm nút <b>Chia sẻ</b>, chọn <b>"Thêm vào MH chính"</b>.']};
+    if (target === 'android') return {t: 'Cài Xanh24 Go! lên Android', s: [
+      here ? 'Mở trang này bằng <b>Chrome</b>.' : 'Trên điện thoại Android, mở <b>xanh24.com</b> bằng Chrome.',
+      'Bấm menu <b>⋮</b>, chọn <b>"Cài đặt ứng dụng"</b> hoặc <b>"Thêm vào màn hình chính"</b>.']};
+    if (HERE !== 'pc' || !(EDGE || CHROME)) return {t: 'Cài Xanh24 Go! lên máy tính', s: [
+      'Trên máy tính, mở <b>xanh24.com</b> bằng <b>Chrome</b> hoặc <b>Edge</b>.',
+      'Bấm nút <b>"Tải app"</b> ở đầu trang rồi làm theo hướng dẫn.']};
+    return {t: 'Cài Xanh24 Go! lên máy tính', s: [
+      EDGE ? 'Bấm menu <b>⋯</b> ở góc trên bên phải Edge, chọn <b>"Ứng dụng"</b>, rồi chọn cài trang web này dưới dạng ứng dụng.'
+           : 'Bấm menu <b>⋮</b> ở góc trên bên phải Chrome, chọn <b>"Truyền, lưu và chia sẻ"</b>, rồi <b>"Cài đặt trang dưới dạng ứng dụng"</b>.',
+      EDGE ? 'Nếu không thấy mục cài đặt thì có thể máy đã cài rồi: mở menu <b>Start</b>, gõ <b>Xanh24</b> để mở.'
+           : 'Nếu thanh địa chỉ có nút <b>"Mở trong ứng dụng"</b> thì máy đã cài rồi, bấm nút đó để mở. Muốn có biểu tượng ngoài màn hình: gõ <b>chrome://apps</b>, bấm chuột phải vào Xanh24 Go!, chọn <b>"Tạo lối tắt"</b>.']};
+  }
+  function paintApp() {
+    var g = guide();
+    $('#apT').textContent = g.t;
+    $('#apS').innerHTML = g.s.map(function (x, i) { return '<div class="st"><span>' + (i + 1) + '</span><div>' + x + '</div></div>'; }).join('');
+    $('#apI').classList.toggle('hide', !g.go);   // chỉ hiện nút khi bấm vào là cài được thật
+    $('#apX').textContent = g.go ? 'Để sau' : 'Đã hiểu';
+  }
+  function closeApp() { root.classList.remove('show-app'); }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; installed = false; paintApp(); });
+  window.addEventListener('appinstalled', function () { deferred = null; installed = true; paintApp(); });
+  if (APP) installed = true;
+  // Đã cài thì trình duyệt không cho cài lại: hỏi trước để báo đúng (Chrome/Edge 140+ trên máy tính, Chrome Android)
+  else if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (l) { if (l.length) { installed = true; paintApp(); } }).catch(function () {});
+  paintApp();
+  $$('[data-app]').forEach(function (b) { b.addEventListener('click', function () { target = b.getAttribute('data-app') || HERE; paintApp(); root.classList.add('show-app'); }); });
+  $$('[data-close]').forEach(function (b) { b.addEventListener('click', closeApp); });
+  $('.ov.ap').addEventListener('click', function (e) { if (e.target === this) closeApp(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeApp(); });
   $('#apI').addEventListener('click', function () {
-    if (deferred) { deferred.prompt(); deferred.userChoice.finally(function () { deferred = null; root.classList.remove('show-app'); }); return; }
-    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    this.textContent = ios ? 'Bấm nút Chia sẻ ⬆ rồi "Thêm vào MH chính"' : 'Mở menu ⋮ của trình duyệt, chọn "Cài đặt ứng dụng"';
+    var p = deferred; if (!p) return;
+    deferred = null;   // mỗi lời mời cài chỉ dùng được một lần
+    p.prompt();
+    p.userChoice.then(function (c) { if (c.outcome === 'accepted') installed = true; else closeApp(); paintApp(); }).catch(paintApp);
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(function () {});
 })();
