@@ -175,6 +175,7 @@ function profile() {
     ['/events/?tab=saved', 'calendar', 'Sự kiện đã lưu', 'Lịch của bạn'],
     ['/guest/', 'chat', 'Hỏi trợ lý Mai', 'Tìm, chỉ đường, gợi ý'],
     ['/scan/', 'qr', 'Quét QR màn hình', 'Check-in toà nhà'],
+    ['/scan/#ma-cua-toi', 'qr', 'Mã của tôi', 'Đưa vào máy quét của màn hình'],
     ['/partner', 'ad', 'Đăng quảng cáo', 'Lên màn hình Xanh24 Go!'],
     ['/cms/login?partner=1', 'pin', 'Ghim đối tác', 'Đưa cửa hàng lên bản đồ'],
   ];

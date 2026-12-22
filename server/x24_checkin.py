@@ -11,6 +11,9 @@ Chiều 2 (mô-đun này), dùng chính mã phiên đó:
   (họ tên, điện thoại có sẵn từ tài khoản; đơn vị đến gặp, mục đích, số người) → POST /checkin → mã CI-XXXX,
   kiosk hiện "Đã check-in, mời lên tầng N" + nút chỉ đường; BQL/lễ tân xem danh sách ở /sb/admin.
 
+Chiều 3 (máy quét QR cắm USB vào kiosk): khách mở "Mã của tôi" ở xanh24.com/scan/, đưa điện thoại vào máy quét
+  → kiosk POST /api/public/guest/<mã>/scan → Mai chào tên như chiều 2. Hướng dẫn: docs/MAY_QUET_QR.md.
+
 Màn hình công cộng chỉ hiện tên gọi ngắn (anh/chị + tên) và đơn vị đến gặp; số điện thoại chỉ BQL thấy.
 Khoá kiosk (k) = HMAC của mã phiên: ai chỉ chụp được QR không đọc được trạng thái phiên.
 
@@ -22,7 +25,7 @@ import os
 import re
 import secrets
 
-from flask import Blueprint, jsonify, request, send_from_directory
+from flask import Blueprint, jsonify, redirect, request, send_from_directory
 
 from db import connect, ex, now, q
 
@@ -180,6 +183,11 @@ def hello(token):
         return jsonify(ok=False, error="Bạn đăng nhập tài khoản Xanh24 để Mai nhận ra nhé", code="login"), 401
     if not x24_guest._rate_ok("hello|" + str(uid), limit=10):
         return jsonify(ok=False, error="Quá nhiều yêu cầu"), 429
+    return _greet_on_screen(token, uid)
+
+
+def _greet_on_screen(token, uid):
+    """Gắn tài khoản vào phiên kiosk đang mở (dùng chung cho khách quét QR màn hình và khách đưa "Mã của tôi" vào máy quét)."""
     r = _guest_row(token)
     if not r or r["source"] != "kiosk":
         return jsonify(ok=False, error="Mã QR không phải của màn hình toà nhà"), 404
@@ -203,6 +211,100 @@ def hello(token):
     if not r["account_id"]:
         ex("UPDATE x24_guest_chats SET account_id=? WHERE id=?", (uid, r["id"]))
     return jsonify(ok=True, greet=greet, checkin=bool(chk))
+
+
+# ------------------------------------------------------------------ máy quét QR cắm vào kiosk
+# Máy quét USB hoạt động như bàn phím: trang kiosk nhận chuỗi, tự phân loại, chỉ gửi lên đây hai loại cần tra cứu:
+#   - "Mã của tôi" trên điện thoại khách: https://www.xanh24.com/me/<tài khoản>.<hạn>.<chữ ký>, đổi liên tục, sống 2 phút
+#   - mã check-in CI-XXXX của toà nhà này (trong ngày): trả đơn vị + tầng để chỉ đường, không trả tên hay số điện thoại
+ME_TTL = 120
+ME_RE = re.compile(r"(?:^|\D)(\d{1,10})\.(\d{9,11})\.([0-9a-f]{20})/?$")
+CI_RE = re.compile(r"^CI-[0-9A-F]{4,6}$")
+
+
+def _me_sig(uid, exp):
+    from auth import secret
+    return hmac.new(str(secret()).encode(), f"me|{uid}|{exp}".encode(), hashlib.sha256).hexdigest()[:20]
+
+
+def me_code(uid):
+    exp = now() + ME_TTL
+    return f"{uid}.{exp}.{_me_sig(uid, exp)}", exp
+
+
+def me_uid(text):
+    """(tài khoản, lỗi) từ chuỗi máy quét đọc được."""
+    m = ME_RE.search(str(text or "").strip().lower())  # máy quét có thể đang bật Caps Lock
+    if not m or not hmac.compare_digest(m.group(3), _me_sig(int(m.group(1)), int(m.group(2)))):
+        return None, "invalid"
+    return (int(m.group(1)), None) if int(m.group(2)) >= now() else (None, "code_expired")
+
+
+@xc.route("/api/public/me/qr")
+def me_qr():
+    """Trang Quét QR trên điện thoại: mã QR cá nhân để đưa vào máy quét của kiosk."""
+    import x24_guest
+    if not (enabled() and x24_guest.enabled()):
+        return _off()
+    uid = x24_guest._account()
+    if not uid:
+        return jsonify(ok=False, error="Bạn đăng nhập tài khoản Xanh24 để lấy mã nhé", code="login"), 401
+    import go_qr
+    code, exp = me_code(uid)
+    r = jsonify(ok=True, qr=go_qr.encode(f"{x24_guest.public_base()}/me/{code}"), ttl=exp - now())
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@xc.route("/me/<code>")
+def me_link(code):
+    """Quét "Mã của tôi" bằng camera thường: không lộ gì, chỉ mở trang Quét QR."""
+    return redirect("/scan/")
+
+
+def scan_lookup(slug, text):
+    """Mã giấy tờ của toà nhà (hiện có CI-XXXX). Loại mã mới của toà nhà thì nối thêm ở đây."""
+    code = str(text or "").strip().upper()
+    if not CI_RE.match(code):
+        return None
+    row = q("SELECT unit, floor, code FROM x24_checkins WHERE building=? AND code=? AND status='checked_in' AND checkin_at>? ORDER BY checkin_at DESC",
+            (slug, code, now() - 86400), one=True)
+    return {"code": row["code"], "unit": row["unit"], "floor": row["floor"]} if row else {}
+
+
+@xc.route("/api/public/guest/<token>/scan", methods=["POST"])
+def kiosk_scan(token):
+    """Kiosk gửi mã vừa quét, kèm khoá kiosk của phiên đang mở."""
+    import x24_guest
+    if not (enabled() and x24_guest.enabled()):
+        return _off()
+    d = request.get_json(silent=True) or {}
+    if not x24_guest.TOKEN_RE.match(token or "") or not hmac.compare_digest(str(d.get("k") or "").encode(), kiosk_key(token).encode()):
+        return jsonify(ok=False, error="Sai khoá kiosk"), 403
+    # mã CI chỉ có 4 số: chặn dò theo từng phiên và theo địa chỉ mạng
+    if not x24_guest._rate_ok("scan|" + token, limit=12) or not x24_guest._rate_ok("scan|" + x24_guest._ip(), limit=30):
+        return jsonify(ok=False, error="Quá nhiều yêu cầu"), 429
+    r = _guest_row(token)
+    if not r or not _live(r):
+        return jsonify(ok=False, error="Phiên đã đóng", code="expired"), 410
+    text = str(d.get("code") or "")[:200]
+    v = scan_lookup(r["building"], text)
+    if v is not None:
+        return jsonify(ok=True, visit=v) if v else (jsonify(ok=False, error="Không thấy mã check-in này trong hôm nay", code="not_found"), 404)
+    uid, err = me_uid(text)
+    if err:
+        return jsonify(ok=False, error="Mã đã hết hạn" if err == "code_expired" else "Mã không hợp lệ", code=err), 410 if err == "code_expired" else 400
+    return _greet_on_screen(token, uid)
+
+
+@xc.route("/sb/quet-thu")
+@xc.route("/sb/quet-thu/")
+def scan_test_page():
+    """Mã mẫu để thử máy quét (mở trên điện thoại hoặc in ra) và ô thử khi cắm máy quét vào máy tính."""
+    r = send_from_directory(os.path.join(ROOT, "web", "sb"), "quet-thu.html")
+    r.headers["Cache-Control"] = "no-cache"
+    r.headers["X-Robots-Tag"] = "noindex"
+    return r
 
 
 def _code(slug):
