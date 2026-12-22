@@ -20,7 +20,7 @@ nên sửa kiosk trường không đụng tới Ocean Park.
 
 ## Lắp màn DDU-01
 1. Vào `/admin`, mục Đội màn hình, tạo màn mã `DDU-01`.
-2. Cài Xanh24 Go! SB từ `xanh24.com/download`, ghép máy với mã `DDU-01`.
+2. Tải thẻ "LCD Kiosk · Đại học Đông Đô" ở `xanh24.com/download` (là app Xanh24 Go! SB bản mới nhất, khai ở `SITE_DOWNLOADS` trong `server/device_v1.py`), ghép máy với mã `DDU-01`.
 3. Máy đang chạy bản cũ (`vn.xanh24.kiosk.dongdo`) có thể còn đăng ký lưu trong máy: xuất ra trước khi gỡ, vì gỡ ứng dụng là mất.
 
 ## Thêm một trường khác
