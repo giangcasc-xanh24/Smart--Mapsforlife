@@ -43,7 +43,7 @@ j = c.get(f"/api/public/sb/{S}/bundle?device=DDU-01").get_json(); jo = c.get("/a
 check(j["page_rev"] and j["page_rev"] != jo["page_rev"] and "campus" not in jo, "dấu phiên bản trang riêng cho từng loại địa điểm")
 check(j["building"]["kind"] == "campus" and j["partner_qr"] and "building=dong-do&screen=DDU-01" in j["partner_url"] and "verify" not in j["building"], "gói dữ liệu đúng loại trường, không lộ mục chờ xác nhận")
 j2 = c.get(f"/api/public/sb/{S}/bundle?device=DDU-02").get_json()
-check(j2["screen"]["place"] == "Tầng 2, toà nhà Roman Plaza" and "Roman Plaza" in j2["building"]["address"] and "screen=DDU-02" in j2["partner_url"], "DDU-02 ở tầng 2 Roman Plaza, mã đặt quảng cáo trỏ đúng màn")
+check(j["screen"]["place"] == "Tầng 1, toà nhà Roman Plaza" and j2["screen"]["place"] == "Tầng 2, toà nhà Roman Plaza" and "Roman Plaza" in j2["building"]["address"] and "screen=DDU-02" in j2["partner_url"], "DDU-01 ở tầng 1, DDU-02 ở tầng 2 Roman Plaza, mã đặt quảng cáo trỏ đúng màn")
 js = os.path.join(ROOT, "web/sb/skins/campus/skin.js")
 check(subprocess.run(["node", "--check", js]).returncode == 0, "skin.js đúng cú pháp")
 

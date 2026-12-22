@@ -27,7 +27,7 @@ nên sửa kiosk trường không đụng tới Ocean Park.
 
 Màn `DDU-02` (kiosk thứ hai) làm y như trên, ghép với mã `DDU-02`. Máy đặt ở tầng 2, toà nhà Roman Plaza (Giang xác nhận 22/12/2026).
 
-Cả hai màn nằm ở Roman Plaza (tên và toạ độ trong Đội màn hình), không phải 60B Nguyễn Huy Tưởng như hồ sơ kiosk cũ. Mục Tìm phòng tắt cho tới khi có danh sách phòng ở Roman Plaza: điền `floors` rồi bỏ dòng `wayfinding` trong `features`. Chưa khai `exit`, màn khẩn cấp hiện "Đi theo biển EXIT gần nhất".
+Cả hai màn nằm ở Roman Plaza, DDU-01 tầng 1, DDU-02 tầng 2 (Giang xác nhận 22/12/2026), không phải 60B Nguyễn Huy Tưởng như hồ sơ kiosk cũ. Mục Tìm phòng tắt cho tới khi có danh sách phòng ở Roman Plaza: điền `floors` rồi bỏ dòng `wayfinding` trong `features`. Chưa khai `exit`, màn khẩn cấp hiện "Đi theo biển EXIT gần nhất".
 
 ### Khoá máy (Device Owner)
 1. Xuất đăng ký còn trong app cũ rồi gỡ app cũ. App cũ đang giữ Device Owner thì vào menu quản trị của nó, chọn "Gỡ quyền Device Owner" trước.

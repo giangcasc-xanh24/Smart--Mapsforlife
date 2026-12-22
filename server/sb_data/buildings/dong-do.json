@@ -32,7 +32,7 @@
   ]}
  ],
  "screens": [
-  {"code": "DDU-01", "name": "Kiosk 1 – ĐH Đông Đô", "place": "Toà nhà Roman Plaza", "orientation": "portrait"},
+  {"code": "DDU-01", "name": "Kiosk 1 – ĐH Đông Đô", "place": "Tầng 1, toà nhà Roman Plaza", "orientation": "portrait", "floor": "1"},
   {"code": "DDU-02", "name": "Kiosk 2 – ĐH Đông Đô", "place": "Tầng 2, toà nhà Roman Plaza", "orientation": "portrait", "floor": "2"}
  ],
  "screen_prefix": "DDU-",
@@ -105,7 +105,6 @@
   }
  },
  "verify": [
-  "Tầng đặt DDU-01",
   "Danh sách phòng ban, số phòng ở Roman Plaza (có rồi thì bật lại wayfinding)",
   "Giờ mở cửa toà nhà, Wi-Fi cho sinh viên",
   "Số điện thoại và email tuyển sinh còn dùng",
