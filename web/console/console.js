@@ -60,7 +60,7 @@ async function api(path, body, method) {
 }
 function toast(m, bad) { const d = document.createElement("div"); d.textContent = m; if (bad) d.className = "e"; $("#toast").append(d); setTimeout(() => d.remove(), bad ? 6000 : 3500); }
 const fail = e => toast(e.message, true);
-function signout() { TOKEN = ME = null; try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (e) {} clearInterval(TIMER); closeDlg(); login(); }
+function signout() { TOKEN = ME = null; if (COM.rd) COM.rd.cancel().catch(() => {}); try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (e) {} clearInterval(TIMER); closeDlg(); login(); }
 
 /* ---------- hộp thoại ---------- */
 function dlg(html, onsubmit) {
@@ -110,29 +110,89 @@ async function badge(id) {
 /* ---------- máy quét QR cắm USB ----------
    Máy quét gõ nội dung mã như bàn phím rồi nhấn Enter. Trang nhận ra vì các phím cách nhau vài mili giây, người gõ không nhanh vậy.
    Không cần bấm vào ô nào trước. Chữ số đọc theo phím vật lý (e.code) để bộ gõ tiếng Việt không làm sai mã. */
-const SC = {buf: "", t0: 0, last: 0, el: null, val: "", tm: 0, busy: false, mode: "auto"};
+const SC = {buf: "", t0: 0, last: 0, el: null, val: "", tm: 0, busy: false, mode: "auto", alt: "", test: null};
 try { SC.mode = localStorage.getItem(KEY + "_scan") || "auto"; } catch (e) {}
 const PASS_END = /\d+-\d{10}-\d{16}$/;
 document.addEventListener("keydown", e => {
-  if (!ME || ME.role === "tenant" || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (!ME || ME.role === "tenant" || e.ctrlKey || e.metaKey) return;
+  if (e.altKey) { const d = /^Numpad(\d)$/.exec(e.code || ""); if (d) SC.alt += d[1]; return; }  // máy quét gõ kiểu Alt + số
   const t = performance.now();
   if (e.key === "Enter" || e.key === "Tab") {
-    const fast = SC.buf.length >= 6 && t - SC.last < 200 && (SC.last - SC.t0) / SC.buf.length < 45;
-    if (fast) { e.preventDefault(); e.stopPropagation(); fire(); }
+    if (SC.test && SC.buf) e.preventDefault();
+    if (t - SC.last < 400 && (PASS_END.test(SC.buf) || (SC.buf.length >= 6 && (SC.last - SC.t0) / SC.buf.length < 45) || (SC.test && SC.buf))) { e.preventDefault(); e.stopPropagation(); fire(); }
     SC.buf = ""; return;
   }
   let c = "";
   const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code || "");
   if (m && !e.shiftKey) c = m[1]; else if (e.code === "Minus" && !e.shiftKey) c = "-"; else if (e.code === "Slash" && !e.shiftKey) c = "/"; else if (e.key.length === 1) c = e.key;
-  if (!c) return;
-  if (t - SC.last > 90) { SC.buf = ""; SC.t0 = t; SC.el = document.activeElement; SC.val = SC.el && "value" in SC.el ? SC.el.value : null; }
-  SC.buf += c; SC.last = t;
-  clearTimeout(SC.tm); SC.tm = setTimeout(() => { if (PASS_END.test(SC.buf) && (SC.last - SC.t0) / SC.buf.length < 45) fire(); }, 220);  // máy quét không gửi Enter
+  if (c) push(c, t);
 }, true);
+document.addEventListener("keyup", e => {
+  if (e.key !== "Alt" || !SC.alt) return;
+  const n = +SC.alt; SC.alt = ""; if (ME && ME.role !== "tenant" && n > 31 && n < 127) push(String.fromCharCode(n), performance.now());
+}, true);
+function push(c, t) {
+  if (t - SC.last > 250) { SC.buf = ""; SC.t0 = t; SC.el = document.activeElement; SC.val = SC.el && "value" in SC.el ? SC.el.value : null; }
+  SC.buf += c; SC.last = t; if (SC.test) SC.test(SC.buf, false);
+  clearTimeout(SC.tm); SC.tm = setTimeout(() => { if (PASS_END.test(SC.buf) || (SC.test && SC.buf)) fire(); }, 280);  // máy quét không gửi Enter
+}
 function fire() {
   clearTimeout(SC.tm); const s = SC.buf; SC.buf = "";
   if (SC.el && SC.val != null) SC.el.value = SC.val;  // trả ô đang nhập về như trước khi quét
-  scan(s);
+  got(s);
+}
+const got = s => SC.test ? SC.test(s, true) : scan(s);
+
+/* Máy quét kiểu cổng COM (USB nối tiếp): Chrome / Edge trên máy tính đọc thẳng qua Web Serial, không cần cài phần mềm.
+   Người dùng cho phép một lần, các lần mở trang sau tự nối lại. */
+const COM = {port: null, rd: null, err: ""};
+async function comOpen(port, baud = 9600) {
+  if (COM.port) return;
+  COM.port = port; COM.err = ""; let next = 0, rd = null, ready = false, buf = "", tm = 0;
+  const end = () => {
+    clearTimeout(tm); const raw = buf.replace(/[\r\n\t\0\x02\x03]/g, ""), s = raw.replace(/[^\x20-\x7e]/g, "").trim(); buf = "";
+    if (raw && s.length < raw.length * .7) { next = baud === 9600 ? 115200 : 9600; rd.cancel().catch(() => {}); return; }  // chữ rác: sai tốc độ, thử tốc độ kia
+    if (s.length >= 4 && ME && ME.role !== "tenant") got(s);
+  };
+  try {
+    await port.open({baudRate: baud}); ready = true;
+    try { await port.setSignals({dataTerminalReady: true, requestToSend: true}); } catch (e) {}
+    barState(); const td = new TextDecoder("latin1"); rd = COM.rd = port.readable.getReader();
+    for (;;) { const {value, done} = await rd.read(); if (done) break; buf += td.decode(value); clearTimeout(tm); if (/[\r\n]/.test(buf)) end(); else tm = setTimeout(end, 120); }
+  } catch (e) { COM.err = ready ? "Mất kết nối với máy quét. Rút ra cắm lại rồi nối lại." : "Cổng đang được trang hoặc phần mềm khác dùng. Đóng chúng rồi nối lại."; }
+  clearTimeout(tm);
+  try { if (rd) rd.releaseLock(); } catch (e) {}
+  try { await port.close(); } catch (e) {}
+  COM.port = COM.rd = null;
+  if (next) { toast("Đã đổi tốc độ đọc, bạn quét lại nhé"); return comOpen(port, next); }
+  barState();
+}
+async function comAuto() { if (!("serial" in navigator) || COM.port) return; try { const [p] = await navigator.serial.getPorts(); if (p) comOpen(p); } catch (e) {} }
+if ("serial" in navigator) navigator.serial.addEventListener("connect", () => { if (ME && ME.role !== "tenant") setTimeout(comAuto, 600); });
+function barState() {
+  const on = !!COM.port, away = !on && !document.hasFocus();
+  $$("[data-sb]").forEach(b => { b.textContent = on ? "Đã nối máy quét (cổng COM)" : away ? "Bấm vào trang này để nhận máy quét" : "Sẵn sàng nhận máy quét"; b.style.color = away ? "#B4231A" : ""; });
+  const x = $("#cst"); if (x) x.textContent = on ? "Đã nối cổng COM. Bạn quét thử một mã." : COM.err;
+}
+window.addEventListener("focus", barState); window.addEventListener("blur", barState);
+function scanTest() {
+  const can = "serial" in navigator;
+  dlg(`<div class="p"><h2>Kiểm tra máy quét</h2><p class="mu">Quét một mã bất kỳ. Ở màn hình này hệ thống chỉ đọc thử, không ghi khách vào hay ra.</p>
+    <div class="sec" id="tv" style="font-size:16px;word-break:break-all;letter-spacing:0">Chưa nhận được gì</div><p id="tn" style="margin-top:10px"></p>
+    <p style="margin:18px 0 4px;font-weight:700">Máy kêu bíp mà ở trên không hiện gì?</p>
+    <p class="mu">${can ? "Máy quét có thể đang ở chế độ cổng COM. Bấm “Nối cổng COM”, chọn dòng có chữ USB hoặc COM rồi bấm Kết nối." : "Trình duyệt này không đọc được máy quét kiểu cổng COM. Mở trang bằng Chrome hoặc Edge trên máy tính."} Hoặc quét mã “USB Keyboard” trong tờ hướng dẫn của máy để đổi sang chế độ bàn phím.</p>
+    <p id="cst" style="margin-top:8px;font-weight:600"></p><div class="ac">${can ? '<button class="btn" id="cn">Nối cổng COM</button>' : ""}<button class="btn g" data-x>Xong</button></div></div>`);
+  if (document.activeElement) document.activeElement.blur();
+  barState();
+  SC.test = (s, done) => {
+    const v = $("#tv"); if (!v) return; v.textContent = s.slice(0, 200); if (!done) return;
+    beep(true); $("#tn").innerHTML = /\d+-\d{10}-\d{16}/.test(s) ? "<b>Máy quét hoạt động tốt.</b> Đây là mã khách. Bấm Xong rồi quét lại để ghi." : `<b>Đã nhận ${s.length} ký tự.</b> Máy quét có tín hiệu, nhưng đây không phải mã khách của Xanh24.`;
+  };
+  $("#dlg").addEventListener("close", () => { SC.test = null; }, {once: true});
+  if (can) $("#cn").onclick = async () => {
+    try { const p = await navigator.serial.requestPort(); if (COM.port) toast("Máy quét đã được nối"); else comOpen(p); }
+    catch (e) { const x = $("#cst"); if (x) x.textContent = "Chưa chọn cổng nào. Nếu bảng trống, máy quét không ở chế độ cổng COM."; }
+  };
 }
 function beep(ok) {
   try { const A = beep.c || (beep.c = new (window.AudioContext || window.webkitAudioContext)()); (ok ? [[880, 0], [1320, .11]] : [[260, 0], [200, .2]]).forEach(([f, d]) => {
@@ -149,11 +209,12 @@ async function scan(text) {
   reload();
 }
 $("#scan").onclick = () => $("#scan").classList.remove("on");
-const scanBar = () => `<div class="scb">${ic("scan")}<div class="sp"><b>Máy quét QR sẵn sàng</b><span class="mu">Cắm máy quét vào cổng USB rồi quét mã của khách, không cần bấm vào ô nào. Hoặc gõ mã K-1234:</span></div>
+const scanBar = () => `<div class="scb">${ic("scan")}<div class="sp"><b data-sb>Sẵn sàng nhận máy quét</b><span class="mu">Cắm máy quét vào cổng USB rồi quét mã của khách, hoặc gõ mã K-1234.</span></div><button type="button" class="btn s" id="stt">Kiểm tra máy quét</button>
   <form id="mc" style="display:flex;gap:8px"><input class="in" name="q" style="width:130px;margin:0;min-height:40px" placeholder="K-1234" aria-label="Mã khách" autocomplete="off"><button class="btn s" style="min-height:40px">Ghi</button></form>
   <div class="tabs" role="group" aria-label="Chế độ quét">${[["auto", "Tự động"], ["in", "Chỉ vào"], ["out", "Chỉ ra"]].map(([k, l]) => `<button data-sm="${k}" class="${SC.mode === k ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
 function bindScan() {
   $$("[data-sm]").forEach(b => b.onclick = () => { SC.mode = b.dataset.sm; try { localStorage.setItem(KEY + "_scan", SC.mode); } catch (e) {} $$("[data-sm]").forEach(x => x.classList.toggle("on", x === b)); });
+  barState(); if ($("#stt")) $("#stt").onclick = scanTest;
   const f = $("#mc"); if (f) f.onsubmit = e => { e.preventDefault(); const q = f.q.value.trim(); if (q) { f.reset(); scan(q); } };
 }
 
@@ -514,10 +575,10 @@ const PAGES = {
     await mount(async () => { const [d, g] = await Promise.all([api("config"), api("gates")]); if (!guard(seq)) return; const c = d.config; ME.config = c;
       const sw = (k, t, s) => `<div class="li"><span class="m"><b>${t}</b><small>${s}</small></span><button class="sw" role="switch" aria-checked="${!!c[k]}" aria-label="${t}" data-c="${k}"></button></div>`;
       el.innerHTML = head("Cài đặt", esc(ME.building.name)) + `<section class="card"><div class="h"><h2>Khách ra vào</h2></div>${sw("approval", "Doanh nghiệp duyệt khách trước khi cấp mã", "Tắt: khách đăng ký là có mã ngay. Bật: doanh nghiệp hoặc lễ tân phải duyệt.")}<div class="li"><span class="m"><b>Cảnh báo khách ở quá lâu</b><small>Hiện trong việc cần xử lý</small></span><select class="in" id="ls" style="width:auto;margin:0">${[2, 3, 4, 6, 8, 10].map(h => `<option value="${h}" ${h === c.long_stay_h ? "selected" : ""}>Sau ${h} giờ</option>`).join("")}</select></div>${ME.admin ? sw("show_revenue", "Ban quản lý xem được doanh số quảng cáo", "Chỉ quản trị Xanh24 thấy và đổi được mục này.") : ""}</section>
-        <section class="card"><div class="h"><h2>Máy quét QR cắm USB</h2></div><div class="b"><p>Dùng máy quét loại cắm là chạy (giả lập bàn phím). Cắm vào máy tính đang mở trang này rồi quét mã của khách, hệ thống ghi vào hoặc ra và hiện kết quả ngay.</p><p style="margin-top:8px">Bấm vào đây rồi quét thử một mã bất kỳ:</p><input class="in" id="ts" placeholder="Nội dung máy quét gửi ra sẽ hiện ở đây" readonly style="max-width:520px"></div></section>
+        <section class="card"><div class="h"><h2>Máy quét QR cắm USB</h2></div><div class="b"><p>Dùng máy quét loại giả lập bàn phím hoặc cổng COM. Cắm vào máy tính đang mở trang này rồi quét mã của khách, hệ thống ghi vào hoặc ra và hiện kết quả ngay.</p><button class="btn" id="ts" style="margin-top:12px">Kiểm tra máy quét</button></div></section>
         <section class="card"><div class="h"><h2>Barrier</h2><span class="tag ${g.barrier.on ? "g" : "v"}">${g.barrier.on ? "Đang bật" : "Nâng cấp"}</span><span class="sp"></span>${g.barrier.on ? '<button class="btn s g" id="ng">Thêm cổng</button>' : ""}</div>${g.barrier.on ? listOr(g.items, x => `<div class="li"><span class="ic">${ic("gate")}</span><span class="m"><b>${esc(x.name)}</b><small>${{in: "Chiều vào", out: "Chiều ra", both: "Hai chiều"}[x.direction]} · ${x.last_seen ? "quét gần nhất " + at(x.last_seen) : "chưa kết nối"}</small></span><button class="btn s r" data-gd="${x.id}">Gỡ</button></div>`, "Chưa có cổng nào") : `<div class="b mu">${esc(g.barrier.why)}. Khách vẫn ra vào bằng máy quét tại quầy.</div>`}</section>`;
       const put = async b => { try { await api("config", b, "PUT"); toast("Đã lưu"); reload(); } catch (e) { fail(e); } }; $$("[data-c]").forEach(b => b.onclick = () => put({[b.dataset.c]: b.getAttribute("aria-checked") !== "true"})); $("#ls").onchange = e => put({long_stay_h: +e.target.value});
-      const ts = $("#ts"); let last = 0; ts.onkeydown = e => { e.stopPropagation(); const t = performance.now(); if (t - last > 300) ts.value = ""; last = t; if (e.key === "Enter") { e.preventDefault(); toast(ts.value ? "Máy quét hoạt động" : "Chưa đọc được mã"); } else if (e.key.length === 1) ts.value += e.key; };
+      $("#ts").onclick = scanTest;
       if ($("#ng")) $("#ng").onclick = () => dlg(`<form><h2>Thêm cổng barrier</h2><label class="f">Tên cổng<input name="name" required maxlength="60" placeholder="VD: Cổng sảnh chính"></label><label class="f">Chiều<select name="direction"><option value="in">Chiều vào</option><option value="out">Chiều ra</option><option value="both">Hai chiều</option></select></label>${acts("Thêm")}</form>`, async r => { const j = await api("gates", r); reload(); secret("Khoá của cổng", "Nhập khoá này vào bộ điều khiển barrier. Chỉ hiện một lần.", j.key); });
       $$("[data-gd]").forEach(b => b.onclick = () => ask("Gỡ cổng", "Bộ điều khiển dùng khoá này sẽ không mở được nữa.", "Gỡ", () => api("gates/" + b.dataset.gd, undefined, "DELETE"))); });
   },
@@ -529,6 +590,7 @@ async function start(fresh) {
   if (!TOKEN) return login();
   try { ME = await api("me"); } catch (e) { if (e.status === 401) return signout(); if (e.code === "off" || e.status >= 500 || !e.status) { $("#app").innerHTML = `<div style="max-width:520px;margin:18vh auto;padding:20px;text-align:center">${LOGO.replace('class="logo"', 'class="logo" style="color:var(--nv)"')}<div class="note" style="margin-top:20px">${esc(e.message)}</div><button class="btn" onclick="location.reload()">Thử lại</button></div>`; return; } TOKEN = null; login(); throw e; }
   if (fresh && ME.role === "letan") history.replaceState(null, "", href("front-desk"));
+  if (ME && ME.role !== "tenant") comAuto();
   await route();
   if (ME && (ME.must_change || (fresh && ME.otp))) pwDlg(true);
 }

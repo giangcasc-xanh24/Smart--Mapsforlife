@@ -700,6 +700,11 @@ def desk_scan():
     d = _body()
     v = scan_visit(g.slug, d.get("qr"))
     r = toggle_scan(g.slug, v, "Máy quét tại quầy", _actor(), d.get("mode"))
+    other = None if v else visit_by_pass(d.get("qr"))
+    if other and other["building"] != g.slug:  # chọn nhầm toà nhà ở góc trên: nói rõ thay vì "không có trong danh sách"
+        b = sb.building(other["building"])[0] or {}
+        r["reason"] = (f"Mã này của {b.get('display_name') or b.get('name') or other['building']}. Chọn đúng toà nhà ở góc trên rồi quét lại"
+                       if g.cs["kind"] == "admin" else "Mã này của toà nhà khác")
     return jsonify(**r) if not v else jsonify(**r, visit=_visit(_scoped(v["id"])))
 
 

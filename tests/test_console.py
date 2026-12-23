@@ -66,6 +66,7 @@ settle(v["id"]); run("UPDATE cs_visits SET out_at=out_at-60 WHERE id=?", (v["id"
 r = scan(tok); check(not r["ok"] and r["reason"], "mã đã dùng xong không vào lại được")
 check(not scan(tok[:-1] + ("0" if tok[-1] != "0" else "1"))["ok"] and not scan("https://example.com/abc")["ok"], "mã giả, mã lạ bị từ chối")
 r = c.post(A + f"visits/{v['id']}/out", headers=L, json={}); check(r.status_code == 409 and r.json["code"] == "stale", "bấm ghi ra lần nữa: báo tải lại, không lỗi máy chủ")
+j = visit(); r = scan(j["pass_url"], h={**AD, "X-Building": "dong-do"}); check(not r["ok"] and "VIMC Tower" in r["reason"] and "visit" not in r, "quản trị chọn nhầm toà nhà: báo đúng tên toà nhà của mã")
 k = visit()["visit"]; check(scan(k["code"])["action"] == "in", "gõ mã K-XXXX cũng ghi được")
 j = visit(); check(not scan(j["pass_url"], "out")["ok"] and scan(j["pass_url"], "in")["ok"], "chế độ Chỉ ra không ghi vào")
 check(c.post(A + "scan", headers=T1, json={"qr": tok}).status_code == 403, "doanh nghiệp thuê không dùng được máy quét")
