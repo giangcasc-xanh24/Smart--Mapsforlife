@@ -1,10 +1,10 @@
-"""Xưởng phim AI Xanh24 (X24 Comedy): AI biên kịch → chấm điểm → duyệt (tay / tự động) → máy dựng phim → web, YouTube, kiosk → tự rút kinh nghiệm.
+"""Xưởng phim AI Xanh24 (X24 Comedy): AI biên kịch → chấm điểm → duyệt (tay / tự động) → máy dựng phim → web, YouTube, kiosk → tự rút kinh nghiệm. KPI hằng ngày: server/film_kpi.py.
 
 Giang 24/12/2026: thử nghiệm 30 kịch bản và 30 video MỖI NGÀY, tự đăng lên kênh YouTube @xanh24smart; Linh luôn là hình ảnh người thật;
 chưa dùng AI làm phim trả phí (fal.ai). Toàn bộ công cụ quản lý ở /admin → Xưởng phim AI; video đã đăng YouTube hiện ở mục Films của xanh24.com.
 
 Mỗi ngày (giờ Hà Nội) đi qua các bước, mỗi lần cron chạy làm MỘT việc nhỏ để không vượt giới hạn thời gian của máy chủ:
-  bài học → tập kế tiếp của bộ phim → nghĩ ý tưởng (20 ý/lượt) → biên tập viên AI chấm điểm → viết trọn kịch bản cho các ý tốt nhất.
+  bài học → xu hướng → tập kế tiếp của bộ phim → nghĩ ý tưởng (20 ý/lượt) → biên tập viên AI chấm điểm → viết trọn kịch bản cho các ý tốt nhất.
 YouTube hạn chế kiếm tiền với kênh đăng hàng loạt video na ná nhau, nên mỗi tập được giao một kiểu kể (FORMS) và một bối cảnh khác nhau,
 ý trùng bị loại, kịch bản có cảnh báo không bao giờ được duyệt tự động.
 
@@ -101,12 +101,16 @@ DEFAULTS = {
     "auto_lessons": True,    # tự áp dụng bài học AI rút ra
     "youtube": True,         # tự đăng YouTube sau khi duyệt (chỉ chạy khi đã nối kênh)
     "yt_per_day": 30, "yt_from": 6, "yt_to": 23,   # số video công chiếu mỗi ngày, rải đều từ giờ này tới giờ kia (giờ Hà Nội)
+    "auto_look": True, "min_look": 65,        # AI xem khung hình trước khi tự đăng
+    "kpi_growth": 20, "drama_max": 12,        # % tăng mục tiêu mỗi ngày; số kịch bản hài drama tối đa mỗi ngày
     "kiosk": True, "kiosk_n": 3, "kiosk_min_views": 0,
 }
 SCRIPT_ST = ("idea", "draft", "approved", "rendering", "rendered", "rejected", "failed")
 VIDEO_ST = ("review", "published", "rejected", "hidden")
 STALE = 100 * 60          # máy dựng giữ kịch bản quá lâu (chết giữa chừng) → cho máy khác nhận lại
 MAX_TRIES = 3
+MAX_MORE = 10             # mỗi ngày viết bù tối đa mấy kịch bản
+IS_DRAMA = '%"genre": "drama"%'
 
 FEATURES = [
     ("chi-duong", "Chỉ đường đi bộ, xe máy, ô tô trên bản đồ, mở bằng điện thoại hoặc màn hình kiosk"),
@@ -152,7 +156,11 @@ FORMS = ["Độc thoại sân khấu: Linh kể một chuyện hôm qua, Mai che
          "Hướng dẫn từng bước, bước nào Linh cũng làm sai", "Nhật ký theo giờ: sáng, trưa, chiều, tối, mỗi mốc tệ hơn mốc trước",
          "Mai mở đầu trước, kể chuyện về Linh, Linh cãi lại", "Tranh luận: Linh và Mai chọn hai phe về một chuyện đời thường, cuối cùng đổi phe cho nhau",
          "Lộn ngược thời gian: mở bằng hậu quả, rồi lần về câu nói gây ra tất cả"]
-REACT = {"", "c", "C", "V", "CV"}
+# Hài drama: mâu thuẫn thật như phim, giải quyết bằng một cú lật buồn cười
+DRAMA = ["Bí mật bị lộ: một tin nhắn hoặc hoá đơn làm cả nhóm nghi ngờ nhau, sự thật nhỏ tới mức buồn cười", "Đối đầu: hai bên đều có lý, càng cãi càng lộ là cùng một phe",
+         "Bị phản bội: Linh tin một người, người đó giấu chuyện, hoá ra giấu vì lý do ngọt ngào và ngớ ngẩn", "Phút cuối: đồng hồ đếm ngược, mỗi câu một tin xấu hơn, cú lật ở giây cuối",
+         "Đổi vai: người đang mắng phát hiện chính mình là thủ phạm", "Lời thú nhận: Linh dồn hết can đảm nói ra một chuyện, Mai đã biết từ đầu"]
+REACT = {"", "c", "C", "V", "CV", "D"}
 
 
 # ------------------------------------------------------------------ tiện ích
@@ -275,7 +283,8 @@ def ai_spent():
 
 def lessons_text():
     rows = q("SELECT text FROM film_lessons WHERE status='active' ORDER BY id DESC LIMIT 20")
-    return ("\n\nBÀI HỌC RÚT RA TỪ CÁC TẬP TRƯỚC (bắt buộc áp dụng)\n" + "\n".join("- " + r["text"] for r in rows)) if rows else ""
+    import film_kpi
+    return film_kpi.directive() + ("\n\nBÀI HỌC RÚT RA TỪ CÁC TẬP TRƯỚC (bắt buộc áp dụng)\n" + "\n".join("- " + r["text"] for r in rows)) if rows else ""
 
 
 def _recent_titles(n=150):
@@ -324,13 +333,18 @@ def clean_body(d, fmt="short"):
     body = {"place": place, "lines": lines, "clip": [a, max(a, _int(clip[1], 0, max(0, len(lines) - 1), a))],
             "descr": str(d.get("descr") or "").strip()[:900],
             "tags": [_s(re.sub(r"[#,<>]", " ", str(t)), 40) for t in (d.get("tags") if isinstance(d.get("tags"), list) else [])[:8] if str(t).strip()]}
+    if d.get("genre") == "drama":
+        body["genre"] = "drama"
+    if _s(d.get("trend"), 80):
+        body["trend"] = _s(d.get("trend"), 80)
     return body, flags
 
 
+JUDGE_BY = "Giám khảo AI"
 SCRIPT_FMT = """Trả về DUY NHẤT một JSON:
 {"title":"tên tập ≤60 ký tự, gây tò mò, có từ khoá người ta hay tìm (tên món, tên chỗ, tình huống), không giật tít sai","descr":"mô tả 2-3 câu cho YouTube, câu đầu nói rõ tập này về chuyện gì","tags":["6-8 từ khoá riêng của tập, không dấu #"],
 "place":"bối cảnh chính, một mã trong: """ + "; ".join(f"{k} ({v})" for k, v in PLACES.items()) + """",
-"lines":[{"who":"L|M|N","role":"chỉ với N","say":"lời để máy đọc: viết số, viết tắt thành chữ; xanh24.com viết là 'Xanh hai tư chấm com'","cap":"phụ đề, ngắt dòng bằng | mỗi đoạn ≤30 ký tự","react":"tiếng khán giả sau câu: '' không, c cười nhỏ, C cười to, V vỗ tay, CV cả hai","place":"chỉ ghi khi câu này chuyển sang bối cảnh khác","card":{"emoji":"một biểu tượng","title":"≤24 ký tự","items":["≤3 dòng ngắn"]}}],
+"lines":[{"who":"L|M|N","role":"chỉ với N","say":"lời để máy đọc: viết số, viết tắt thành chữ; xanh24.com viết là 'Xanh hai tư chấm com'","cap":"phụ đề, ngắt dòng bằng | mỗi đoạn ≤30 ký tự","react":"tiếng sau câu: '' không, c cười nhỏ, C cười to, V vỗ tay, CV cả hai, D tiếng dồn kịch tính (chỉ dùng cho hài drama, ngay sau câu gây sốc, tối đa 2 lần)","place":"chỉ ghi khi câu này chuyển sang bối cảnh khác","card":{"emoji":"một biểu tượng","title":"≤24 ký tự","items":["≤3 dòng ngắn"]}}],
 "clip":[chỉ số câu đầu, chỉ số câu cuối của đoạn 10-15 giây hay nhất, tự đứng một mình được, để chiếu ở màn chờ kiosk]}
 HÌNH: người xem thấy Linh (người thật) nói trước máy quay hoặc Mai trong màn hình, không thấy hành động nào khác. Vì vậy mọi miếng hài phải nằm trong LỜI và trong card; đừng viết chuyện phải nhìn thấy mới hiểu.
 card là bảng minh hoạ hiện cạnh người nói (hoá đơn, tin nhắn, danh sách, biển báo), dùng 1-3 câu trong tập, chỗ nào hình làm câu vui hơn; bỏ khoá card ở các câu khác. Card không nhắc lại nguyên lời thoại."""
@@ -342,14 +356,19 @@ def step_ideas(day, have, target):
     c = cfg()
     recent = _recent_titles()
     now_t = datetime.now(ICT)
+    import film_kpi
+    tr, dn = film_kpi.trends(day), film_kpi.drama_target(day)
+    nd = max(1, round(n * dn / max(1, c["develop"]) * 1.4)) if dn else 0
     out = _ai(WORLD + lessons_text(),
               f"Hôm nay {now_t:%d/%m/%Y}. Nghĩ {n} ý tưởng tập phim ngắn MỚI cho hôm nay, trải đều nhiều chủ đề (đi lại, ăn uống, công sở, gia đình, "
               f"hàng xóm, thời tiết, mua sắm, hẹn hò trong sáng, du lịch, dịp lễ sắp tới…) và nhiều kiểu hài khác nhau.\n"
               f"Khoảng {round(n * c['linh'] / max(1, c['develop']))} ý cho channel \"linh\" (Linh là trung tâm, 20-35 giây, đăng cả TikTok), còn lại \"x24\".\n"
               f"" + ("Có 1-2 ý format \"long\" (sân khấu X24 Comedy 90-150 giây), còn lại \"short\" (30-50 giây)." if c["long"] else "Tất cả format \"short\" (30-50 giây).") + f"\n"
-              f"KHÔNG lặp hoặc na ná các tập đã có:\n" + "\n".join("- " + t[:140] for t in recent) +
+              + (f"Ít nhất {nd} ý genre \"drama\": hài drama, có mâu thuẫn căng như phim truyền hình rồi lật bằng một sự thật buồn cười. Còn lại \"hai\".\n" if nd else "")
+              + ("Chuyện đang được quan tâm hôm nay, lấy cho khoảng một phần ba số ý, ghi đúng tên chủ đề vào khoá trend (ý khác để trống):\n" + "\n".join(f"- {x['topic']}: {x['angle']}" for x in tr) + "\n" if tr else "")
+              + f"KHÔNG lặp hoặc na ná các tập đã có:\n" + "\n".join("- " + t[:140] for t in recent) +
               '\n\nTrả về DUY NHẤT JSON: {"ideas":[{"title":"","logline":"tình huống + cú lật, 1-2 câu","hook":"câu mở đầu trong 2 giây đầu","feature":"một trong: '
-              + ", ".join(k for k, _ in FEATURES) + '","channel":"x24|linh","format":"short|long"}]}', 9000)
+              + ", ".join(k for k, _ in FEATURES) + '","channel":"x24|linh","format":"short|long","genre":"hai|drama","trend":""}]}', 9000)
     olds = [(r["title"] + " " + r["logline"]) for r in q("SELECT title, logline FROM film_scripts ORDER BY id DESC LIMIT 600")]
     added = 0
     for it in (out.get("ideas") if isinstance(out.get("ideas"), list) else [])[:n + 5]:
@@ -360,9 +379,10 @@ def step_ideas(day, have, target):
             continue
         olds.append(t + " " + l)
         ch = "linh" if it.get("channel") == "linh" else "x24"
-        ex("INSERT INTO film_scripts(day,channel,format,title,logline,hook,feature,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'idea',?,?)",
+        ex("INSERT INTO film_scripts(day,channel,format,title,logline,hook,feature,body,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,'idea',?,?)",
            (day, ch, "long" if it.get("format") == "long" and ch == "x24" else "short", t, l, _s(it.get("hook"), 200),
-            it.get("feature") if it.get("feature") in dict(FEATURES) else "khong", now(), now()))
+            it.get("feature") if it.get("feature") in dict(FEATURES) else "khong",
+            _dj({**({"genre": "drama"} if it.get("genre") == "drama" else {}), **({"trend": _s(it.get("trend"), 80)} if tr and _s(it.get("trend"), 80) else {})}), now(), now()))
         added += 1
     return {"step": "ideas", "added": added}
 
@@ -398,16 +418,20 @@ def _series_ctx(sid, ep):
     return "\n".join(out)
 
 
-def write_script(r, feedback=""):
-    """Viết trọn kịch bản, rồi biên tập viên AI sửa và chấm lại. Hai lượt gọi AI."""
+def write_script(r, feedback="", by="Anh Giang (chủ kênh)"):
+    """Viết trọn kịch bản → tổng biên tập AI sửa → giám khảo AI độc lập chấm. Viết lại theo giám khảo mà điểm không hơn thì giữ bản cũ."""
+    old = _jl(r["body"], {})
+    keep = {k: old[k] for k in ("genre", "trend") if old.get(k)}
     size = "90-150 giây, 16-26 câu thoại, tổng 1100-2200 ký tự lời đọc" if r["format"] == "long" else \
            ("20-35 giây, 6-10 câu thoại, tổng 300-520 ký tự lời đọc" if r["channel"] == "linh" else "30-50 giây, 8-13 câu thoại, tổng 420-760 ký tự lời đọc")
     ask = (f"Viết trọn kịch bản tập phim.\nTên tạm: {r['title']}\nÝ tưởng: {r['logline']}\nCâu mở: {r['hook']}\n"
            f"Tính năng Mai nên lộ ra tự nhiên: {dict(FEATURES).get(r['feature'], '') or 'không cần'}\nKênh: "
            + ("Linh cá sấu (YouTube và TikTok), Linh nói phần lớn, Mai chen 1-3 câu" if r["channel"] == "linh" else "X24 Comedy")
            + f"\nThời lượng: {size}.\n"
-           + (_series_ctx(r["series_id"], r["ep_no"]) + "\n" if r["series_id"] else f"Kiểu kể của tập này, bắt buộc theo: {FORMS[r['id'] % len(FORMS)]}\n")
-           + (f"Anh Giang (chủ kênh) đã xem bản trước và yêu cầu sửa: {feedback}\nBản trước: {r['body'][:5000]}\n" if feedback else "") + "\n" + SCRIPT_FMT)
+           + (_series_ctx(r["series_id"], r["ep_no"]) + "\n" if r["series_id"] else
+              f"Thể loại: hài drama. Kiểu kể của tập này, bắt buộc theo: {DRAMA[r['id'] % len(DRAMA)]}\n" if keep.get("genre") else f"Kiểu kể của tập này, bắt buộc theo: {FORMS[r['id'] % len(FORMS)]}\n")
+           + (f"Tập này bám chuyện đang được quan tâm: {keep['trend']}\n" if keep.get("trend") else "")
+           + (f"{by} đã xem bản trước và yêu cầu sửa: {feedback}\nBản trước: {r['body'][:5000]}\n" if feedback else "") + "\n" + SCRIPT_FMT)
     d = _ai(WORLD + lessons_text(), ask, 7000)
     body, flags = clean_body(d, r["format"])
     d2 = _ai(WORLD + lessons_text() + "\n\nBây giờ bạn là tổng biên tập khó tính. Cắt câu thừa, làm cú chốt bất ngờ hơn, sửa câu khó đọc thành tiếng, bỏ chỗ giống quảng cáo, sửa mọi vi phạm luật cứng.",
@@ -416,9 +440,21 @@ def write_script(r, feedback=""):
     b2, f2 = clean_body(d2, r["format"])
     if len(b2["lines"]) >= 5 and len(f2) <= len(flags):
         body, flags, d = b2, f2, dict(d, **{k: v for k, v in d2.items() if v})
-    title = _s(d.get("title"), 90) or r["title"]
+    title, score, note = _s(d.get("title"), 90) or r["title"], _int(d2.get("score"), 1, 100, r["score"] or 1), _s(d2.get("note"), 300)
+    body.update(keep)
+    try:
+        import film_kpi
+        body["qc"], score = film_kpi.judge(title, body)
+        note = body["qc"].pop("note")
+    except Exception as e:  # giám khảo lỗi thì tạm dùng điểm của tổng biên tập, không bỏ phí kịch bản đã viết
+        print(f"  (Xưởng phim: giám khảo {type(e).__name__}: {e})")
+    if by == JUDGE_BY:
+        body["fixed"] = 1
+        if score <= (r["score"] or 0) or flags:
+            ex("UPDATE film_scripts SET body=?, updated_at=? WHERE id=?", (_dj(dict(old, fixed=1)), now(), r["id"]))
+            return r["title"]
     ex("UPDATE film_scripts SET title=?, body=?, flags=?, score=?, notes=?, status='draft', error='', updated_at=? WHERE id=?",
-       (title, _dj(body), _dj(flags), _int(d2.get("score"), 1, 100, r["score"] or 1), _s(d2.get("note"), 300), now(), r["id"]))
+       (title, _dj(body), _dj(flags), score, note, now(), r["id"]))
     auto_approve()
     return title
 
@@ -437,14 +473,14 @@ def step_series(day, c):
             ex("UPDATE film_series SET status='done', updated_at=? WHERE id=?", (now(), s["id"]))
             continue
         a = arc[last]
-        ex("INSERT INTO film_scripts(day,channel,format,series_id,ep_no,title,logline,hook,feature,score,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,'idea',?,?)",
-           (day, "x24", "short", s["id"], last + 1, _s(a.get("title"), 90) or f"Tập {last + 1}", _s(a.get("plot"), 400), "", a.get("feature") if a.get("feature") in dict(FEATURES) else "khong", 100, now(), now()))
+        ex("INSERT INTO film_scripts(day,channel,format,series_id,ep_no,title,logline,hook,feature,body,score,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'idea',?,?)",
+           (day, "x24", "short", s["id"], last + 1, _s(a.get("title"), 90) or f"Tập {last + 1}", _s(a.get("plot"), 400), "", a.get("feature") if a.get("feature") in dict(FEATURES) else "khong", _dj({"genre": "drama"} if a.get("genre") == "drama" else {}), 100, now(), now()))
         return {"step": "series_ep", "series": s["title"], "ep": last + 1}
     olds = [f"{r['title']}: {r['premise']}" for r in q("SELECT title, premise FROM film_series ORDER BY id DESC LIMIT 20")]
-    out = _ai(WORLD + lessons_text(), "Nghĩ một BỘ PHIM hài nhiều tập có cốt truyện xuyên suốt (8 tập, mỗi tập 30-50 giây), có mục tiêu lớn, vật cản tăng dần, nhân vật thay đổi, "
+    out = _ai(WORLD + lessons_text(), "Nghĩ một BỘ PHIM HÀI DRAMA nhiều tập (bí mật, hiểu lầm, đối đầu, lật kèo như phim truyền hình, nhưng nguyên nhân luôn nhỏ và buồn cười) có cốt truyện xuyên suốt (8 tập, mỗi tập 30-50 giây), có mục tiêu lớn, vật cản tăng dần, nhân vật thay đổi, "
               "mỗi tập vẫn vui khi xem riêng. Không giống các bộ đã có:\n" + "\n".join("- " + o[:200] for o in olds) +
               '\n\nTrả về DUY NHẤT JSON: {"title":"tên bộ","premise":"bối cảnh 2-3 câu","episodes":[{"title":"","plot":"1-2 câu","feature":"mã tính năng hoặc khong"}]}', 4000)
-    eps = [{"title": _s(e.get("title"), 90), "plot": _s(e.get("plot"), 400), "feature": e.get("feature")} for e in
+    eps = [{"title": _s(e.get("title"), 90), "plot": _s(e.get("plot"), 400), "feature": e.get("feature"), "genre": "drama"} for e in
            (out.get("episodes") if isinstance(out.get("episodes"), list) else []) if isinstance(e, dict) and _s(e.get("plot"), 400)][:12]
     if len(eps) < 3 or not _s(out.get("title"), 90):
         raise ValueError("Dàn ý bộ phim chưa dùng được")
@@ -458,19 +494,31 @@ def pick_develop(day, c):
     r = q("SELECT * FROM film_scripts WHERE day=? AND status='idea' AND series_id IS NOT NULL AND tries<? ORDER BY ep_no LIMIT 1", (day, MAX_TRIES), one=True)
     if r:
         return r
-    done = q("SELECT channel, format FROM film_scripts WHERE day=? AND status<>'idea' AND series_id IS NULL", (day,))
-    if len(done) >= c["develop"]:
+    import film_kpi
+    done = q("SELECT channel, format, status, score, body FROM film_scripts WHERE day=? AND status<>'idea' AND series_id IS NULL", (day,))
+    # viết bù cho bản bị loại, dựng lỗi, hoặc đã viết lại mà vẫn dưới chuẩn (chỉ khi đang tự duyệt; duyệt tay thì chờ anh Giang)
+    lost = sum(1 for x in done if x["status"] in ("rejected", "failed") or (c["auto_script"] and x["status"] == "draft" and x["score"] < c["min_script"] and '"fixed"' in x["body"]))
+    if len(done) >= c["develop"] + min(lost, MAX_MORE):
         return None
+    if len(done) >= c["develop"]:
+        film_kpi.bump("push_more")
+        return q("SELECT * FROM film_scripts WHERE day=? AND status='idea' AND series_id IS NULL AND score>0 AND tries<? ORDER BY score DESC, id LIMIT 1", (day, MAX_TRIES), one=True)
     linh = sum(1 for x in done if x["channel"] == "linh")
     long = sum(1 for x in done if x["format"] == "long")
     left = c["develop"] - len(done)
     base = "SELECT * FROM film_scripts WHERE day=? AND status='idea' AND series_id IS NULL AND score>0 AND tries<?"
-    for cond, need in ((" AND channel='linh'", c["linh"] - linh), (" AND format='long'", c["long"] - long)):
+    eps = q("SELECT COUNT(*) n FROM film_scripts WHERE day=? AND series_id IS NOT NULL AND body LIKE ?", (day, IS_DRAMA), one=True)["n"]
+    drama = film_kpi.drama_target(day) - eps - sum(1 for x in done if '"genre": "drama"' in x["body"])
+    for cond, need, arg in ((" AND channel='linh'", c["linh"] - linh, ()), (" AND format='long'", c["long"] - long, ()), (" AND body LIKE ?", drama, (IS_DRAMA,))):
         if need >= left or (need > 0 and len(done) % 3 == 2):
-            r = q(base + cond + " ORDER BY score DESC, id LIMIT 1", (day, MAX_TRIES), one=True)
+            r = q(base + cond + " ORDER BY score DESC, id LIMIT 1", (day, MAX_TRIES, *arg), one=True)
             if r:
                 return r
     cond = ("" if linh < c["linh"] else " AND channel<>'linh'") + ("" if long < c["long"] else " AND format<>'long'")
+    if drama <= 0:   # đủ phần hài drama của hôm nay thì nhường chỗ cho thể loại khác, để số này tăng dần chứ không tràn
+        r = q(base + cond + " AND body NOT LIKE ? ORDER BY score DESC, id LIMIT 1", (day, MAX_TRIES, IS_DRAMA), one=True)
+        if r:
+            return r
     return q(base + cond + " ORDER BY score DESC, id LIMIT 1", (day, MAX_TRIES), one=True)
 
 
@@ -480,17 +528,24 @@ def step_lessons(day):
              "ORDER BY v.published_at DESC LIMIT 60", (now() - 2 * 86400,))
     rej = q("SELECT title, logline, feedback FROM film_scripts WHERE feedback<>'' ORDER BY updated_at DESC LIMIT 25")
     rejv = q("SELECT title, feedback FROM film_videos WHERE feedback<>'' ORDER BY updated_at DESC LIMIT 25")
-    if len(vids) + len(rej) + len(rejv) < 3:
+    yd = day_of(time.time() - 86400)
+    seen = q("SELECT title, score, notes FROM film_scripts WHERE day=? AND status<>'idea' AND notes<>'' ORDER BY score DESC", (yd,))
+    look = [(v["title"], (_jl(v["files"], {}).get("qc") or {}).get("note")) for v in q("SELECT title, files FROM film_videos WHERE created_at>? ORDER BY id DESC LIMIT 60", (now() - 86400,))]
+    seen, look = list(seen[:6]) + list(seen[6:][-10:]), [x for x in look if x[1]][:15]
+    if len(vids) + len(rej) + len(rejv) + len(seen) < 3:
         return {"step": "lessons", "skip": "chưa đủ dữ liệu"}
     def line(v):
         days = max(1, (now() - v["published_at"]) / 86400)
         n = (v["views"] or 0) + (v["yt_views"] or 0)
-        return n / days, f"{v['title']} ({v['dur']:.0f} giây): {n} lượt xem sau {days:.0f} ngày, {v['yt_likes'] or 0} thích. {v['logline'] or ''} Mở: {v['hook'] or ''}"
+        k = (_jl(v["files"], {}).get("qc") or {}).get("keep")
+        return n / days, (f"[xem trung bình {k}% video] " if k else "") + f"{v['title']} ({v['dur']:.0f} giây): {n} lượt xem sau {days:.0f} ngày, {v['yt_likes'] or 0} thích. {v['logline'] or ''} Mở: {v['hook'] or ''}"
     ls = [x[1] for x in sorted((line(v) for v in vids), key=lambda x: -x[0])]
     act = [r["text"] for r in q("SELECT text FROM film_lessons WHERE status='active'")]
     out = _ai("Bạn là nhà phân tích nội dung của kênh hài. Chỉ rút bài học có bằng chứng trong số liệu hoặc trong lời anh Giang (chủ kênh); ít số liệu thì rút ít bài học, đừng suy diễn.",
               "Tập đã đăng, xếp theo lượt xem mỗi ngày giảm dần:\n" + "\n".join("- " + x for x in ls) +
               "\n\nBị anh Giang loại hoặc yêu cầu sửa:\n" + "\n".join(f"- {r['title']}: {r['feedback']}" for r in list(rej) + list(rejv)) +
+              "\n\nGiám khảo AI nhận xét kịch bản hôm qua (điểm cao tới thấp):\n" + "\n".join(f"- {r['score']} điểm, {r['title']}: {r['notes']}" for r in seen) +
+              "\n\nLỗi hình nhìn thấy trong video hôm qua:\n" + "\n".join(f"- {a}: {b}" for a, b in look) +
               "\n\nBài học đang dùng:\n" + "\n".join("- " + a for a in act) +
               '\n\nTrả về DUY NHẤT JSON: {"lessons":[{"text":"quy tắc viết cụ thể, làm theo được, ≤35 từ","why":"bằng chứng, ≤25 từ"}]}. Tối đa 4 bài, không lặp bài đang dùng.', 2500)
     st, n = "active" if cfg()["auto_lessons"] else "proposed", 0
@@ -508,7 +563,19 @@ def auto_approve():
         for r in q("SELECT id FROM film_scripts WHERE status='draft' AND score>=? AND flags='[]' AND feedback=''", (c["min_script"],)):
             ex("UPDATE film_scripts SET status='approved', tries=0, decided_by='tự động', updated_at=? WHERE id=? AND status='draft'", (now(), r["id"]))
     if c["auto_video"]:
-        for r in q("SELECT v.id FROM film_videos v JOIN film_scripts s ON s.id=v.script_id WHERE v.status='review' AND v.feedback='' AND s.score>=? AND s.flags='[]'", (c["min_video"],)):
+        for r in q("SELECT v.id, v.files, v.created_at FROM film_videos v JOIN film_scripts s ON s.id=v.script_id WHERE v.status='review' AND v.feedback='' AND s.score>=? AND s.flags='[]'", (c["min_video"],)):
+            f = _jl(r["files"], {})
+            if c["auto_look"] and f.get("sheet"):   # chờ AI xem hình; quá 6 giờ chưa xem được thì đăng theo điểm kịch bản
+                lk = (f.get("qc") or {}).get("look")
+                if lk is None and now() - r["created_at"] < 6 * 3600:
+                    continue
+                if lk is not None and lk < c["min_look"]:
+                    if not f["qc"].get("held"):
+                        import film_kpi
+                        f["qc"]["held"] = 1
+                        ex("UPDATE film_videos SET files=? WHERE id=?", (_dj(f), r["id"]))
+                        film_kpi.bump("look_hold")
+                    continue
             publish(r["id"], "tự động")
 
 
@@ -524,6 +591,10 @@ def write_step():
     if meta("lessons_day") != day:
         set_meta("lessons_day", day)  # ghi trước: lỗi AI thì bỏ qua hôm nay, không chặn việc viết
         return step_lessons(day)
+    if meta("trend_day") != day:
+        import film_kpi
+        set_meta("trend_day", day)
+        return film_kpi.step_trend(day)
     s = step_series(day, c)
     if s:
         return s
@@ -535,6 +606,13 @@ def write_step():
     rows = q("SELECT id,title,logline,hook FROM film_scripts WHERE day=? AND status='idea' AND score=0 ORDER BY id LIMIT 40", (day,))
     if rows:
         return step_score(rows)
+    if c["auto_script"]:   # dưới chuẩn thì trả về viết lại đúng một lần theo lời giám khảo
+        r = q("SELECT * FROM film_scripts WHERE day=? AND status='draft' AND feedback='' AND score<? AND body NOT LIKE ? ORDER BY score DESC LIMIT 1", (day, c["min_script"], '%"fixed"%'), one=True)
+        if r:
+            import film_kpi
+            ex("UPDATE film_scripts SET body=? WHERE id=?", (_dj(dict(_jl(r["body"], {}), fixed=1)), r["id"]))
+            film_kpi.bump("push_fix")
+            return {"step": "fix", "title": write_script(r, r["notes"] or "Cú chốt chưa đủ bất ngờ", JUDGE_BY)}
     r = pick_develop(day, c)
     if r:
         ex("UPDATE film_scripts SET tries=tries+1 WHERE id=?", (r["id"],))
@@ -553,7 +631,7 @@ def progress():
 
 def tick():
     import film_youtube
-    out = []
+    out, t0 = [], time.time()
     auto_approve()
     try:
         y = film_youtube.step()
@@ -562,16 +640,34 @@ def tick():
     except Exception as e:
         print(f"  (Xưởng phim: YouTube {type(e).__name__}: {e})")
         out.append({"step": "youtube", "error": str(e)[:200]})
+    import film_kpi
+    try:
+        w = film_kpi.step_look()
+        if w:
+            out.append(w)
+    except Exception as e:
+        print(f"  (Xưởng phim: xem hình {type(e).__name__}: {e})")
+        out.append({"step": "look", "error": str(e)[:200]})
     if cfg()["on"]:
         try:
-            w = write_step()
-            if w:
+            for i in range(6):   # đúng nhịp: một việc mỗi lượt; trễ KPI: làm liền tới khi gần hết giờ của máy chủ
+                w = write_step()
+                if not w:
+                    break
                 out.append(w)
+                if i:
+                    film_kpi.bump("push_steps")
+                if time.time() - t0 > 90 or not film_kpi.behind():
+                    break
         except Exception as e:
             print(f"  (Xưởng phim: biên kịch {type(e).__name__}: {e})")
             out.append({"step": "write", "error": str(e)[:200]})
     if out:
         set_meta("last_step", _dj(dict(out[-1], at=now())))
+    try:
+        film_kpi.refresh()
+    except Exception as e:
+        print(f"  (Xưởng phim: KPI {type(e).__name__}: {e})")
     return out
 
 
@@ -651,7 +747,7 @@ MEDIA = re.compile(r"^/(media|uploads)/[\w/.-]+$")
 
 
 def clean_files(f):
-    return {k: f[k] for k in ("v", "h", "kv", "kh", "poster") if isinstance(f, dict) and isinstance(f.get(k), str) and MEDIA.match(f[k]) and ".." not in f[k]}
+    return {k: f[k] for k in ("v", "h", "kv", "kh", "poster", "sheet") if isinstance(f, dict) and isinstance(f.get(k), str) and MEDIA.match(f[k]) and ".." not in f[k]}
 
 
 @studio.route("/api/public/studio/worker/done", methods=["POST"])
@@ -662,6 +758,8 @@ def worker_done():
     if not r:
         return jsonify(error="Không có kịch bản"), 404
     if d.get("error"):
+        import film_kpi
+        film_kpi.bump("render_fail")
         ex("UPDATE film_scripts SET status=?, error=?, updated_at=? WHERE id=? AND status='rendering'",
            ("failed" if r["tries"] >= MAX_TRIES else "approved", _s(d["error"], 500), now(), r["id"]))
         return jsonify(ok=True)
@@ -671,6 +769,8 @@ def worker_done():
     if _rowcount("UPDATE film_scripts SET status='rendered', error='', updated_at=? WHERE id=? AND status='rendering'", (now(), r["id"])) != 1:
         return jsonify(error="Kịch bản không còn ở bước dựng"), 409
     b = _jl(r["body"], {})
+    if isinstance(d.get("qc"), dict):
+        files["qc"] = {k: round(float(v), 1) for k, v in d["qc"].items() if k in ("lufs", "black", "silence") and isinstance(v, (int, float))}
     vid = ex("INSERT INTO film_videos(script_id,series_id,ep_no,channel,title,descr,tags,files,dur,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,'review',?,?)",
              (r["id"], r["series_id"], r["ep_no"], r["channel"], r["title"], b.get("descr") or r["logline"], _dj(b.get("tags") or []), _dj(files), float(d.get("dur") or 0), now(), now()))
     auto_approve()
@@ -780,6 +880,12 @@ def films_kiosk():
 @studio.route("/phim-ngan")
 @studio.route("/phim-ngan/")
 def films_page():
+    if enabled() and ("youtu" in (request.referrer or "") or request.args.get("utm_source") == "youtube"):
+        try:
+            import film_kpi
+            film_kpi.bump("yt_visit")
+        except Exception as e:
+            print(f"  (KPI phim: {type(e).__name__}: {e})")
     res = send_from_directory(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "phim"), "index.html", conditional=False)
     res.headers["Cache-Control"] = "no-cache"
     return res
@@ -792,6 +898,8 @@ def _off():
 
 def _script_pub(r, names, full=False):
     d = {k: r[k] for k in ("id", "day", "channel", "format", "series_id", "ep_no", "title", "logline", "hook", "feature", "score", "notes", "status", "feedback", "error", "updated_at", "decided_by")}
+    b = _jl(r["body"], {})
+    d.update({k: b.get(k) or "" for k in ("genre", "trend")}, qc=b.get("qc") or {})
     d["flags"], d["series"] = _jl(r["flags"], []), names.get(r["series_id"], "")
     if full:
         d["body"] = _jl(r["body"], {})
@@ -821,7 +929,7 @@ def admin_overview():
 @require("users.manage")
 def admin_cfg():
     d, c = request.get_json(silent=True) or {}, cfg()
-    lim = {"ai_budget": (0, 5000), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
+    lim = {"min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
     for k in DEFAULTS:
         if k not in d:
             continue
@@ -879,6 +987,7 @@ def admin_script_set(sid):
             return jsonify(error="Kịch bản đang dựng hoặc đã dựng, không sửa được"), 409
         old = _jl(r["body"], {})
         body, flags = clean_body(dict(old, **{k: d[k] for k in ("lines", "place", "descr", "tags", "clip") if k in d}), r["format"])
+        body.update({k: old[k] for k in ("qc", "fixed") if k in old})
         ex("UPDATE film_scripts SET title=?, body=?, flags=?, updated_at=? WHERE id=?", (_s(d.get("title"), 90) or r["title"], _dj(body), _dj(flags), now(), sid))
     elif act == "approve":
         if r["status"] not in ("draft", "failed", "rejected") or not _jl(r["body"], {}).get("lines"):

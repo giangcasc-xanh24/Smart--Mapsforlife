@@ -1961,22 +1961,56 @@ PAGES.aicost = async () => {
 };
 
 // ---------------------------------------------------------------- Xưởng phim AI (server/film_studio.py)
-const FILM_TABS = [['', 'Kịch bản'], ['video', 'Video'], ['bo', 'Phim nhiều tập'], ['bai-hoc', 'Bài học'], ['cai-dat', 'Cài đặt'], ['ket-noi', 'Kết nối']];
+const FILM_TABS = [['', 'KPI'], ['kich-ban', 'Kịch bản'], ['video', 'Video'], ['bo', 'Phim nhiều tập'], ['bai-hoc', 'Bài học'], ['cai-dat', 'Cài đặt'], ['ket-noi', 'Kết nối']];
 const FILM_CH = { x24: 'X24 Comedy', linh: 'TikTok Linh cá sấu' }, FILM_WHO = { L: 'Linh', M: 'Mai' };
 const filmDay = (t) => t ? new Date(t * 1000).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
 const filmScore = (s) => `<b style="color:${s >= 80 ? '#1F9D6B' : s >= 65 ? '#B97410' : '#D64545'};font-size:1.25rem">${s || '—'}</b>`;
-const filmMeta = (x) => `${x.series ? `<span class="tag violet">${esc(x.series)} · tập ${x.ep_no}</span> ` : ''}<span class="tag">${FILM_CH[x.channel] || ''}</span>${x.format === 'long' ? ' <span class="tag blue">Tập dài</span>' : ''}`;
+const filmMeta = (x) => `${x.series ? `<span class="tag violet">${esc(x.series)} · tập ${x.ep_no}</span> ` : ''}${x.genre === 'drama' ? '<span class="tag amber">Hài drama</span> ' : ''}${x.trend ? `<span class="tag" title="${esc(x.trend)}">Xu hướng</span> ` : ''}<span class="tag">${FILM_CH[x.channel] || ''}</span>${x.format === 'long' ? ' <span class="tag blue">Tập dài</span>' : ''}`;
+const filmNum = (v, u) => v == null ? '—' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + (u === '%' ? '%' : '');
+const filmGoal = (g) => {
+  const seg = (i) => { const a = g.steps[i - 1] || 0; return Math.max(0, Math.min(100, 100 * (g.now - a) / (g.steps[i] - a))); }, d = (s) => s.split('-').reverse().join('/');
+  return `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Mốc nút bạc YouTube</h3><span class="sub">${filmNum(g.subs)} người đăng ký trước ${d(g.by)}, ${g.left >= 0 ? `còn ${g.left} ngày` : 'đã quá hạn'}</span></div><div class="card-b">${g.now == null ? '<p class="sub" style="margin:0">Chưa đọc được số người đăng ký của kênh, máy tự lấy vài giờ một lần.</p>' : `
+    <div style="display:grid;grid-template-columns:repeat(${g.steps.length},1fr);gap:6px;margin-bottom:10px">${g.steps.map((s, i) => `<div><div style="height:12px;border-radius:6px;background:#EEF2F7;overflow:hidden"><div style="height:100%;width:${seg(i)}%;background:#1F9D6B"></div></div><div class="sub" style="text-align:right">${filmNum(s)}</div></div>`).join('')}</div>
+    <p style="margin:0">Đang có <b>${filmNum(g.now)}</b>. ${g.next ? `Mốc kế tiếp ${filmNum(g.next)}. ` : ''}Để kịp hạn cần thêm <b>${filmNum(g.need)}</b> người mỗi ngày${g.speed == null ? '.' : `, tốc độ gần đây là <b>${filmNum(g.speed)}</b> người mỗi ngày. Giữ tốc độ này thì tới hạn có khoảng ${filmNum(g.forecast)}.`}</p>`}</div></div>`;
+};
+async function filmKpi(P, head, c) {
+  const k = await api('/api/admin/studio/kpi'), days = k.days, sel = days.find(x => x.day === A.filmK) || days[days.length - 1];
+  const i = days.indexOf(sel), prev = days[i - 1], live = sel.day === k.today, vn = (s) => s.slice(8) + '/' + s.slice(5, 7), S = sel.s || {}, ch = k.channel || {}, an = k.analytics;
+  const ago = prev?.s?.total != null && S.total != null ? S.total - prev.s.total : null;
+  const row = (m) => {
+    const v = (sel.m || {})[m.key], t = (sel.t || {})[m.key], s = (S.kpi || {})[m.key], p = live && k.pace[m.key];
+    return `<tr><td>${esc(m.name)}</td><td><b>${filmNum(v, m.unit)}</b></td><td class="sub">${filmNum(prev?.m?.[m.key], m.unit)}</td><td>${filmNum(t, m.unit)}${p > 0 && p < 1 ? `<div class="sub">giờ này cần ${filmNum(Math.ceil(t * p), m.unit)}</div>` : ''}</td>
+      <td>${s == null ? `<span class="sub">${v == null ? (m.late && !an.granted ? 'cần nối lại YouTube' : m.late ? 'YouTube trả số chậm 2–3 ngày' : 'chưa có số') : 'chưa tới giờ tính'}</span>` : `<div style="display:flex;gap:8px;align-items:center">${kpiBar(s)}<b style="color:${kpiColor(s)}">${s}</b></div>`}</td></tr>`;
+  };
+  const bars = days.slice(-14);
+  P.innerHTML = head + `${an.connected && !an.granted ? `<div class="note warn" style="margin-bottom:14px">Chưa đọc được tỷ lệ xem, người đăng ký mới và lượt tìm kiếm. Bật YouTube Analytics API trong Google Cloud, rồi bấm Nối lại kênh ở mục <a href="#/film/ket-noi">Kết nối</a>.</div>` : ''}${an.error ? `<div class="note warn" style="margin-bottom:14px">YouTube Analytics: ${esc(an.error)}</div>` : ''}
+    <div class="card" style="margin-bottom:16px"><div class="card-b" style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end">
+      <div><div class="sub">Điểm KPI ${live ? 'hôm nay, tính tới giờ này' : 'ngày ' + vn(sel.day)}</div><b style="font-size:2.6rem;line-height:1.1;color:${kpiColor(S.total)}">${S.total ?? '—'}</b><span class="sub"> / 100${ago == null ? '' : ` · ${ago >= 0 ? 'hơn' : 'kém'} hôm trước ${Math.abs(ago)} điểm`}</span></div>
+      <div style="flex:1;min-width:260px;max-width:620px"><div class="sub" style="margin-bottom:6px">14 ngày gần nhất, bấm vào cột để xem ngày đó</div><div style="display:flex;gap:6px;align-items:flex-end;height:84px">${bars.map(x => `<button data-kd="${x.day}" title="${vn(x.day)}: ${x.s?.total ?? '—'} điểm" aria-label="Ngày ${vn(x.day)}, ${x.s?.total ?? 'chưa có'} điểm" style="flex:1;max-width:44px;border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><span style="display:block;height:${Math.max(3, (x.s?.total || 0) * .6)}px;background:${kpiColor(x.s?.total)};border-radius:4px 4px 0 0;opacity:${x === sel ? 1 : .45}"></span><small style="font-size:.7rem;padding-top:3px;font-weight:${x === sel ? 800 : 400}">${vn(x.day)}</small></button>`).join('')}</div></div>
+      ${ch.at ? `<div><div class="sub">Kênh YouTube</div><b>${filmNum(ch.subs)}</b> người đăng ký<br><b>${filmNum(ch.views)}</b> lượt xem từ trước tới nay${ch.views90 != null ? `<br><b>${filmNum(ch.views90)}</b> lượt xem 90 ngày` : ''}<div class="sub">Mốc bật kiếm tiền đầu tiên: 500 đăng ký và 3 triệu lượt xem Shorts trong 90 ngày</div></div>` : ''}</div></div>
+    ${filmGoal(k.goal)}
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(max(150px,22%),1fr));gap:12px;margin-bottom:16px">${k.pillars.map(p => { const s = (S.pillar || {})[p.key]; return `<div class="card kpi" title="${esc(p.desc)}"><span style="width:100%"><b style="color:${kpiColor(s)}">${s ?? '—'}</b><small>${esc(p.name)}</small>${kpiBar(s)}</span></div>`; }).join('')}</div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px">
+      <div class="card"><div class="card-h"><h3>Lệnh ép hôm nay</h3></div><div class="card-b">${k.weak.length ? `<p class="sub" style="margin:0 0 8px">Lấy từ các KPI thấp nhất, đưa thẳng vào đề bài của biên kịch AI.</p><ol style="margin:0;padding-left:18px">${k.weak.map(w => `<li style="margin-bottom:6px">${esc(w.do)}</li>`).join('')}</ol>` : '<p class="sub" style="margin:0">Có từ ngày thứ hai, khi đã có kết quả của một ngày để so.</p>'}</div></div>
+      <div class="card"><div class="card-h"><h3>Máy đã tự làm bù</h3></div><div class="card-b"><table class="tbl"><thead><tr><th>Việc</th><th>Hôm nay</th><th>Hôm qua</th></tr></thead><tbody>${k.push.map(x => `<tr><td>${esc(x.name)}</td><td><b>${x.today}</b></td><td class="sub">${x.yesterday}</td></tr>`).join('')}</tbody></table></div></div>
+      <div class="card"><div class="card-h"><h3>Xu hướng hôm nay</h3></div><div class="card-b">${k.trends.map(x => `<div style="margin-bottom:8px"><b>${esc(x.topic)}</b><div class="sub">${esc(x.angle)}</div></div>`).join('') || '<p class="sub" style="margin:0">AI tìm một lần mỗi ngày, trước khi nghĩ ý tưởng.</p>'}</div></div></div>
+    <div class="card"><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>KPI</th><th>${live ? 'Hôm nay' : vn(sel.day)}</th><th>Hôm trước</th><th>Mục tiêu</th><th style="min-width:150px">Điểm</th></tr></thead><tbody>${k.pillars.map(p => `<tr><td colspan="5" style="background:var(--surface-2)"><b>${esc(p.name)}</b> <span class="sub">${esc(p.desc)}</span></td></tr>${k.kpis.filter(m => m.pillar === p.key).map(row).join('')}`).join('')}</tbody></table></div></div>
+    <p class="sub" style="margin:12px 0 0">Mục tiêu tự đặt mỗi ngày: lượt xem, đăng ký, khách về web phải hơn hôm trước ${k.growth}%. Điểm chất lượng và tỷ lệ có trần nên mỗi ngày phải lấp ${k.growth}% khoảng còn thiếu. Số kịch bản, video theo kế hoạch ở <a href="#/film/cai-dat">Cài đặt</a>.</p>`;
+  $$('[data-kd]').forEach(b => { b.onclick = () => { A.filmK = b.dataset.kd; PAGES.film(''); }; });
+}
 PAGES.film = async (arg = '') => {
   setHead('X24 Comedy · Xưởng phim AI', 'AI nghĩ ý tưởng, viết kịch bản, dựng phim · đăng YouTube · về mục Films của xanh24.com và màn chờ kiosk');
   const P = $('#page'), d = await api('/api/admin/studio');
   if (!d.enabled) { P.innerHTML = `<div class="note warn">Chưa bật xưởng phim. Đặt biến <code>XANH24_STUDIO=1</code> trên Vercel rồi triển khai lại (máy chủ tự tạo các bảng <code>film_*</code>), sau đó chạy lại <code>enable_rls.sql</code>.</div>`; return; }
-  const c = d.cfg, n = { '': d.scripts.draft, video: d.videos.review, 'bai-hoc': d.lessons_pending }, again = () => PAGES.film(arg);
+  const c = d.cfg, n = { 'kich-ban': d.scripts.draft, video: d.videos.review, 'bai-hoc': d.lessons_pending }, again = () => PAGES.film(arg);
   const head = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">${FILM_TABS.map(([k, l]) => `<a class="btn sm${k === arg ? ' pri' : ''}" href="#/film${k ? '/' + k : ''}">${l}${n[k] ? ` (${n[k]})` : ''}</a>`).join('')}</div>`;
   const put = async (url, body, msg) => { try { const r = await api(url, { method: 'PUT', body }); if (msg) toast(msg, 'ok'); return r; } catch (e) { fail(e); return null; } };
   const filt = (key, items, cnt) => `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${items.map(([k, l]) => `<button class="btn sm${k === A[key] ? ' pri' : ''}" data-f="${k}">${l}${cnt[k] ? ` (${cnt[k]})` : ''}</button>`).join('')}</div>`;
   const bindF = (key) => $$('[data-f]').forEach(b => { b.onclick = () => { A[key] = b.dataset.f; again(); }; });
 
-  if (arg === '') {
+  if (arg === '') return filmKpi(P, head, c);
+
+  if (arg === 'kich-ban') {
     A.filmS = A.filmS || 'draft';
     const p = d.progress, r = await api('/api/admin/studio/scripts?status=' + A.filmS);
     const L = p.last || {}, stepTxt = L.error ? `<span style="color:#D64545">Lần chạy gần nhất lỗi: ${esc(L.error)}</span>` : L.at ? `Lần chạy gần nhất: ${filmDay(L.at)}` : 'Chưa chạy lần nào';
@@ -1986,7 +2020,7 @@ PAGES.film = async (arg = '') => {
       + filt('filmS', [['draft', 'Chờ duyệt'], ['idea', 'Ý tưởng'], ['approved', 'Đã duyệt, chờ dựng'], ['rendering', 'Đang dựng'], ['rendered', 'Đã dựng'], ['failed', 'Dựng lỗi'], ['rejected', 'Đã loại']], d.scripts)
       + (A.filmS === 'draft' && r.items.length ? `<div style="margin-bottom:12px"><button class="btn pri sm" id="fAll">${icon('check', 14)} Duyệt tất cả kịch bản từ ${c.min_script} điểm</button></div>` : '')
       + `<div class="card"><table class="tbl"><thead><tr><th style="width:64px">Điểm</th><th>Kịch bản</th><th>Nhận xét của AI</th><th style="width:210px"></th></tr></thead><tbody>${r.items.map(x => `<tr><td>${filmScore(x.score)}</td>
-        <td><div class="name">${esc(x.title)}</div><div class="sub">${esc(x.logline)}</div><div style="margin-top:4px">${filmMeta(x)}</div></td>
+        <td><div class="name">${esc(x.title)}</div><div class="sub">${esc(x.logline)}</div><div style="margin-top:4px">${filmMeta(x)}</div>${x.qc?.joke ? `<div class="sub" style="margin-top:4px">Hài ${x.qc.joke} · Mở ${x.qc.hook} · Thoại ${x.qc.talk} · Lật ${x.qc.smart}</div>` : ''}</td>
         <td class="sub">${esc(x.notes)}${x.flags.map(f => `<div style="color:#D64545">⚠ ${esc(f)}</div>`).join('')}${x.error ? `<div style="color:#D64545">${esc(x.error)}</div>` : ''}${x.feedback ? `<div>Anh dặn: ${esc(x.feedback)}</div>` : ''}</td>
         <td style="white-space:nowrap">${x.status === 'idea' ? `<button class="btn sm" data-dev="${x.id}">Viết trọn</button> <button class="btn sm" data-no="${x.id}">Bỏ</button>` : `<button class="btn sm" data-open="${x.id}">Đọc</button>`}${x.status === 'draft' || x.status === 'failed' ? ` <button class="btn pri sm" data-ok="${x.id}">Duyệt</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Chưa có kịch bản nào ở mục này</td></tr>'}</tbody></table></div>`;
     bindF('filmS');
@@ -2025,6 +2059,7 @@ PAGES.film = async (arg = '') => {
       <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px">${r.items.map(v => `<div class="card" data-vid="${v.id}"><video src="${esc(v.files.v || v.files.h || '')}" ${v.files.poster ? `poster="${esc(v.files.poster)}"` : ''} controls playsinline preload="none" style="width:100%;aspect-ratio:${v.files.v ? '9/16' : '16/9'};background:#0b1712;border-radius:14px 14px 0 0;object-fit:contain;display:block"></video>
         <div class="card-b"><div class="name">${esc(v.title)}</div><div style="margin:4px 0">${filmMeta(v)}</div>
         <div class="sub">${Math.round(v.dur)} giây${v.status === 'published' ? ` · ${v.views} lượt trên web · ${v.yt_views} lượt YouTube` : ''}${v.yt_id ? ` · <a href="https://youtu.be/${esc(v.yt_id)}" target="_blank" rel="noopener">YouTube${v.yt_at * 1000 > Date.now() ? ' (công chiếu ' + filmDay(v.yt_at) + ')' : ''}</a>` : ''}${v.feedback ? '<br>Anh dặn: ' + esc(v.feedback) : ''}</div>
+        ${v.files.qc?.look ? `<div class="sub">AI xem hình: ${v.files.qc.look} điểm, nhận diện ${v.files.qc.brand}${v.files.qc.note ? '. ' + esc(v.files.qc.note) : ''}</div>` : ''}
         ${v.yt_error ? `<div class="note warn" style="margin-top:8px">${esc(v.yt_error)} <button class="btn sm" data-va="yt_retry">Thử lại</button></div>` : ''}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${v.status !== 'published' ? `<button class="btn pri sm" data-va="approve">${icon('check', 14)} Duyệt & đăng</button>` : '<button class="btn sm" data-va="hide">Ẩn</button>'}${v.status === 'review' ? '<button class="btn sm" data-va="reject">Loại</button>' : ''}<button class="btn sm" data-va="edit">Sửa</button>${v.status === 'published' ? '<button class="btn sm" data-va="tt">Đăng TikTok</button>' : ''}</div></div></div>`).join('') || '<div class="empty">Chưa có video nào ở mục này</div>'}</div>`;
     bindF('filmV');
@@ -2063,7 +2098,8 @@ PAGES.film = async (arg = '') => {
     const box = (t, b) => `<div class="card"><div class="card-h"><h3>${t}</h3></div><div class="card-b">${b}</div></div>`;
     P.innerHTML = head + `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
       ${box('Biên kịch hằng ngày', chk('on', 'AI tự viết mỗi ngày') + num('ideas', 'Số ý tưởng nghĩ ra và chấm điểm') + num('develop', 'Số ý hay nhất được viết trọn kịch bản') + num('linh', 'Trong đó Linh là trung tâm (đăng cả TikTok)') + num('long', 'Trong đó tập dài X24 Comedy (màn ngang)') + num('series_eps', 'Số tập phim nhiều tập') + num('ai_budget', 'Chi tối đa mỗi tháng cho AI viết (USD)'))}
-      ${box('Duyệt', chk('auto_script', 'Tự duyệt kịch bản') + num('min_script', 'Từ bao nhiêu điểm') + chk('auto_video', 'Tự duyệt và đăng video') + num('min_video', 'Từ bao nhiêu điểm kịch bản') + '<p class="sub">Kịch bản có cảnh báo (từ nhạy cảm, quá dài…) không bao giờ được duyệt tự động. Điểm do AI chấm kịch bản; AI không xem được hình đã dựng.</p>' + chk('auto_lessons', 'Tự áp dụng bài học AI rút ra'))}
+      ${box('KPI', num('kpi_growth', 'Mục tiêu tăng mỗi ngày so với hôm trước (%)') + num('drama_max', 'Hài drama tối đa mỗi ngày (tăng dần tới số này)'))}
+      ${box('Duyệt', chk('auto_script', 'Tự duyệt kịch bản') + num('min_script', 'Từ bao nhiêu điểm') + chk('auto_video', 'Tự duyệt và đăng video') + num('min_video', 'Từ bao nhiêu điểm kịch bản') + '<p class="sub">Kịch bản có cảnh báo (từ nhạy cảm, quá dài…) không bao giờ được duyệt tự động. Điểm do giám khảo AI độc lập chấm. Kịch bản dưới chuẩn được viết lại một lần.</p>' + chk('auto_look', 'AI xem 6 khung hình của mỗi video trước khi tự đăng') + num('min_look', 'Giữ lại nếu điểm hình dưới') + chk('auto_lessons', 'Tự áp dụng bài học AI rút ra'))}
       ${box('Phát', chk('youtube', 'Tự đăng YouTube sau khi duyệt') + num('yt_per_day', 'Số video công chiếu mỗi ngày') + num('yt_from', 'Rải đều từ mấy giờ') + num('yt_to', 'Tới mấy giờ') + chk('kiosk', 'Chiếu phim nhiều người xem trên màn chờ kiosk') + num('kiosk_n', 'Số phim luân phiên') + num('kiosk_min_views', 'Từ bao nhiêu lượt xem'))}</div>
       <button class="btn pri" id="fcSave" style="margin-top:16px">${icon('check', 16)} Lưu</button>`;
     $('#fcSave').onclick = async () => { const body = {}; $$('[data-c]').forEach(e => { body[e.dataset.c] = e.type === 'checkbox' ? e.checked : e.value; }); if (await put('/api/admin/studio/cfg', body, 'Đã lưu')) again(); };

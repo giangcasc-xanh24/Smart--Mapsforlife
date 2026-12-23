@@ -21,7 +21,7 @@ def check(cond, msg):
 
 # --- AI giả
 W = "phở bún xôi chè nem mưa nắng xe ví áo giày sếp họp mèo chó cây đèn quạt thang máy chợ tết quà thư điện nước".split()
-st = {"n": 0, "forms": set(), "bad": False, "calls": 0}
+st = {"n": 0, "forms": set(), "bad": False, "calls": 0, "judge": 78, "look": 80, "ask": []}
 def script():
     st["n"] += 1
     ls = [{"who": "LM"[i % 2], "say": f"Câu số {i} kể về {W[st['n'] % len(W)]} và {W[i]} nghe rất là vui tai luôn nhé.", "cap": "Câu này|vui lắm", "react": "c" if i == 3 else "", **({"card": {"emoji": "🧾", "title": "Hoá đơn", "items": ["1 cốc"]}} if i == 2 else {})} for i in range(9)]
@@ -31,9 +31,20 @@ def script():
 def fake(body, timeout=0):
     st["calls"] += 1
     u = body["messages"][0]["content"]
+    if isinstance(u, list):   # xem khung hình
+        ids = [int(re.match(r"VIDEO \[(\d+)\]", x["text"]).group(1)) for x in u if x["type"] == "text" and x["text"].startswith("VIDEO")]
+        assert sum(x["type"] == "image" for x in u) == len(ids)
+        return {"usage": {}, "content": [{"type": "text", "text": json.dumps({"videos": [{"id": i, "pic": st["look"], "text": st["look"], "brand": 88, "note": "phụ đề hơi nhỏ"} for i in ids]})}]}
+    st["ask"].append(u)
     if '"ideas":[' in u:
         n = int(re.search(r"Nghĩ (\d+) ý", u).group(1))
         out = {"ideas": [{"title": f"{W[(st['calls'] * 7 + i) % len(W)]} {st['calls']}{i} {W[i % len(W)]}", "logline": f"Chuyện {st['calls']}x{i} {W[(i * 3) % len(W)]} {W[(i * 5 + st['calls']) % len(W)]} lật ngược bất ngờ", "hook": "Ơ!", "feature": "an-uong", "channel": "linh" if i % 5 == 0 else "x24", "format": "short"} for i in range(n)]}
+        for i, x in enumerate(out["ideas"]): x.update({"genre": "drama"} if i % 3 == 0 else {}, **({"trend": "Rét đậm"} if i % 4 == 0 else {}))
+    elif '"trends":[' in u:
+        assert body["tools"][0]["name"] == "web_search"
+        out = {"trends": [{"topic": "Rét đậm", "why": "Hà Nội 12 độ", "angle": "Linh mặc bốn lớp áo"}, {"topic": "bầu cử", "why": "", "angle": "chính trị bitcoin"}]}
+    elif '"joke":0' in u:
+        out = {k: st["judge"] for k in ("joke", "hook", "talk", "smart", "brand")} | {"note": "cú chốt đoán được"}
     elif '"scores":[' in u:
         out = {"scores": [{"id": int(x), "score": 60 + int(x) % 30, "note": "được"} for x in re.findall(r"^\[(\d+)\]", u, re.M)]}
     elif '"episodes":[' in u:
@@ -49,7 +60,7 @@ M._claude = fake
 yt = {"up": [], "brand": None, "banner": 0, "pl": [], "items": [], "limit": False}
 def http(url, data=None, headers=None, method=None, timeout=60):
     J = lambda o, h=None, code=200: (code, h or {}, json.dumps(o).encode())
-    if "oauth2.googleapis.com/token" in url: return J({"access_token": "tk", "refresh_token": "rt"})
+    if "oauth2.googleapis.com/token" in url: return J({"access_token": "tk", "refresh_token": "rt", "scope": Y.SCOPES})
     if "channelBanners" in url: yt["banner"] = len(data); return J({"url": "https://b"})
     if "part=snippet&mine=true" in url: return J({"items": [{"snippet": {"title": "Xanh24"}}]})
     if "part=brandingSettings&mine" in url: return J({"items": [{"id": "UC1", "brandingSettings": {"channel": {"title": "Xanh24", "description": "cũ", "unsubscribedTrailer": "abc"}}}]})
@@ -62,6 +73,13 @@ def http(url, data=None, headers=None, method=None, timeout=60):
         yt["up"].append(json.loads(data)); return J({}, {"Location": "https://up/1"})
     if url == "https://up/1": return J({"id": "vid%08d" % len(yt["up"])})
     if "videos?part=statistics" in url: return J({"items": [{"id": i, "statistics": {"viewCount": "500", "likeCount": "9"}} for i in url.split("id=")[1].split(",")]})
+    if "channels?part=statistics" in url: return J({"items": [{"statistics": {"subscriberCount": "12", "viewCount": "3456", "videoCount": "5"}}]})
+    if "youtubeanalytics" in url:
+        if "insightTraffic" in url: return J({"rows": [[F.day_of(), "YT_SEARCH", 7], [F.day_of(), "SHORTS", 90]]})
+        if "dimensions=day" in url: return J({"rows": [[F.day_of(), 71.5, 4]]})
+        if "dimensions=video" in url: return J({"rows": [["vid00000001", 90, 66.0]]})
+        return J({"rows": [[97]]})
+    if "/search?" in url: return J({"items": [{"snippet": {"title": "Hài &amp; vui"}}]})
     raise AssertionError(url)
 Y._http = http
 media.media_signed_url = lambda rel: "file://" + os.path.join(tmp, "v.mp4")
@@ -109,7 +127,7 @@ check([x["qr"] for x in c.get("/api/public/films/kiosk").json["items"]], "màn c
 # --- YouTube
 cron(); check(not yt["up"], "chưa nối kênh → không đăng")
 u = c.post("/api/admin/studio/youtube/connect", headers=H).json["url"]
-check("auth%2Fyoutube&" in u and "access_type=offline" in u, "xin quyền quản lý kênh dài hạn")
+check("auth%2Fyoutube" in u and "yt-analytics.readonly" in u and "access_type=offline" in u, "xin quyền quản lý kênh dài hạn")
 c.get("/api/admin/studio/youtube/callback?state=sai&code=1")
 check(not c.get("/api/admin/studio", headers=H).json["youtube"]["connected"], "sai mã phiên → không nối")
 u = c.post("/api/admin/studio/youtube/connect", headers=H).json["url"]
@@ -158,6 +176,44 @@ check(c.put(f"/api/admin/studio/scripts/{sid}", headers=H, json={"action": "reje
 with app.app_context():
     ai_usage.record("film_studio", "claude-sonnet-5-6", {}, usd=71)
     k = st["calls"]; F.write_step(); check(st["calls"] == k and F.ai_spent() >= 71, "hết ngân sách AI viết → nghỉ, không gọi AI")
+# --- KPI
+import film_kpi as K
+with app.app_context():
+    t = F.day_of(); y = K.day_add(t, -1)
+    ex("UPDATE film_meta SET v='0' WHERE k='yt_stats_at'"); ex("DELETE FROM ai_usage")
+    Y.step(); r = K.refresh()
+    check(r["m"]["written"] >= 30 and r["m"]["joke"] == 78 and r["m"]["drama"] >= 4 and r["m"]["trend"] > 0, f"đo được: {r['m']['written']} kịch bản, hài {r['m']['joke']}, drama {r['m']['drama']}, xu hướng {r['m']['trend']}")
+    check(r["m"]["keep"] == 71.5 and r["m"]["subs"] == 4 and r["m"]["search"] == 7 and Y.channel_stats()["views90"] == 97, "lấy tỷ lệ xem, đăng ký, tìm kiếm từ YouTube Analytics")
+    K.save(y, {"m": {"views": 1000, "joke": 72, "hook": 60, "drama": 5, "seo": 100, "keep": 95}, "t": {}, "s": {}, "final": 1, "total_views": 10})
+    g = K.targets(t, K.prev_metrics(t))
+    check(g["views"] == 1200 and g["joke"] == 76 and g["drama"] == 6 and g["seo"] == 100 and g["keep"] == 95, "mục tiêu hôm nay: xem +20%, điểm hài lấp 20% khoảng thiếu, drama tăng dần")
+    check("Câu mở còn yếu" in K.directive(), "KPI thấp hôm qua thành lệnh cho biên kịch hôm nay")
+    check(K.targets(t, {"drama": 12})["drama"] == 12, "drama dừng ở mức tối đa đã đặt")
+    check(any("Thể loại: hài drama" in x for x in st["ask"]) and any("Rét đậm: Linh" in x for x in st["ask"]) and not any("bầu cử" in x for x in st["ask"]), "biên kịch nhận xu hướng sạch và thể loại drama")
+    F.set_meta("cfg", "{}")
+    c.put("/api/admin/studio/cfg", headers=H, json={"auto_script": True, "auto_look": True, "min_look": 65})
+    ex("INSERT INTO film_scripts(day,channel,format,title,logline,hook,feature,score,status,body,notes,created_at,updated_at) VALUES(?,'x24','short','Bản nhạt','a','b','khong',50,'draft',?,'nhạt',0,0)", (t, json.dumps(script())))
+    st["judge"] = 40; F.write_step(); v = q("SELECT * FROM film_scripts WHERE title='Bản nhạt'", one=True)
+    check(v and v["score"] == 50 and '"fixed"' in v["body"], "bản viết lại dở hơn → giữ bản cũ, không viết lại mãi")
+    ex("UPDATE film_scripts SET body=? WHERE id=?", (json.dumps(script()), v["id"])); st["judge"] = 80; F.write_step()
+    v = q("SELECT * FROM film_scripts WHERE id=?", (v["id"],), one=True)
+    check(v["score"] == 80 and v["status"] in ("draft", "approved") and any("Giám khảo AI đã xem" in x for x in st["ask"]), "dưới chuẩn → viết lại theo lời giám khảo, điểm lên")
+f2 = dict(f, sheet="/media/2026/12/s.jpg")
+def made():
+    j = c.post("/api/public/studio/worker/next", headers=W1).json["job"]
+    c.post("/api/public/studio/worker/done", headers=W1, json={"id": j["id"], "files": f2, "dur": 30, "qc": {"lufs": -14.1, "x": "y"}})
+    with app.app_context(): return q("SELECT * FROM film_videos ORDER BY id DESC LIMIT 1", one=True)
+v = made(); check(v["status"] == "review", "video mới phải chờ AI xem hình")
+with app.app_context():
+    st["look"] = 40; K.step_look(); check(q("SELECT status FROM film_videos WHERE id=?", (v["id"],), one=True)["status"] == "review", "hình xấu → giữ lại")
+v = made()
+with app.app_context():
+    st["look"] = 80; K.step_look(); check(q("SELECT status FROM film_videos WHERE id=?", (v["id"],), one=True)["status"] == "published", "hình đạt → tự đăng")
+check(c.get("/films/mai").location.endswith("/guest/") and c.get("/films?v=1&utm_source=youtube").status_code == 200, "nút Hỏi Mai và khách từ YouTube được đếm")
+d = c.get("/api/admin/studio/kpi", headers=H).json
+check(d["now"]["m"]["mai"] == 1 and d["now"]["m"]["visits"] == 1 and len(d["days"]) == 2 and d["now"]["s"]["total"] and next(x["today"] for x in d["push"] if "hình" in x["name"]) == 1, f"bảng KPI trả đủ số, điểm hôm nay {d['now']['s']['total']}")
+check(d["goal"]["now"] == 12 and d["goal"]["need"] > 0 and d["goal"]["next"] == 500, f"mốc nút bạc: cần {d['goal']['need']} người mỗi ngày")
+check(c.get("/api/admin/studio/kpi").status_code == 401, "bảng KPI cần đăng nhập")
 sql = open(os.path.join(ROOT, "server/migrations_main/0018_film_studio.sql"), encoding="utf-8").read()
 cols = lambda t: set(re.findall(r"(\w+) (?:TEXT|INTEGER|BIGINT|BIGSERIAL|REAL|DOUBLE)", t))
 check(cols(F.SCHEMA) == cols(sql), "tệp SQL khớp bảng trong mã")
