@@ -63,7 +63,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
     return '<section class="it" data-id="' + f.id + '"><div class="fr' + (f.yt ? ' yt' : '') + '" style="background-image:url(\'' + esc(f.poster) + '\')"><button class="tap" aria-label="Phát hoặc dừng"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button>' +
       '<div class="inf">' + (f.series ? '<a href="?series=' + f.series_id + '"><small>' + esc(f.series) + ' · Tập ' + f.ep + '</small></a>' : '') + '<h2>' + esc(f.title) + '</h2><p>' + esc(f.descr) + '</p></div>' +
       '<div class="ac">' + (f.yt ? '' : '<button data-a="snd" aria-label="Bật tắt tiếng">' + svg(snd ? 'vol' : 'mute') + 'Tiếng</button>') + '<button data-a="sh">' + svg('sh') + 'Gửi</button>' +
-      (f.yt ? '<a href="https://www.youtube.com/shorts/' + esc(f.yt) + '" target="_blank" rel="noopener">' + svg('yt') + 'YouTube</a>' : '') + '<a class="mai" href="/guest/">' + svg('mai') + 'Hỏi Mai</a></div></div></section>';
+      (f.yt ? '<a href="https://www.youtube.com/shorts/' + esc(f.yt) + '" target="_blank" rel="noopener">' + svg('yt') + 'YouTube</a>' : '') + '<a class="mai" href="/films/mai">' + svg('mai') + 'Hỏi Mai</a></div></div></section>';
   }
   function stop() {
     clearTimeout(t0); if (!cur) return;

@@ -34,8 +34,21 @@ def _reverb(rng, x, d=.7, wet=.45):
     return x + wet * np.fft.irfft(np.fft.rfft(x, m) * np.fft.rfft(ir, m), m)[:len(x)].astype(np.float32)
 
 
+def _sting(rng, d=1.7):
+    """Tiếng dồn kịch tính: trống trầm rồi hợp âm thứ ngân dài, đặt sau câu gây sốc của hài drama."""
+    t = np.arange(int(d * SR)) / SR
+    boom = np.sin(2 * np.pi * (52 * t + 9 * (1 - np.exp(-t * 14)))) * np.exp(-t * 3.2) + .25 * np.convolve(rng.normal(size=len(t)), np.ones(60) / 60, "same") * np.exp(-t * 9)
+    y = np.zeros(len(t))
+    for f in (146.8, 174.6, 207.7, 293.7):   # rê thứ giảm
+        for k in range(1, 7):
+            y += np.sin(2 * np.pi * f * k * t * (1 + .0015 * k) + 1.2 * np.sin(2 * np.pi * 5.5 * t) * .12 * k) / k ** 1.4
+    y *= np.minimum(1, t / .05) * np.exp(-t * 1.6) * .16
+    y = (boom + y) * np.minimum(1, (d - t) / .25)
+    return (y / np.abs(y).max()).astype(np.float32)
+
+
 def audience(total, cues, seed=7):
-    """cues = [(giây, "c"|"C"|"V"|"CV")] → mảng 2 kênh dài `total` giây."""
+    """cues = [(giây, "c"|"C"|"V"|"CV"|"D")] → mảng 2 kênh dài `total` giây."""
     rng = np.random.default_rng(seed)
     N = int(total * SR)
     out = np.zeros((2, N + SR * 4), np.float32)
@@ -48,6 +61,8 @@ def audience(total, cues, seed=7):
             out[1, a:e] += y[:e - a] * g * np.sin(pan * np.pi / 2)
 
     for t, r in cues:
+        if r == "D":
+            put(t, _sting(rng), .26, .5)
         if r in ("c", "C", "CV"):
             n, d, g = (14, 1.1, .022) if r == "c" else (30, 1.9, .028)
             for _ in range(n):

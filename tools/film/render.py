@@ -11,6 +11,7 @@ Linh luôn là ảnh người thật; anh Giang 24/12 không dùng Linh hoạt h
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -32,7 +33,7 @@ SR, TAIL = sound.SR, 2.6
 BASE = (os.environ.get("X24_SERVER_URL") or "https://www.xanh24.com").rstrip("/")
 MAI_SRC = os.path.join(HERE, "..", "..", "web", "assets", "home", "hero-mai-9x16.mp4")
 VOICE = {"L": "asetrate=44100*1.13,aresample=44100,atempo=0.97", "M": "atempo=1.04", "N": "asetrate=44100*0.86,aresample=44100"}
-GAP = {"": .22, "c": .85, "C": 1.5, "V": 1.5, "CV": 2.0}   # khoảng nghỉ cho khán giả sau câu
+GAP = {"": .22, "c": .85, "C": 1.5, "V": 1.5, "CV": 2.0, "D": 1.25}   # khoảng nghỉ cho khán giả sau câu
 PLACES = ("san-khau", "pho-co", "van-phong", "bien", "hoang-hon", "dem")
 
 
@@ -186,7 +187,23 @@ def render(job, d, at=None):
             raise RuntimeError(f"Tệp {k} có kích thước lạ")
     if abs(dur(main) - tl["T"]) > .5:
         raise RuntimeError(f"Video dài {dur(main):.1f} giây, đáng lẽ {tl['T']:.1f}")
-    return files, tl["T"]
+    files["sheet"] = f"{d}/sheet.jpg"   # 6 khung cho AI đạo diễn hình chấm trước khi đăng
+    T, w = tl["T"], 480 if long else 360
+    ts = [.9, T * .22, T * .4, T * .58, T * .76, T - 1.0]
+    sh("ffmpeg", "-v", "error", "-y", *[a for x in ts for a in ("-ss", f"{x:.2f}", "-i", main)], "-filter_complex",
+       "".join(f"[{i}:v]trim=end_frame=1,scale={w}:-2,setsar=1[s{i}];" for i in range(6)) + "[s0][s1][s2]hstack=3[a];[s3][s4][s5]hstack=3[b];[a][b]vstack", "-frames:v", 1, "-q:v", 4, files["sheet"])
+    job["qc"] = check(main)
+    return files, T
+
+
+def check(p):
+    """Đo kỹ thuật bản dựng: độ to, đoạn đen, đoạn câm. Hỏng thì báo lỗi để dựng lại, không đưa lên trang quản trị."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", p, "-vf", "scale=180:-2,blackdetect=d=0.4:pix_th=0.06", "-af", "silencedetect=n=-50dB:d=2.4,ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+    lufs = [float(x) for x in re.findall(r"I:\s+(-?[\d.]+) LUFS", r)]
+    qc = {"lufs": lufs[-1] if lufs else -70, "black": sum(float(x) for x in re.findall(r"black_duration:([\d.]+)", r)), "silence": sum(float(x) for x in re.findall(r"silence_duration: ([\d.]+)", r))}
+    if qc["lufs"] < -20 or qc["black"] > 1 or qc["silence"] > 6:
+        raise RuntimeError(f"Bản dựng hỏng: tiếng {qc['lufs']:.0f} LUFS, đen {qc['black']:.1f} giây, câm {qc['silence']:.1f} giây")
+    return qc
 
 
 def upload(path, name):
@@ -224,7 +241,7 @@ def main():
             with tempfile.TemporaryDirectory() as d:
                 files, total = render(job, d)
                 urls = {k: upload(p, f"phim-{job['id']}-{k}" + os.path.splitext(p)[1]) for k, p in files.items()}
-            post("/api/public/studio/worker/done", {"id": job["id"], "files": urls, "dur": round(total, 1)})
+            post("/api/public/studio/worker/done", {"id": job["id"], "files": urls, "dur": round(total, 1), "qc": job.get("qc")})
             n += 1
         except Exception as e:
             bad += 1

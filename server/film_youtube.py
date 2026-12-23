@@ -21,7 +21,7 @@ from db import ex, now, q
 
 fyt = Blueprint("film_youtube", __name__)
 ICT = timezone(timedelta(hours=7))
-SCOPES = "https://www.googleapis.com/auth/youtube"  # đăng video, sửa thông tin kênh, danh sách phát, đọc lượt xem
+SCOPES = "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/yt-analytics.readonly"  # đăng video, sửa thông tin kênh, danh sách phát, đọc lượt xem
 MAX_BYTES = 200 * 1024 * 1024
 API = "https://www.googleapis.com/youtube/v3/"
 BANNER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "assets", "youtube", "banner.jpg")
@@ -202,7 +202,7 @@ def _upload(v, tok, c):
     series = q("SELECT title FROM film_series WHERE id=?", (v["series_id"],), one=True) if v["series_id"] else None
     title, tail = _clean(v["title"], 90), f" | {_clean(series['title'], 40)} tập {v['ep_no']}" if series else " | Linh cá sấu"
     title += tail if len(title + tail) <= 100 else ""
-    descr = _clean(v["descr"], 3000) + (f"\n\nLinh cá sấu và trợ lý Mai của Xanh24 kể chuyện hài hước mỗi ngày.\nXem đủ các tập: {_base()}/films?v={v['id']}\nHỏi trợ lý Mai: {_base()}"
+    descr = _clean(v["descr"], 3000) + (f"\n\nLinh cá sấu và trợ lý Mai của Xanh24 kể chuyện hài hước mỗi ngày.\nXem đủ các tập: {_base()}/films?v={v['id']}&utm_source=youtube\nHỏi trợ lý Mai: {_base()}"
                                         "\n\nLinh và Mai là nhân vật ảo do Xanh24 sáng tạo, có dùng AI.\n#Xanh24 #LinhCaSau #HaiHuoc")
     meta = {"snippet": {"title": title[:100], "description": descr, "tags": _tags(F._jl(v["tags"], [])), "categoryId": "23", "defaultLanguage": "vi", "defaultAudioLanguage": "vi"},
             "status": {"privacyStatus": "private", "publishAt": datetime.fromtimestamp(at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -252,7 +252,7 @@ def step():
         except Exception as e:
             print(f"  (Xưởng phim: danh sách phát {type(e).__name__}: {e})")
         return {"step": "youtube", "title": v["title"], "at": at}
-    if now() - F._int(F.meta("yt_stats_at", "0"), 0, 1 << 40) > 6 * 3600:
+    if now() - F._int(F.meta("yt_stats_at", "0"), 0, 1 << 40) > 2 * 3600:
         F.set_meta("yt_stats_at", now())
         rows = q("SELECT id, yt_id FROM film_videos WHERE yt_id<>'' ORDER BY published_at DESC LIMIT 200")
         tok, n = _token() if rows else "", 0
@@ -265,8 +265,74 @@ def step():
                 st = it.get("statistics") or {}
                 ex("UPDATE film_videos SET yt_views=?, yt_likes=? WHERE id=?", (int(st.get("viewCount") or 0), int(st.get("likeCount") or 0), ids[it["id"]]))
                 n += 1
+        try:
+            _channel(tok or _token())
+        except Exception as e:
+            print(f"  (Xưởng phim: thống kê kênh {type(e).__name__}: {e})")
         return {"step": "stats", "n": n} if rows else None
     return None
+
+
+# ------------------------------------------------------------------ số liệu cho KPI
+def analytics_state():
+    """Đã được phép đọc YouTube Analytics (tỷ lệ xem, người đăng ký, lượt từ tìm kiếm) chưa."""
+    import film_studio as F
+    return {"granted": "yt-analytics" in F.meta("yt_scope"), "error": F.meta("yt_an_error"), "connected": bool(F.meta("yt_refresh"))}
+
+
+def channel_stats():
+    import film_studio as F
+    return F._jl(F.meta("yt_stats"), {})
+
+
+def _report(tok, **p):
+    code, _, body = _http("https://youtubeanalytics.googleapis.com/v2/reports?" + urllib.parse.urlencode({"ids": "channel==MINE", **p}), headers={"Authorization": "Bearer " + tok})
+    if code != 200:
+        raise RuntimeError(_err(code, body))
+    return json.loads(body).get("rows") or []
+
+
+def _channel(tok):
+    """Số đăng ký, lượt xem của kênh; nếu có quyền Analytics thì thêm tỷ lệ xem, đăng ký mới, lượt từ tìm kiếm của 5 ngày gần nhất."""
+    import film_kpi
+    import film_studio as F
+    it = (_call(tok, "GET", "channels?part=statistics&mine=true").get("items") or [{}])[0].get("statistics") or {}
+    st = {"subs": int(it.get("subscriberCount") or 0), "views": int(it.get("viewCount") or 0), "videos": int(it.get("videoCount") or 0), "at": now()}
+    if analytics_state()["granted"]:
+        try:
+            t = F.day_of()
+            a, z = film_kpi.day_add(t, -5), t
+            day = {r[0]: {"keep": round(float(r[1] or 0), 1) or None, "subs": int(r[2] or 0)} for r in _report(tok, startDate=a, endDate=z, dimensions="day", metrics="averageViewPercentage,subscribersGained")}
+            for r in _report(tok, startDate=a, endDate=z, dimensions="day,insightTrafficSourceType", metrics="views"):
+                if r[0] in day:
+                    day[r[0]]["search"] = day[r[0]].get("search", 0) + (int(r[2] or 0) if r[1] == "YT_SEARCH" else 0)
+            for d, v in day.items():
+                film_kpi.add_late(d, v)
+            st["views90"] = sum(int(r[0] or 0) for r in _report(tok, startDate=film_kpi.day_add(t, -90), endDate=z, metrics="views"))
+            ids = {r["yt_id"]: r for r in q("SELECT id, yt_id, files FROM film_videos WHERE yt_id<>'' ORDER BY id DESC LIMIT 200")}
+            for r in _report(tok, startDate=film_kpi.day_add(t, -28), endDate=z, dimensions="video", metrics="views,averageViewPercentage", sort="-views", maxResults=200):
+                v = ids.get(r[0])
+                if v:   # để bước bài học biết tập nào giữ người xem
+                    f = F._jl(v["files"], {})
+                    f["qc"] = dict(f.get("qc") or {}, keep=round(float(r[2] or 0)))
+                    ex("UPDATE film_videos SET files=? WHERE id=?", (F._dj(f), v["id"]))
+            F.set_meta("yt_an_error", "")
+        except Exception as e:
+            F.set_meta("yt_an_error", str(e)[:300])
+    F.set_meta("yt_stats", json.dumps(st))
+
+
+def hot_titles():
+    """Tiêu đề video ngắn tiếng Việt nhiều người xem 5 ngày qua, thể loại hài. Hai lượt tìm mỗi ngày (hạn mức 100)."""
+    import film_studio as F
+    if not F.meta("yt_refresh"):
+        return []
+    tok, out = _token(), []
+    since = datetime.fromtimestamp(now() - 5 * 86400, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for word in ("hài", "tình huống đời thường"):
+        j = _call(tok, "GET", "search?" + urllib.parse.urlencode({"part": "snippet", "type": "video", "videoDuration": "short", "regionCode": "VN", "relevanceLanguage": "vi", "order": "viewCount", "maxResults": 25, "publishedAfter": since, "q": word}))
+        out += [_clean((x.get("snippet") or {}).get("title"), 110) for x in j.get("items") or []]
+    return [t for t in dict.fromkeys(out) if t]
 
 
 @fyt.route("/api/admin/studio/youtube/connect", methods=["POST"])
@@ -297,6 +363,8 @@ def callback():
     code, _, body = _http("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", headers={"Authorization": "Bearer " + j["access_token"]})
     it = (json.loads(body).get("items") or [{}])[0] if code == 200 else {}
     F.set_meta("yt_refresh", j["refresh_token"])
+    F.set_meta("yt_scope", j.get("scope") or "")
+    F.set_meta("yt_an_error", "")
     F.set_meta("yt_channel", (it.get("snippet") or {}).get("title") or "Kênh YouTube")
     F.set_meta("yt_error", "")
     audit("studio.youtube.connect", "film_meta", "youtube", F.meta("yt_channel"))
