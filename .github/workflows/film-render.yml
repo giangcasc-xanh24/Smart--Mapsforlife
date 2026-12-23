@@ -1,10 +1,10 @@
-# Máy dựng phim X24 Comedy: mỗi giờ lấy kịch bản đã duyệt ở /admin → Xưởng phim AI, dựng video, tải lên kho của xanh24.com.
+# Máy dựng phim X24 Comedy: mỗi 20 phút lấy kịch bản đã duyệt ở /admin → Xưởng phim AI, dựng video, tải lên kho của xanh24.com.
 # Cần secret STUDIO_WORKER_KEY (giống hệt biến cùng tên trên Vercel). Chưa có secret thì bỏ qua, không báo lỗi.
 name: Dựng phim X24 Comedy
 
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "7,27,47 * * * *"   # GitHub hay bỏ lượt hẹn giờ, nên hỏi việc dày hơn; hết việc thì tắt sau vài giây
   workflow_dispatch:
 
 permissions:
