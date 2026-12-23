@@ -35,6 +35,7 @@ from cms import cms, seed_plans  # noqa: E402
 from cms_applications import applications  # noqa: E402
 from cms_password import password as cms_password  # noqa: E402
 from user_discovery import discovery  # noqa: E402
+from site_users import site_users  # noqa: E402
 from m4l import init_m4l, m4l  # noqa: E402
 from m4l_demo import demo as m4l_demo  # noqa: E402
 from device_v1 import device_v1, download_page_items, download_site_items, init_device_v1, ad_sound  # noqa: E402
@@ -99,6 +100,7 @@ app.register_blueprint(cms)
 app.register_blueprint(applications)
 app.register_blueprint(cms_password)
 app.register_blueprint(discovery)
+app.register_blueprint(site_users)
 app.register_blueprint(m4l)
 app.register_blueprint(m4l_demo)
 app.register_blueprint(device_v1)
