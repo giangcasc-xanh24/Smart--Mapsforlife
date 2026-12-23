@@ -112,7 +112,22 @@ check(sum(im.crop((0, 0, im.size[0], 40)).convert("L").get_flattened_data()) / (
 r = signed("/api/device/v1/shot", {"jpeg": base64.b64encode(land()).decode(), "requested": True})
 check(stored(r.json["path"]).size[0] < stored(r.json["path"]).size[1], "app cũ không gửi rot: màn dọc + ảnh ngang → tự xoay theo cấu hình màn")
 r = signed("/api/device/v1/shot", {"jpeg": base64.b64encode(land()).decode(), "requested": True, "rot": 0})
-check(stored(r.json["path"]).size[0] > stored(r.json["path"]).size[1], "rot=0: giữ nguyên ảnh")
+check(stored(r.json["path"]).size[0] < stored(r.json["path"]).size[1], "rot=0 mâu thuẫn (màn dọc, ảnh ngang): vẫn xoay theo cấu hình màn")
+tall = io.BytesIO(); Image.new("RGB", (405, 720), (30, 90, 60)).save(tall, "JPEG", quality=95)
+tall = tall.getvalue() + b"\0" * 600
+r = signed("/api/device/v1/shot", {"jpeg": base64.b64encode(tall).decode(), "requested": True, "rot": 90})
+check(stored(r.json["path"]).size == (405, 720), "ảnh đã dọc thì không xoay thêm dù app báo rot=90")
+# Màn chuyển sang chiều ngang: ảnh ngang giữ nguyên, khung xem báo đúng chiều
+h = screen_shots.view_hint("OP-01", "2026-12-18")
+check(h == {"orient": "portrait", "fix_rot": 90}, "màn dọc: ảnh cũ nằm nghiêng được xoay khi xem")
+check(screen_shots.view_hint("OP-01", "2027-01-05")["fix_rot"] == 0, "ảnh mới không xoay lúc xem nữa")
+old_cfg = db.q("SELECT config FROM devices WHERE code='OP-01'", one=True)["config"]
+db.ex("UPDATE devices SET config=? WHERE code='OP-01'", (json.dumps({"orient": "landscape"}),))
+r = signed("/api/device/v1/shot", {"jpeg": base64.b64encode(land()).decode(), "requested": True, "rot": 0})
+check(stored(r.json["path"]).size[0] > stored(r.json["path"]).size[1], "màn ngang, rot=0: giữ nguyên ảnh")
+check(screen_shots.view_hint("OP-01", "2026-12-18") == {"orient": "landscape", "fix_rot": 0}, "màn ngang: khung ngang, không xoay")
+check(c.get("/api/admin/shots?device=OP-01", headers=H).json["orient"] == "landscape", "API trả chiều màn cho trang quản trị")
+db.ex("UPDATE devices SET config=? WHERE code='OP-01'", (old_cfg,))
 
 # Bằng chứng phát: gắn đúng quảng cáo, tách khỏi ảnh giám sát
 check(cfg.get("proof_every_sec") == 3600 or signed("/api/device/v1/config", {}).json["config"]["proof_every_sec"] == 3600, "mặc định bằng chứng: mỗi quảng cáo 1 ảnh/giờ")

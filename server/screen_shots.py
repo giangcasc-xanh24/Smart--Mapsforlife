@@ -7,7 +7,8 @@ Hai mục đích tách riêng:
   Báo cáo đối tác chỉ dùng ảnh bằng chứng (ảnh giám sát rơi đúng lúc quảng cáo đang phát chỉ là tình cờ).
 - App gửi JPEG nhỏ (≤ 400 KB) qua POST /api/device/v1/shot có chữ ký thiết bị, kèm "rot" = góc trang kiosk đang xoay
   nội dung. Màn LCD ngang dựng đứng: cửa sổ Android vẫn ngang, trang tự xoay 90°, nên ảnh cửa sổ nằm ngang →
-  máy chủ xoay lại cho đúng chiều người xem. App cũ không gửi "rot": suy ra từ cấu hình màn (dọc + ảnh ngang).
+  máy chủ xoay lại cho đúng chiều người xem. App cũ không gửi "rot", hoặc gửi góc mâu thuẫn với ảnh: xem shot_rot.
+- Trang quản trị và báo cáo đối tác vẽ khung theo đúng tỉ lệ từng ảnh (ngang/dọc), không có nền thừa.
 - Lưu ở Supabase Storage (bucket riêng tư như video quảng cáo), đường dẫn shots/<mã màn>/<YYYY-MM-DD>/<HHMMSS>-<mã QC>[-p].jpg (giờ VN).
   Không có Supabase (máy chủ thuê): lưu ở XANH24_DATA_DIR/shots/… . Không tạo bảng mới.
 - Lệnh "Chụp ngay" để trong bảng settings (khoá dv_cmd:<uid>), app nhận ở heartbeat kế tiếp.
@@ -107,6 +108,54 @@ def upright(data, rot):
     except Exception as e:  # noqa
         print(f"  (shots: xoay ảnh lỗi: {type(e).__name__})")
         return data
+
+
+def is_landscape(data):
+    """Ảnh JPEG nằm ngang? None nếu không đọc được."""
+    try:
+        import io
+        from PIL import Image
+        w, h = Image.open(io.BytesIO(data)).size
+        return w > h
+    except Exception:
+        return None
+
+
+def shot_rot(dv, data, sent=None):
+    """Góc cần xoay lại cho một ảnh. Tin góc app báo, trừ khi góc đó mâu thuẫn với chính tấm ảnh:
+    - trang chỉ xoay 90/270 khi cửa sổ nằm ngang, nên ảnh đã dọc thì không xoay nữa;
+    - màn cấu hình dọc mà cửa sổ ngang thì trang luôn xoay, nên "0" kèm ảnh ngang là góc cũ/của cửa sổ khác
+      (gặp trên OP-01 sau giờ bật màn: ảnh lưu bị nằm nghiêng) → suy ra từ cấu hình màn."""
+    if sent is None:
+        return guess_rot(dv, data)
+    if sent in (90, 270):
+        return 0 if is_landscape(data) is False else sent
+    if sent == 0:
+        return guess_rot(dv, data)
+    return sent
+
+
+# Ảnh lưu trước ngày này có thể còn nằm nghiêng (chưa có shot_rot): lúc xem thì xoay theo cấu hình màn.
+SIDEWAYS_BEFORE = "2026-12-25"
+
+
+def view_hint(code, day):
+    """Gợi ý khung hiển thị ảnh của một màn: orient = chiều màn (giữ chỗ trước khi ảnh tải xong, "" nếu không rõ),
+    fix_rot = góc trang đã xoay, áp cho ảnh NẰM NGANG còn sót của màn dọc (0 = không cần)."""
+    orient, rot = "", 0
+    try:
+        import sb
+        slug, scr = sb.screen_info(code)
+        if slug:
+            orient = (scr or {}).get("orientation") or "portrait"
+            if orient == "portrait" and day < SIDEWAYS_BEFORE:
+                rot = 270 if scr.get("rotation") == 270 else 90
+        else:
+            r = q("SELECT orientation FROM devices WHERE code=?", (code,), one=True)
+            orient = (r["orientation"] if r else "") or ""
+    except Exception:
+        pass
+    return {"orient": orient if orient in ("portrait", "landscape") else "", "fix_rot": rot}
 
 
 def guess_rot(dv, data):
@@ -258,9 +307,10 @@ def campaign_shots(devices, ad_ids, d0, d1, limit=48, max_lists=60):
             lists += 1
             names = [n for n in list_files(code, day) if parse_name(n)[2] and parse_name(n)[1] in ads][:limit - len(out)]
             urls = signed_urls(code, day, names)
+            hint = view_hint(code, day) if names else {}
             for n in names:
                 ts = int(datetime.strptime(f"{day} {n[:6]}", "%Y-%m-%d %H%M%S").replace(tzinfo=VN).timestamp())
-                out.append({"device": code, "at": ts, "url": urls.get(n), "ad_id": parse_name(n)[1]})
+                out.append({"device": code, "at": ts, "url": urls.get(n), "ad_id": parse_name(n)[1], **hint})
     out.sort(key=lambda x: -x["at"])
     return out
 
@@ -291,10 +341,10 @@ def device_shot():
         _last[code] = t
     at = device_v1._num(d.get("at"), t - 86400, t + 300) or t
     try:
-        rot = int(d["rot"]) if "rot" in d else guess_rot(dict(dv), data)
+        sent = int(d["rot"]) if "rot" in d else None
     except (TypeError, ValueError):
-        rot = 0
-    data = upright(data, rot)
+        sent = None
+    data = upright(data, shot_rot(dict(dv), data, sent))
     try:
         rel = save_shot(code, data, int(at), int(ad_id), proof)
     except Exception as e:  # noqa
@@ -331,7 +381,7 @@ def admin_shots():
         items.append({"name": n, "at": ts, "ad_id": ad or None, "ad_title": ads.get(ad) if ad else None, "url": urls.get(n),
                       "proof": proof, "check": w["recent"].get(n)})
     return jsonify(device=code, days=days, day=day, items=items, interval_min=interval_sec() // 60, proof_min=proof_every_sec() // 60,
-                   keep_days=SHOT_KEEP_DAYS,
+                   keep_days=SHOT_KEEP_DAYS, **view_hint(code, day or ""),
                    issues=w["issues"], issue_names=screen_watch.ISSUE_VI)
 
 
