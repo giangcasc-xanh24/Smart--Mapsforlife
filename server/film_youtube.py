@@ -21,7 +21,7 @@ from db import ex, now, q
 
 fyt = Blueprint("film_youtube", __name__)
 ICT = timezone(timedelta(hours=7))
-SCOPES = "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/yt-analytics.readonly"  # đăng video, sửa thông tin kênh, danh sách phát, đọc lượt xem
+SCOPES = "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/youtube.force-ssl"  # force-ssl: đọc và trả lời bình luận; đăng video, sửa thông tin kênh, danh sách phát, đọc lượt xem
 MAX_BYTES = 200 * 1024 * 1024
 API = "https://www.googleapis.com/youtube/v3/"
 BANNER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "assets", "youtube", "banner.jpg")
@@ -365,6 +365,7 @@ def callback():
     F.set_meta("yt_refresh", j["refresh_token"])
     F.set_meta("yt_scope", j.get("scope") or "")
     F.set_meta("yt_an_error", "")
+    F.set_meta("yt_channel_id", it.get("id") or "")
     F.set_meta("yt_channel", (it.get("snippet") or {}).get("title") or "Kênh YouTube")
     F.set_meta("yt_error", "")
     audit("studio.youtube.connect", "film_meta", "youtube", F.meta("yt_channel"))

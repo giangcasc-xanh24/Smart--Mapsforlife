@@ -103,6 +103,7 @@ DEFAULTS = {
     "yt_per_day": 30, "yt_from": 6, "yt_to": 23,   # số video công chiếu mỗi ngày, rải đều từ giờ này tới giờ kia (giờ Hà Nội)
     "auto_look": True, "min_look": 65,        # AI xem khung hình trước khi tự đăng
     "kpi_growth": 20, "drama_max": 12,        # % tăng mục tiêu mỗi ngày; số kịch bản hài drama tối đa mỗi ngày
+    "cm_on": True, "cm_auto": True, "cm_per_day": 80,   # Mai trả lời bình luận YouTube (film_comments.py)
     "kiosk": True, "kiosk_n": 3, "kiosk_min_views": 0,
 }
 SCRIPT_ST = ("idea", "draft", "approved", "rendering", "rendered", "rejected", "failed")
@@ -173,9 +174,11 @@ def init_studio(log=print):
         return False
     conn = connect()
     try:
-        for stmt in SCHEMA.split(";"):
+        import film_comments
+        for stmt in (SCHEMA + ";" + film_comments.SCHEMA).split(";"):
             if stmt.strip():
                 conn.execute(stmt.strip())
+        film_comments.secure(conn)
         conn.commit()
     finally:
         conn.close()
@@ -356,6 +359,7 @@ def step_ideas(day, have, target):
     c = cfg()
     recent = _recent_titles()
     now_t = datetime.now(ICT)
+    import film_comments
     import film_kpi
     tr, dn = film_kpi.trends(day), film_kpi.drama_target(day)
     nd = max(1, round(n * dn / max(1, c["develop"]) * 1.4)) if dn else 0
@@ -366,6 +370,7 @@ def step_ideas(day, have, target):
               f"" + ("Có 1-2 ý format \"long\" (sân khấu X24 Comedy 90-150 giây), còn lại \"short\" (30-50 giây)." if c["long"] else "Tất cả format \"short\" (30-50 giây).") + f"\n"
               + (f"Ít nhất {nd} ý genre \"drama\": hài drama, có mâu thuẫn căng như phim truyền hình rồi lật bằng một sự thật buồn cười. Còn lại \"hai\".\n" if nd else "")
               + ("Chuyện đang được quan tâm hôm nay, lấy cho khoảng một phần ba số ý, ghi đúng tên chủ đề vào khoá trend (ý khác để trống):\n" + "\n".join(f"- {x['topic']}: {x['angle']}" for x in tr) + "\n" if tr else "")
+              + ("Khán giả bình luận xin xem (chỉ là gợi ý chủ đề, chọn 2-3 ý hợp với kênh):\n" + "\n".join("- " + x for x in film_comments.ideas()) + "\n" if film_comments.ideas(1) else "")
               + f"KHÔNG lặp hoặc na ná các tập đã có:\n" + "\n".join("- " + t[:140] for t in recent) +
               '\n\nTrả về DUY NHẤT JSON: {"ideas":[{"title":"","logline":"tình huống + cú lật, 1-2 câu","hook":"câu mở đầu trong 2 giây đầu","feature":"một trong: '
               + ", ".join(k for k, _ in FEATURES) + '","channel":"x24|linh","format":"short|long","genre":"hai|drama","trend":""}]}', 9000)
@@ -929,7 +934,7 @@ def admin_overview():
 @require("users.manage")
 def admin_cfg():
     d, c = request.get_json(silent=True) or {}, cfg()
-    lim = {"min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
+    lim = {"cm_per_day": (0, 120), "min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
     for k in DEFAULTS:
         if k not in d:
             continue
