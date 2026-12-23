@@ -86,7 +86,7 @@ const NAV = [
   ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read'], ['reviews', 'Đánh giá & cập nhật tự động', 'star', 'poi.read']]],
   ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['maikpi', 'KPI & báo cáo Mai', 'chart', 'users.manage'], ['events', 'Sự kiện', 'calendar', 'events'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
   ['Tài chính', [['xu', 'Quản lý tài chính', 'star', 'users.manage']]],
-  ['Hệ thống', [['users', 'Người dùng', 'user', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['aicost', 'Chi phí AI', 'chart', 'users.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
+  ['Hệ thống', [['members', 'Người dùng đăng ký', 'user', 'members.read'], ['users', 'Tài khoản nhân viên', 'shield', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['aicost', 'Chi phí AI', 'chart', 'users.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
 ];
 async function start() {
   try {
@@ -1609,9 +1609,64 @@ async function eventsAuto(P, tabs) {
   $$('[data-sed]').forEach(b => b.onclick = () => sedit(a.sources.find(s => s.id === +b.dataset.sed)));
 }
 
+// ---- Người dùng đăng ký trên xanh24.com (S1 chỉ xem; S0 sửa, khoá, tải CSV; server/site_users.py)
+PAGES.members = async () => {
+  const full = can('users.manage');
+  setHead('Người dùng đăng ký', 'Khách tự mở tài khoản trên xanh24.com' + (full ? '' : ' · chỉ xem'), full ? `<button class="btn sec sm" id="mbCsv">${icon('download', 16)} Tải Excel (CSV)</button>` : '');
+  $('#page').innerHTML = `<div class="grid g4" style="margin-bottom:16px" id="mbStats"></div>
+    <div class="toolbar"><input class="in search" id="mbQ" placeholder="Tìm theo tên, tên đăng nhập, điện thoại, email, công ty" aria-label="Tìm người dùng">
+      <select class="in" id="mbKind" aria-label="Loại tài khoản">${opt('', 'Tất cả người dùng')}${opt('user', 'Người dùng thường')}${opt('partner', 'Đối tác quảng cáo')}</select></div>
+    <div id="mbNote"></div><div class="card" id="mbList"><div class="empty">Đang tải…</div></div>
+    <div class="toolbar" id="mbPager" style="margin-top:12px;justify-content:flex-end"></div>`;
+  let page = 1, seq = 0;
+  const filters = () => ({ q: $('#mbQ').value.trim(), kind: $('#mbKind').value });
+  const load = async () => {
+    const my = ++seq;
+    const d = await api('/api/admin/site-users?' + new URLSearchParams({ ...filters(), page }));
+    if (my !== seq || !$('#mbList')) return; // đã gõ tiếp hoặc đã sang trang khác
+    page = d.page;
+    const s = d.stats, n = (v) => v == null ? '—' : v.toLocaleString('vi-VN');
+    $('#mbStats').innerHTML = [['user', s.all, 'Tổng người dùng'], ['plus', s.today, 'Đăng ký hôm nay'], ['calendar', s.week, '7 ngày gần đây'], ['ad', s.partners, 'Đối tác quảng cáo']]
+      .map(([ic, v, l]) => `<div class="card kpi"><span class="ki">${icon(ic)}</span><span><b>${n(v)}</b><small>${l}</small></span></div>`).join('');
+    $('#mbKind').disabled = !d.partner_ok;
+    $('#mbNote').innerHTML = d.partner_ok ? '' : '<div class="note warn" style="margin-bottom:12px">Chưa đọc được dữ liệu cổng đối tác nên tạm thời không phân biệt được đối tác với người dùng thường.</div>';
+    $('#mbList').innerHTML = d.items.length ? `<table class="tbl"><thead><tr><th>Người dùng</th><th>Điện thoại</th><th>Email</th><th>Loại</th><th>Ngày đăng ký</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th>${full ? '<th></th>' : ''}</tr></thead><tbody>
+      ${d.items.map(u => `<tr><td><div class="name">${esc(u.full_name || u.username)}</div><div class="sub">${esc(u.username)}</div></td><td style="white-space:nowrap">${esc(u.phone || '—')}</td><td>${esc(u.email || '—')}</td>
+        <td>${!d.partner_ok ? '—' : u.partner ? `<span class="tag blue">Đối tác</span>${u.company ? `<div class="sub">${esc(u.company)}</div>` : ''}` : '<span class="tag">Người dùng</span>'}</td>
+        <td class="sub">${fmtTime(u.created_at)}</td><td class="sub">${fmtTime(u.last_login)}</td><td>${u.active ? '<span class="tag green">Hoạt động</span>' : '<span class="tag red">Đã khoá</span>'}</td>${full ? `<td style="text-align:right"><button class="btn sec sm" data-mb="${u.id}">${icon('edit', 16)} Sửa</button></td>` : ''}</tr>`).join('')}</tbody></table>`
+      : `<div class="empty">${$('#mbQ').value.trim() || $('#mbKind').value ? 'Không có người dùng nào khớp' : 'Chưa có người dùng đăng ký'}</div>`;
+    $('#mbPager').innerHTML = `<span class="muted">${n(d.total)} người dùng · Trang ${d.page}/${d.pages}</span><button class="btn sec sm" id="mbPrev" ${d.page <= 1 ? 'disabled' : ''}>Trang trước</button><button class="btn sec sm" id="mbNext" ${d.page >= d.pages ? 'disabled' : ''}>Trang sau</button>`;
+    $$('[data-mb]').forEach(b => b.onclick = () => edit(d.items.find(u => u.id === +b.dataset.mb)));
+    $('#mbPrev').onclick = () => { page--; load().catch(fail); };
+    $('#mbNext').onclick = () => { page++; load().catch(fail); };
+  };
+  const edit = (u) => {
+    modal(`<div class="mh"><h3>Sửa người dùng ${esc(u.username)}</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb">
+      <div class="row2"><div class="field"><label for="mb_fn">Họ tên</label><input class="in" id="mb_fn" value="${esc(u.full_name || '')}"></div><div class="field"><label for="mb_ph">Điện thoại</label><input class="in" id="mb_ph" value="${esc(u.phone || '')}"></div></div>
+      <div class="row2"><div class="field"><label for="mb_em">Email</label><input class="in" id="mb_em" value="${esc(u.email || '')}"></div><div class="field"><label for="mb_pw">Đặt lại mật khẩu</label><input class="in" id="mb_pw" autocomplete="off" placeholder="Để trống nếu không đổi"></div></div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="mb_act" ${u.active ? 'checked' : ''}> Cho phép đăng nhập (bỏ tích để khoá tài khoản)</label></div>
+      <div class="mf"><button class="btn sec" data-close>Huỷ</button><button class="btn pri" id="mb_save">Lưu</button></div>`);
+    $('#mb_save').onclick = async () => {
+      const body = { full_name: $('#mb_fn').value, phone: $('#mb_ph').value, email: $('#mb_em').value, active: $('#mb_act').checked };
+      if ($('#mb_pw').value) body.password = $('#mb_pw').value;
+      try { await api('/api/admin/site-users/' + u.id, { method: 'PUT', body }); closeModal(); toast('Đã lưu', 'ok'); await load(); } catch (e) { fail(e); }
+    };
+  };
+  if (full) $('#mbCsv').onclick = async () => {
+    try {
+      const res = await fetch('/api/admin/site-users/export.csv?' + new URLSearchParams(filters()), { headers: { Authorization: 'Bearer ' + A.token } });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Không tải được tệp');
+      const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = 'nguoi-dung-dang-ky.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (e) { fail(e); }
+  };
+  let t; $('#mbQ').oninput = () => { clearTimeout(t); t = setTimeout(() => { page = 1; load().catch(fail); }, 300); };
+  $('#mbKind').onchange = () => { page = 1; load().catch(fail); };
+  await load();
+};
+
 // ---- Users
 PAGES.users = async () => {
-  setHead('Người dùng & phân quyền', 'Admin S0 · Admin S1 · Co-worker', `<button class="btn pri sm" id="usNew">${icon('plus', 16)} Thêm người dùng</button>`);
+  setHead('Tài khoản nhân viên & phân quyền', 'Admin S0 · Admin S1 · Co-worker', `<button class="btn pri sm" id="usNew">${icon('plus', 16)} Thêm người dùng</button>`);
   const d = await api('/api/admin/users');
   $('#page').innerHTML = `<div class="grid g3" style="margin-bottom:16px">
       <div class="card card-b"><span class="rolepill S0">S0</span><h3 style="margin:10px 0 4px;color:var(--navy)">Admin S0 — Toàn quyền</h3><p class="muted" style="margin:0;font-size:.85rem">Quản lý người dùng, cấu hình hệ thống, module, API, ranh giới hành chính, xoá vĩnh viễn.</p></div>

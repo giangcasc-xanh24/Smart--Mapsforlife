@@ -26,6 +26,7 @@ PERMISSIONS = {
     "ads.propose": "CW", "stats.read": "CW",
     "poi.approve": "S1", "poi.publish": "S1", "poi.edit_direct": "S1", "ads.publish": "S1",
     "devices.manage": "S1", "transit.manage": "S1", "audit.read": "S1", "wards.edit_info": "S1",
+    "members.read": "S1",  # khách đăng ký trên xanh24.com: S1 chỉ xem; sửa / khoá / tải cần users.manage (S0)
     "users.manage": "S0", "settings.manage": "S0", "modules.manage": "S0", "wards.edit_geometry": "S0",
     "api.manage": "S0", "poi.purge": "S0",
 }
