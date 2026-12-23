@@ -16,3 +16,4 @@ frontend/dist/
 tools/m4l_grid/.cache/
 # M4L test scratch databases (Windows can keep them locked during cleanup)
 tests/m4l-*/
+tools/film/node_modules/

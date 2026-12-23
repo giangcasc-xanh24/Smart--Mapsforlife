@@ -24,6 +24,12 @@
       "path": "/api/public/mai/kpi/cron",
       "requestMethod": "GET"
     },
+    "film-studio": {
+      "schedule": "*/10 * * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/public/studio/cron",
+      "requestMethod": "GET"
+    },
     "ad-review": {
       "schedule": "*/5 * * * *",
       "timezone": "Asia/Ho_Chi_Minh",

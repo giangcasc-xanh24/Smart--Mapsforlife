@@ -1,0 +1,331 @@
+"""Nối kênh YouTube với xưởng phim: đăng nhập OAuth một lần ở /admin, tự cấu hình kênh chuẩn SEO, tự đăng video đã duyệt rải đều trong ngày, lấy lượt xem về.
+
+Cần YOUTUBE_CLIENT_ID và YOUTUBE_CLIENT_SECRET (Google Cloud → OAuth client loại Web, redirect <trang web>/api/admin/studio/youtube/callback).
+Refresh token lưu trong film_meta (không nằm trong settings nên không lộ qua API cấu hình). Video gắn nhãn nội dung tạo bằng AI
+(containsSyntheticMedia) vì Linh giống người thật. Mỗi lần chạy làm một việc: đăng một video, hoặc cập nhật lượt xem.
+Từ khoá đặt ở thẻ (tags) và từ khoá kênh, không nhồi vào mô tả: chính sách YouTube coi mô tả chép danh sách từ khoá là spam.
+"""
+import json
+import os
+import re
+import secrets
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+from flask import Blueprint, jsonify, redirect, request, session
+
+from auth import audit, require
+from db import ex, now, q
+
+fyt = Blueprint("film_youtube", __name__)
+ICT = timezone(timedelta(hours=7))
+SCOPES = "https://www.googleapis.com/auth/youtube"  # đăng video, sửa thông tin kênh, danh sách phát, đọc lượt xem
+MAX_BYTES = 200 * 1024 * 1024
+API = "https://www.googleapis.com/youtube/v3/"
+BANNER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "assets", "youtube", "banner.jpg")
+# Từ khoá anh Giang giao 24/12/2026
+KEYWORDS = ["xanh24", "xanh24 go!", "du lịch", "hài hước", "Linh cá sấu", "trợ lý Mai", "Synera group"]
+CHANNEL_KEYWORDS = KEYWORDS + ["x24 comedy", "hài ngắn", "du lịch Hà Nội", "phim hài", "trợ lý ảo"]
+CHANNEL_DESCR = """Linh cá sấu và trợ lý Mai kể chuyện hài hước về đời thường, ăn uống và du lịch ở Hà Nội. Tập mới mỗi ngày.
+
+X24 Comedy là sân khấu hài ngắn của Xanh24: Linh cá sấu háu ăn và lanh mồm, Mai là trợ lý ảo điềm tĩnh, thật thà tới mức gây cười. Có tập lẻ xem nhanh trong một phút, có bộ phim nhiều tập để theo dõi.
+
+Ngoài đời, trợ lý Mai của Xanh24 Go! chỉ đường, tìm quán ăn, gợi ý sự kiện và lịch trình du lịch, trên điện thoại và trên màn hình kiosk.
+
+Xem đủ các tập: https://www.xanh24.com/films
+Hỏi Mai: https://www.xanh24.com
+
+Linh cá sấu và Mai là nhân vật ảo do Xanh24 (Synera Group) sáng tạo, hình ảnh và giọng nói có dùng AI."""
+
+
+def _keys():
+    return os.environ.get("YOUTUBE_CLIENT_ID", "").strip(), os.environ.get("YOUTUBE_CLIENT_SECRET", "").strip()
+
+
+def _base():
+    return (os.environ.get("XANH24_PUBLIC_URL") or "https://www.xanh24.com").strip().rstrip("/")
+
+
+def _redirect_uri():
+    return _base() + "/api/admin/studio/youtube/callback"
+
+
+def _http(url, data=None, headers=None, method=None, timeout=60):
+    """Trả (mã, header, thân). Lỗi HTTP không ném để đọc được lý do Google trả về."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers or {}, method=method), timeout=timeout) as r:
+            return r.status, r.headers, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, e.read()
+
+
+def _err(code, body):
+    try:
+        e = json.loads(body).get("error")
+        return f"{code}: " + (str(e.get("message")) if isinstance(e, dict) else str(e))[:300]
+    except Exception:
+        return str(code)
+
+
+def _token():
+    import film_studio as F
+    cid, sec = _keys()
+    rt = F.meta("yt_refresh")
+    if not (cid and sec and rt):
+        return ""
+    code, _, body = _http("https://oauth2.googleapis.com/token", urllib.parse.urlencode(
+        {"client_id": cid, "client_secret": sec, "refresh_token": rt, "grant_type": "refresh_token"}).encode())
+    if code != 200:
+        F.set_meta("yt_error", "Google từ chối đăng nhập (" + _err(code, body) + "). Bấm Nối lại kênh.")
+        raise RuntimeError("Không lấy được quyền YouTube")
+    F.set_meta("yt_error", "")
+    return json.loads(body)["access_token"]
+
+
+def status():
+    import film_studio as F
+    cid, sec = _keys()
+    return {"keys": bool(cid and sec), "connected": bool(cid and sec and F.meta("yt_refresh")), "channel": F.meta("yt_channel"), "error": F.meta("yt_error"), "note": F.meta("yt_note"),
+            "setup": F._jl(F.meta("yt_setup"), {}), "descr": CHANNEL_DESCR, "keywords": CHANNEL_KEYWORDS, "redirect": _redirect_uri()}
+
+
+def slots(c):
+    """Giờ công chiếu trong ngày: yt_per_day mốc rải đều từ yt_from tới yt_to (phút tính từ 0 giờ)."""
+    n, a, b = c["yt_per_day"], c["yt_from"] * 60, c["yt_to"] * 60
+    return [round(a + (b - a) * i / max(1, n - 1)) for i in range(n)]
+
+
+def next_slot(mins, taken, t=None):
+    """Giờ công chiếu trống gần nhất (epoch), cách hiện tại ít nhất 20 phút, xa nhất 3 ngày. Hết chỗ → None."""
+    d0 = datetime.fromtimestamp(t or now(), ICT)
+    base = d0.replace(hour=0, minute=0, second=0, microsecond=0)
+    for i in range(4):
+        for m in mins:
+            s = int((base + timedelta(days=i, minutes=m)).timestamp())
+            if s > d0.timestamp() + 1200 and s not in taken:
+                return s
+    return None
+
+
+def _call(tok, method, path, body=None):
+    code, _, b = _http(API + path, json.dumps(body).encode() if body is not None else None,
+                       {"Authorization": "Bearer " + tok, "Content-Type": "application/json; charset=UTF-8"}, method)
+    if code >= 300:
+        raise RuntimeError("YouTube báo lỗi (" + _err(code, b) + ")")
+    return json.loads(b) if b else {}
+
+
+def _tags(own):
+    """Thẻ của video: từ khoá riêng của tập trước, rồi từ khoá chung; tổng ≤ 480 ký tự (YouTube cho 500, thẻ có dấu cách tính thêm 2)."""
+    out, n = [], 0
+    for t in [_clean(x, 40).replace(",", " ").strip() for x in own][:8] + KEYWORDS:
+        k = len(t) + (2 if " " in t else 0) + 1
+        if t and t.lower() not in {x.lower() for x in out} and n + k <= 480:
+            out.append(t)
+            n += k
+    return out
+
+
+def _playlist(tok, key, title, descr):
+    """Danh sách phát theo tên cố định, tạo khi chưa có. Mã lưu ở film_meta."""
+    import film_studio as F
+    pid = F.meta("yt_pl:" + key)
+    if not pid:
+        pid = _call(tok, "POST", "playlists?part=snippet,status", {"snippet": {"title": _clean(title, 140), "description": _clean(descr, 900), "defaultLanguage": "vi"}, "status": {"privacyStatus": "public"}})["id"]
+        F.set_meta("yt_pl:" + key, pid)
+    return pid
+
+
+def setup_channel(tok):
+    """Đặt mô tả, từ khoá, quốc gia, ngôn ngữ, ảnh bìa, danh sách phát. Giữ nguyên tên kênh, ảnh đại diện; bản cũ lưu ở yt_old_branding.
+    Trả danh sách việc đã làm / chưa làm được."""
+    import film_studio as F
+    ch = (_call(tok, "GET", "channels?part=brandingSettings&mine=true").get("items") or [None])[0]
+    if not ch:
+        raise RuntimeError("Tài khoản này chưa có kênh YouTube")
+    b = ch.get("brandingSettings") or {}
+    if not F.meta("yt_old_branding"):
+        F.set_meta("yt_old_branding", json.dumps(b, ensure_ascii=False))
+    done, fail = [], []
+    c = dict(b.get("channel") or {}, description=CHANNEL_DESCR, country="VN", defaultLanguage="vi",
+             keywords=" ".join(f'"{k}"' if " " in k else k for k in CHANNEL_KEYWORDS))
+    try:  # lệnh này đặt luôn ảnh bìa; brandingSettings.image bị bỏ qua khi gửi chung với channel
+        with open(BANNER, "rb") as f:
+            code, _, r = _http("https://youtube.googleapis.com/upload/youtube/v3/channelBanners/insert?uploadType=media", f.read(), {"Authorization": "Bearer " + tok, "Content-Type": "image/jpeg"}, "POST", 120)
+        if code != 200:
+            raise RuntimeError(_err(code, r))
+        done.append("ảnh bìa")
+    except Exception as e:
+        fail.append(f"ảnh bìa ({e})")
+    _call(tok, "PUT", "channels?part=brandingSettings", {"id": ch["id"], "brandingSettings": {"channel": c}})
+    done += ["mô tả", "từ khoá", "quốc gia Việt Nam", "ngôn ngữ tiếng Việt"]
+    for name, fn in (("khai báo không dành riêng cho trẻ em", lambda: _call(tok, "PUT", "channels?part=status", {"id": ch["id"], "status": {"selfDeclaredMadeForKids": False}})),
+                     ("danh sách phát X24 Comedy", lambda: _playlist(tok, "x24", "X24 Comedy | Linh cá sấu và trợ lý Mai", "Các tập hài ngắn của Linh cá sấu và trợ lý ảo Mai, Xanh24.")),
+                     ("danh sách phát Linh cá sấu", lambda: _playlist(tok, "linh", "Linh cá sấu | Chuyện hài mỗi ngày", "Linh cá sấu kể chuyện đời thường, ăn uống, du lịch."))):
+        try:
+            fn()
+            done.append(name)
+        except Exception as e:
+            fail.append(f"{name} ({e})")
+    F.set_meta("yt_setup", json.dumps({"at": now(), "done": done, "fail": fail}, ensure_ascii=False))
+    return done, fail
+
+
+def _clean(s, n):
+    return re.sub(r"[<>]", "", str(s or ""))[:n]
+
+
+class Later(Exception):
+    """Chưa đăng được vì hết lượt, không phải lỗi của video: để lại hàng chờ, vài giờ sau thử tiếp."""
+
+
+LIMITS = re.compile(r"uploadLimitExceeded|quotaExceeded|rateLimitExceeded|dailyLimitExceeded")
+
+
+def _upload(v, tok, c):
+    import film_studio as F
+    from media import media_signed_url
+    at = next_slot(slots(c), {r["yt_at"] for r in q("SELECT yt_at FROM film_videos WHERE yt_at>?", (now(),))})
+    if not at:
+        raise Later("Lịch công chiếu 3 ngày tới đã kín")
+    f, s = F._jl(v["files"], {}), q("SELECT format FROM film_scripts WHERE id=?", (v["script_id"],), one=True)
+    rel = f.get("h") if (s and s["format"] == "long" and f.get("h")) else (f.get("v") or f.get("h"))
+    src = media_signed_url((rel or "").replace("/media/", "", 1))
+    if not src:
+        raise RuntimeError("Không đọc được tệp video trong kho")
+    with urllib.request.urlopen(src, timeout=120) as r:
+        data = r.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES or len(data) < 10000:
+        raise RuntimeError("Tệp video quá lớn hoặc rỗng")
+    series = q("SELECT title FROM film_series WHERE id=?", (v["series_id"],), one=True) if v["series_id"] else None
+    title, tail = _clean(v["title"], 90), f" | {_clean(series['title'], 40)} tập {v['ep_no']}" if series else " | Linh cá sấu"
+    title += tail if len(title + tail) <= 100 else ""
+    descr = _clean(v["descr"], 3000) + (f"\n\nLinh cá sấu và trợ lý Mai của Xanh24 kể chuyện hài hước mỗi ngày.\nXem đủ các tập: {_base()}/films?v={v['id']}\nHỏi trợ lý Mai: {_base()}"
+                                        "\n\nLinh và Mai là nhân vật ảo do Xanh24 sáng tạo, có dùng AI.\n#Xanh24 #LinhCaSau #HaiHuoc")
+    meta = {"snippet": {"title": title[:100], "description": descr, "tags": _tags(F._jl(v["tags"], [])), "categoryId": "23", "defaultLanguage": "vi", "defaultAudioLanguage": "vi"},
+            "status": {"privacyStatus": "private", "publishAt": datetime.fromtimestamp(at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                       "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
+    H = {"Authorization": "Bearer " + tok}
+    code, hd, body = _http("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", json.dumps(meta).encode(),
+                           {**H, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(len(data))})
+    loc = hd.get("Location")
+    if code != 200 or not loc:
+        if LIMITS.search(body.decode("utf-8", "replace")):
+            raise Later("YouTube tạm hết lượt đăng trong ngày (" + _err(code, body) + ")")
+        raise RuntimeError("YouTube không nhận video (" + _err(code, body) + ")")
+    code, _, body = _http(loc, data, {**H, "Content-Type": "video/mp4"}, "PUT", 240)
+    if code not in (200, 201):
+        raise RuntimeError("Tải lên YouTube lỗi (" + _err(code, body) + ")")
+    return json.loads(body)["id"], at
+
+
+def step():
+    """Gọi từ cron của xưởng phim. Trả mô tả việc đã làm, hoặc None."""
+    import film_studio as F
+    c = F.cfg()
+    if not c["youtube"] or not status()["connected"]:
+        return None
+    # Đang tải dở mà máy chủ chết: không tự đăng lại (tránh trùng video), báo lỗi để người bấm Thử lại sau khi xem kênh
+    ex("UPDATE film_videos SET yt_state='error', yt_error='Lần đăng trước bị ngắt giữa chừng. Kiểm tra YouTube Studio rồi bấm Thử lại.' WHERE yt_state='uploading' AND updated_at<?", (now() - 900,))
+    v = None if F._int(F.meta("yt_pause", "0"), 0, 1 << 40) > now() else q("SELECT * FROM film_videos WHERE status='published' AND yt_id='' AND yt_state='' ORDER BY published_at, id LIMIT 1", one=True)
+    if v and F._rowcount("UPDATE film_videos SET yt_state='uploading', updated_at=? WHERE id=? AND yt_state=''", (now(), v["id"])) == 1:
+        try:
+            tok = _token()
+            yid, at = _upload(v, tok, c)
+        except Later as e:
+            ex("UPDATE film_videos SET yt_state='' WHERE id=?", (v["id"],))
+            F.set_meta("yt_pause", now() + 3 * 3600)
+            F.set_meta("yt_note", str(e)[:300])
+            return {"step": "youtube", "wait": str(e)[:200]}
+        except Exception as e:
+            ex("UPDATE film_videos SET yt_state='error', yt_error=? WHERE id=?", (str(e)[:300], v["id"]))
+            raise
+        ex("UPDATE film_videos SET yt_id=?, yt_at=?, yt_state='done', yt_error='', updated_at=? WHERE id=?", (yid, at, now(), v["id"]))
+        F.set_meta("yt_note", "")
+        try:  # xếp vào danh sách phát; hỏng thì bỏ qua, video đã lên rồi
+            s = q("SELECT title, premise FROM film_series WHERE id=?", (v["series_id"],), one=True) if v["series_id"] else None
+            pid = _playlist(tok, f"s{v['series_id']}", s["title"] + " | X24 Comedy", s["premise"]) if s else F.meta("yt_pl:" + v["channel"])
+            if pid:
+                _call(tok, "POST", "playlistItems?part=snippet", {"snippet": {"playlistId": pid, "resourceId": {"kind": "youtube#video", "videoId": yid}}})
+        except Exception as e:
+            print(f"  (Xưởng phim: danh sách phát {type(e).__name__}: {e})")
+        return {"step": "youtube", "title": v["title"], "at": at}
+    if now() - F._int(F.meta("yt_stats_at", "0"), 0, 1 << 40) > 6 * 3600:
+        F.set_meta("yt_stats_at", now())
+        rows = q("SELECT id, yt_id FROM film_videos WHERE yt_id<>'' ORDER BY published_at DESC LIMIT 200")
+        tok, n = _token() if rows else "", 0
+        for i in range(0, len(rows), 50):
+            ids = {r["yt_id"]: r["id"] for r in rows[i:i + 50]}
+            code, _, body = _http("https://www.googleapis.com/youtube/v3/videos?part=statistics&maxResults=50&id=" + ",".join(ids), headers={"Authorization": "Bearer " + tok})
+            if code != 200:
+                raise RuntimeError("Không lấy được lượt xem (" + _err(code, body) + ")")
+            for it in json.loads(body).get("items") or []:
+                st = it.get("statistics") or {}
+                ex("UPDATE film_videos SET yt_views=?, yt_likes=? WHERE id=?", (int(st.get("viewCount") or 0), int(st.get("likeCount") or 0), ids[it["id"]]))
+                n += 1
+        return {"step": "stats", "n": n} if rows else None
+    return None
+
+
+@fyt.route("/api/admin/studio/youtube/connect", methods=["POST"])
+@require("users.manage")
+def connect_url():
+    cid, sec = _keys()
+    if not (cid and sec):
+        return jsonify(error="Chưa có YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET trên máy chủ"), 409
+    session["yt_state"] = st = secrets.token_urlsafe(24)
+    return jsonify(url="https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(
+        {"client_id": cid, "redirect_uri": _redirect_uri(), "response_type": "code", "scope": SCOPES, "access_type": "offline", "prompt": "consent", "state": st}))
+
+
+@fyt.route("/api/admin/studio/youtube/callback")
+def callback():
+    """Google trả về đây. Chỉ nhận khi trùng mã state vừa phát cho đúng phiên quản trị đã bấm nút (connect_url kiểm quyền)."""
+    import film_studio as F
+    st = session.pop("yt_state", "")
+    if not st or not secrets.compare_digest(st, request.args.get("state") or "") or not F.enabled():
+        return redirect("/admin#/film/ket-noi")
+    cid, sec = _keys()
+    code, _, body = _http("https://oauth2.googleapis.com/token", urllib.parse.urlencode(
+        {"code": request.args.get("code") or "", "client_id": cid, "client_secret": sec, "redirect_uri": _redirect_uri(), "grant_type": "authorization_code"}).encode())
+    j = json.loads(body) if code == 200 else {}
+    if not j.get("refresh_token"):
+        F.set_meta("yt_error", "Chưa nối được kênh: " + (_err(code, body) if code != 200 else "Google không trả quyền dài hạn"))
+        return redirect("/admin#/film/ket-noi")
+    code, _, body = _http("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", headers={"Authorization": "Bearer " + j["access_token"]})
+    it = (json.loads(body).get("items") or [{}])[0] if code == 200 else {}
+    F.set_meta("yt_refresh", j["refresh_token"])
+    F.set_meta("yt_channel", (it.get("snippet") or {}).get("title") or "Kênh YouTube")
+    F.set_meta("yt_error", "")
+    audit("studio.youtube.connect", "film_meta", "youtube", F.meta("yt_channel"))
+    try:  # anh Giang 24/12: nối xong thì cấu hình lại kênh theo chuẩn SEO
+        setup_channel(j["access_token"])
+    except Exception as e:
+        F.set_meta("yt_error", f"Đã nối kênh nhưng chưa cấu hình được: {e}"[:300])
+    return redirect("/admin#/film/ket-noi")
+
+
+@fyt.route("/api/admin/studio/youtube/setup", methods=["POST"])
+@require("users.manage")
+def setup():
+    try:
+        tok = _token()
+        if not tok:
+            return jsonify(error="Chưa nối kênh YouTube"), 409
+        done, fail = setup_channel(tok)
+    except Exception as e:
+        return jsonify(error=str(e)[:300]), 502
+    audit("studio.youtube.setup", "film_meta", "youtube", ", ".join(done)[:200])
+    return jsonify(ok=True, done=done, fail=fail)
+
+
+@fyt.route("/api/admin/studio/youtube", methods=["DELETE"])
+@require("users.manage")
+def disconnect():
+    import film_studio as F
+    F.set_meta("yt_refresh", "")
+    F.set_meta("yt_channel", "")
+    audit("studio.youtube.disconnect", "film_meta", "youtube")
+    return jsonify(ok=True)

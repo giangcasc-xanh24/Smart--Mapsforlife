@@ -106,6 +106,17 @@
     }).catch(function () {});
   }
 
+  /* ---------- Films Xanh24 (server/film_studio.py): chưa có phim thì cả mục ẩn ---------- */
+  api('/api/public/films?limit=10').then(function (j) {
+    var it = (j.items || []).filter(function (f) { return f.poster; });
+    if (!it.length) return;
+    $('#shS').classList.remove('hide');
+    $('#shL').innerHTML = it.map(function (f) {
+      return '<a class="sho" href="/films?v=' + f.id + '"><img src="' + esc(f.poster) + '" alt="" loading="lazy"><span class="pl"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>' +
+        '<span class="tt">' + (f.series ? '<small>' + esc(f.series) + ' · Tập ' + f.ep + '</small>' : '') + esc(f.title) + '</span></a>';
+    }).join('');
+  }).catch(function () {});
+
   /* ---------- Hôm nay Mai chọn cho bạn (sự kiện thật) ---------- */
   var EMO = {'Triển lãm': '🎨', 'Âm nhạc': '🎵', 'Sân khấu': '🎭', 'Phim': '🎬', 'Lễ hội': '🏮', 'Hội thảo': '🎤', 'Thể thao': '🏃', 'Ẩm thực': '🍜'};
   var GR = ['linear-gradient(135deg,#FF7A00,#FF5500)', 'linear-gradient(135deg,#111827,#008B3E)', 'linear-gradient(135deg,#008B3E,#16A34A)', 'linear-gradient(135deg,#5B5BD6,#00B8D4)'];
