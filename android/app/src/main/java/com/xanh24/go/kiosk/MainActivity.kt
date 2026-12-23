@@ -62,6 +62,7 @@ class MainActivity : Activity() {
     private var netCb: ConnectivityManager.NetworkCallback? = null
     private val mediaCache by lazy { MediaCache(this) }
     private var pinAsked = false
+    private val live by lazy { LiveShot(this, root, ui, prefs) }
     /** Hộp thoại menu kỹ thuật xoay theo chiều trang (cửa sổ ngang, trang xoay dọc trên OP-01). */
     private val panel by lazy { TechPanel(this) { ScreenShot.contentRot.coerceAtLeast(0) } }
 
@@ -117,6 +118,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         netCb?.let { cb -> runCatching { (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) } }
         netCb = null
+        live.destroy()
         ui.removeCallbacksAndMessages(null)
         runCatching { tts?.shutdown() }
         tts = null
@@ -204,6 +206,7 @@ class MainActivity : Activity() {
         KioskService.listener = null
         ScreenShot.onAdShown = null
         ui.removeCallbacks(shotTick)
+        live.stop()
         player?.stop()
         super.onPause()
     }
@@ -225,6 +228,7 @@ class MainActivity : Activity() {
             ev.startsWith("status:") -> statusView?.text = ev.removePrefix("status:")
             ev == "playlist" -> Unit // trình phát tự đọc danh sách mới ở mục kế tiếp
             ev == "shot" -> if (prefs.paired) ScreenShot.capture(this, root, ui, "request")
+            ev == "live" -> KioskService.livePlan?.let { live.start(it) }
             // "config": chỉ dựng lại khi thứ ảnh hưởng tới màn hình đổi (URL trang, hướng, tên miền cho phép).
             // Ép dựng lại ở mỗi lần cấu hình đổi làm WebView bị huỷ + tải lại (chớp đen) mỗi khi máy chủ đổi một trường bất kỳ.
             else -> render(force = ev == "paired" || ev == "revoked")

@@ -84,7 +84,7 @@ function passwordModal(force = false) {
 const NAV = [
   ['Tổng quan', [['dashboard', 'Bảng điều khiển', 'chart', 'stats.read']]],
   ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read'], ['reviews', 'Đánh giá & cập nhật tự động', 'star', 'poi.read']]],
-  ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['maikpi', 'KPI & báo cáo Mai', 'chart', 'users.manage'], ['events', 'Sự kiện', 'calendar', 'events'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
+  ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['live', 'Xem trực tiếp', 'eye', 'stats.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['maikpi', 'KPI & báo cáo Mai', 'chart', 'users.manage'], ['events', 'Sự kiện', 'calendar', 'events'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
   ['Tài chính', [['xu', 'Quản lý tài chính', 'star', 'users.manage']]],
   ['Hệ thống', [['members', 'Người dùng đăng ký', 'user', 'members.read'], ['users', 'Tài khoản nhân viên', 'shield', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['aicost', 'Chi phí AI', 'chart', 'users.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
 ];
@@ -996,6 +996,107 @@ PLAYS_EXTRA.shots = async (tabs) => {
     }
   }
   $('#shIntSave') && ($('#shIntSave').onclick = async () => { try { const r = await api('/api/admin/shots/interval', { method: 'PUT', body: { minutes: +$('#shInt').value, proof_minutes: +$('#shProof').value } }); toast(`Bằng chứng: ${r.proof_minutes ? r.proof_minutes + ' phút/quảng cáo' : 'tắt'} · Giám sát: ${r.minutes ? 'mỗi ' + r.minutes + ' phút' : 'tắt'}`, 'ok'); PAGES.plays('shots'); } catch (e) { fail(e); } });
+};
+// ---- Xem trực tiếp: mọi màn đang chạy trong một lưới, ảnh mới vài giây một lần (server/live_view.py).
+// Màn chỉ gửi ảnh khi trang này đang mở và đang hiện; ẩn thẻ trình duyệt, rời trang hoặc để yên LIVE_IDLE_MIN phút là ngừng.
+const LIVE_IDLE_MIN = 60, LIVE_SIZES = [['s', 'Nhỏ'], ['m', 'Vừa'], ['l', 'Lớn']];
+let liveRun = 0;
+PAGES.live = async () => {
+  const run = ++liveRun, shown = {}, urls = {};
+  let focus = '', first = true, timer = 0, paused = false, touched = Date.now(), items = [], skew = 0, order = '';
+  const alive = () => run === liveRun && /^#\/live\b/.test(location.hash);
+  let size = store.get('x24_live_size'); if (!LIVE_SIZES.some(x => x[0] === size)) size = 'm';
+  setHead('Xem trực tiếp', 'Tất cả màn hình đang chạy, ảnh mới vài giây một lần');
+  $('#page').innerHTML = `<div class="toolbar"><b id="lvSum">Đang tải…</b><span style="flex:1"></span>
+      <span class="muted" style="font-size:.85rem">Cỡ ô</span>${LIVE_SIZES.map(([k, l]) => `<button class="btn ${k === size ? 'pri' : 'sec'} sm" data-lvs="${k}">${l}</button>`).join('')}
+      <button class="btn sec sm" id="lvPause">Tạm dừng</button></div>
+    <div class="note warn" id="lvNote" hidden style="margin-bottom:12px"></div>
+    <div class="lv ${size}" id="lvGrid"></div>
+    <p class="muted" style="font-size:.82rem;margin-top:16px">Màn chỉ gửi ảnh khi trang này đang mở, nên lúc không xem thì không tốn dữ liệu. Ảnh ở đây được xoá mỗi ngày và không lẫn với ảnh bằng chứng phát.</p>`;
+  const secs = (it) => Math.max(0, Math.round(Date.now() / 1000 - skew - it.at));
+  // Còn "trực tiếp" khi ảnh mới hơn 20 giây (app cũ: 1 ảnh/phút nên cho tới 100 giây)
+  const fresh = (it) => it.online && it.at && secs(it) < (it.mode === 'slow' ? 100 : 20);
+  const status = (it) => {
+    const old = it.at ? ` · ${secs(it) < 90 ? secs(it) + ' giây' : ago(it.at + skew).replace(' trước', '')} trước` : '';
+    if (!it.online) return ['off', 'Mất kết nối ' + ago(it.last_seen)];
+    if (it.asleep) return ['zz', 'Đang tắt theo lịch hẹn giờ'];
+    if (it.mode === 'none') return ['off', `App ${it.app_version} chưa biết chụp màn hình`];
+    if (paused) return ['zz', 'Đã tạm dừng' + old];
+    if (!fresh(it)) return ['wait', 'Đang chờ màn gửi ảnh' + old];
+    return it.mode === 'slow' ? ['on', 'App cũ, 1 ảnh/phút' + old] : ['on', 'Trực tiếp' + old];
+  };
+  const empty = (it) => !it.online ? 'Màn đang mất kết nối' : it.asleep ? 'Màn đang tắt theo lịch' : it.mode === 'none' ? 'Cần cập nhật app trên màn' : 'Ảnh đầu tiên tới trong khoảng 1 phút';
+  // Đặt ảnh vào khung: tải xong mới thay nên không nháy; ảnh nằm nghiêng (rot) được xoay lại
+  const paint = (box, it, im) => {
+    const w = im.naturalWidth, h = im.naturalHeight, turn = it.rot && w > h, W = turn ? h : w, H = turn ? w : h;
+    const el = im.cloneNode(); el.alt = 'Màn ' + it.code;
+    if (turn) { el.className = 'turn'; el.style.width = `${w / h * 100}%`; el.style.transform = `translate(-50%,-50%) rotate(${-it.rot}deg)`; }
+    box.style.setProperty('--r', W / H); box.replaceChildren(el);
+  };
+  const boxes = (code) => $$(`[data-lvbox="${code}"]`);
+  const refreshText = () => {
+    items.forEach(it => { const [c, t] = status(it); $$(`[data-lvst="${it.code}"]`).forEach(e => { e.className = 'lv-st ' + c; e.textContent = t; }); $$(`[data-lvad="${it.code}"]`).forEach(e => { e.textContent = it.ad_title && fresh(it) ? 'Đang phát: ' + it.ad_title : ''; }); });
+    const on = items.filter(i => i.online).length;
+    $('#lvSum').textContent = items.length ? `${on}/${items.length} màn trực tuyến · ${paused ? 'đã tạm dừng' : items.filter(fresh).length + ' màn đang gửi ảnh'}` : '';
+  };
+  const frame = (it, cls = '') => `<span class="lv-f ${cls}" data-lvbox="${esc(it.code)}" style="--r:${it.orient === 'landscape' ? 1.7778 : .5625}"><span class="muted">${esc(empty(it))}</span></span>`;
+  const draw = () => {
+    const key = items.map(i => i.code).join();
+    if (key !== order) {
+      order = key;
+      $('#lvGrid').innerHTML = items.map(it => `<button type="button" class="card lv-c" data-lv="${esc(it.code)}">${frame(it)}<span class="lv-t"><b>${esc(it.name)}</b><span class="sub">${esc(it.code)}</span><span class="lv-st" data-lvst="${esc(it.code)}"></span><span class="sub lv-ad" data-lvad="${esc(it.code)}"></span></span></button>`).join('') || '<div class="empty" style="flex:1">Chưa có màn nào ghép app</div>';
+      $$('[data-lv]').forEach(b => b.onclick = () => open(b.dataset.lv));
+      items.forEach(it => { if (shown[it.code]) boxes(it.code).forEach(b => paint(b, it, shown[it.code].im)); });
+    }
+    items.forEach(it => {
+      if (!shown[it.code]) boxes(it.code).forEach(b => { const s = b.querySelector('.muted'); if (s) s.textContent = empty(it); });
+      if (!it.url || urls[it.code] === it.n) return;
+      urls[it.code] = it.n;
+      const im = new Image();
+      im.onload = () => { if (!alive() || urls[it.code] !== it.n) return; shown[it.code] = { it, im }; boxes(it.code).forEach(b => paint(b, it, im)); };
+      im.onerror = () => { if (urls[it.code] === it.n) delete urls[it.code]; };
+      im.src = it.url;
+    });
+    refreshText();
+  };
+  const open = (code) => {
+    const it = items.find(x => x.code === code); if (!it) return;
+    focus = code;
+    modal(`<div class="shot-big">${frame(it, 'big')}<div class="shot-cap"><b>${esc(it.name)}</b> <span class="sub">${esc(code)}</span> <span class="lv-st" data-lvst="${esc(code)}"></span> <span class="sub" data-lvad="${esc(code)}"></span><span style="flex:1"></span><a class="btn sec sm" id="lvHist" href="#/plays/shots?device=${encodeURIComponent(code)}">Ảnh đã lưu</a><button class="btn sec sm" id="lvClose">Đóng</button></div></div>`, { wide: true, onClose: () => { focus = ''; } });
+    if (shown[code]) boxes(code).forEach(b => paint(b, shown[code].it, shown[code].im));
+    $('#lvClose').onclick = $('#lvHist').onclick = closeModal;
+    refreshText(); poll();
+  };
+  const note = (t) => { const n = $('#lvNote'); n.hidden = !t; n.textContent = t || ''; };
+  const setPaused = (p, why) => { paused = p; note(why); $('#lvPause').textContent = p ? 'Xem tiếp' : 'Tạm dừng'; $('#lvPause').className = `btn ${p ? 'pri' : 'sec'} sm`; if (!p) { touched = Date.now(); poll(); } refreshText(); };
+  let busy = false;
+  const poll = async () => {
+    clearTimeout(timer);
+    if (!alive()) return;
+    if (!paused && Date.now() - touched > LIVE_IDLE_MIN * 60000) setPaused(true, `Đã tự tạm dừng sau ${LIVE_IDLE_MIN} phút không thao tác để đỡ tốn dữ liệu. Bấm "Xem tiếp" để xem lại.`);
+    if (paused || document.hidden || busy) return;
+    busy = true;
+    let wait = 5000;
+    try {
+      const d = await api('/api/admin/live', { method: 'POST', body: { focus, first, have: urls } });
+      if (!alive()) return;
+      if (!d.enabled) { $('#lvSum').textContent = 'API thiết bị v1 chưa bật trên máy chủ'; return; }
+      first = false; items = d.items; skew = Date.now() / 1000 - d.server_time;
+      wait = focus ? d.focus_ms : d.every_ms;
+      if (!paused) note('');
+      draw();
+    } catch (e) { if (!alive()) return; note('Chưa tải được: ' + e.message + '. Trang tự thử lại.'); wait = 10000; }
+    finally { busy = false; }
+    timer = setTimeout(poll, wait);
+  };
+  $$('[data-lvs]').forEach(b => b.onclick = () => { store.set('x24_live_size', b.dataset.lvs); $('#lvGrid').className = 'lv ' + b.dataset.lvs; $$('[data-lvs]').forEach(x => { x.className = `btn ${x === b ? 'pri' : 'sec'} sm`; }); });
+  $('#lvPause').onclick = () => setPaused(!paused);
+  const onVis = () => { if (!alive()) return off(); if (!document.hidden) poll(); };
+  const onAct = () => { if (!alive()) return off(); touched = Date.now(); };
+  const clock = setInterval(() => { if (!alive()) return off(); refreshText(); }, 1000);
+  const off = () => { clearTimeout(timer); clearInterval(clock); document.removeEventListener('visibilitychange', onVis); document.removeEventListener('pointerdown', onAct); document.removeEventListener('keydown', onAct); };
+  document.addEventListener('visibilitychange', onVis); document.addEventListener('pointerdown', onAct); document.addEventListener('keydown', onAct);
+  await poll();
 };
 // Duyệt quảng cáo đối tác (trước đây ở trang riêng /go/review): xem trước, duyệt/từ chối, xác nhận tiền
 PLAYS_EXTRA_TABS.push(['review', 'Duyệt quảng cáo đối tác', 'check']);

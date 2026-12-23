@@ -45,37 +45,12 @@ object ScreenShot {
     class Pending(val jpeg: ByteArray, val at: Long, val adId: Long, val kind: String, val rot: Int)
 
     fun capture(activity: Activity, root: View, ui: Handler, kind: String) {
-        val w = root.width
-        val h = root.height
-        if (w <= 0 || h <= 0) return
-        val full = runCatching { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return
         val adId = currentAdId
         val at = System.currentTimeMillis() / 1000
         val rot = contentRot
-        val finish = { finish(activity, root, ui, full, adId, at, kind, rot) }
-        if (Build.VERSION.SDK_INT >= 26) {
-            runCatching {
-                PixelCopy.request(activity.window, full, { r ->
-                    if (r != PixelCopy.SUCCESS) runCatching { root.draw(Canvas(full)) }
-                    finish()
-                }, ui)
-            }.onFailure { runCatching { root.draw(Canvas(full)) }; finish() }
-        } else {
-            runCatching { root.draw(Canvas(full)) }
-            finish()
-        }
-    }
-
-    /** Ghép khung hình của các SurfaceView (VideoView) vào ảnh rồi nén và xếp hàng gửi. */
-    private fun finish(activity: Activity, root: View, ui: Handler, full: Bitmap, adId: Long, at: Long, kind: String, rot: Int) {
-        val surfaces = mutableListOf<SurfaceView>()
-        collect(root, surfaces)
-        val canvas = Canvas(full)
-        val rootLoc = IntArray(2).also { root.getLocationInWindow(it) }
-        var left = surfaces.size
-        val done = {
-            val p = runCatching { Pending(encode(full), at, adId, kind, rot) }.getOrNull()
-            full.recycle()
+        // Thu nhỏ sau khi chụp đủ cỡ: ảnh lưu làm bằng chứng cần nét
+        compose(activity, root, ui, 1f) { full ->
+            val p = full?.let { runCatching { Pending(encode(it), at, adId, kind, rot) }.getOrNull().also { _ -> it.recycle() } }
             if (p != null) {
                 synchronized(queue) {
                     queue.addLast(p)
@@ -84,21 +59,66 @@ object ScreenShot {
                 KioskService.send(activity, KioskService.ACTION_SHOT)
             }
         }
-        if (left == 0) { done(); return }
+    }
+
+    /**
+     * Ảnh nhỏ cho "Xem trực tiếp": chụp thẳng vào bitmap cạnh dài [side] px (GPU tự thu nhỏ), nhẹ hơn nhiều lần so với chụp đủ cỡ,
+     * vì phải lặp lại vài giây một lần trên box yếu. [done] được gọi trên luồng giao diện; null = không chụp được.
+     */
+    fun grab(activity: Activity, root: View, ui: Handler, side: Int, quality: Int, done: (ByteArray?) -> Unit) {
+        val scale = minOf(1f, side.toFloat() / maxOf(root.width, root.height, 1))
+        compose(activity, root, ui, scale) { bmp ->
+            val jpeg = bmp?.let {
+                runCatching { ByteArrayOutputStream().also { o -> it.compress(Bitmap.CompressFormat.JPEG, quality, o) }.toByteArray() }
+                    .getOrNull().also { _ -> it.recycle() }
+            }
+            done(jpeg?.takeIf { it.size <= MAX_BYTES })
+        }
+    }
+
+    /** Vẽ cửa sổ app (và các SurfaceView nằm trong) vào một bitmap cỡ [k] lần so với màn. */
+    private fun compose(activity: Activity, root: View, ui: Handler, k: Float, done: (Bitmap?) -> Unit) {
+        val w = (root.width * k).toInt()
+        val h = (root.height * k).toInt()
+        val full = if (w > 0 && h > 0) runCatching { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }.getOrNull() else null
+        if (full == null) { done(null); return }
+        val draw = { runCatching { root.draw(Canvas(full).apply { scale(k, k) }) } }
+        val finish = { overlaySurfaces(root, ui, full, k, done) }
+        if (Build.VERSION.SDK_INT >= 26) {
+            runCatching {
+                PixelCopy.request(activity.window, full, { r ->
+                    if (r != PixelCopy.SUCCESS) draw()
+                    finish()
+                }, ui)
+            }.onFailure { draw(); finish() }
+        } else {
+            draw()
+            finish()
+        }
+    }
+
+    /** Ghép khung hình của các SurfaceView (VideoView) vào ảnh. */
+    private fun overlaySurfaces(root: View, ui: Handler, full: Bitmap, k: Float, done: (Bitmap?) -> Unit) {
+        val surfaces = mutableListOf<SurfaceView>()
+        collect(root, surfaces)
+        val canvas = Canvas(full)
+        val rootLoc = IntArray(2).also { root.getLocationInWindow(it) }
+        var left = surfaces.size
+        if (left == 0) { done(full); return }
         for (sv in surfaces) {
-            val bw = sv.width
-            val bh = sv.height
+            val bw = (sv.width * k).toInt()
+            val bh = (sv.height * k).toInt()
             val part = if (bw > 0 && bh > 0) runCatching { Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888) }.getOrNull() else null
             val one = {
                 left -= 1
-                if (left == 0) done()
+                if (left == 0) done(full)
             }
             if (part == null || !sv.holder.surface.isValid) { one(); continue }
             runCatching {
                 PixelCopy.request(sv, part, { r ->
                     if (r == PixelCopy.SUCCESS) {
                         val loc = IntArray(2).also { sv.getLocationInWindow(it) }
-                        canvas.drawBitmap(part, (loc[0] - rootLoc[0]).toFloat(), (loc[1] - rootLoc[1]).toFloat(), null)
+                        canvas.drawBitmap(part, (loc[0] - rootLoc[0]) * k, (loc[1] - rootLoc[1]) * k, null)
                     }
                     part.recycle()
                     one()
