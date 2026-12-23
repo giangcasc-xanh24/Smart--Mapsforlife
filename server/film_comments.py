@@ -43,7 +43,7 @@ CREATE INDEX IF NOT EXISTS film_comments_s ON film_comments(status, at)
 """
 STATUS = ("new", "posting", "replied", "hold", "skipped", "hidden", "error")
 KINDS = {"khen": "Khen", "hoi": "Hỏi", "dua": "Đùa", "gop-y": "Góp ý", "nhay-cam": "Nhạy cảm", "spam": "Spam", "tuc": "Tục tĩu", "khac": "Khác"}
-BATCH, KEEP_DAYS, MAX_THREAD = 10, 30, 3      # MAX_THREAD: Mai trả lời tối đa mấy lần dưới một bình luận, để không cãi qua cãi lại
+BATCH, KEEP_DAYS, OLD_DAYS, MAX_THREAD = 10, 30, 365, 3      # MAX_THREAD: Mai trả lời tối đa mấy lần dưới một bình luận, để không cãi qua cãi lại
 SIGN = " — Mai AI"                            # người xem biết là trợ lý AI đang trả lời
 CONTACT = re.compile(r"(https?://|www\.|[\w.]+@[\w.]+|\b0\d{8,10}\b|\+84\d+|\b[\w-]+\.(?:com|vn|net|org|info|shop|xyz|io|me)\b)", re.I)
 
@@ -86,36 +86,49 @@ def _ts(s):
 
 
 def fetch(tok):
-    """100 bình luận mới nhất của cả kênh, kèm câu người xem đáp lại Mai. Lần đầu chỉ lấy 7 ngày gần nhất."""
+    """Bình luận mới nhất của cả kênh (mọi video, cũ lẫn mới), kèm câu người xem đáp lại Mai.
+    Lần đầu lấy lại tới 500 bình luận trong 1 năm để Mai trả lời cả video cũ; các lần sau chỉ xem 100 bình luận, 7 ngày gần nhất."""
     import film_youtube as Y
-    me, n = _me(tok), 0
-    j = Y._call(tok, "GET", "commentThreads?" + urllib.parse.urlencode({"part": "snippet,replies", "allThreadsRelatedToChannelId": me, "order": "time", "maxResults": 100, "textFormat": "plainText"}))
-    for t in j.get("items") or []:
+    F = _F()
+    me, n, first = _me(tok), 0, not F.meta("cm_old")
+    since, items, page = now() - (OLD_DAYS if first else 7) * 86400, [], ""
+    for _ in range(5 if first else 1):
+        j = Y._call(tok, "GET", "commentThreads?" + urllib.parse.urlencode({"part": "snippet,replies", "allThreadsRelatedToChannelId": me, "order": "time", "maxResults": 100, "textFormat": "plainText", **({"pageToken": page} if page else {})}))
+        items += j.get("items") or []
+        page = j.get("nextPageToken") or ""
+        if not page:
+            break
+    for t in items:
         s = t.get("snippet") or {}
         top = s.get("topLevelComment") or {}
         rs = sorted((t.get("replies") or {}).get("comments") or [], key=lambda c: (c.get("snippet") or {}).get("publishedAt") or "")
         said = (top.get("snippet") or {}).get("textOriginal") or (top.get("snippet") or {}).get("textDisplay") or ""
         ours = 0
+        is_me = lambda c: ((c.get("snippet") or {}).get("authorChannelId") or {}).get("value") == me
+        last = max((i for i, c in enumerate([top] + rs) if is_me(c)), default=-1)   # kênh đã tự đáp tới đây: không đáp lại lần hai
         for i, c in enumerate([top] + rs):
             p = c.get("snippet") or {}
             text = Y._clean(p.get("textOriginal") or p.get("textDisplay"), 1000).strip()
-            mine = (p.get("authorChannelId") or {}).get("value") == me
-            if mine:
+            if is_me(c):
                 ours += 1
                 said = text
                 continue
             at = _ts(p.get("publishedAt"))
             # câu đáp giữa người xem với nhau thì không chen vào; chỉ đáp tiếp khi họ nói sau lời của Mai
-            if not c.get("id") or not text or at < now() - 7 * 86400 or i and not ours:
+            if not c.get("id") or not text or at < since or i and not ours:
                 continue
             if q("SELECT 1 x FROM film_comments WHERE id=?", (c["id"],), one=True):
                 ex("UPDATE film_comments SET likes=? WHERE id=?", (int(p.get("likeCount") or 0), c["id"]))
+                continue
+            if i < last:
                 continue
             st = "skipped" if ours >= MAX_THREAD else "new"
             ex("INSERT INTO film_comments(id,thread_id,yt_id,author,author_id,text,prev,likes,at,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
                (c["id"], t.get("id") or top.get("id"), s.get("videoId") or "", Y._clean(p.get("authorDisplayName"), 80), (p.get("authorChannelId") or {}).get("value") or "",
                 text, Y._clean(said, 300) if i else "", int(p.get("likeCount") or 0), at, st, now(), now()))
             n += 1
+    if first:
+        F.set_meta("cm_old", str(now()))
     return n
 
 
