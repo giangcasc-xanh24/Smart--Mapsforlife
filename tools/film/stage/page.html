@@ -22,11 +22,10 @@ function brick(G){const wall=H*(P?.80:.74);G.fillStyle='#3a1f22';G.fillRect(0,0,
  G.fillStyle=lg(wall,H,['#7a4a2b','#4a2a18'],G);G.fillRect(0,wall,W,H-wall);G.strokeStyle='rgba(30,12,5,.45)';G.lineWidth=3;for(let i=-14;i<15;i++){G.beginPath();G.moveTo(W/2+i*92,wall);G.lineTo(W/2+i*170,H);G.stroke()}G.fillStyle='#2a1512';G.fillRect(0,wall-10,W,14);
  const n=P?2:4;for(const k of[0,1]){G.save();if(k){G.translate(W,0);G.scale(-1,1)}for(let i=0;i<n;i++){const x=i*52-20,a=G.createLinearGradient(x,0,x+60,0);a.addColorStop(0,'#0a4a30');a.addColorStop(.5,'#159a5f');a.addColorStop(1,'#08402a');G.fillStyle=a;G.beginPath();G.moveTo(x,0);G.lineTo(x+60,0);G.quadraticCurveTo(x+50,wall*.6,x+62-i*6,wall+30);G.lineTo(x-4,wall+30);G.closePath();G.fill()}G.restore()}
  G.fillStyle=lg(0,90,['#0d6b43','#0a4a30'],G);G.beginPath();G.moveTo(0,0);G.lineTo(W,0);G.lineTo(W,60);const m=Math.ceil(W/160);for(let i=m;i>0;i--)G.quadraticCurveTo((i-.5)*W/m,122,(i-1)*W/m,60);G.closePath();G.fill()}
-function street(G){const b=H*.72;G.fillStyle=lg(0,b,['#f7b974','#ffe9c4'],G);G.fillRect(0,0,W,H);const cs=['#d8a44e','#c9824f','#dfbd74','#a9b88b','#d2935c','#e0c388'],n=P?4:6,w=W/n+30;
- for(let i=0;i<n;i++){const x=i*W/n-12,h=b*(.62+((i*83)%130)/500);G.fillStyle=cs[i];G.fillRect(x,b-h,w,h);G.fillStyle='#8f3f2a';G.fillRect(x-8,b-h-26,w+16,34);for(let r=0;r<3;r++)for(let k=0;k<2;k++)rr(x+w*(.14+k*.42),b-h+50+r*h*.24,w*.28,h*.15,6,'#4b6a58',G);rr(x+w*.08,b-h*.2,w*.84,h*.2,6,'#4a2c1a',G);rr(x+w*.12,b-h*.18,w*.76,h*.18,4,'#ffcf87',G);rr(x+w*.03,b-h*.26,w*.94,h*.055,8,['#1b8f59','#b8392c','#2f6fa8'][i%3],G)}
- G.fillStyle=lg(b,H,['#b9a688','#8d7a62'],G);G.fillRect(0,b,W,H-b);for(let i=0;i<9;i++){const x=W*(i+.5)/9,y=H*.17+H*.05*(1-((x-W/2)/(W/2))**2);el(x,y,W/36,W/40,i%2?'#ffb03a':'#e8402f',0,G)}}
 function bokeh(G){G.fillStyle=lg(0,H,['#0b1626','#1a2338','#241a2a'],G);G.fillRect(0,0,W,H);let q=11;const rn=()=>(q=(q*16807)%2147483647)/2147483647;const cs=['255,190,90','255,120,70','90,230,170','110,170,255','255,220,150'];for(let i=0;i<95;i++){const x=rn()*W,y=H*(.12+rn()*.62),r=18+rn()*62,a=.10+rn()*.22,k=cs[i%5];el(x,y,r,r,`rgba(${k},${a})`,0,G);G.strokeStyle=`rgba(${k},${a*.8})`;G.lineWidth=3;G.stroke()}}
-const DRAWN={'san-khau':[brick,0],'pho-co':[street,20],'dem':[bokeh,3]};
+// phố cổ dùng ảnh thật (chưa có ảnh riêng thì mượn hoàng hôn Hà Nội); anh Giang không thích nền vẽ hoạt hình
+const PHOTO={'pho-co':'hoang-hon'};
+const DRAWN={'san-khau':[brick,0],'dem':[bokeh,3]};
 let PL='';function bg(){const k=PL;return layer('bg:'+k,W,H,G=>{if(DRAWN[k]){const[f,b]=DRAWN[k];if(b){G.filter=`blur(${b}px)`;const o=new OffscreenCanvas(W,H);f(o.getContext('2d'));G.drawImage(o,-50,-50,W+100,H+100);G.filter='none'}else f(G)}
  else{const m=IM[k],s=Math.max(W/m.width,H/m.height);G.drawImage(m,(W-m.width*s)/2,P?0:(H-m.height*s)*.35,m.width*s,m.height*s)}
  if(k!='san-khau'){G.fillStyle='rgba(10,20,16,.12)';G.fillRect(0,0,W,H)}})}
@@ -47,7 +46,9 @@ function card(q,k,x,y){if(!q||k<=0)return;const w=P?800:600,n=q.items.length,h=(
 function voice(role,t,on,top){const y=top&&P?H*.145:H*.30,x=P?W/2:W*.70,z=fit(role,54,P?640:480),w=g.measureText(role).width+250;g.save();rr(x-w/2,y-62,w,124,62,'rgba(12,16,20,.82)');txt('🗣️',x-w/2+68,y+4,58,'#fff');txt(role,x-w/2+125,y+4,z,'#ffc8f0',null,0,'left');for(let i=0;i<4;i++){const h=on?14+30*Math.abs(S(t*13+i*1.3)):10;rr(x+w/2-96+i*17,y-h/2,9,h,4,'#ffc8f0')}g.restore()}
 function crowd(t,j){if(PL!='san-khau')return;for(let r=0;r<2;r++)for(let i=0;i*160<W+160;i++){const h=(i*37+r*53)%17,x=i*160-20+r*78+h,b=j*Math.abs(S(t*(9+h*.2)+i*1.7))*20,y=H-70+r*44-b+(h%5)*7,s=1+r*.12;const f=r?'#0b0709':'#1a0f13';el(x,y,43*s,50*s,f);g.beginPath();g.ellipse(x,y+104*s,82*s,66*s,0,PI,2*PI);g.fill()}}
 const COL={L:'#ffe24d',M:'#8dffc4',N:'#ffc8f0'};
-function caps(l,t){for(let j=0;j<l.c.length;j++){const[a,b0,s]=l.c[j],b=j==l.c.length-1?l.e+.25:b0;if(t>=a&&t<b){const k=bk((t-a)/.13);g.save();g.translate(W/2,P?H*.735:H*.89);g.scale(.86+.14*k,.86+.14*k);const z=fit(s,P?82:70,W*(P?.86:.8)),w=g.measureText(s).width;rr(-w/2-34,-z*.72,w+68,z*1.38,26,'rgba(8,6,10,.66)');txt(s,0,z*.05,z,COL[l.w]);g.restore();return}}}
+function caps(l,t){for(let j=0;j<l.c.length;j++){const[a,b0,s]=l.c[j],b=j==l.c.length-1?l.e+.25:b0;if(t>=a&&t<b){const k=bk((t-a)/.13);g.save();g.translate(W/2,P?H*.768:H*.89);g.scale(.86+.14*k,.86+.14*k);const z=fit(s,P?82:70,W*(P?.86:.8)),w=g.measureText(s).width;rr(-w/2-34,-z*.72,w+68,z*1.38,26,'rgba(8,6,10,.66)');txt(s,0,z*.05,z,COL[l.w]);g.restore();return}}}
+// tên tập dài chia hai dòng cân nhau để đọc được trên điện thoại
+function split2(s){if(s.length<22)return[s];const w=s.split(' ');let b=1,m=1e9;for(let i=1;i<w.length;i++){const d=Math.abs(w.slice(0,i).join(' ').length-w.slice(i).join(' ').length);if(d<m){m=d;b=i}}return[w.slice(0,b).join(' '),w.slice(b).join(' ')]}
 function cam(cx,cy,z){g.translate(W/2,H/2);g.scale(z,z);g.translate(-cx,-cy)}
 function draw(f){const t=f/30,T=TL.tr;let i=0;while(i<T.length-1&&t>=T[i+1].s-.05)i++;const l=T[i];PL=l.p||J.place;const u=Math.max(0,t-l.s),on=t>=l.s-.05&&t<=l.e+.05,after=t>l.e,big=/C/.test(l.r),laugh=after&&big&&l.w!='L',jl=cl((TL.al[f]||0)/.03);
  let seg=0;while(seg<l.c.length-1&&t>=l.c[seg+1][0])seg++;
@@ -69,7 +70,7 @@ function draw(f){const t=f/30,T=TL.tr;let i=0;while(i<T.length-1&&t>=T[i+1].s-.0
  if(l.w=='N'&&t<l.e+.3&&!l.k)voice(l.role,t,on,mode=='phone');
  if(t<TL.end)caps(l,t);
  // tên tập ở đầu phim, nằm trong vùng an toàn của Shorts
- if(t<2.3&&!T[0].k&&T[0].w!='N'){const k=cl(t/.2)*cl((2.3-t)/.25),z=fit(J.title,P?64:62,W*(P?.84:.36)),w=g.measureText(J.title).width,y=P?H*(PL=='san-khau'?.215:.13):H*.3;g.globalAlpha=k;x=P?W/2:W*.755;rr(x-w/2-32,y-z*.78,w+64,z*1.5,22,'rgba(255,85,0,.94)');txt(J.title,x,y+4,z,'#fff');g.globalAlpha=1}
+ if(t<2.3&&!T[0].k&&T[0].w!='N'){const k=cl(t/.2)*cl((2.3-t)/.25),L2=P?split2(J.title):[J.title],z=Math.min(...L2.map(q=>fit(q,P?88:62,W*(P?.84:.36)))),y=P?H*(PL=='san-khau'?.215:.135):H*.3;g.globalAlpha=k;x=P?W/2:W*.755;L2.forEach((q,n)=>{txt(q,x,-999,z,'#fff');const w=g.measureText(q).width,yy=y+n*z*1.42;rr(x-w/2-32,yy-z*.78,w+64,z*1.5,22,'rgba(255,85,0,.94)');txt(q,x,yy+4,z,'#fff')});g.globalAlpha=1}
  if(t>TL.end){const k=bk((t-TL.end)/.35);g.fillStyle=`rgba(4,18,11,${.72*cl((t-TL.end)/.25)})`;g.fillRect(0,0,W,H);g.save();g.translate(W/2,H*.44);g.scale(k,k);const a='X24 COMEDY',b=J.series?`${J.series} · Tập ${J.ep}`:J.channel=='linh'?'Chuyện của Linh cá sấu':'Linh cá sấu & trợ lý Mai';g.shadowColor='#3dffa0';g.shadowBlur=26;txt(a,0,-120,fit(a,150,W*.86),'#d6ffea');g.shadowBlur=0;txt(b,0,0,fit(b,70,W*.86),'#ffe24d');rr(-230,70,460,110,55,'#e62117');txt('Đăng ký kênh',0,129,60,'#fff');txt('xanh24.com',0,240,64,'#fff');g.restore()}
  if(t>TL.T-.3){g.fillStyle=`rgba(0,0,0,${cl((t-TL.T+.3)/.28)})`;g.fillRect(0,0,W,H)}}
 function cam2(z){g.translate(W/2,H/2);g.scale(z,z);g.translate(-W/2,-H/2)}
@@ -79,7 +80,7 @@ function maiFullBox(t,z){g.save();g.translate(W/2,H*.4);g.scale(z,z);g.translate
 // khung hình của Mai trong video gốc: nói = 1,6–7,2 giây; nghe = 7,8–9,9 giây (chạy xuôi ngược)
 function maiFrame(f){const t=f/30;let base=0;for(const l of TL.tr){if(l.w=='M'&&t>=l.s&&t<=l.e){const k=Math.floor((base+(t-l.s))*30)%336;return 49+(k<168?k:335-k)}if(l.w=='M'&&t>l.e)base+=l.e-l.s}const k=f%120;return 236+(k<60?k:119-k)}
 async function init(tl,job){TL=tl;J=job;P=job.w<job.h;W=c.width=job.w;H=c.height=job.h;const L=async s=>{const i=new Image();i.src=s;await i.decode();return i};
- LB=await L('linh/body.webp');for(let b=0;b<3;b++)for(let o=0;o<9;o++)LF[o+'_'+b]=await L(`linh/f${o}${b}.webp`);const ps=new Set([J.place,...tl.tr.map(l=>l.p).filter(Boolean)]);for(const p of ps)if(!DRAWN[p])IM[p]=await L(`nen/${p}.webp`);if(ps.has('van-phong'))IM.nghe=await L('linh/nghe-may.webp');
+ LB=await L('linh/body.webp');for(let b=0;b<3;b++)for(let o=0;o<9;o++)LF[o+'_'+b]=await L(`linh/f${o}${b}.webp`);const ps=new Set([J.place,...tl.tr.map(l=>l.p).filter(Boolean)]);for(const p of ps)if(!DRAWN[p])IM[p]=await L(`nen/${PHOTO[p]||p}.webp`);if(ps.has('van-phong'))IM.nghe=await L('linh/nghe-may.webp');
  await document.fonts.load('800 50px B','Aăđế');await document.fonts.load('800 50px B','Abc')}
 async function shot(f,q=.92){const im=new Image();im.src=`mai/${String(maiFrame(f)).padStart(3,'0')}.jpg`;await im.decode();MI=im;draw(f);return c.toDataURL('image/jpeg',q)}
 </script>
