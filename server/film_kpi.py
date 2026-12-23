@@ -44,6 +44,8 @@ KPIS = [
     ("views", "nguoi_xem", "Lượt xem thêm trong ngày", "", "up", 0, 100),
     ("keep", "nguoi_xem", "Tỷ lệ xem trung bình mỗi video", "%", "cap", 90, 60),
     ("likes", "nguoi_xem", "Tỷ lệ thích trên lượt xem", "%", "cap", 6, 1),
+    ("comments", "nguoi_xem", "Bình luận mới", "", "up", 0, 3),
+    ("answered", "nguoi_xem", "Bình luận được Mai trả lời", "%", "cap", 100, 90),
     ("subs", "nguoi_xem", "Người đăng ký mới", "", "up", 0, 2),
     ("seo", "seo", "Điểm SEO của video", "/100", "cap", 100, 80),
     ("search", "seo", "Lượt xem từ tìm kiếm YouTube", "", "up", 0, 10),
@@ -65,6 +67,7 @@ WRITE = {   # KPI thấp → lệnh cụ thể đưa vào đề bài của tổ 
     "keep": "Người xem bỏ giữa chừng: viết ngắn hơn 15%, cứ 5 giây có một thông tin mới, câu cuối nối ngược về câu đầu để xem lại.",
     "views": "Ít lượt xem: chọn tình huống nhiều người cùng gặp, tiêu đề nói thẳng tình huống đó.",
     "likes": "Ít người thích: kết bằng điều khiến người xem thấy chính mình trong đó.",
+    "comments": "Ít người bình luận: để tập phim kết ở một câu mà ai cũng muốn cãi hoặc kể chuyện của mình, không xin bình luận.",
     "seo": "SEO còn thiếu: tiêu đề 25-60 ký tự chứa một từ khoá riêng của tập, mô tả từ 120 ký tự, đủ 8 từ khoá riêng.",
     "search": "Ít người tìm thấy: đưa tên món, tên việc, tên nơi chung mà người ta hay gõ tìm vào tiêu đề và từ khoá.",
     "visits": "Ít người sang xanh24.com: để Mai giải quyết được một việc thật trong chuyện, không đọc quảng cáo.",
@@ -155,6 +158,8 @@ def measure(day):
     t = q("SELECT COALESCE(SUM(views),0) w, COALESCE(SUM(yt_views),0) y, COALESCE(SUM(yt_likes),0) l FROM film_videos", one=True)
     total = int(t["w"] or 0) + int(t["y"] or 0)
     m["likes"] = round(100 * int(t["l"] or 0) / int(t["y"]), 2) if int(t["y"] or 0) >= 100 else None
+    import film_comments
+    m.update(film_comments.metrics(a, b))
     m["visits"], m["mai"] = count("yt_visit", day), count("mai", day)
     m["lessons"] = q("SELECT COUNT(*) n FROM film_lessons WHERE day=? AND status='active'", (day,), one=True)["n"]
     return m, total
@@ -211,7 +216,7 @@ def pace(day):
     h, c = (now() - a) / 3600, F.cfg()
     f = lambda x: round(max(0.0, min(1.0, x)), 3)
     w, day_part = f((h - 1) / 11), f(h / 24)
-    return {"written": w, "approved": w, "drama": w, "trend": w, "views": day_part, "visits": day_part, "mai": day_part, "rendered": f((h - 2) / 16), "posted": f((h - c["yt_from"]) / max(1, c["yt_to"] - c["yt_from"]))}
+    return {"written": w, "approved": w, "drama": w, "trend": w, "views": day_part, "visits": day_part, "mai": day_part, "comments": day_part, "rendered": f((h - 2) / 16), "posted": f((h - c["yt_from"]) / max(1, c["yt_to"] - c["yt_from"]))}
 
 
 def grade(m, t, p=None):

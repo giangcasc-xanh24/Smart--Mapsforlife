@@ -1961,7 +1961,7 @@ PAGES.aicost = async () => {
 };
 
 // ---------------------------------------------------------------- Xưởng phim AI (server/film_studio.py)
-const FILM_TABS = [['', 'KPI'], ['kich-ban', 'Kịch bản'], ['video', 'Video'], ['bo', 'Phim nhiều tập'], ['bai-hoc', 'Bài học'], ['cai-dat', 'Cài đặt'], ['ket-noi', 'Kết nối']];
+const FILM_TABS = [['', 'KPI'], ['kich-ban', 'Kịch bản'], ['video', 'Video'], ['bo', 'Phim nhiều tập'], ['binh-luan', 'Bình luận'], ['bai-hoc', 'Bài học'], ['cai-dat', 'Cài đặt'], ['ket-noi', 'Kết nối']];
 const FILM_CH = { x24: 'X24 Comedy', linh: 'TikTok Linh cá sấu' }, FILM_WHO = { L: 'Linh', M: 'Mai' };
 const filmDay = (t) => t ? new Date(t * 1000).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
 const filmScore = (s) => `<b style="color:${s >= 80 ? '#1F9D6B' : s >= 65 ? '#B97410' : '#D64545'};font-size:1.25rem">${s || '—'}</b>`;
@@ -1983,7 +1983,7 @@ async function filmKpi(P, head, c) {
       <td>${s == null ? `<span class="sub">${v == null ? (m.late && !an.granted ? 'cần nối lại YouTube' : m.late ? 'YouTube trả số chậm 2–3 ngày' : 'chưa có số') : 'chưa tới giờ tính'}</span>` : `<div style="display:flex;gap:8px;align-items:center">${kpiBar(s)}<b style="color:${kpiColor(s)}">${s}</b></div>`}</td></tr>`;
   };
   const bars = days.slice(-14);
-  P.innerHTML = head + `${an.connected && !an.granted ? `<div class="note warn" style="margin-bottom:14px">Chưa đọc được tỷ lệ xem, người đăng ký mới và lượt tìm kiếm. Bật YouTube Analytics API trong Google Cloud, rồi bấm Nối lại kênh ở mục <a href="#/film/ket-noi">Kết nối</a>.</div>` : ''}${an.error ? `<div class="note warn" style="margin-bottom:14px">YouTube Analytics: ${esc(an.error)}</div>` : ''}
+  P.innerHTML = head + `${an.connected && !an.granted ? `<div class="note warn" style="margin-bottom:14px">Chưa đọc được tỷ lệ xem, người đăng ký mới, lượt tìm kiếm, và Mai chưa trả lời được bình luận. Bật YouTube Analytics API trong Google Cloud, rồi bấm Nối lại kênh ở mục <a href="#/film/ket-noi">Kết nối</a>.</div>` : ''}${an.error ? `<div class="note warn" style="margin-bottom:14px">YouTube Analytics: ${esc(an.error)}</div>` : ''}
     <div class="card" style="margin-bottom:16px"><div class="card-b" style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end">
       <div><div class="sub">Điểm KPI ${live ? 'hôm nay, tính tới giờ này' : 'ngày ' + vn(sel.day)}</div><b style="font-size:2.6rem;line-height:1.1;color:${kpiColor(S.total)}">${S.total ?? '—'}</b><span class="sub"> / 100${ago == null ? '' : ` · ${ago >= 0 ? 'hơn' : 'kém'} hôm trước ${Math.abs(ago)} điểm`}</span></div>
       <div style="flex:1;min-width:260px;max-width:620px"><div class="sub" style="margin-bottom:6px">14 ngày gần nhất, bấm vào cột để xem ngày đó</div><div style="display:flex;gap:6px;align-items:flex-end;height:84px">${bars.map(x => `<button data-kd="${x.day}" title="${vn(x.day)}: ${x.s?.total ?? '—'} điểm" aria-label="Ngày ${vn(x.day)}, ${x.s?.total ?? 'chưa có'} điểm" style="flex:1;max-width:44px;border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><span style="display:block;height:${Math.max(3, (x.s?.total || 0) * .6)}px;background:${kpiColor(x.s?.total)};border-radius:4px 4px 0 0;opacity:${x === sel ? 1 : .45}"></span><small style="font-size:.7rem;padding-top:3px;font-weight:${x === sel ? 800 : 400}">${vn(x.day)}</small></button>`).join('')}</div></div>
@@ -2083,6 +2083,30 @@ PAGES.film = async (arg = '') => {
     return;
   }
 
+  if (arg === 'binh-luan') {
+    A.filmC = A.filmC ?? '';
+    const r = await api('/api/admin/studio/comments?status=' + A.filmC), ST = { new: ['Đang xử lý', ''], posting: ['Đang gửi', ''], replied: ['Đã trả lời', 'green'], hold: ['Chờ anh', 'amber'], skipped: ['Bỏ qua', ''], hidden: ['Đã ẩn', ''], error: ['Lỗi gửi', 'amber'] };
+    P.innerHTML = head + `${r.granted ? '' : '<div class="note warn" style="margin-bottom:14px">Mai chưa có quyền đọc và trả lời bình luận. Vào <a href="#/film/ket-noi">Kết nối</a>, bấm Nối lại kênh và cho phép tất cả các mục Google hỏi.</div>'}${r.error ? `<div class="note warn" style="margin-bottom:14px">${esc(r.error)}</div>` : ''}
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button class="btn sec sm" id="cRun"${r.granted ? '' : ' disabled'}>Đọc bình luận ngay</button><span class="sub">${r.at ? 'Lần đọc gần nhất: ' + filmDay(r.at) + '. ' : ''}Mai tự đọc 10 phút một lần${c.cm_on ? (c.cm_auto ? '' : ', câu trả lời chờ anh duyệt') : ' (đang tắt)'}. Bình luận lưu ở đây 30 ngày.</span></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px">
+        <div class="card"><div class="card-h"><h3>Mai học được</h3></div><div class="card-b"><p style="margin:0">${r.lessons ? `<b>${r.lessons}</b> bài học từ bình luận đang chờ anh duyệt ở <a href="#/maikpi/bai-hoc">KPI & báo cáo Mai</a>.` : 'Chưa có bài học nào chờ duyệt.'} Câu Mai chưa biết nằm ở <a href="#/mai">Kho dữ liệu trợ lý</a>.</p></div></div>
+        <div class="card"><div class="card-h"><h3>Khán giả muốn xem</h3></div><div class="card-b">${r.ideas.length ? `<ul style="margin:0;padding-left:18px">${r.ideas.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="sub" style="margin:0">Ý xin xem trong bình luận sẽ hiện ở đây và được đưa cho biên kịch.</p>'}</div></div></div>`
+      + filt('filmC', [['', 'Tất cả'], ['hold', 'Chờ anh'], ['replied', 'Đã trả lời'], ['skipped', 'Bỏ qua'], ['error', 'Lỗi gửi']], r.counts)
+      + (r.items.map(x => { const open = ['hold', 'error', 'skipped', 'new'].includes(x.status); return `<div class="card" style="margin-bottom:10px" data-cm="${esc(x.id)}"><div class="card-b">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(x.author)}</b><span class="tag ${ST[x.status]?.[1] || ''}">${ST[x.status]?.[0] || ''}</span>${x.kind ? `<span class="tag">${esc(r.kinds[x.kind] || '')}</span>` : ''}<span class="sub">${filmDay(x.at)}${x.likes ? ` · ${x.likes} thích` : ''}</span></div>
+        ${x.prev ? `<div class="sub" style="margin-top:4px">Đáp lại: ${esc(x.prev)}</div>` : ''}<p style="margin:6px 0">${esc(x.text)}</p>
+        <div class="sub"><a href="https://www.youtube.com/watch?v=${encodeURIComponent(x.yt_id)}&lc=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${esc(x.video || 'Xem trên YouTube')}</a>${x.note ? ' · ' + esc(x.note) : ''}</div>
+        ${open ? `<textarea class="in" rows="2" aria-label="Câu trả lời" placeholder="Câu trả lời" style="margin-top:8px">${esc(x.reply)}</textarea><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn pri sm" data-ca="send">Gửi trả lời</button>${x.status !== 'skipped' ? '<button class="btn sm" data-ca="skip">Bỏ qua</button>' : ''}<button class="btn sm" data-ca="hide">Ẩn trên YouTube</button></div>`
+          : x.reply ? `<div style="margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--surface-2)"><b>Mai:</b> ${esc(x.reply)}</div>` : ''}</div></div>`; }).join('') || '<div class="empty">Chưa có bình luận nào ở mục này</div>');
+    bindF('filmC');
+    $('#cRun').onclick = async (e) => { e.target.disabled = true; e.target.textContent = 'Mai đang đọc…'; try { const x = await api('/api/admin/studio/comments/run', { method: 'POST' }); toast(x.busy ? 'Mai đang đọc ở lượt khác' : x.done ? `${x.done.new} bình luận mới, đã trả lời ${x.done.sent}` : 'Không có bình luận mới', 'ok'); } catch (er) { fail(er); } again(); };
+    $$('[data-ca]').forEach(b => { b.onclick = async () => {
+      const k = b.closest('[data-cm]'), a = b.dataset.ca; b.disabled = true;
+      if (await put('/api/admin/studio/comments/' + encodeURIComponent(k.dataset.cm), { action: a, text: $('textarea', k)?.value }, { send: 'Đã gửi lên YouTube', skip: 'Đã bỏ qua', hide: 'Đã ẩn, khôi phục được trong YouTube Studio' }[a])) again(); else b.disabled = false;
+    }; });
+    return;
+  }
+
   if (arg === 'bai-hoc') {
     const r = await api('/api/admin/studio/lessons');
     P.innerHTML = head + `<div class="card" style="margin-bottom:16px"><div class="card-b"><div class="field"><label>Dặn tổ biên kịch AI (áp dụng cho mọi kịch bản sau này)</label><textarea class="in" id="flT" rows="2" placeholder="VD: Linh không bao giờ nói xấu người bán hàng rong."></textarea></div><button class="btn pri sm" id="flAdd">Thêm</button></div></div>
@@ -2099,6 +2123,7 @@ PAGES.film = async (arg = '') => {
     P.innerHTML = head + `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
       ${box('Biên kịch hằng ngày', chk('on', 'AI tự viết mỗi ngày') + num('ideas', 'Số ý tưởng nghĩ ra và chấm điểm') + num('develop', 'Số ý hay nhất được viết trọn kịch bản') + num('linh', 'Trong đó Linh là trung tâm (đăng cả TikTok)') + num('long', 'Trong đó tập dài X24 Comedy (màn ngang)') + num('series_eps', 'Số tập phim nhiều tập') + num('ai_budget', 'Chi tối đa mỗi tháng cho AI viết (USD)'))}
       ${box('KPI', num('kpi_growth', 'Mục tiêu tăng mỗi ngày so với hôm trước (%)') + num('drama_max', 'Hài drama tối đa mỗi ngày (tăng dần tới số này)'))}
+      ${box('Bình luận YouTube', chk('cm_on', 'Mai đọc và trả lời bình luận') + chk('cm_auto', 'Tự đăng câu trả lời (tắt: mọi câu chờ anh duyệt)') + num('cm_per_day', 'Trả lời tối đa mỗi ngày') + '<p class="sub">Khiếu nại, tiền bạc, pháp lý, sức khoẻ luôn chờ anh, kể cả khi bật tự đăng.</p>')}
       ${box('Duyệt', chk('auto_script', 'Tự duyệt kịch bản') + num('min_script', 'Từ bao nhiêu điểm') + chk('auto_video', 'Tự duyệt và đăng video') + num('min_video', 'Từ bao nhiêu điểm kịch bản') + '<p class="sub">Kịch bản có cảnh báo (từ nhạy cảm, quá dài…) không bao giờ được duyệt tự động. Điểm do giám khảo AI độc lập chấm. Kịch bản dưới chuẩn được viết lại một lần.</p>' + chk('auto_look', 'AI xem 6 khung hình của mỗi video trước khi tự đăng') + num('min_look', 'Giữ lại nếu điểm hình dưới') + chk('auto_lessons', 'Tự áp dụng bài học AI rút ra'))}
       ${box('Phát', chk('youtube', 'Tự đăng YouTube sau khi duyệt') + num('yt_per_day', 'Số video công chiếu mỗi ngày') + num('yt_from', 'Rải đều từ mấy giờ') + num('yt_to', 'Tới mấy giờ') + chk('kiosk', 'Chiếu phim nhiều người xem trên màn chờ kiosk') + num('kiosk_n', 'Số phim luân phiên') + num('kiosk_min_views', 'Từ bao nhiêu lượt xem'))}</div>
       <button class="btn pri" id="fcSave" style="margin-top:16px">${icon('check', 16)} Lưu</button>`;
