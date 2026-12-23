@@ -242,14 +242,19 @@ G.think = lambda s, *a, **k: {"kind": st.get("know", "general"), "text": "Bún c
 iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 cm = lambda i, t, who="U1", at=0: {"id": i, "snippet": {"textOriginal": t, "authorDisplayName": "@" + who, "authorChannelId": {"value": who}, "publishedAt": iso(time.time() - 60 - at), "likeCount": 2}}
 th = lambda i, t, who="U1", reps=(), at=0: {"id": i, "snippet": {"videoId": "vid00000001", "topLevelComment": cm(i, t, who, at)}, **({"replies": {"comments": list(reps)}} if reps else {})}
-yt["cm"] = [th("a", "Hay quá trời"), th("b", "bún chả ở đâu ngon?", "U2"), th("c", "tôi đòi hoàn tiền quảng cáo", "U3"), th("d", "vay nhanh inbox", "U4"), th("e", "gửi đường dẫn đi", "U5"), th("f", "của kênh", "UC1"), th("g", "cũ rồi", "U6", at=9 * 86400)]
+yt["cm"] = [th("a", "Hay quá trời"), th("b", "bún chả ở đâu ngon?", "U2"), th("c", "tôi đòi hoàn tiền quảng cáo", "U3"), th("d", "vay nhanh inbox", "U4"), th("e", "gửi đường dẫn đi", "U5"), th("f", "của kênh", "UC1"), th("g", "cũ rồi", "U6", at=400 * 86400), th("n", "anh Giang đáp rồi", "U11", reps=[cm("n1", "cảm ơn em", "UC1")])]
 cc = lambda: c.get("/api/public/studio/comments/cron", headers={"Authorization": "Bearer cron-test"}).json
 check(c.get("/api/public/studio/comments/cron").status_code == 403, "cron bình luận cần khoá")
 r = cc(); L = {x["id"]: x for x in c.get("/api/admin/studio/comments", headers=H).json["items"]}
 check(set(L) == set("abcde") and r["done"]["sent"] == 2 and L["a"]["status"] == L["b"]["status"] == "replied", "đọc bình luận mới, Mai trả lời câu khen và câu hỏi")
 check(any(x["textOriginal"] == "Bún chả Hàng Quạt hợp bạn đấy. — Mai AI" and x["parentId"] == "b" for x in yt["said"]), "câu hỏi cần dữ liệu đi qua bộ não Mai, ký tên Mai AI")
 check(L["c"]["status"] == "hold" and L["d"]["status"] == "skipped" and L["e"]["status"] == "hold", "nhạy cảm chờ anh Giang, spam bỏ qua, có đường dẫn lạ thì giữ lại")
-cc(); check(len(yt["said"]) == 2, "không trả lời hai lần")
+cc(); check(len(yt["said"]) == 2, "không trả lời hai lần; câu kênh đã tự đáp thì Mai không đáp thêm")
+with app.app_context():
+    old = [th("o1", "video cũ hay", "U12", at=90 * 86400)]; yt["cm"] = old; cc(); k = len(yt["said"])
+    F.set_meta("cm_old", ""); cc(); L = {x["id"]: x for x in q("SELECT * FROM film_comments")}
+    check(k == 2 and L["o1"]["status"] == "replied" and len(yt["said"]) == 3, "lần đầu lấy lại bình luận cũ trong 1 năm, các lần sau chỉ 7 ngày")
+    F.set_meta("cm_old", ""); yt["cm"] = []; yt["said"].pop(); ex("DELETE FROM film_comments WHERE id='o1'"); cc()
 yt["cm"] = [th("a", "Hay quá trời", reps=[cm("a1", "x", "UC1", 50), cm("a2", "haha đúng thật", "U1", 10)]), th("h", "chuyện nhà", "U7", reps=[cm("h1", "người khác nói", "U8")])]
 cc(); L = {x["id"]: x for x in c.get("/api/admin/studio/comments", headers=H).json["items"]}
 check(L["a2"]["status"] == "replied" and L["a2"]["prev"] == "x" and yt["said"][-1]["parentId"] in ("a", "h") and "h1" not in L, "người xem đáp lại Mai → trò chuyện tiếp; hai người xem nói với nhau thì không chen")
