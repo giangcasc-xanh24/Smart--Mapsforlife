@@ -919,6 +919,21 @@ PAGES.plays = async (tab) => {
   };
   $('#schQ').oninput = draw; $('#schEmpty').onchange = draw; draw();
 };
+// Khung ảnh chụp theo đúng tỉ lệ thật của từng ảnh (ngang/dọc), không có nền thừa. Trước khi ảnh tải xong, giữ chỗ theo chiều
+// màn (orient). fixRot: ảnh cũ của màn dọc bị lưu nằm nghiêng → xoay lại khi xem.
+const shotFrame = (url, orient) => `<span class="shot-f ${orient === 'landscape' ? 'land' : ''}">${url ? `<img src="${esc(url)}" loading="lazy" alt="Ảnh chụp màn hình">` : '<span class="muted">không tải được</span>'}</span>`;
+const fitShots = (root, fixRot) => root.querySelectorAll('.shot-f img').forEach(im => {
+  const box = im.parentElement, card = box.closest('.shot');
+  const fit = () => {
+    const w = im.naturalWidth, h = im.naturalHeight; if (!w || !h) return;
+    const turn = fixRot && w > h, W = turn ? h : w, H = turn ? w : h;
+    box.style.aspectRatio = `${W}/${H}`; box.style.setProperty('--r', W / H);
+    if (turn) { im.classList.add('turn'); im.style.width = `${w / h * 100}%`; im.style.transform = `translate(-50%,-50%) rotate(${-fixRot}deg)`; }
+    box.classList.toggle('land', W > H); card?.classList.toggle('land', W > H);
+  };
+  im.addEventListener('load', fit); im.addEventListener('error', () => { box.innerHTML = '<span class="muted">không tải được</span>'; });
+  if (im.complete) fit();
+});
 const PLAYS_EXTRA_TABS = [['shots', 'Ảnh chụp màn hình', 'eye']], PLAYS_EXTRA = {};
 // Ảnh chụp màn hình do app gửi lên (bằng chứng phát): theo màn và theo ngày
 PLAYS_EXTRA.shots = async (tabs) => {
@@ -941,9 +956,18 @@ PLAYS_EXTRA.shots = async (tabs) => {
       ${manage ? `<button class="btn pri sm" id="shNow">${icon('eye', 16)} Chụp ngay</button>` : ''}</div>
     ${manage ? `<div class="toolbar" style="flex-wrap:wrap"><label class="muted" style="font-size:.85rem">Bằng chứng: mỗi quảng cáo 1 ảnh mỗi</label><input class="in" type="number" id="shProof" min="0" max="720" value="${d.proof_min}" style="max-width:90px"><span class="muted" style="font-size:.85rem">phút</span>
       <span style="width:14px"></span><label class="muted" style="font-size:.85rem">Giám sát: chụp mỗi</label><input class="in" type="number" id="shInt" min="0" max="720" value="${d.interval_min}" style="max-width:90px"><span class="muted" style="font-size:.85rem">phút (0 = tắt)</span><button class="btn sec sm" id="shIntSave">Lưu</button></div>` : ''}
-    <div class="grid g4" id="shGrid">${shown.map(it => `<a class="card" href="${esc(it.url || '#')}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;overflow:hidden">
-      <div style="aspect-ratio:9/16;max-height:340px;background:#0D2554;display:flex;align-items:center;justify-content:center">${it.url ? `<img src="${esc(it.url)}" loading="lazy" alt="" style="max-width:100%;max-height:100%;object-fit:contain">` : '<span class="muted">không tải được</span>'}</div>
-      <div class="card-b" style="padding:10px 12px"><b>${fmtTime(it.at)}</b> ${it.proof ? '<span class="tag blue">Bằng chứng</span>' : '<span class="tag">Giám sát</span>'} ${it.check && it.check !== 'ok' ? `<span class="tag red">${esc(d.issue_names[it.check] || it.check)}</span>` : it.check ? '<span class="tag green">Bình thường</span>' : ''}<div class="sub">${it.ad_title ? 'Đang phát: ' + esc(it.ad_title) : it.ad_id ? 'Quảng cáo #' + it.ad_id : 'Không có quảng cáo (khách đang dùng / màn thông tin)'}</div></div></a>`).join('') || '<div class="empty" style="grid-column:1/-1">Chưa có ảnh nào cho ngày này</div>'}</div>`;
+    <div class="shots" id="shGrid">${shown.map((it, i) => `<a class="card shot ${d.orient === 'landscape' ? 'land' : ''}" data-shot="${i}" href="${esc(it.url || '#')}" target="_blank" rel="noopener">
+      ${shotFrame(it.url, d.orient)}
+      <div class="card-b" style="padding:10px 12px"><b>${fmtTime(it.at)}</b> ${it.proof ? '<span class="tag blue">Bằng chứng</span>' : '<span class="tag">Giám sát</span>'} ${it.check && it.check !== 'ok' ? `<span class="tag red">${esc(d.issue_names[it.check] || it.check)}</span>` : it.check ? '<span class="tag green">Bình thường</span>' : ''}<div class="sub">${it.ad_title ? 'Đang phát: ' + esc(it.ad_title) : it.ad_id ? 'Quảng cáo #' + it.ad_id : 'Không có quảng cáo (khách đang dùng / màn thông tin)'}</div></div></a>`).join('') || '<div class="empty" style="flex:1">Chưa có ảnh nào cho ngày này</div>'}</div>`;
+  fitShots($('#shGrid'), d.fix_rot);
+  // Bấm ảnh: xem lớn ngay trong trang, đúng chiều. Ctrl/chuột giữa vẫn mở tệp gốc ở thẻ mới.
+  $$('[data-shot]').forEach(a => a.onclick = (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    const it = shown[+a.dataset.shot]; if (!it.url) return;
+    modal(`<div class="shot-big">${shotFrame(it.url, d.orient)}<div class="shot-cap"><b>${esc(device)}</b> · ${fmtTime(it.at)}${it.ad_title ? ' · Đang phát: ' + esc(it.ad_title) : ''}<span style="flex:1"></span><button class="btn sec sm" id="shClose">Đóng</button></div></div>`, { wide: true });
+    fitShots($('#modalCard'), d.fix_rot); $('#shClose').onclick = closeModal;
+  });
   const reload = (dev, day, k) => { const p = new URLSearchParams({ device: dev }); if (day) p.set('day', day); if (k && k !== 'all') p.set('kind', k); location.hash = '#/plays/shots?' + p; };
   $('#shDev').onchange = () => reload($('#shDev').value, '', kind);
   $('#shDay').onchange = () => reload(device, $('#shDay').value, kind);
