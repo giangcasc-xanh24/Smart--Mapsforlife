@@ -72,6 +72,7 @@ FEATURES = {
     "mai_cache": "Kho hỏi–đáp: trả lời lại câu tương tự (không gọi AI)",
     "mai_embed": "Kho hỏi–đáp: tính nghĩa câu hỏi (Gemini Embedding)",
     "mai_kpi": "Báo cáo KPI hằng ngày của Mai",
+    "film_studio": "Xưởng phim AI: nghĩ ý tưởng, viết kịch bản",
     "": "Khác",
 }
 
@@ -109,7 +110,7 @@ try:
 except Exception:  # pragma: no cover
     pass
 MODEL_KEYS = {"chat": "Mai trả lời (web + kiosk)", "chat_hard": "Mai câu khó (lịch trình, so sánh, giải thích, nhiều lượt)", "doc": "Đọc tài liệu & soạn nháp", "events": "Thu thập sự kiện", "images": "Duyệt ảnh thẻ foodtour",
-              "shop": "Mai tìm & so sánh hàng (có tìm web)", "kpi": "Báo cáo KPI hằng ngày của Mai",
+              "shop": "Mai tìm & so sánh hàng (có tìm web)", "kpi": "Báo cáo KPI hằng ngày của Mai", "film": "Xưởng phim AI: viết kịch bản",
               "ads": "Rà quảng cáo tải lên (logo AI + nội dung)"}
 
 
@@ -406,6 +407,7 @@ def admin_usage():
                         "events": os.environ.get("EVENTS_AI_MODEL") or os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
                         "images": os.environ.get("MAI_IMG_MODEL") or "claude-haiku-5-5",
                         "ads": os.environ.get("AD_REVIEW_MODEL") or "claude-opus-5-6",
+                        "film": os.environ.get("STUDIO_AI_MODEL") or "claude-sonnet-5-6",
                         "shop": "giống Mai trả lời", "chat_hard": "giống Mai trả lời"}}
     try:
         import ai_provider

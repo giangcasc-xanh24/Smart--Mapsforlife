@@ -27,6 +27,7 @@ try{if(localStorage.getItem("x24_device")||localStorage.getItem("x24_kiosk")==="
       <a class="on" href="/">Trang chủ</a>
       <a href="/ban-do">Khám phá</a>
       <a href="/events/">Sự kiện</a>
+      <a href="/films" data-films hidden>Films</a>
       <a href="/tui-xu">Túi Xu</a>
       <a href="/campaigns">Đối tác</a>
     </nav>
@@ -154,6 +155,14 @@ try{if(localStorage.getItem("x24_device")||localStorage.getItem("x24_kiosk")==="
     </div>
   </section>
 
+  <section class="blk hide" id="shS">
+    <div class="wrap">
+      <div class="eb or">Films Xanh24</div>
+      <div class="sh"><h2>Linh cá sấu và Mai, mỗi tập một chuyện</h2><a class="more" href="/films">Xem tất cả ›</a></div>
+      <div class="shorts" id="shL"></div>
+    </div>
+  </section>
+
   <section class="tint" id="evS">
     <div class="wrap">
       <div class="eb or">Mai chọn cho khách mới</div>
@@ -269,9 +278,9 @@ try{if(localStorage.getItem("x24_device")||localStorage.getItem("x24_kiosk")==="
     <div class="fee2"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17l9-10"/></svg>Không phí đăng ký thuê bao, không phí duy trì</div>
     <div class="cols">
       <div class="lg"><img src="/assets/brand/logo-ngang.png" alt="Xanh24 Go!" style="height:32px;width:auto"><div style="color:var(--mu)">Hỏi Mai, đi đâu cũng có người dẫn.</div></div>
-      <div><h4>Khám phá</h4><a href="/mai">Hỏi Mai</a><a href="/ban-do">Bản đồ</a><a href="/events/">Sự kiện</a><a href="/events/phim">Lịch chiếu phim</a></div>
+      <div><h4>Khám phá</h4><a href="/mai">Hỏi Mai</a><a href="/ban-do">Bản đồ</a><a href="/events/">Sự kiện</a><a href="/events/phim">Lịch chiếu phim</a><a href="/films" data-films hidden>Films Xanh24</a></div>
       <div><h4>Dịch vụ</h4><a href="/tui-xu">Túi Xu Go!</a><a href="/campaigns">Đối tác quảng cáo</a><a href="/kiosk">Màn hình kiosk</a><a href="#app">Tải ứng dụng</a></div>
-      <div><h4>Xanh24</h4><a href="#">Giới thiệu</a><a href="#">Liên hệ</a><a href="#">Điều khoản</a><a href="#">Facebook · Zalo · YouTube</a></div>
+      <div><h4>Xanh24</h4><a href="#">Giới thiệu</a><a href="#">Liên hệ</a><a href="#">Điều khoản</a><a href="/chinh-sach-bao-mat">Chính sách bảo mật</a><a href="#">Facebook · Zalo · YouTube</a></div>
     </div>
     <div class="cp">© 2026 Xanh24 Go!</div>
   </div>

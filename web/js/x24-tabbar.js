@@ -1,5 +1,5 @@
 /* Thanh tab chân trang dùng chung trên điện thoại (≤ 760px) cho mọi trang người dùng của xanh24.com:
- *   Khám phá | Sự kiện | (avatar Mai ở giữa, bấm mở cửa sổ trò chuyện) | Quảng cáo | Cá nhân
+ *   Khám phá | Sự kiện | Films (khi đã có phim) | (avatar Mai ở giữa, bấm mở cửa sổ trò chuyện) | Quảng cáo | Cá nhân
  * Nhúng bằng <script src="/js/x24-tabbar.js" defer></script>. Không chạy khi trang nằm trong khung (popup Mai).
  * Trang có phần tử cố định ở đáy dùng biến CSS --x24tab (chiều cao thanh, chưa gồm vùng an toàn) để đẩy lên.
  */
@@ -21,17 +21,20 @@
     cal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
     ad: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 15l2.2-6h.6L12 15M7.8 13h3.4M14.5 9v6h1.6a3 3 0 0 0 0-6z"/></svg>',
     user: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-4 4-6 7.5-6s6.3 2 7.5 6"/></svg>',
+    film: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="m10 9 5 3-5 3z"/></svg>',
     x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
   };
   var tabs = [
     { k: 'kp', label: 'Khám phá', icon: IC.compass, href: logged ? '/dashboard/user#discover' : '/?mode=web' },
     { k: 'sk', label: 'Sự kiện', icon: IC.cal, href: '/events/' },
+    { k: 'film', label: 'Films', icon: IC.film, href: '/films' },
     { k: 'mai' },
     { k: 'qc', label: 'Quảng cáo', icon: IC.ad, href: '/partner' },
     { k: 'cn', label: 'Cá nhân', icon: IC.user, href: logged ? '/dashboard/user#profile' : '/cms/login' }
   ];
   function current() {
     if (/^\/events(\/|$)/.test(path)) return 'sk';
+    if (/^\/(films|phim-ngan)(\/|$)/.test(path)) return 'film';
     if (/^\/guest(\/|$)/.test(path)) return 'mai';
     if (/^\/(partner|go\/app)(\/|$)/.test(path)) return 'qc';
     if (/^\/(cms\/login|dashboard\/user)/.test(path) && (/^#profile/.test(location.hash) || /^\/cms\/login/.test(path))) return 'cn';
@@ -47,6 +50,7 @@
     'body{padding-bottom:calc(' + H + 'px + env(safe-area-inset-bottom))!important}' +
     '#x24tab{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;position:fixed;left:0;right:0;bottom:0;z-index:90;height:calc(' + H + 'px + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom);background:rgba(255,255,255,.97);border-top:1px solid #e4eaf1;box-shadow:0 -6px 20px rgba(17,51,91,.06);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);font:600 11px/1.2 "Be Vietnam Pro",system-ui,-apple-system,sans-serif}' +
     '#x24tab a,#x24tab button{all:unset;box-sizing:border-box;cursor:pointer;height:' + H + 'px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#697c91;text-align:center;-webkit-tap-highlight-color:transparent}' +
+    '#x24tab.films{grid-template-columns:2fr 2fr 2fr 2.4fr 3fr 3fr}#x24tab a[hidden]{display:none}' + // ba tab bên trái, hai tab bên phải: Mai vẫn đứng giữa
     '#x24tab svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}' +
     '#x24tab .on{color:#008B3E}#x24tab .on svg{stroke-width:2.2}' +
     '#x24tab .mai{position:relative;justify-content:flex-end;padding-bottom:6px;color:#111827}' +
@@ -83,6 +87,7 @@
       return '<a href="' + t.href + '" data-k="' + t.k + '"' + (cur === t.k ? ' class="on" aria-current="page"' : '') + '>' + t.icon + '<span>' + t.label + '</span></a>';
     }).join('');
     document.body.appendChild(nav);
+    films(nav);
 
     nav.querySelector('[data-x24mai]').addEventListener('click', function () {
       if (cur === 'mai') { window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); return; }
@@ -96,6 +101,19 @@
         if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
     });
+  }
+
+  // Mục Films chỉ hiện khi đã có phim công khai (server/film_studio.py); nhớ kết quả để lần sau hiện ngay, không giật
+  function films(nav) {
+    var show = function (on) {
+      nav.classList.toggle('films', on); nav.querySelector('[data-k=film]').hidden = !on;
+      [].forEach.call(document.querySelectorAll('[data-films]'), function (a) { a.hidden = !on; });
+    };
+    show(ls('x24_films') === '1');
+    fetch('/api/public/films?limit=1').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j) return; var on = !!(j.items || []).length; show(on);
+      try { localStorage.setItem('x24_films', on ? '1' : ''); } catch (e) {}
+    }).catch(function () {});
   }
 
   var sheet = null;

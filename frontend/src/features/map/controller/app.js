@@ -1516,6 +1516,9 @@ async function loadAds() {
   if (!S.ads.length) S.ads = [{ id: 0, media_type: 'html', html: `<div class='ad-hero ad-g1'><div class='ad-kicker'>Xanh24</div><h1>Go!</h1><p>${esc(t('idleSub'))}</p></div>`, duration_sec: 10 }];
   // Màn dọc: Mai giới thiệu Xanh24 Go! một lượt ở cuối mỗi vòng (id 0: không tính lượt phát quảng cáo)
   if (introUrl && innerHeight > innerWidth) S.ads = [...S.ads, { id: 0, media_type: 'video', media_url: introUrl, duration_sec: 10, intro: true }];
+  // Một đoạn phim ngắn nhiều người xem mỗi vòng (server/film_studio.py), đã nằm trọn trong bộ nhớ
+  const film = introFilms.length && innerHeight > innerWidth ? introFilms[filmIdx++ % introFilms.length] : null;
+  if (film) S.ads = [...S.ads, { id: 0, media_type: 'video', media_url: film.blob, duration_sec: 15, intro: true }];
   const stage = $('#idleStage');
   stage.innerHTML = S.ads.map((a, i) => {
     let inner = '';
@@ -1529,9 +1532,24 @@ async function loadAds() {
   slideIdx = -1; if (Idle.active) playSlide(0);
 }
 // Tải trọn video vào bộ nhớ rồi mới đưa vào vòng chờ: mạng yếu / mất mạng không làm đứng màn
-let introUrl = '';
+let introUrl = '', introFilms = [], filmIdx = 0;
+async function loadFilms() {
+  try {
+    const items = (await api('/api/public/films/kiosk')).items || [], old = introFilms, out = [];
+    for (const f of items) {
+      const had = old.find(o => o.v === f.v);
+      if (had) out.push(had);
+      else await fetch(f.v).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => out.push({ ...f, blob: URL.createObjectURL(b) })).catch(() => { });
+    }
+    introFilms = out;
+    // tập bị thay: giải phóng bộ nhớ sau khi vòng chờ cũ đã vẽ lại
+    setTimeout(() => old.filter(o => !out.includes(o)).forEach(o => URL.revokeObjectURL(o.blob)), 15 * 60000);
+  } catch { }
+}
 function loadIntro() {
-  if (introUrl || innerHeight <= innerWidth) return;
+  if (innerHeight <= innerWidth) return;
+  loadFilms();
+  if (introUrl) return;
   fetch('/assets/home/hero-mai-9x16.mp4').then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => { introUrl = URL.createObjectURL(b); if (Idle.active) loadAds(); }).catch(() => { });
 }
 let slideT, slideIdx = -1;

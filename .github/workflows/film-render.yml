@@ -1,0 +1,53 @@
+# Máy dựng phim X24 Comedy: mỗi giờ lấy kịch bản đã duyệt ở /admin → Xưởng phim AI, dựng video, tải lên kho của xanh24.com.
+# Cần secret STUDIO_WORKER_KEY (giống hệt biến cùng tên trên Vercel). Chưa có secret thì bỏ qua, không báo lỗi.
+name: Dựng phim X24 Comedy
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: film-render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      X24_SERVER_URL: ${{ vars.X24_SERVER_URL || 'https://www.xanh24.com' }}
+      STUDIO_WORKER_KEY: ${{ secrets.STUDIO_WORKER_KEY }}
+    steps:
+      - name: Có việc không?
+        id: job
+        run: |
+          if [ -z "$STUDIO_WORKER_KEY" ]; then echo "Chưa có secret STUDIO_WORKER_KEY"; exit 0; fi
+          n=$(curl -sS --max-time 60 -X POST -H "Authorization: Bearer $STUDIO_WORKER_KEY" "$X24_SERVER_URL/api/public/studio/worker/count" | jq -r '.n // 0' || echo 0)
+          echo "Kịch bản chờ dựng: $n"
+          if [ "$n" -gt 0 ] 2>/dev/null; then echo "go=1" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.job.outputs.go
+
+      - uses: actions/setup-python@v5
+        if: steps.job.outputs.go
+        with:
+          python-version: "3.12"
+
+      - name: Cài công cụ
+        if: steps.job.outputs.go
+        working-directory: tools/film
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji
+          pip install -q -r requirements.txt
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: Dựng phim
+        if: steps.job.outputs.go
+        run: python tools/film/render.py --minutes 50

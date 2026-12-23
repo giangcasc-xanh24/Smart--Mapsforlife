@@ -580,6 +580,8 @@ def bundle(slug, code=None):
            "ads_config": ads_config(b), "session": session_config(b), "route_base": _public_base() + "/sb/kiosk/?b=" + slug,
            "page_rev": _page_rev(skin_of(b))}
     out["films"] = _films(b, code) if on["events"] else []
+    import film_studio
+    out["shorts"] = film_studio.kiosk_items() if on["events"] and ads_config(b).get("films", 1) != 0 else []  # phim ngắn nhiều người xem, chiếu ở slot thông tin màn chờ
     if sb_campus.is_campus(b):
         out["campus"] = sb_campus.bundle(b)
     r = _db_row(slug)

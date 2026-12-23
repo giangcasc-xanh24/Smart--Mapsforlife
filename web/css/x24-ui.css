@@ -406,3 +406,15 @@ section.tint+section.blk{padding-top:72px}
 .adz .x24ad .hd{font-size:13px;margin-bottom:12px}.adz .x24ad .hd b{font-size:12px;color:var(--nv)}
 .adz .x24ad .row{gap:14px;scrollbar-width:none}.adz .x24ad .row::-webkit-scrollbar{display:none}
 @media(max-width:760px){.adz .x24ad{--cw:140px;padding:14px 12px 8px;border-radius:16px}}
+
+/* Films Xanh24 trên trang chủ */
+.nav a[hidden],.nav.on a[hidden],footer a[hidden]{display:none}
+.shorts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,1fr);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;scrollbar-width:thin}
+.sho{position:relative;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:#0d1f17;scroll-snap-align:start;color:#fff;max-width:240px}
+.sho img{width:100%;height:100%;object-fit:cover}
+.sho::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.78))}
+.sho .pl{position:absolute;right:12px;top:12px;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.5);display:grid;place-items:center}
+.sho .pl svg{width:18px;height:18px;fill:#fff}
+.sho .tt{position:absolute;z-index:1;left:14px;right:14px;bottom:14px;font-weight:700;font-size:.95rem;line-height:1.35}
+.sho .tt small{display:block;font-weight:600;font-size:.76rem;opacity:.85;margin-bottom:2px}
+@media(max-width:760px){.shorts{grid-auto-columns:42vw}}

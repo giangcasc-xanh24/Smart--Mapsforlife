@@ -92,16 +92,20 @@ function savedPlaces() { return [...state.saved].map(id => state.pois.find(place
 // Lối tắt tới các tính năng chung của Xanh24 cho mọi tài khoản người dùng
 const SHORTCUTS = [
   ['/events/', 'calendar', 'Sự kiện Hà Nội', 'Lịch diễn, triển lãm, hội chợ, phim', '#d9480f'],
+  ['/films', 'star', 'Films Xanh24', 'Phim hài ngắn của Linh cá sấu và Mai', '#c2255c'],
   ['/guest/', 'chat', 'Hỏi trợ lý Mai', 'Hỏi đường, ăn gì, chơi đâu', '#7048e8'],
   ['/scan/', 'qr', 'Quét QR màn hình', 'Mai chào bạn, check-in toà nhà', '#00a39a'],
   ['/partner', 'ad', 'Đăng quảng cáo', 'Lên màn hình Xanh24 Go!', '#0c8599'],
   ['#saved', 'star', 'Địa điểm đã lưu', 'Những nơi bạn muốn ghé', '#b37800'],
 ];
 function shortcuts() {
-  let base = SHORTCUTS;
+  let hasFilms = false; // x24-tabbar.js ghi lại khi đã có phim công khai
+  try { hasFilms = localStorage.getItem('x24_films') === '1'; } catch (e) { /* trình duyệt chặn lưu trữ */ }
+  const all = SHORTCUTS.filter(s => hasFilms || s[0] !== '/films');
+  let base = all;
   try { // trường mà sinh viên đã mở trang tin sau khi đăng nhập (web/truong/)
     const s = JSON.parse(localStorage.getItem('x24_truong') || 'null');
-    if (s && /^[a-z0-9-]{2,40}$/.test(s.slug)) base = [[`/truong/${s.slug}`, 'calendar', 'Tin của trường', esc(s.name || 'Tin và sự kiện mới'), '#0D4A5E'], ...SHORTCUTS];
+    if (s && /^[a-z0-9-]{2,40}$/.test(s.slug)) base = [[`/truong/${s.slug}`, 'calendar', 'Tin của trường', esc(s.name || 'Tin và sự kiện mới'), '#0D4A5E'], ...all];
   } catch (e) { /* trình duyệt chặn lưu trữ */ }
   const list = state.xu ? [...base, ['#xu', 'star', 'Túi Xu “Xanh24 Go!”', `${state.xu.xu_mua + state.xu.xu_thuong + (state.xu.xu_qua || 0)} Xu Go! · mời Mai, đổi Voucher Xanh24`, '#15996b']] : base;
   return `<section class="section shortcut-section" aria-label="Tiện ích"><div class="shortcut-grid">${list.map(([href, ic, title, text, tint]) =>
