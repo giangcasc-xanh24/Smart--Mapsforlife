@@ -58,6 +58,7 @@ from mai_voice import mv as mai_voice_bp  # noqa: E402
 from mai_tts import mt as mai_tts_bp  # noqa: E402
 from play_report import play_report  # noqa: E402
 from screen_shots import screen_shots  # noqa: E402
+from live_view import live_view  # noqa: E402
 from screen_watch import screen_watch  # noqa: E402
 from auth import (PERMISSIONS, ROLE_LABEL, audit, check_password, current_user, has_perm, hash_password,  # noqa: E402
                   issue_token, login_failed, login_ok, login_throttled, password_problem, public_user, require,
@@ -135,6 +136,7 @@ app.register_blueprint(mai_voice_bp)
 app.register_blueprint(mai_tts_bp)
 app.register_blueprint(play_report)
 app.register_blueprint(screen_shots)
+app.register_blueprint(live_view)
 app.register_blueprint(screen_watch)
 from web_ads import web_ads as web_ads_bp  # noqa: E402
 app.register_blueprint(web_ads_bp)

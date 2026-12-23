@@ -41,6 +41,7 @@ HEARTBEAT_SEC = 60
 PIN_ITER = 60000        # PBKDF2-HMAC-SHA256 cho PIN menu kỹ thuật (app kiểm tra được khi mất mạng)
 MAX_BODY = 64 * 1024
 SHOT_MAX_BODY = 600 * 1024  # ảnh chụp màn hình (JPEG ≤ 400 KB, base64)
+SHOT_PATHS = ("/api/device/v1/shot", "/api/device/v1/live")
 PLAYLIST_AHEAD = 24 * 3600   # gửi trước lịch 24 giờ tới để màn hình phát được khi mất mạng
 PLAYS_MAX_AGE = 7 * 86400    # nhật ký phát giữ trên máy tối đa 7 ngày khi mất mạng
 GO_PLAY_RE = re.compile(r"/go/play/(\d+)(?:[/?#]|$)")
@@ -159,7 +160,7 @@ def _ip():
 
 
 def _json():
-    limit = SHOT_MAX_BODY if request.path == "/api/device/v1/shot" else MAX_BODY
+    limit = SHOT_MAX_BODY if request.path in SHOT_PATHS else MAX_BODY
     if request.content_length and request.content_length > limit:
         return None
     d = request.get_json(silent=True)
@@ -234,7 +235,7 @@ def _check_signed(pub_b64, uid):
         return "Đồng hồ thiết bị lệch quá 5 phút", "clock"
     # Ảnh chụp màn hình (base64) lớn hơn các yêu cầu khác: trước đây giới hạn chung 64 KB làm mọi ảnh có nội dung
     # (ảnh quảng cáo nhiều chi tiết, > ~48 KB JPEG) bị từ chối 401, app bỏ ảnh → chỉ còn ảnh tối/đơn giản được lưu.
-    limit = SHOT_MAX_BODY if request.path == "/api/device/v1/shot" else MAX_BODY
+    limit = SHOT_MAX_BODY if request.path in SHOT_PATHS else MAX_BODY
     if request.content_length and request.content_length > limit:
         return "Yêu cầu quá lớn", "too_large"
     msg = canonical(request.method, request.path, ts, nonce, request.get_data(cache=True))
@@ -417,6 +418,7 @@ def device_heartbeat():
             m[k] = int(v)
     m["device_owner"] = bool(d.get("device_owner"))
     m["lock_task"] = bool(d.get("lock_task"))
+    m["live"] = bool(d.get("live"))  # app biết gửi ảnh xem trực tiếp (server/live_view.py)
     pw = device_power_mod.clean_report(d.get("power"))
     if pw:
         m["power"] = pw  # lịch hẹn giờ máy đang áp dụng + đang bật/ngủ
@@ -433,7 +435,10 @@ def device_heartbeat():
     import screen_shots
     import screen_watch
     screen_watch.sweep()  # màn khác mất kết nối? (tối đa 1 lần/phút)
-    return jsonify(ok=True, server_time=t, config=_config(dv), commands=screen_shots.take_command(dv["uid"]))
+    import live_view
+    commands = screen_shots.take_command(dv["uid"])
+    live = live_view.on_heartbeat(dict(dv), m["live"], commands)
+    return jsonify(ok=True, server_time=t, config=_config(dv), commands=commands, live=live)
 
 
 @device_v1.route("/api/device/v1/shot", methods=["POST"])
@@ -442,6 +447,14 @@ def device_shot():
     """Ảnh chụp màn hình (bằng chứng phát) do app gửi lên."""
     import screen_shots
     return screen_shots.device_shot()
+
+
+@device_v1.route("/api/device/v1/live", methods=["POST"])
+@signed_device
+def device_live():
+    """Ảnh nhỏ cho trang "Xem trực tiếp", chỉ gửi khi có người đang xem."""
+    import live_view
+    return live_view.device_live()
 
 
 @device_v1.route("/api/device/v1/logs", methods=["POST"])

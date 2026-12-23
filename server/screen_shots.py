@@ -258,6 +258,12 @@ def _local_sig(rel, exp):
     return hmac.new(str(secret()).encode(), f"shot:{rel}:{exp}".encode(), hashlib.sha256).hexdigest()[:40]
 
 
+def sig_ok(rel):
+    """Link ký cục bộ của yêu cầu hiện tại còn hạn và đúng chữ ký?"""
+    exp = request.args.get("exp", "")
+    return exp.isdigit() and int(exp) >= time.time() and hmac.compare_digest(request.args.get("sig", ""), _local_sig(rel, int(exp)))
+
+
 def signed_urls(code, day, names):
     url, _, bucket = _storage()
     if not names:
@@ -316,6 +322,23 @@ def campaign_shots(devices, ad_ids, d0, d1, limit=48, max_lists=60):
 
 
 # ------------------------------------------------------------------ app gửi ảnh (gắn vào device_v1, có chữ ký)
+def decode_jpeg(b64):
+    """bytes của ảnh JPEG app gửi, None nếu không hợp lệ hoặc quá lớn."""
+    try:
+        data = base64.b64decode(str(b64 or ""), validate=True)
+    except Exception:
+        return None
+    return data if 500 <= len(data) <= SHOT_MAX_BYTES and data.startswith(b"\xff\xd8") else None
+
+
+def sent_rot(d):
+    """Góc trang app báo kèm ảnh, None nếu app không gửi."""
+    try:
+        return int(d["rot"]) if "rot" in d else None
+    except (TypeError, ValueError):
+        return None
+
+
 def device_shot():
     """Gọi từ route /api/device/v1/shot (đã qua signed_device)."""
     import device_v1
@@ -323,14 +346,19 @@ def device_shot():
     dv = g.dv
     code = dv["device_code"]
     t = now()
-    try:
-        data = base64.b64decode(str(d.get("jpeg") or ""), validate=True)
-    except Exception:
-        return device_v1._err("Ảnh không hợp lệ")
-    if len(data) < 500 or len(data) > SHOT_MAX_BYTES or not data.startswith(b"\xff\xd8"):
+    data = decode_jpeg(d.get("jpeg"))
+    if data is None:
         return device_v1._err("Ảnh phải là JPEG dưới 400 KB")
     ad_id = device_v1._num(d.get("ad_id"), 0, 1e9) or 0
     proof = bool(d.get("proof")) and ad_id > 0
+    if d.get("requested") and not proof:
+        import live_view
+        try:
+            if live_view.take_old_app_shot(dict(dv), data, ad_id, sent_rot(d)):
+                return jsonify(ok=True, path="")
+        except Exception as e:  # noqa
+            print(f"  (live: lưu ảnh {code} lỗi: {type(e).__name__}: {str(e)[:200]})")
+            return device_v1._err("Chưa lưu được ảnh, thử lại sau", 503, code="storage")
     if proof:
         if t - _last_proof.get(code, 0) < PROOF_GAP_SEC:
             return device_v1._err("Gửi ảnh quá dày", 429, code="rate")
@@ -340,11 +368,7 @@ def device_shot():
             return device_v1._err("Gửi ảnh quá dày", 429, code="rate")
         _last[code] = t
     at = device_v1._num(d.get("at"), t - 86400, t + 300) or t
-    try:
-        sent = int(d["rot"]) if "rot" in d else None
-    except (TypeError, ValueError):
-        sent = None
-    data = upright(data, shot_rot(dict(dv), data, sent))
+    data = upright(data, shot_rot(dict(dv), data, sent_rot(d)))
     try:
         rel = save_shot(code, data, int(at), int(ad_id), proof)
     except Exception as e:  # noqa
@@ -390,8 +414,7 @@ def admin_shot_file(code, day, name):
     """Chỉ dùng khi lưu cục bộ: link ký sống 1 giờ (thẻ <img> không gửi được token đăng nhập)."""
     if not (CODE_RE.match(code) and DAY_RE.match(day) and FILE_RE.match(name)):
         abort(404)
-    exp = request.args.get("exp", "")
-    if not exp.isdigit() or int(exp) < time.time() or not hmac.compare_digest(request.args.get("sig", ""), _local_sig(f"{code}/{day}/{name}", int(exp))):
+    if not sig_ok(f"{code}/{day}/{name}"):
         abort(403)
     p = os.path.join(_local_dir(), code, day, name)
     if not os.path.isfile(p):

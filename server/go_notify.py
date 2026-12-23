@@ -242,6 +242,11 @@ def register(app, ctx, h, refresh):
                     enrich = poi_enrich.tick(budget=150)
                 except Exception as e:  # noqa
                     enrich = {"error": f"{type(e).__name__}: {e}"[:200]}
+                try:  # ảnh "Xem trực tiếp" của các màn: xoá sạch mỗi ngày một lần
+                    import live_view
+                    live_view.purge()
+                except Exception as e:  # noqa
+                    print(f"  (live: dọn ảnh lỗi: {type(e).__name__}: {str(e)[:200]})")
                 return jsonify(ok=True, sent=sent, enrich=enrich)
             if job == "weekly":
                 return jsonify(ok=True, sent=weekly())

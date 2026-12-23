@@ -35,9 +35,11 @@ class KioskService : Service() {
         const val ACTION_SHOT = "com.xanh24.go.kiosk.SHOT"
         const val ACTION_POWER_PUSH = "com.xanh24.go.kiosk.POWER_PUSH"
 
-        /** Activity đăng ký để nhận sự kiện: "pairing", "paired", "config", "revoked", "status:<chữ>". */
+        /** Activity đăng ký để nhận sự kiện: "pairing", "paired", "config", "revoked", "live", "status:<chữ>". */
         @Volatile var listener: ((String) -> Unit)? = null
         @Volatile var lastStatus: String = ""
+        /** Kế hoạch gửi ảnh "Xem trực tiếp" của heartbeat gần nhất (sự kiện "live"). */
+        @Volatile var livePlan: JSONObject? = null
         /** Mục đang phát (MainActivity cập nhật), gửi kèm heartbeat. */
         @Volatile var nowPlaying: String = ""
 
@@ -212,6 +214,9 @@ class KioskService : Service() {
             r.json.optJSONArray("commands")?.let { arr ->
                 for (i in 0 until arr.length()) if (arr.optJSONObject(i)?.optString("type") == "shot") emit("shot")
             }
+            // Có người đang mở trang "Xem trực tiếp": MainActivity bắt đầu gửi ảnh nhỏ (tự dừng khi hết người xem)
+            livePlan = r.json.optJSONObject("live")
+            if (livePlan != null) emit("live")
             runCatching { ScreenShot.upload(api, uid) } // ảnh chụp trước đó chưa gửi được (mất mạng)
             flushLogs(uid)
             runCatching { syncPlaylist(uid) }.onFailure { logLater(this, "warn", "playlist.sync", it.javaClass.simpleName) }
@@ -309,5 +314,6 @@ class KioskService : Service() {
             .put("now_playing", nowPlaying.ifEmpty { if (prefs.profile() == "lcd" || prefs.profile() == "sb") "kiosk-web" else "standby" })
             .put("plays_pending", PlayLog.count(this))
             .put("power", Power.report(this))
+            .put("live", 1) // biết gửi ảnh "Xem trực tiếp"
     }
 }
