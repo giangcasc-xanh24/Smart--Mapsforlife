@@ -380,6 +380,54 @@ with app.app_context():
     check("https://laodong.vn/pho-1.ldo" in N.credit(n1) and "commons.wikimedia.org" in N.credit(n1), "mô tả YouTube dẫn nguồn tin và ảnh")
     F.set_meta("news_at", "0"); check(N.due(day, dict(F.cfg(), news=0)) == 0, "tắt được tuyến này")
     ex("UPDATE film_scripts SET status='approved', created_at=1 WHERE id=?", (s1["id"],)); N.step(day, 0); check(q("SELECT status FROM film_scripts WHERE id=?", (s1["id"],), one=True)["status"] == "rejected", "tin nguội thì bỏ")
+with app.app_context():   # gọi máy dựng ngay khi có việc; người duyệt thì điểm chữ không chặn video
+    hit = []; F._github = lambda u, t: hit.append((u, t)); ex("UPDATE film_scripts SET status='approved', claimed_at=0 WHERE id=?", (s1["id"],)); F.set_meta("kick_at", "0")
+    os.environ.pop("GITHUB_RENDER_TOKEN", None); check(not F.kick_render() and not hit, "chưa có khoá GitHub thì chạy theo lịch cũ")
+    os.environ["GITHUB_RENDER_TOKEN"] = "khoa-thu"; check(F.kick_render() and not F.kick_render() and len(hit) == 1 and hit[0][0].endswith("film-render.yml/dispatches"), "có việc thì gọi máy dựng, 10 phút một lần")
+    def boom(u, t): raise OSError("khoa-thu")
+    F._github = boom; F.set_meta("kick_at", "0"); check(not F.kick_render() and F.meta("kick_err") == "OSError", "GitHub lỗi thì ghi lại, không lộ khoá"); del os.environ["GITHUB_RENDER_TOKEN"]
+    vs = {}
+    for who in ("admin", "tự động"):
+        ex("UPDATE film_scripts SET status='rendered', score=50, flags='[]', decided_by=? WHERE id=?", (who, s1["id"])); vs[who] = ex("INSERT INTO film_videos(title,script_id,status,files,feedback,created_at) VALUES('v',?,'review','{}','',?)", (s1["id"], int(time.time())))
+        F.auto_approve(); vs[who] = q("SELECT status FROM film_videos WHERE id=?", (vs[who],), one=True)["status"]
+    check(vs == {"admin": "published", "tự động": "review"}, "kịch bản anh Giang đã duyệt thì video không chờ duyệt điểm lần nữa")
+# --- TikTok: nối kênh, gửi bản nháp, theo dõi
+import film_tiktok as T
+os.environ.update(TIKTOK_CLIENT_KEY="ck", TIKTOK_CLIENT_SECRET="cs")
+tk = {"init": [], "put": [], "st": "SEND_TO_USER_INBOX", "full": False, "grant": []}
+def thttp(url, data=None, headers=None, method=None, timeout=60):
+    J = lambda o, code=200: (code, {}, json.dumps(o).encode())
+    if "oauth/token" in url: tk["grant"].append(data.decode()); return J({"access_token": "at%d" % len(tk["grant"]), "refresh_token": "rt%d" % len(tk["grant"]), "expires_in": 86400, "scope": T.SCOPES})
+    if "oauth/revoke" in url: return 200, {}, b""
+    if "user/info" in url: return J({"data": {"user": {"display_name": "Xanh24"}}, "error": {"code": "ok"}})
+    if "inbox/video/init" in url:
+        if tk["full"]: return J({"error": {"code": "spam_risk_too_many_pending_share"}}, 403)
+        tk["init"].append(json.loads(data)["source_info"]); return J({"data": {"publish_id": "p%d" % len(tk["init"]), "upload_url": "https://open-upload.tiktokapis.com/video/?id=1"}, "error": {"code": "ok"}})
+    if "status/fetch" in url: return J({"data": {"status": tk["st"]}, "error": {"code": "ok"}})
+    tk["put"].append(headers["Content-Range"]); return 201, {}, b""
+yhttp, T._http, T._video = T._http, thttp, lambda v: b"x" * 20000
+check(c.get("/api/admin/studio/tiktok/callback?code=a&state=sai").status_code == 302 and not tk["grant"], "TikTok: sai state thì không nhận")
+u = a.post("/api/admin/studio/tiktok/connect", headers=H).json["url"]; stt = re.search(r"state=([^&]+)", u).group(1)
+a.get("/api/admin/studio/tiktok/callback?code=abc&state=" + stt, headers=H); o = a.get("/api/admin/studio", headers=H).json["tiktok"]
+check("video.upload" in u and o["connected"] and o["channel"] == "Xanh24" and "rt1" not in json.dumps(o) and "at1" not in json.dumps(o), "TikTok: nối được kênh, không lộ khoá")
+check(T.chunks(20000) == (20000, [(0, 19999)]) and T.chunks(100 << 20)[1] == [(0, (32 << 20) - 1), (32 << 20, (64 << 20) - 1), (64 << 20, (100 << 20) - 1)], "TikTok: chia mảnh đúng quy định")
+check(c.post("/api/admin/studio/tiktok/send/1").status_code in (401, 403), "TikTok: gửi cần đăng nhập quản trị")
+with app.app_context():
+    vid = ex("INSERT INTO film_videos(title,script_id,status,published_at,files) VALUES('TT',?,'published',?,?)", (s1["id"], int(time.time()), json.dumps({"v": "/media/2026/12/a.mp4"})))
+    check(a.post(f"/api/admin/studio/tiktok/send/{vid}", headers=H).status_code == 200 and tk["put"] == ["bytes 0-19999/20000"] and a.post(f"/api/admin/studio/tiktok/send/{vid}", headers=H).status_code == 409, "TikTok: gửi một lần, không trùng")
+    tk["st"] = "PUBLISH_COMPLETE"; T.refresh(); check(T.sent()[vid]["s"] == "PUBLISH_COMPLETE" and T.status()["posted"] == 1, "TikTok: biết video đã được đăng")
+    ex("INSERT INTO film_videos(title,script_id,status,published_at,files) VALUES('TT2',?,'published',?,?)", (s1["id"], int(time.time()), json.dumps({"v": "/media/2026/12/b.mp4"})))
+    m = T.sent(); m[vid]["at"] = 1; T._save(m); tk["full"] = True; real_now, noon = T.now, T.now() // 86400 * 86400 + 5 * 3600; T.now = lambda: noon
+    F.set_meta("tt_check_at", str(noon)); ex("UPDATE film_videos SET published_at=?", (noon,)); err = ""
+    cf0 = F.cfg; F.cfg = lambda: dict(cf0(), yt_from=6, yt_to=23)
+    try: T.step()
+    except RuntimeError as e: err = str(e)
+    check("too_many_pending" in err and "5 bản nháp" in F.meta("tt_error") and T.step() is None, "TikTok: hộp thư đầy thì nghỉ, báo rõ")
+    F.set_meta("tt_pause", "0"); tk["full"] = False; check((T.step() or {}).get("step") == "tiktok" and T.step() is None, "TikTok: tự gửi, giãn cách trong ngày")
+    F.set_meta("tt_access", ""); T._token(); check("refresh_token=rt" in tk["grant"][-1] and F.meta("tt_refresh") == "rt%d" % len(tk["grant"]), "TikTok: gia hạn thì lưu khoá mới"); T.now, F.cfg = real_now, cf0
+check(a.put("/api/admin/studio/tiktok/verify", headers=H, json={"code": "tiktokAbC12345678.txt"}).json["verify"] == "AbC12345678" and c.get("/tiktokAbC12345678.txt").text == "tiktok-developers-site-verification=AbC12345678" and c.get("/tiktokKhac12345.txt").status_code == 404, "TikTok: phát tệp xác minh trang web")
+a.delete("/api/admin/studio/tiktok", headers=H)
+with app.app_context(): check(not T.connected() and not F.meta("tt_access"), "TikTok: ngắt kết nối là xoá khoá")
 sq3 = open(os.path.join(ROOT, "server/migrations_main/0020_film_social.sql"), encoding="utf-8").read()
 sq2 = open(os.path.join(ROOT, "server/migrations_main/0019_film_comments.sql"), encoding="utf-8").read()
 sql = open(os.path.join(ROOT, "server/migrations_main/0018_film_studio.sql"), encoding="utf-8").read()

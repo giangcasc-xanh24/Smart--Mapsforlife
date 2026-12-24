@@ -102,6 +102,7 @@ DEFAULTS = {
     "auto_lessons": True,    # tự áp dụng bài học AI rút ra
     "youtube": True,         # tự đăng YouTube sau khi duyệt (chỉ chạy khi đã nối kênh)
     "yt_per_day": 30, "yt_from": 6, "yt_to": 23,   # số video công chiếu mỗi ngày, rải đều từ giờ này tới giờ kia (giờ Hà Nội)
+    "tiktok": True, "tt_per_day": 4,          # gửi bản nháp vào hộp thư TikTok (film_tiktok.py); TikTok chỉ cho 5 bản chờ mỗi 24 giờ
     "auto_look": True, "min_look": 65,        # AI xem khung hình trước khi tự đăng
     "kpi_growth": 20, "drama_max": 12,        # % tăng mục tiêu mỗi ngày; số kịch bản hài drama tối đa mỗi ngày
     "cm_on": True, "cm_auto": True, "cm_per_day": 80,   # Mai trả lời bình luận YouTube (film_comments.py)
@@ -582,7 +583,7 @@ def auto_approve():
         for r in q("SELECT id FROM film_scripts WHERE status='draft' AND score>=? AND flags='[]' AND feedback=''", (c["min_script"],)):
             ex("UPDATE film_scripts SET status='approved', tries=0, decided_by='tự động', updated_at=? WHERE id=? AND status='draft'", (now(), r["id"]))
     if c["auto_video"]:
-        for r in q("SELECT v.id, v.files, v.created_at FROM film_videos v JOIN film_scripts s ON s.id=v.script_id WHERE v.status='review' AND v.feedback='' AND s.score>=? AND s.flags='[]'", (c["min_video"],)):
+        for r in q("SELECT v.id, v.files, v.created_at FROM film_videos v JOIN film_scripts s ON s.id=v.script_id WHERE v.status='review' AND v.feedback='' AND (s.score>=? OR s.decided_by NOT IN ('','tự động')) AND s.flags='[]'", (c["min_video"],)):
             f = _jl(r["files"], {})
             if c["auto_look"] and f.get("sheet"):   # chờ AI xem hình; quá 6 giờ chưa xem được thì đăng theo điểm kịch bản
                 lk = (f.get("qc") or {}).get("look")
@@ -663,6 +664,14 @@ def tick():
     except Exception as e:
         print(f"  (Xưởng phim: YouTube {type(e).__name__}: {e})")
         out.append({"step": "youtube", "error": str(e)[:200]})
+    try:
+        import film_tiktok
+        y = film_tiktok.step()
+        if y:
+            out.append(y)
+    except Exception as e:
+        print(f"  (Xưởng phim: TikTok {type(e).__name__}: {e})")
+        out.append({"step": "tiktok", "error": str(e)[:200]})
     import film_kpi
     try:
         w = film_kpi.step_look()
@@ -685,6 +694,7 @@ def tick():
         except Exception as e:
             print(f"  (Xưởng phim: biên kịch {type(e).__name__}: {e})")
             out.append({"step": "write", "error": str(e)[:200]})
+    kick_render()
     if out:
         set_meta("last_step", _dj(dict(out[-1], at=now())))
     try:
@@ -729,6 +739,29 @@ def _worker(fn):
 
 
 WAITING = "status='approved' OR (status='rendering' AND claimed_at<?)"
+
+
+def kick_render():
+    """Có kịch bản đã duyệt thì gọi máy dựng ngay. Lịch hẹn giờ của GitHub có hôm bỏ nhiều tiếng liền (24/12/2026), nên không chỉ trông vào nó.
+    Cần GITHUB_RENDER_TOKEN: fine-grained token, chỉ kho mã này, quyền Actions: Read and write. Chưa có thì vẫn chạy theo lịch cũ."""
+    tok = (os.environ.get("GITHUB_RENDER_TOKEN") or "").strip()
+    if not tok or now() - _int(meta("kick_at", "0"), 0, 1 << 40) < 600 or not q("SELECT id FROM film_scripts WHERE " + WAITING + " LIMIT 1", (now() - STALE,), one=True):
+        return False
+    set_meta("kick_at", now())
+    repo = (os.environ.get("VERCEL_GIT_REPO_OWNER") or "giangcasc-xanh24") + "/" + (os.environ.get("VERCEL_GIT_REPO_SLUG") or "Smart--Mapsforlife")
+    try:
+        _github(f"https://api.github.com/repos/{repo}/actions/workflows/film-render.yml/dispatches", tok)
+        set_meta("kick_err", "")
+        return True
+    except Exception as e:   # chỉ ghi mã lỗi, không ghi khoá
+        set_meta("kick_err", f"{type(e).__name__} {getattr(e, 'code', '')}".strip())
+        return False
+
+
+def _github(url, tok):
+    import urllib.request
+    h = {"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "Content-Type": "application/json", "User-Agent": "xanh24-studio"}
+    urllib.request.urlopen(urllib.request.Request(url, b'{"ref":"main"}', h, method="POST"), timeout=8).read()
 
 
 @studio.route("/api/public/studio/worker/count", methods=["POST"])
@@ -960,10 +993,12 @@ def _video_pub(v, names):
 def admin_overview():
     if not enabled():
         return _off()
+    import film_tiktok
     import film_youtube
     cnt = lambda t: {r["status"]: r["n"] for r in q(f"SELECT status, COUNT(*) n FROM {t} GROUP BY status")}
     return jsonify(enabled=True, cfg=cfg(), progress=progress(), scripts=cnt("film_scripts"), videos=cnt("film_videos"), features=FEATURES, spent=round(ai_spent(), 2), places=PLACES,
-                   youtube=film_youtube.status(), worker_key=bool(os.environ.get("STUDIO_WORKER_KEY") or os.environ.get("CRON_SECRET")),
+                   youtube=film_youtube.status(), tiktok=film_tiktok.status(), worker_key=bool(os.environ.get("STUDIO_WORKER_KEY") or os.environ.get("CRON_SECRET")),
+                   kick=bool(os.environ.get("GITHUB_RENDER_TOKEN")), kick_err=meta("kick_err", ""),
                    lessons_pending=q("SELECT COUNT(*) n FROM film_lessons WHERE status='proposed'", one=True)["n"])
 
 
@@ -971,7 +1006,7 @@ def admin_overview():
 @require("users.manage")
 def admin_cfg():
     d, c = request.get_json(silent=True) or {}, cfg()
-    lim = {"cm_per_day": (0, 120), "cm_sync_per_day": (0, 60), "min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "news": (0, 12), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
+    lim = {"tt_per_day": (1, 5), "cm_per_day": (0, 120), "cm_sync_per_day": (0, 60), "min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "news": (0, 12), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
     for k in DEFAULTS:
         if k not in d:
             continue
@@ -1035,6 +1070,7 @@ def admin_script_set(sid):
         if r["status"] not in ("draft", "failed", "rejected") or not _jl(r["body"], {}).get("lines"):
             return jsonify(error="Kịch bản chưa viết xong hoặc đã duyệt rồi"), 409
         ex("UPDATE film_scripts SET status='approved', tries=0, claimed_at=0, error='', decided_by=?, updated_at=? WHERE id=?", (who, now(), sid))
+        kick_render()
     elif act == "reject":
         if r["status"] in ("rendering", "rendered"):
             return jsonify(error="Kịch bản đang dựng hoặc đã dựng"), 409
@@ -1064,6 +1100,7 @@ def admin_scripts_bulk():
     ids = [_int(x, 0, 1 << 40) for x in ((request.get_json(silent=True) or {}).get("ids") or [])[:150]]
     n = sum(_rowcount("UPDATE film_scripts SET status='approved', tries=0, claimed_at=0, decided_by=?, updated_at=? WHERE id=? AND status='draft' AND flags='[]'",
                       (g.user["username"], now(), i)) for i in ids)
+    kick_render()
     audit("studio.script.bulk", "film_scripts", ",".join(map(str, ids))[:200], str(n))
     return jsonify(ok=True, approved=n)
 
