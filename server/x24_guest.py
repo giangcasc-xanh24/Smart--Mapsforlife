@@ -171,6 +171,10 @@ def _pub0(r, uid=None):
         if _campus(r):
             import sb_campus
             sug = sb_campus.suggested(r["building"], lang) or sug
+        else:
+            import mai_care
+            if mai_care.enabled() and lang != "en":
+                sug = mai_care.SUGGEST + sug
         return {"token": r["token"], "building": "", "building_name": "Xanh24", "mode": "general", "campus": _campus(r), "lang": lang, "msgs": msgs,
                 "mine": bool(uid and r["account_id"] == uid), "claimed": bool(r["account_id"]), "mai": {},
                 "suggested": sug, "ai": sb_mai.chat_on(),
@@ -338,7 +342,7 @@ def ask(token):
         out = sb_mai.weather(r["building"], question, lang) or dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
          "t": now(), "src": "web", "id": secrets.token_hex(4), "k": str(out.get("kind") or "")[:12]}  # id + loại câu: Túi Xu (cảm ơn Mai)
-    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad", "weather", "travel", "stay", "tel", "quiet", "eld"):
+    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad", "weather", "travel", "stay", "tel", "quiet", "eld", "care"):
         if out.get(k):
             m[k] = out[k]
     by = out.pop("by", None)
@@ -386,10 +390,30 @@ def _ask_general(question, lang, hist, geo=None, uid=None):
             print(f"  (mai prefs: {type(e).__name__}: {e})")
     import mai_elder
     care = mai_elder.state(question, hist, person, pf)
+    import mai_care
+    try:  # người thân nhờ Mai chăm: cách gọi đã chọn, lời dặn, số liệu thật
+        care = mai_care.elder_state(care, uid, person)
+        extra = mai_care.prompt(uid, care)
+        if extra:
+            care = dict(care, extra=extra)
+    except Exception as e:
+        print(f"  (mai care: {type(e).__name__}: {e})")
     person = mai_elder.person_for(person, care)
     # nguy cấp đang xảy ra → câu an toàn + nút gọi 115 ngay, trước AI, lối tắt và bộ lọc từ xấu
     out = mai_elder.emergency(question, lang, (person or {}).get("pronoun"))
+    if not out:
+        try:
+            out = mai_care.handle(question, uid, hist)
+        except Exception as e:
+            print(f"  (mai care: {type(e).__name__}: {e})")
     out = dict(out, ok=True) if out else _ask_general0(question, lang, hist, geo, uid, person, pf, care)
+    try:
+        if mai_care.observe(uid, question, care, out):
+            out["care_flush"] = True  # trang gọi gửi thư báo ngay
+        elif out and care["mode"] == "carer" and out.get("kind") != "care" and not out.get("emg") and mai_care.enabled() and not mai_care.caring(uid):
+            out["care"] = "offer"
+    except Exception as e:
+        print(f"  (mai care: {type(e).__name__}: {e})")
     if out and out.get("text"):
         out["text"] = mai_person.personalize(out["text"], person)
     if out and care["mode"] == "elder":
