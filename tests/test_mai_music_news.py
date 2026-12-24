@@ -1,4 +1,5 @@
 """Mai mở nhạc theo yêu cầu (server/mai_music.py) và kể tin thời sự (server/mai_news.py): hiểu câu nói, lọc video, hạn mức, tự nạp mới, đối chiếu tin, bảng, cron."""
+import re
 import json, os, sys, tempfile, time
 from email.utils import formatdate
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -158,7 +159,8 @@ def get(url, limit=0):
 film_news._get = get
 x = N.parse(rss("nhandan.vn", 1, "a"), "xa-hoi")[0]
 check("bí mật" not in x["lead"] and abs(time.time() - 600 - x["at"]) < 90, "bỏ danh sách bài liên quan, hiểu múi giờ +07:00")
-check(not N.parse(rss("evil.vn", 1, "a"), "xa-hoi"), "chỉ nhận link của báo Nhân Dân và VietnamPlus")
+check(not N.parse(rss("evil.vn", 1, "a"), "xa-hoi"), "chỉ nhận link của các báo đã chọn")
+check(not N.parse(re.sub(r"<pubDate>.*?</pubDate>", "<pubDate>12/23/2026 11:32:00 PM</pubDate>", rss("nhandan.vn", 1, "a")), "xa-hoi"), "không đọc được ngày đăng thì không coi là tin mới")
 src = ("Tăng lương hưu 8%", "Quốc hội họp sáng nay tại Hà Nội, thông qua nghị quyết tăng lương hưu 8% cho người nghỉ hưu từ ngày 1/7.")
 check(N.faithful("Người nghỉ hưu sắp được tăng lương thêm 8 phần trăm, Quốc hội vừa thông qua ở Hà Nội.", *src) == "", "bản kể đúng dữ kiện thì nhận")
 check(N.faithful("Lương hưu tăng 9 phần trăm.", *src) and N.faithful("Ông Nguyễn Văn A cho biết lương hưu tăng 8 phần trăm.", *src) and N.faithful("Lương hưu ở Huế tăng 8 phần trăm.", *src), "thêm con số, tên người, địa danh lạ thì bỏ")
@@ -178,6 +180,19 @@ M._claude = fake
 j = c.get("/api/public/news/cron", headers=H).get_json()
 check(j["ok"] and j["new"] == 22 and j["read"] == 12 and j["told"] == 10 and len(j["feeds_err"]) == 1, f"một nguồn hỏng không làm hỏng lượt; bỏ tin không hợp và tin AI bịa ({j})")
 check(c.get("/api/public/news/cron", headers=H).get_json()["new"] == 0, "không nạp trùng tin")
+seen = []
+def down(url, limit=0):
+    seen.append(url)
+    if "nhandan" in url or "vietnamplus" in url:
+        raise OSError("403")
+    return rss(url.split("/")[2], 1, url.split("/")[-1])
+film_news._get = down
+with app.app_context():
+    n, errs = N.collect()
+    check(n == len(N.BACKUP) and len(errs) == len(N.FEEDS) and {r["src"] for r in N.q("SELECT src FROM x24_news WHERE url LIKE '%.rss-0.html'")} == {"Thanh Niên", "Tiền Phong", "Dân trí"}, f"hai báo chính không đọc được thì lấy báo dự phòng, đúng tên báo ({n}, {len(errs)})")
+    N.ex("DELETE FROM x24_news WHERE url LIKE '%.rss-0.html'")
+film_news._get = get
+check({f[0] for f in N.BACKUP} == set(N.CATS) and all(N._host(f[2]) == f[1] for f in N.BACKUP), "chuyên mục nào cũng có báo dự phòng")
 yes = ["Đọc tin thời sự hôm nay cho tôi nghe", "hôm nay có tin gì mới", "có tin gì không cháu", "Kể tin khác", "Có tin sức khoẻ nào mới", "Tin thế giới hôm nay", "tin về lương hưu", "đọc báo cho bác nghe", "co tin gi moi"]
 check(all(N.wants(s) for s in yes), "hiểu câu hỏi thời sự")
 no = ["tôi không tin", "nhắn tin cho con tôi", "báo giá quảng cáo", "thông tin toà nhà", "cháu có tin không", "đăng tin lên màn hình", "tin tức sự kiện", "Có nhà thuốc nào gần đây?", "thời tiết hôm nay"] + MG.SUGGESTED
