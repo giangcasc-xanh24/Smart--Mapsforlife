@@ -1,0 +1,429 @@
+"""Mai mở nhạc theo yêu cầu cho người cao tuổi (Giang 24/12/2026): bolero, cải lương, vọng cổ, dân ca, nhạc xưa…
+
+1. handle(): hiểu câu "mở bài Tình anh bán chiếu", "nghe cải lương Lệ Thuỷ", "to lên chút", "hẹn 20 phút rồi tắt" mà không cần AI,
+   trả danh sách video YouTube + lệnh cho trình phát (web/js/mai-music.js).
+2. Kho nhạc x24_music: mỗi dòng nhạc trong TOPICS được cron (mỗi giờ) tìm lại hằng ngày trên YouTube, xen kẽ bài mới đăng trong 45 ngày.
+   Bài khách hỏi riêng thì tìm ngay rồi nhớ 20 ngày.
+
+Luật của YouTube (đã đọc 24/12/2026): chỉ phát bằng trình phát nhúng chính thức, luôn hiện khung hình ≥ 200×200, không che, không tách tiếng khỏi hình,
+không tải về, không phát khi khung hình bị ẩn; dữ liệu tìm kiếm giữ tối đa 30 ngày. search.list có hạn mức riêng 100 lượt / ngày cho cả dự án,
+tách khỏi phần đăng video, nên DAILY chia sẵn: cron tối đa 30, khách tối đa 60.
+Tìm bằng quyền của kênh đã nối trong Xưởng phim (film_youtube) hoặc env YOUTUBE_API_KEY. Tắt hẳn: XANH24_MUSIC=0.
+"""
+import html
+import json
+import os
+import random
+import re
+import time
+import unicodedata
+import urllib.parse
+from datetime import datetime, timedelta, timezone
+
+from flask import Blueprint, jsonify
+
+from db import connect, ex, now, q
+from mai_elder import E, W, _hit, _pair, _raw, strip
+
+music_bp = Blueprint("mai_music", __name__)
+ICT = timezone(timedelta(hours=7))
+DAILY = {"cron": 30, "ask": 60}
+KEEP, FRESH = 29 * 86400, 20 * 86400
+SUGGEST = ["Mở nhạc bolero xưa cho tôi nghe"]
+TABLES = ("x24_music", "x24_music_quota")
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS x24_music(
+  key TEXT PRIMARY KEY, query TEXT DEFAULT '', items TEXT DEFAULT '[]', topic INTEGER DEFAULT 0, tried_at INTEGER DEFAULT 0, at INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS x24_music_quota(
+  day TEXT NOT NULL, who TEXT NOT NULL, n INTEGER DEFAULT 0, PRIMARY KEY(day, who)
+)"""
+
+# (mã, tên gọi, câu tìm trên YouTube, mẫu nhận ra). Dòng cụ thể đứng trước dòng chung.
+TOPICS = [
+    ("tan-co", "tân cổ giao duyên", "tân cổ giao duyên hay nhất", r"tân cổ( giao duyên)?"),
+    ("vong-co", "vọng cổ", "vọng cổ hay nhất nghệ sĩ gạo cội", r"vọng cổ|ca cổ|sáu câu"),
+    ("trich-doan", "trích đoạn cải lương", "trích đoạn cải lương xưa hay nhất", r"trích đoạn( cải lương)?"),
+    ("cai-luong", "cải lương", "cải lương xưa nguyên tuồng", r"tuồng cải lương|cải lương( xưa| nguyên tuồng| tuồng cổ| xã hội| hay)*|tuồng cổ"),
+    ("don-ca", "đờn ca tài tử", "đờn ca tài tử Nam Bộ", r"(đờn|đàn) ca tài tử"),
+    ("hoa-tau-bolero", "hoà tấu bolero", "hòa tấu guitar bolero không lời", r"(hoà|hòa) tấu( guitar| ghi ta)?( bolero| nhạc vàng)"),
+    ("bolero", "bolero", "bolero nhạc vàng xưa hay nhất", r"bolero( xưa| trữ tình| hay)*|nhạc vàng( xưa| bolero| hay)*|nhạc sến|nhạc trữ tình( xưa)?|nhạc lính"),
+    ("tien-chien", "nhạc tiền chiến", "nhạc tiền chiến hay nhất", r"(nhạc )?tiền chiến"),
+    ("cach-mang", "nhạc cách mạng", "nhạc cách mạng bài ca đi cùng năm tháng", r"nhạc đỏ|(nhạc|ca khúc|bài hát) cách mạng|(những )?bài ca đi cùng năm tháng|nhạc bộ đội|nhạc trường sơn"),
+    ("trinh", "nhạc Trịnh", "nhạc Trịnh Công Sơn Khánh Ly", r"nhạc trịnh( công sơn)?|trịnh công sơn"),
+    ("quan-ho", "quan họ Bắc Ninh", "quan họ Bắc Ninh hay nhất", r"(dân ca )?quan họ( bắc ninh| cổ)*"),
+    ("cheo", "chèo", "hát chèo cổ hay nhất", r"(hát |vở |nhạc |làn điệu )?chèo( cổ)?"),
+    ("chau-van", "hát văn", "hát chầu văn hay nhất", r"(hát )?chầu văn|hát văn"),
+    ("xam", "hát xẩm", "hát xẩm Hà Thị Cầu Xuân Hoạch", r"(hát )?xẩm"),
+    ("ca-tru", "ca trù", "ca trù cổ", r"ca trù|hát ả đào"),
+    ("vi-giam", "dân ca ví giặm", "dân ca ví giặm Nghệ Tĩnh hay nhất", r"(dân ca )?(ví[ ,]*(giặm|dặm))( nghệ tĩnh)?|dân ca (xứ nghệ|nghệ tĩnh)"),
+    ("ca-hue", "ca Huế", "ca Huế nhã nhạc hay nhất", r"ca huế|hò huế|dân ca huế|nhã nhạc( cung đình)?( huế)?"),
+    ("nam-bo", "dân ca Nam Bộ", "dân ca Nam Bộ hay nhất điệu lý", r"dân ca (nam bộ|miền nam|miền tây)|điệu lý"),
+    ("hat-ru", "hát ru", "hát ru ầu ơ ba miền", r"hát ru|ru con|ầu ơ"),
+    ("ngam-tho", "ngâm thơ", "ngâm thơ tiếng thơ hay nhất", r"ngâm thơ|tiếng thơ"),
+    ("dan-ca", "dân ca ba miền", "dân ca ba miền hay nhất", r"dân ca( ba miền| việt nam| bắc bộ| hay)*"),
+    ("sao-dan", "sáo trúc, đàn bầu", "hòa tấu sáo trúc đàn bầu đàn tranh thư giãn", r"sáo trúc|đàn (bầu|tranh|nhị|cò|kìm|nguyệt)|nhạc dân tộc|nhạc cụ dân tộc"),
+    ("em-diu", "nhạc êm dễ ngủ", "nhạc không lời nhẹ nhàng dễ ngủ sáo trúc đàn tranh", r"nhạc (êm|nhẹ|nhẹ nhàng|dễ ngủ|ngủ|thư giãn|không lời|hoà tấu|hòa tấu|thiền)( dịu| nhàng| dễ ngủ| thư giãn)*"),
+    ("phat-giao", "nhạc Phật giáo", "nhạc Phật giáo nhẹ nhàng", r"nhạc (phật|phật giáo|thiền phật giáo)"),
+    ("xuan", "nhạc xuân xưa", "nhạc xuân xưa hay nhất", r"nhạc (xuân|tết)( xưa)?"),
+    ("me-que", "bài hát về mẹ và quê hương", "bài hát về mẹ quê hương hay nhất", r"(nhạc|bài hát|bài) về (mẹ|cha|quê hương|quê)"),
+    ("khieu-vu", "nhạc khiêu vũ", "hòa tấu nhạc khiêu vũ tango chachacha rumba xưa", r"nhạc (khiêu vũ|tango|dân vũ|dưỡng sinh|chachacha|rumba)|tango"),
+]
+# (tên đầy đủ, mẫu, từ thêm vào câu tìm): nghe tên là biết dòng nhạc
+ARTISTS = [(n, w) for w, ns in {
+    "cải lương vọng cổ": "Út Trà Ôn|Lệ Thuỷ|Lệ Thủy|Minh Vương|Minh Cảnh|Minh Phụng|Mỹ Châu|Bạch Tuyết|Ngọc Giàu|Thanh Nga|Thanh Sang|Út Bạch Lan|Thành Được|Hữu Phước|Diệp Lang|Thanh Tuấn|Vũ Linh|Tài Linh|"
+                         "Phượng Liên|Châu Thanh|Phượng Hằng|Kim Tử Long|Ngọc Huyền|Thoại Mỹ|Trọng Phúc|Viễn Châu|Hùng Cường|Tấn Tài|Phùng Há|Thanh Kim Huệ|Thanh Hằng",
+    "bolero": "Chế Linh|Thanh Tuyền|Giao Linh|Tuấn Vũ|Hương Lan|Duy Khánh|Hoàng Oanh|Phương Dung|Thanh Thuý|Thanh Thúy|Nhật Trường|Trường Vũ|Như Quỳnh|Phi Nhung|Mạnh Quỳnh|Lệ Quyên|Quang Lê|Trúc Phương|Lam Phương|Sơn Tuyền|Thiên Trang|Elvis Phương|Hoàng Thi Thơ",
+    "nhạc cách mạng": "Thu Hiền|Trung Đức|Thanh Hoa|Trọng Tấn|Đăng Dương|Việt Hoàn|Anh Thơ|Tường Vi|Quốc Hương|Kiều Hưng|Thương Huyền|Lê Dung|Trần Khánh|Bích Liên|Tân Nhàn",
+    "": "Khánh Ly|Thái Thanh|Sĩ Phú|Tuấn Ngọc|Ánh Tuyết|Hồng Nhung|Ngọc Tân|Văn Cao|Đoàn Chuẩn|Đặng Thế Phong|Hà Thị Cầu|Thuý Cải|Thúy Cải"}.items() for n in ns.split("|")]
+_TOPIC = {t[0]: t for t in TOPICS}
+_TRE = [(t[0], _pair(W + "(?:" + t[3] + ")" + E)) for t in TOPICS]
+_ART = [(n, w, _pair(W + re.escape(n.lower()) + E)) for n, w in ARTISTS]
+
+WHO = r"(?:tôi|tui|tớ|mình|em|anh|chị|cô|chú|bác|ông|bà|cụ|cháu|con|bố|mẹ|má|ba|cả nhà|bọn mình|chúng tôi)"
+_PLAY = _pair(r"^(?:.{0,40}[,.!?] ?)?(?:(?:mai|cháu|con|em|bạn)(?: ơi| à)?,? ?)?(?:(?:hãy|làm ơn|giúp|nhờ|cho|giờ|bây giờ|lại|" + WHO + r"|mai|cháu|có thể|muốn|thích|thèm|đang|được|là|cứ) )*(mở|bật|phát|nghe|hát|ngâm)(?: |$)"
+              r"|" + W + r"(?:cho|muốn|thèm|kiếm|tìm)(?: " + WHO + r")?(?: xin)?(?: được)? (?:nghe|xem)(?: |$)|" + W + r"(?:mở|bật|phát)(?: giúp| giùm| dùm| cho)?(?: " + WHO + r")?(?: nghe)? (?:một |vài |mấy |ít )?(?:bài|bản|nhạc|tuồng|vở|dân ca|cải lương|vọng cổ)" + E)
+_NOUN = _pair(W + r"(?:bài hát|bài ca|bài nhạc|bản nhạc|ca khúc|nhạc|tuồng|vở|bài)" + E)
+_MUSIC = _pair(W + r"(?:nhạc|bài hát|bài ca|ca khúc|đang nghe|âm lượng)" + E)
+# hỏi kiến thức, đi xem, mua, soạn, học… hoặc "nghe" không phải nghe nhạc: để phần khác trả lời
+_NOT = re.compile(W + r"(?:là gì|là ai|có từ|ở đâu|chỗ nào|quán|phòng trà|sự kiện|đêm nhạc|liveshow|nhạc hội|nhà hát|rạp|vé|lịch diễn|mua|bán ở|giá bao|của ai|ai (?:viết|hát|sáng tác|là)|sáng tác|soạn|viết|dịch|lời bài|lời của|kể (?:chuyện|gì|về)|nói về|nghĩa|"
+                  r"thấy|hồi (?:đó|đấy|ấy|trước|xưa|còn)|(?:hay|từng|đã|vừa|mới|vẫn|toàn|đang) nghe|nghe (?:xong|hoài|mãi)|không (?:muốn|thích) nghe|đừng|học|dạy|tập|nghe nói|nghe kể|nghe đồn|nghe điện thoại|máy nghe|máy trợ thính|tai nghe|nặng tai|khó nghe|nghe kém|nghe không rõ|nghe rõ|nghe tin|đọc tin|tin tức|thời sự|đọc báo|bao lâu|bao nhiêu|thế nào|như thế nào|ra sao|vì sao|tại sao|"
+                  r"có (?:tốt|lợi|hại|nên)|nên nghe|tác dụng|lợi ích|mở (?:cửa|khoá|khóa|bản đồ|đường|tài khoản|quán|hàng|app|ứng dụng|đèn|máy|hộp|mắt|trang|menu|tiệm|quà|ví|ti vi|tivi)|phát (?:hiện|sóng|âm|biểu|ban|thanh|triển|tài|quà|lương)|mở đầu|mở bài (?:cho|của) (?:bài )?văn|"
+                  r"bài (?:văn|tập|thuốc|báo|viết|học|thơ|toán|luận|phát biểu|trắc nghiệm|đăng|quảng cáo)|quảng cáo|karaoke ở|đọc thơ|đọc truyện|nghe lời|nghe theo|hạt)" + E)
+_NOT_A = re.compile(r"\b(la gi|la ai|o dau|su kien|dem nhac|nha hat|lich dien|loi bai|soan|dich|nghe noi|tai nghe|tin tuc|thoi su|doc bao|bao lau|bao nhieu|the nao|vi sao|tai sao|co tot|mo (cua|khoa|ban do|tai khoan|quan|app|den|may)|phat (hien|am|bieu|thanh)|bai (van|tap|thuoc|bao|viet|hoc|tho|toan))\b")
+
+_MIN = _pair(r"(?:trong |khoảng |độ |chừng |đúng |sau )*(\d{1,3}|nửa|một|hai|mười|mười lăm|hai mươi|ba mươi|bốn mươi lăm|bốn lăm) ?(phút|tiếng|giờ|tiếng đồng hồ)(?: nữa)?(?: rồi (?:tắt|nghỉ|thôi))?" + E)
+_NUM = {"nua": .5, "mot": 1, "hai": 2, "muoi": 10, "muoi lam": 15, "hai muoi": 20, "ba muoi": 30, "bon muoi lam": 45, "bon lam": 45}
+_CMD = [(c, _pair(r"^(?:(?:mai|cháu|con|em)(?: ơi| à)?,? ?)?(?:(?:hãy|làm ơn|giúp|cho|" + WHO + r"|bật|mở|vặn|chỉnh|để|nghe) )*(?:" + p + r")(?: (?:đi|nào|nhé|nha|ạ|với|giúp|cho|" + WHO + r"|mai|cháu|chút|một chút|tí|một tí|xíu|lên|hơn|nữa|thôi|cái|được không|rồi))*[.!? ]*$")) for c, p in [
+    ("stop", r"(?:tắt|dừng|ngừng|ngưng|thôi)(?: hẳn| luôn)?(?: (?:cái )?(?:nhạc|bài(?: hát| này)?|đi|tiếng|video|cải lương|bolero))*|(?:không|thôi không) nghe (?:nữa|nhạc nữa)|nghe đủ rồi"),
+    ("pause", r"tạm (?:dừng|ngừng|nghỉ)(?: nhạc)?|dừng lại một (?:chút|lát)"),
+    ("play", r"(?:nghe|phát|mở|hát|chạy)(?: nhạc)? tiếp|tiếp tục(?: nghe| phát| nhạc| hát)*|mở lại(?: nhạc)?"),
+    ("next", r"(?:đổi|chuyển|sang|qua|bỏ|nghe|hát)?(?: qua| sang)? ?bài (?:khác|tiếp(?: theo)?|kế(?: tiếp)?|sau|này đi)|đổi bài|chuyển bài|next"),
+    ("prev", r"bài (?:trước|vừa rồi|lúc nãy)"),
+    ("up", r"(?:tiếng |nhạc |âm lượng |loa )?(?:(?:to|lớn)(?: tiếng)?(?: lên| hơn| nữa| thêm)+|(?:to|lớn) (?:tiếng|nhạc)(?: lên)?|tăng (?:âm lượng|tiếng|loa)|nhỏ quá|bé quá|không nghe thấy gì)(?: nhạc| tiếng)?"),
+    ("down", r"(?:tiếng |nhạc |âm lượng |loa )?(?:(?:nhỏ|bé|khẽ)(?: tiếng)?(?: lại| xuống| bớt| đi| hơn| nữa| thôi)+|(?:nhỏ|bé) (?:tiếng|nhạc)(?: lại| xuống)?|giảm (?:âm lượng|tiếng|loa)|bớt (?:to|ồn)|to quá|ồn quá|lớn quá)(?: nhạc| tiếng)?"),
+]]
+_VOL = _pair(W + r"(?:âm lượng|tiếng|loa)(?: \w+){0,3} (\d{1,3}) ?(?:%|phần trăm)?")
+_TIMER = _pair(W + r"(?:hẹn giờ|hẹn|tự tắt|tắt nhạc sau|tắt sau|nghe thêm|cho nghe thêm|thêm)" + E)
+
+_LEAD = re.compile(r"^(?:(?:mai|cháu|con|em|bạn)(?: ơi| à)?[,! ]+|(?:hãy|làm ơn|giúp|nhờ|giờ|bây giờ|muốn|thích|thèm|đang|được|xin|cứ|lại|giùm|dùm|có thể|là|mở|bật|phát|tìm|kiếm|hát|cho|nghe|xem|chọn|một|1|vài|mấy|ít|những|các|chút|" + WHO + r")(?: +|$))")
+_LEAD2 = re.compile(r"^(?:(?:bài hát|bài ca|bản nhạc|ca khúc|bài|bản)(?: của| do)?|nhạc của|nhạc|vở|tuồng)(?: |$)")
+_TAIL = re.compile(r"(?:[,. ]+(?:(?:đi|nào|nhé|nha|nhá|ạ|với|nghe)[, ]+(?:mai|cháu|con|em)(?: ơi| ạ)?|cho " + WHO + r"|(?:mai|cháu) ơi|đi|nào|nhé|nha|nhá|ạ|với|cái|coi|được không|được chứ|giùm|dùm|giúp|hộ|cho|nghe|xem|chơi|cho vui|cho đỡ buồn|trên youtube|từ youtube|youtube|trên mạng|của mai|bây giờ|lúc này|hay hay|gì đó|gì cũng được)|[.!?, ])+$")
+_BADT = re.compile(r"cờ vàng|quốc hận|việt cộng|vnch|cộng sản|chống phá|phản động|biểu tình|tin nóng|bóc phốt|chửi|18\+|xxx|sex|reaction|cá độ|nhà cái|casino", re.I)
+
+
+def enabled():
+    return os.environ.get("XANH24_GUEST", "").strip() == "1" and os.environ.get("XANH24_MUSIC", "").strip() != "0"
+
+
+def init_music(log=print):
+    if not enabled():
+        return False
+    from film_comments import secure
+    conn = connect()
+    try:
+        for s in SCHEMA.split(";"):
+            if s.strip():
+                conn.execute(s.strip())
+        secure(conn, TABLES)
+        conn.commit()
+    finally:
+        conn.close()
+    log("  (Mai mở nhạc theo yêu cầu: đã bật)")
+    return True
+
+
+# ------------------------------------------------------------------ hiểu câu nói
+def minutes(raw):
+    m = _hit(_MIN, raw)
+    if not m:
+        return 0
+    w = strip(m.group(1))
+    n = _NUM[w] if w in _NUM else float(m.group(1)) if m.group(1).isdigit() else 0
+    return max(5, min(120, int(n * (1 if strip(m.group(2)) == "phut" else 60)))) if n else 0
+
+
+def command(raw, playing):
+    """Lệnh cho trình phát: {"cmd": …, "v": …} hoặc None. Câu cụt ("to lên", "bài khác") chỉ hiểu khi đang mở nhạc."""
+    if len(raw) > 70:
+        return None
+    says = bool(_hit(_MUSIC, raw))
+    if not (playing or says):
+        return None
+    mins = minutes(raw)
+    if mins and _hit(_TIMER, raw):
+        return {"cmd": "timer", "v": mins}
+    m = _hit(_VOL, raw)
+    if m and not mins:
+        return {"cmd": "vol", "v": max(5, min(100, int(m.group(1))))}
+    for c, pat in _CMD:
+        if _hit(pat, raw):
+            return {"cmd": c}
+    return None
+
+
+def topic_of(raw):
+    return next((k for k, p in _TRE if _hit(p, raw)), "")
+
+
+def artist_of(raw):
+    return next(((n, w) for n, w, p in _ART if _hit(p, raw)), None)
+
+
+def clean(raw):
+    """(phần còn lại sau khi bỏ lời nhờ vả, phần đó bỏ thêm chữ "bài / nhạc" đứng đầu = tên bài, ca sĩ)."""
+    s = _raw(raw).strip(" .!?\"“”'")
+    m = _hit(_MIN, s)
+    if m:
+        s = (s[:m.start()] + " " + s[m.end():]).strip()
+    s = re.sub(r"[\"“”']", "", s)
+    if re.search(r"[,.!?] ", s):  # "buồn quá, mở bài … cho tôi nghe": lấy mệnh đề có lời nhờ mở
+        s = next((p for p in re.split(r"[,.!?] ", s) if _hit(_PLAY, p) and (_hit(_NOUN, p) or topic_of(p) or artist_of(p))), s)
+    f = (lambda x: re.compile(strip(x.pattern))) if s.isascii() else (lambda x: x)
+    lead, lead2, tail = f(_LEAD), f(_LEAD2), f(_TAIL)
+    prev = None
+    while prev != s:
+        prev = s
+        s = lead.sub("", tail.sub("", s)).strip()
+    return re.sub(r"\s+", " ", s)[:80], re.sub(r"\s+", " ", lead2.sub("", s, count=1)).strip()[:80]
+
+
+def _cased(question, low):
+    """Lấy lại chữ hoa như khách gõ để Mai đọc tên bài cho đẹp."""
+    src = re.sub(r"\s+", " ", unicodedata.normalize("NFC", str(question or "")))
+    i = src.lower().find(low)
+    out = src[i:i + len(low)] if low and i >= 0 and len(src.lower()) == len(src) else low
+    return out[:1].upper() + out[1:]
+
+
+def wants(question):
+    """{"q": điều muốn nghe, "topic": mã dòng nhạc, "mins": hẹn giờ} khi khách nhờ mở nhạc, None khi không."""
+    raw = _raw(question)
+    if not raw or len(raw) > 160 or _NOT.search(raw) or (raw.isascii() and _NOT_A.search(raw)):
+        return None
+    t, art, play = topic_of(raw), artist_of(raw), bool(_hit(_PLAY, raw))
+    full, rest = clean(raw)
+    only = t and any(re.fullmatch(r"(?:nhạc |bài )?(?:" + strip(_TOPIC[t][3]) + ")(?: (?:xua|hay|hay nhat|hay hay))*", strip(x)) for x in (full, rest))
+    if not play and not (only and len(raw.split()) <= 5):
+        return None
+    if not (t or art or _hit(_NOUN, raw)):
+        return None
+    if only:
+        rest = ""
+    return {"q": _cased(question, rest) if rest else "", "topic": t, "art": art, "mins": minutes(raw)}
+
+
+# ------------------------------------------------------------------ YouTube
+_tok = {"v": "", "t": 0}
+
+
+def _auth():
+    """(tham số khoá, header) để gọi YouTube Data API; ("", None) khi chưa có quyền."""
+    k = os.environ.get("YOUTUBE_API_KEY", "").strip()
+    if k:
+        return "&key=" + urllib.parse.quote(k), {}
+    if time.time() - _tok["t"] > 2700:
+        import film_youtube
+        _tok.update(v=film_youtube._token() or "", t=time.time())
+    return "", {"Authorization": "Bearer " + _tok["v"]} if _tok["v"] else None
+
+
+def _api(path, args):
+    import film_youtube as Y
+    key, h = _auth()
+    if h is None:
+        raise RuntimeError("chưa nối YouTube")
+    code, _, body = Y._http(Y.API + path + "?" + urllib.parse.urlencode(args) + key, headers=h, timeout=12)
+    if code == 401:
+        _tok["t"] = 0
+    if code != 200:
+        raise RuntimeError("YouTube " + Y._err(code, body))
+    return json.loads(body)
+
+
+def _take(who):
+    """Xin một lượt tìm trong hạn mức ngày (ngày của YouTube tính theo giờ Thái Bình Dương; lệch vài giờ không sao vì đã chừa 10 lượt)."""
+    d = datetime.fromtimestamp(now() - 8 * 3600, timezone.utc).strftime("%Y-%m-%d")
+    r = q("SELECT n FROM x24_music_quota WHERE day=? AND who=?", (d, who), one=True)
+    if r and r["n"] >= DAILY[who]:
+        return False
+    ex("INSERT INTO x24_music_quota(day,who,n) VALUES(?,?,1) ON CONFLICT(day,who) DO UPDATE SET n=x24_music_quota.n+1", (d, who))
+    return True
+
+
+def _secs(iso):
+    m = re.fullmatch(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso or "")
+    return sum(int(x or 0) * k for x, k in zip(m.groups(), (86400, 3600, 60, 1))) if m else 0
+
+
+def playable(v):
+    """Video mở được ngay trong trang ở Việt Nam, không phải Shorts, trực tiếp, nội dung trẻ em hay tiêu đề không hợp."""
+    s, st, cd = v.get("snippet") or {}, v.get("status") or {}, v.get("contentDetails") or {}
+    rr, sec = cd.get("regionRestriction") or {}, _secs(cd.get("duration"))
+    return (st.get("embeddable") and st.get("privacyStatus") == "public" and not st.get("madeForKids") and s.get("liveBroadcastContent", "none") == "none" and 90 <= sec <= 5 * 3600
+            and "VN" not in (rr.get("blocked") or []) and ("allowed" not in rr or "VN" in rr["allowed"]) and not (cd.get("contentRating") or {}).get("ytRating")
+            and not _BADT.search(s.get("title") or "") and not _BADT.search(s.get("channelTitle") or ""))
+
+
+def search(text, who="ask", new=False):
+    """Tìm nhạc trên YouTube, trả [{id, t, ch, s, at}]. Hết hạn mức → None."""
+    if not _take(who):
+        return None
+    a = {"part": "id", "type": "video", "maxResults": 25, "q": text, "regionCode": "VN", "relevanceLanguage": "vi", "safeSearch": "strict", "videoEmbeddable": "true", "videoSyndicated": "true"}
+    if new:
+        a.update(order="viewCount", publishedAfter=datetime.fromtimestamp(now() - 45 * 86400, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    ids = [x["id"]["videoId"] for x in _api("search", a).get("items") or [] if (x.get("id") or {}).get("videoId")]
+    if not ids:
+        return []
+    by = {v["id"]: v for v in _api("videos", {"part": "snippet,contentDetails,status", "id": ",".join(ids), "maxResults": 50}).get("items") or []}
+    return [{"id": i, "t": html.unescape(by[i]["snippet"]["title"])[:140], "ch": html.unescape(by[i]["snippet"].get("channelTitle") or "")[:60], "s": _secs(by[i]["contentDetails"]["duration"]), "at": now(), "n": int(new)}
+            for i in ids if i in by and playable(by[i])]
+
+
+def _load(key):
+    r = q("SELECT items, at FROM x24_music WHERE key=?", (key,), one=True)
+    if not r:
+        return [], 0
+    try:
+        return [x for x in json.loads(r["items"] or "[]") if now() - x["at"] < KEEP], r["at"] or 0
+    except (ValueError, KeyError, TypeError):
+        return [], 0
+
+
+def _save(key, text, items, topic=0):
+    ex("INSERT INTO x24_music(key,query,items,topic,tried_at,at) VALUES(?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET query=excluded.query, items=excluded.items, tried_at=excluded.tried_at, at=excluded.at",
+       (key, text[:200], json.dumps(items[:50], ensure_ascii=False), topic, now(), now()))
+
+
+def refresh(n=2, who="cron"):
+    """Tìm lại n dòng nhạc lâu chưa làm mới nhất (mỗi dòng nhiều nhất một lần trong 20 giờ). Xen kẽ: bài kinh điển ↔ bài mới đăng 45 ngày qua."""
+    seen = {r["key"]: r["tried_at"] or 0 for r in q("SELECT key, tried_at FROM x24_music WHERE topic=1")}
+    todo = sorted((seen.get(t[0], 0), i, t) for i, t in enumerate(TOPICS) if now() - seen.get(t[0], 0) > 20 * 3600)[:n]
+    done, err = {}, ""
+    for _, _, t in todo:
+        old, _ = _load(t[0])
+        classic = max((x["at"] for x in old if not x.get("n")), default=0)
+        new = now() - classic < 6 * 86400
+        try:
+            got = search(re.sub(r" hay nhất$", "", t[2]) if new else t[2], who, new)
+        except Exception as e:
+            err = str(e)[:200]
+            break
+        if got is None:
+            err = "hết lượt tìm hôm nay"
+            break
+        ids = {x["id"] for x in got}
+        keep = [x for x in old if x["id"] not in ids and (new or x.get("n"))]
+        _save(t[0], t[2], (keep[:32] + got[:12]) if new else (got + keep[:15]), 1)
+        done[t[0]] = len(got)
+    return done, err
+
+
+def pick(key, n=5):
+    """n bài của một dòng nhạc: mỗi lần một thứ tự khác, có lẫn bài mới."""
+    items, _ = _load(key)
+    classic, new = [x for x in items if not x.get("n")], [x for x in items if x.get("n")]
+    out = random.sample(classic[:18], min(n - 1, len(classic[:18]))) + random.sample(new[:10], min(1, len(new)))
+    return (out + [x for x in classic + new if x not in out])[:n]
+
+
+def find(w):
+    """(tên gọi, danh sách bài) cho điều khách muốn nghe."""
+    t, art = _TOPIC.get(w["topic"]), w.get("art")
+    if not w["q"] and t:
+        got = pick(t[0])
+        if not got:
+            got = (search(t[2]) or [])
+            if got:
+                _save(t[0], t[2], got, 1)
+        return t[1], got[:5]
+    text = w["q"]
+    low = strip(text)
+    if art and strip(art[0].lower()) == low:
+        text = art[0]
+        full = f"{art[0]} {t[2] if t else art[1] + ' hay nhất'}"
+    elif art:
+        full = text + (" " + art[1] if art[1] and strip(art[1]) not in low else "")
+    elif t and strip(t[1]) not in low:
+        full = f"{text} {t[1]}"
+    else:
+        full = text + ("" if t else " bài hát")
+    key = "q:" + strip(full)[:90]
+    items, at = _load(key)
+    if not items or now() - at > FRESH:
+        got = search(full)
+        if got:
+            items = got
+            _save(key, full, items[:12])
+    name = next((n for n, _, p in _ART if strip(n.lower()) == strip(text.lower())), "") or text
+    return name, items[:5]
+
+
+# ------------------------------------------------------------------ trả lời
+_SAY = {"stop": "Dạ, Mai tắt nhạc rồi ạ.", "pause": "Dạ, Mai tạm dừng. Muốn nghe tiếp anh/chị bảo Mai một tiếng ạ.", "play": "Dạ, mình nghe tiếp ạ.", "next": "Dạ, Mai đổi bài khác ạ.",
+        "prev": "Dạ, Mai mở lại bài trước ạ.", "up": "Dạ, Mai vặn to hơn một chút ạ.", "down": "Dạ, Mai vặn nhỏ bớt ạ."}
+_CH = [{"emoji": "🎙️", "label": "Bolero xưa", "ask": "Mở nhạc bolero xưa"}, {"emoji": "🎭", "label": "Cải lương", "ask": "Mở cải lương xưa"},
+       {"emoji": "🪕", "label": "Dân ca, quan họ", "ask": "Mở quan họ Bắc Ninh"}, {"emoji": "⭐", "label": "Nhạc cách mạng", "ask": "Mở nhạc cách mạng"}]
+
+
+def _hour():
+    return datetime.now(ICT).hour
+
+
+def handle(question, playing=False, pf=None, lang="vi"):
+    """Câu trả lời khi khách nhờ mở nhạc / điều khiển nhạc, None khi không phải việc này."""
+    if not enabled() or lang == "en":
+        return None
+    raw = _raw(question)
+    c = command(raw, playing)
+    if c:
+        t = _SAY.get(c["cmd"]) or (f"Dạ, Mai hẹn {c['v']} phút nữa thì nhạc tự nghỉ ạ." if c["cmd"] == "timer" else f"Dạ, Mai để âm lượng {c['v']} phần trăm ạ.")
+        return {"kind": "music", "text": t, "music": c, "by": "mau"}
+    w = wants(question)
+    if not w:
+        return None
+    if not w["q"] and not w["topic"]:
+        liked = topic_of(" ; ".join(str(x) for x in (pf or {}).get("notes") or []).lower())
+        if not liked:
+            return {"kind": "music", "text": "Dạ, anh/chị thích nghe dòng nhạc nào để Mai mở ạ? Anh/chị cũng có thể nói tên bài hoặc tên ca sĩ.", "choices": _CH, "by": "mau"}
+        w["topic"] = liked
+    try:
+        name, items = find(w)
+    except Exception as e:
+        print(f"  (mai music: {type(e).__name__}: {str(e)[:200]})")
+        name, items = w["q"] or _TOPIC[w["topic"]][1], pick(w["topic"]) if w["topic"] else []
+        if items and w["q"]:
+            name = _TOPIC[w["topic"]][1]
+    name = f"bài {name}" if w["q"] and not (w["art"] or topic_of(name.lower())) else name
+    url = "https://www.youtube.com/results?" + urllib.parse.urlencode({"search_query": w["q"] or _TOPIC[w["topic"]][2]})
+    if not items:
+        return {"kind": "music", "text": f"Dạ, Mai chưa mở được {name} ngay trong này. Anh/chị bấm nút bên dưới để nghe trên YouTube, hoặc chọn dòng nhạc khác nhé.",
+                "music": {"url": url, "items": []}, "choices": _CH, "by": "mau"}
+    h = _hour()
+    late = h >= 22 or h < 5
+    mins = w["mins"] or (20 if late else 30)
+    text = f"Dạ, Mai mở {name} cho anh/chị nghe đây ạ. " + (f"Khuya rồi nên Mai để tiếng nhỏ, {mins} phút nữa nhạc tự nghỉ." if late else f"Nghe {mins} phút thì nhạc tự nghỉ cho tai được thư thả.")
+    return {"kind": "music", "text": text, "intent": "nghe nhạc", "by": "mau",
+            "music": {"name": name, "url": url, "mins": mins, "vol": 30 if late else 50, "items": [{k: x[k] for k in ("id", "t", "ch", "s")} for x in items]}}
+
+
+def ctx(elder=False):
+    """Mai AI biết mình mở được nhạc."""
+    if not enabled():
+        return ""
+    return ("\nMỞ NHẠC: Mai mở được nhạc từ YouTube ngay trong ô chat (bolero, cải lương, vọng cổ, quan họ, chèo, nhạc cách mạng, tên bài, tên ca sĩ), hẹn giờ tự tắt, to nhỏ. Bạn KHÔNG tự nói là đã mở; muốn mời nghe thì thêm một nút vào "
+            '"choices" có "ask" đúng mẫu "Mở bài <tên bài>" hoặc "Mở cải lương xưa". Không chép lời bài hát.'
+            + (" Khi trò chuyện về bài hát, gánh hát ngày xưa, hỏi một câu gợi kỷ niệm rồi mới mời nghe." if elder else ""))
+
+
+@music_bp.route("/api/public/music/cron", methods=["GET", "POST"])
+def cron():
+    from cron_auth import cron_ok
+    if not cron_ok():
+        return jsonify(error="Không có quyền"), 401
+    if not enabled():
+        return jsonify(ok=True, note="đang tắt")
+    done, err = refresh()
+    ex("DELETE FROM x24_music WHERE at<?", (now() - KEEP,))
+    ex("DELETE FROM x24_music_quota WHERE day<?", (datetime.fromtimestamp(now() - 5 * 86400, timezone.utc).strftime("%Y-%m-%d"),))
+    return jsonify(ok=not err, done=done, error=err)

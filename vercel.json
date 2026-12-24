@@ -53,6 +53,18 @@
       "timezone": "Asia/Ho_Chi_Minh",
       "path": "/api/public/care/cron",
       "requestMethod": "GET"
+    },
+    "mai-music": {
+      "schedule": "25 * * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/public/music/cron",
+      "requestMethod": "GET"
+    },
+    "mai-news": {
+      "schedule": "40 6-22 * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/public/news/cron",
+      "requestMethod": "GET"
     }
   }
 }

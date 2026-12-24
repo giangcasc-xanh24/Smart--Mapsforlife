@@ -58,6 +58,8 @@ from x24_events_auto import init_auto, xea  # noqa: E402
 from x24_cinema import init_cinema, xcin  # noqa: E402
 from x24_guest import init_guest, xg  # noqa: E402
 from mai_care import care_bp, init_care  # noqa: E402
+from mai_music import init_music, music_bp  # noqa: E402
+from mai_news import init_news, news_bp  # noqa: E402
 from x24_checkin import init_checkin, xc  # noqa: E402
 from console import console, init_console  # noqa: E402
 from tui_xu import init_xu, txu  # noqa: E402
@@ -141,6 +143,8 @@ app.register_blueprint(xea)
 app.register_blueprint(xcin)
 app.register_blueprint(xg)
 app.register_blueprint(care_bp)
+app.register_blueprint(music_bp)
+app.register_blueprint(news_bp)
 app.register_blueprint(xc)
 app.register_blueprint(console)
 app.register_blueprint(txu)
@@ -1953,6 +1957,8 @@ def create_app():
         init_cinema(log=lambda m: print(m))  # bảng lịch chiếu phim chỉ khi thêm XANH24_CINEMA=1
         init_guest(log=lambda m: print(m))  # bảng x24_guest_chats chỉ khi XANH24_GUEST=1
         init_care(log=lambda m: print(m))  # Mai chăm sóc người thân + kết nối người dùng (x24_care*, x24_friends, x24_room*) chỉ khi thêm XANH24_CARE=1
+        init_music(log=lambda m: print(m))  # Mai mở nhạc theo yêu cầu (x24_music*); tắt bằng XANH24_MUSIC=0
+        init_news(log=lambda m: print(m))  # Mai kể tin thời sự (x24_news); tắt bằng XANH24_NEWS=0
         init_checkin(log=lambda m: print(m))  # bảng x24_checkins (kiosk nhận ra khách, check-in) chỉ khi XANH24_CHECKIN=1
         init_console(log=lambda m: print(m))  # Trung tâm điều hành toà nhà (bảng cs_*) chỉ khi XANH24_CONSOLE=1
         init_xu(log=lambda m: print(m))  # Túi Xu Go! (bảng xu_*) chỉ khi XANH24_XU=1
