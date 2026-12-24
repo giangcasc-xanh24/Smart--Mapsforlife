@@ -68,6 +68,8 @@ with app.app_context():
     ids = [x["id"] for x in r["music"]["items"]]
     check(ids == ["k0", "k1", "k2", "k3", "k4"], "bỏ video cấm nhúng, quá ngắn, chặn ở Việt Nam, trực tiếp, trẻ em, không hợp, giới hạn tuổi")
     check(r["music"]["items"][0]["t"] == "Bài & ca k0" and r["music"]["mins"] == 30 and r["music"]["vol"] == 50 and "Tình anh bán chiếu" in r["text"], "có tên bài, hẹn 30 phút, tiếng vừa phải")
+    kr = [{"t": t, "ch": "Kênh"} for t in ("Tình Anh Bán Chiếu Karaoke Vọng Cổ", "TÌNH ANH BÁN CHIẾU - DÂY KÉP THẤP [Beat hay]", "Tập hát bài 26", "Út Trà Ôn - Tình anh bán chiếu", "The Beatles")]
+    check([x["t"] for x in K._sung(kr, "Tình anh bán chiếu")] == [kr[3]["t"], kr[4]["t"]] and K._sung(kr, "karaoke Tình anh bán chiếu") == kr and "-karaoke" in hits[-2], "khách muốn nghe hát thì bỏ bản karaoke, trừ khi chính họ xin")
     n = len(hits); K.handle("mở bài tình anh bán chiếu đi", False)
     check(len(hits) == n, "bài đã tìm thì không tốn lượt YouTube nữa")
     K._hour = lambda: 23

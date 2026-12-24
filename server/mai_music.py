@@ -111,6 +111,13 @@ _LEAD2 = re.compile(r"^(?:(?:bài hát|bài ca|bản nhạc|ca khúc|bài|bản)
 _TAIL = re.compile(r"(?:[,. ]+(?:(?:đi|nào|nhé|nha|nhá|ạ|với|nghe)[, ]+(?:mai|cháu|con|em)(?: ơi| ạ)?|cho " + WHO + r"|(?:mai|cháu) ơi|đi|nào|nhé|nha|nhá|ạ|với|cái|coi|được không|được chứ|giùm|dùm|giúp|hộ|cho|nghe|xem|chơi|cho vui|cho đỡ buồn|trên youtube|từ youtube|youtube|trên mạng|của mai|bây giờ|lúc này|hay hay|gì đó|gì cũng được)|[.!?, ])+$")
 _BADT = re.compile(r"cờ vàng|quốc hận|việt cộng|vnch|cộng sản|chống phá|phản động|biểu tình|tin nóng|bóc phốt|chửi|18\+|xxx|sex|reaction|cá độ|nhà cái|casino", re.I)
 
+_KARA = re.compile(r"karaoke|\bbeat\b|tập hát|dạy hát|hướng dẫn|nhạc đệm|tone (?:nam|nữ)|dễ hát|dể hát|dây (?:kép|đào)", re.I)
+
+
+def _sung(items, text):
+    """Khách muốn nghe hát: bỏ bản karaoke, nhạc đệm, dạy hát, trừ khi chính họ xin."""
+    return items if _KARA.search(text or "") else [x for x in items if not _KARA.search(x["t"]) and "karaoke" not in x["ch"].lower()]
+
 
 def enabled():
     return os.environ.get("XANH24_GUEST", "").strip() == "1" and os.environ.get("XANH24_MUSIC", "").strip() != "0"
@@ -269,15 +276,15 @@ def search(text, who="ask", new=False):
     """Tìm nhạc trên YouTube, trả [{id, t, ch, s, at}]. Hết hạn mức → None."""
     if not _take(who):
         return None
-    a = {"part": "id", "type": "video", "maxResults": 25, "q": text, "regionCode": "VN", "relevanceLanguage": "vi", "safeSearch": "strict", "videoEmbeddable": "true", "videoSyndicated": "true"}
+    a = {"part": "id", "type": "video", "maxResults": 25, "q": text if _KARA.search(text) else text + " -karaoke", "regionCode": "VN", "relevanceLanguage": "vi", "safeSearch": "strict", "videoEmbeddable": "true", "videoSyndicated": "true"}
     if new:
         a.update(order="viewCount", publishedAfter=datetime.fromtimestamp(now() - 45 * 86400, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     ids = [x["id"]["videoId"] for x in _api("search", a).get("items") or [] if (x.get("id") or {}).get("videoId")]
     if not ids:
         return []
     by = {v["id"]: v for v in _api("videos", {"part": "snippet,contentDetails,status", "id": ",".join(ids), "maxResults": 50}).get("items") or []}
-    return [{"id": i, "t": html.unescape(by[i]["snippet"]["title"])[:140], "ch": html.unescape(by[i]["snippet"].get("channelTitle") or "")[:60], "s": _secs(by[i]["contentDetails"]["duration"]), "at": now(), "n": int(new)}
-            for i in ids if i in by and playable(by[i])]
+    return _sung([{"id": i, "t": html.unescape(by[i]["snippet"]["title"])[:140], "ch": html.unescape(by[i]["snippet"].get("channelTitle") or "")[:60], "s": _secs(by[i]["contentDetails"]["duration"]), "at": now(), "n": int(new)}
+            for i in ids if i in by and playable(by[i])], text)
 
 
 def _load(key):
@@ -285,7 +292,7 @@ def _load(key):
     if not r:
         return [], 0
     try:
-        return [x for x in json.loads(r["items"] or "[]") if now() - x["at"] < KEEP], r["at"] or 0
+        return _sung([x for x in json.loads(r["items"] or "[]") if now() - x["at"] < KEEP], key), r["at"] or 0
     except (ValueError, KeyError, TypeError):
         return [], 0
 
