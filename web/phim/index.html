@@ -34,6 +34,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .inf{position:absolute;left:0;right:76px;bottom:0;padding:70px 16px calc(22px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.72));margin-right:-76px;padding-right:86px;pointer-events:none}
 .inf a{pointer-events:auto}
 .inf small{color:var(--g);font-weight:700;font-size:.86rem}
+.inf .src{font-size:.8rem;margin-top:4px;opacity:.9}.inf .src a{text-decoration:underline;display:inline-block;padding:6px 0}
 .inf h2{font-size:1.14rem;line-height:1.35;font-weight:800;margin:2px 0 4px}
 .inf p{font-size:.9rem;line-height:1.5;opacity:.9;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .fr.yt.pl .inf{display:none}
@@ -45,7 +46,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .ac i{width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.45);display:grid;place-items:center}
 .ac .mai i{background:var(--or)}
 .ac [aria-pressed=true] i{color:#FF5C7A}.ac [aria-pressed=true] svg{fill:currentColor}
-.hint{position:absolute;left:50%;top:calc(78px + env(safe-area-inset-top));transform:translateX(-50%);display:none;align-items:center;gap:8px;white-space:nowrap;background:rgba(0,0,0,.6);padding:9px 16px;border-radius:999px;font-size:.88rem;font-weight:700;pointer-events:none}
+.hint{position:absolute;left:50%;top:27%;transform:translateX(-50%);display:none;align-items:center;gap:8px;white-space:nowrap;background:rgba(0,0,0,.6);padding:9px 16px;border-radius:999px;font-size:.88rem;font-weight:700;pointer-events:none}
 .hint svg{width:20px;height:20px}.fr.pl.mu .hint{display:flex}
 .sh{position:fixed;z-index:9;inset:0;display:none;background:rgba(0,0,0,.45)}.sh.on{display:block}
 .sh>div{position:absolute;left:0;right:0;bottom:0;margin:auto;max-width:560px;max-height:78%;display:flex;flex-direction:column;background:#10231A;border-radius:22px 22px 0 0;padding:16px 16px calc(14px + env(safe-area-inset-bottom))}
@@ -64,7 +65,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #cf .nt{font-size:.8rem;line-height:1.45;opacity:.82}#cf .nt a{text-decoration:underline}#cf .er{color:#FFB4A0;font-size:.88rem}
 .msg{height:100dvh;display:grid;place-content:center;text-align:center;gap:14px;padding:24px}
 .msg a{background:var(--or);padding:14px 24px;border-radius:999px;font-weight:700;justify-self:center}
-@media(min-width:800px){.fr{height:calc(100dvh - 40px);border-radius:20px}.ac{right:-74px}.fr{overflow:visible}.fr video,.fr iframe{border-radius:20px}.inf{border-radius:0 0 20px 20px;margin-right:-76px;padding-right:20px}.fr.yt.pl .ac{left:auto;right:-74px;bottom:26px;flex-direction:column}.fr.yt.pl iframe{top:0;height:100%}.hint{top:20px}.sh>div{bottom:24px;border-radius:22px}}
+@media(min-width:800px){.fr{height:calc(100dvh - 40px);border-radius:20px}.ac{right:-74px}.fr{overflow:visible}.fr video,.fr iframe{border-radius:20px}.inf{border-radius:0 0 20px 20px;margin-right:-76px;padding-right:20px}.fr.yt.pl .ac{left:auto;right:-74px;bottom:26px;flex-direction:column}.fr.yt.pl iframe{top:0;height:100%}.sh>div{bottom:24px;border-radius:22px}}
 </style>
 </head>
 <body>
@@ -80,55 +81,70 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 (function () {
   'use strict';
   var F = document.getElementById('feed'), S = document.getElementById('ser'), Q = new URLSearchParams(location.search);
-  var items = [], off = 0, more = false, busy = false, sid = +Q.get('series') || 0, cur = null, snd = false, seen = {}, t0;
+  var items = [], off = 0, more = false, busy = false, sid = +Q.get('series') || 0, tam = Q.get('show') === 'tam', cur = null, act = false, un = 0, seen = {}, t0;
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
   var ic = {like: '<path d="M12 20.5 4.4 13a4.9 4.9 0 0 1 7-6.9l.6.6.6-.6a4.9 4.9 0 0 1 7 6.9z"/>', cm: '<path d="M4 5h16v11H11l-4.5 4v-4H4zM8 9.5h8M8 12.5h5"/>', mute: '<path d="M11 5 6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/>', sh: '<path d="M4 12v7h16v-7M12 15V4M8 8l4-4 4 4"/>',
     yt: '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/>', mai: '<path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/>'};
   var svg = function (k) { return '<i><svg viewBox="0 0 24 24">' + ic[k] + '</svg></i>'; };
   var LS = function (k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; } };
+  var nums = function (k) { return LS(k).split('.').map(Number).filter(Boolean); }, old = nums('x24_films_seen'), fin = nums('x24_films_fin'), old0 = old.slice();
   var liked = {}, cmOn = false, chan = '', cf = null; LS('x24_films_like').split('.').forEach(function (i) { if (i) liked[i] = 1; });
   var num = function (n) { return n >= 1000 ? (Math.floor(n / 100) / 10).toLocaleString('vi-VN') + 'K' : n; };
   var likeBtn = function (f) { return svg('like') + (f.likes ? num(f.likes) : 'Thích'); }, cmBtn = function (f) { return svg('cm') + (f.cms ? num(f.cms) : 'Bình luận'); };
   var post = function (u, b, m) { return fetch('/api/public/films/' + u, {method: m || 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b || {})}).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Chưa gửi được, bạn thử lại nhé'); return j; }); }); };
   function card(f) {
     return '<section class="it" data-id="' + f.id + '"><div class="fr' + (f.yt ? ' yt' : '') + '" style="background-image:url(\'' + esc(f.poster) + '\')"><button class="tap" aria-label="Phát hoặc dừng"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button>' +
-      '<div class="hint"><svg viewBox="0 0 24 24">' + ic.mute + '</svg>Chạm để bật tiếng</div><div class="inf">' + (f.series ? '<a href="?series=' + f.series_id + '"><small>' + esc(f.series) + ' · Tập ' + f.ep + '</small></a>' : '') + '<h2>' + esc(f.title) + '</h2><p>' + esc(f.descr) + '</p></div>' +
+      '<div class="hint"><svg viewBox="0 0 24 24">' + ic.mute + '</svg>Chạm để bật tiếng</div><div class="inf">' + (f.series ? '<a href="?series=' + f.series_id + '"><small>' + esc(f.series) + ' · Tập ' + f.ep + '</small></a>' : '') + '<h2>' + esc(f.title) + '</h2><p>' + esc(f.descr) + '</p>' + (f.src && f.src.length ? '<div class="src">Nguồn: ' + f.src.map(function (x) { return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener nofollow">' + esc(x.name) + '</a>'; }).join(', ') + '</div>' : '') + '</div>' +
       '<div class="ac">' + '<button data-a="like" aria-label="Thích" aria-pressed="' + !!liked[f.id] + '">' + likeBtn(f) + '</button>' + (cmOn ? '<button data-a="cm" aria-label="Bình luận">' + cmBtn(f) + '</button>' : '') + '<button data-a="sh">' + svg('sh') + 'Gửi</button>' +
       (f.yt ? '<a href="https://www.youtube.com/shorts/' + esc(f.yt) + '" target="_blank" rel="noopener">' + svg('yt') + 'YouTube</a>' : '') + '<a class="mai" href="/films/mai">' + svg('mai') + 'Hỏi Mai</a></div></div></section>';
   }
+  // Một thẻ video dùng chung cho mọi tập: người xem chạm một lần là iPhone cho phát có tiếng tới hết, không hỏi lại từng tập
+  var V = document.createElement('video'); V.playsInline = true; V.setAttribute('playsinline', ''); V.loop = true; V.preload = 'auto';
+  var mark = function () { var fr = V.parentNode; if (!fr) return; fr.classList.toggle('pl', !V.paused); fr.classList.toggle('mu', V.muted && !V.paused); };
+  V.onplaying = V.onpause = V.onvolumechange = mark;
+  V.ontimeupdate = function () { var id = cur && +cur.dataset.id; if (id && V.duration && V.currentTime > V.duration * .8 && fin.indexOf(id) < 0) { fin.push(id); LS('x24_films_fin', fin.slice(-60).join('.')); } };
+  // Mặc định có tiếng, to nhỏ bằng phím của máy. Trình duyệt chặn tiếng trước lần chạm đầu thì phát tắt tiếng, chạm đâu cũng bật lại
+  function go() {
+    V.muted = false; var p = V.play(); if (!p) return;
+    p.catch(function (e) { if (e && e.name === 'NotAllowedError') { V.muted = true; V.play().catch(function () {}); } });
+  }
+  function wake() {
+    act = true; if (!V.parentNode || !V.muted) return;
+    V.muted = false; un = Date.now(); var p = V.play();
+    if (p) p.catch(function () { un = 0; V.muted = true; V.play().catch(function () {}); });
+  }
+  ['touchend', 'click', 'keydown'].forEach(function (k) { document.addEventListener(k, wake, true); });
   function stop() {
     clearTimeout(t0); if (!cur) return;
-    var fr = cur.querySelector('.fr'), v = fr.querySelector('video,iframe'); fr.classList.remove('pl');
-    if (v) { if (v.pause) { v.pause(); v.removeAttribute('src'); v.load(); } v.remove(); }
+    var fr = cur.querySelector('.fr'), i = fr.querySelector('iframe'); fr.classList.remove('pl', 'mu');
+    if (i) i.remove(); if (V.parentNode) { V.pause(); V.remove(); }
     cur = null;
   }
   // Tập đã lên YouTube thì phát bằng trình phát YouTube (lượt xem tính cho kênh); tập chưa lên thì phát tệp của Xanh24
   function play(el, tapped) {
     if (cur === el) return; stop(); cur = el;
     var f = items.find(function (x) { return x.id === +el.dataset.id; }), fr = el.querySelector('.fr');
-    history.replaceState(null, '', '?' + (sid ? 'series=' + sid + '&' : '') + 'v=' + f.id);
+    history.replaceState(null, '', '?' + (sid ? 'series=' + sid + '&' : tam ? 'show=tam&' : '') + 'v=' + f.id);
+    if (old.indexOf(f.id) < 0) { old.push(f.id); LS('x24_films_seen', old.slice(-150).join('.')); }
     if (f.yt) {
-      if (!tapped && !snd) return;
+      if (!tapped && !act) return;
       var i = document.createElement('iframe'); i.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; i.title = f.title; i.referrerPolicy = 'strict-origin-when-cross-origin';
-      i.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(f.yt) + '?autoplay=1&playsinline=1&rel=0'; fr.insertBefore(i, fr.firstChild); fr.classList.add('pl'); snd = true;
-    } else {
-      var v = document.createElement('video'); v.playsInline = true; v.loop = true; v.muted = !snd; v.poster = f.poster; v.src = f.v || f.h;
-      v.onplaying = v.onvolumechange = function () { if (!v.paused) fr.classList.add('pl'); fr.classList.toggle('mu', v.muted); }; v.onpause = function () { fr.classList.remove('pl'); };
-      fr.insertBefore(v, fr.firstChild); v.play().catch(function () { v.muted = true; v.play().catch(function () {}); });
-    }
+      i.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(f.yt) + '?autoplay=1&playsinline=1&rel=0'; fr.insertBefore(i, fr.firstChild); fr.classList.add('pl');
+    } else { V.poster = f.poster; V.src = f.v || f.h; fr.insertBefore(V, fr.firstChild); go(); }
     if (!seen[f.id]) t0 = setTimeout(function () { seen[f.id] = 1; fetch('/api/public/films/' + f.id + '/view', {method: 'POST'}).catch(function () {}); }, 3000);
   }
-  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { play(e.target); if (more && e.target === F.lastElementChild) load(); } }); }, {root: F, threshold: .6});
+  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { play(e.target); if (more && [].indexOf.call(F.children, e.target) >= F.children.length - 2) load(); } }); }, {root: F, threshold: .6});
   function load() {
     if (busy) return; busy = true;
-    fetch('/api/public/films?limit=12&offset=' + off + (sid ? '&series=' + sid : '') + (Q.get('v') ? '&v=' + (+Q.get('v') || 0) : '')).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+    // Tất cả và Tám chuyện: đề xuất theo phim đã thích, đã xem hết; bộ phim thì theo thứ tự tập
+    fetch('/api/public/films?limit=' + (sid ? 12 : 6) + (sid ? '&offset=' + off + '&series=' + sid : '&mix=1' + (tam ? '&show=tam' : '') + '&have=' + items.map(function (x) { return x.id; }).slice(-200).join('.') + '&seen=' + old0.slice(-150).join('.') + '&fin=' + fin.slice(-60).join('.')) + (Q.get('v') ? '&v=' + (+Q.get('v') || 0) : '')).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
       off += 12; more = !!j.more; busy = false; cmOn = !!j.cm; chan = j.channel || '';
-      if (S.dataset.k !== '1' && j.series.length) { S.dataset.k = '1'; S.innerHTML = [{id: 0, title: 'Tất cả'}].concat(j.series).map(function (s) { return '<button data-s="' + s.id + '"' + (s.id === sid ? ' class="on"' : '') + '>' + esc(s.title) + '</button>'; }).join(''); }
+      if (S.dataset.k !== '1' && (j.series.length || j.tam)) { S.dataset.k = '1'; S.innerHTML = [{id: 0, title: 'Dành cho bạn'}].concat(j.tam ? [{id: 'tam', title: 'Tám chuyện xã hội'}] : [], j.series).map(function (s) { return '<button data-s="' + s.id + '"' + (s.id === (tam ? 'tam' : sid) ? ' class="on"' : '') + '>' + esc(s.title) + '</button>'; }).join(''); }
       var add = j.items.filter(function (x) { return !items.some(function (y) { return y.id === x.id; }); });
       items = items.concat(add);
       add.forEach(function (f) { F.insertAdjacentHTML('beforeend', card(f)); io.observe(F.lastElementChild); });
       if (!items.length) F.innerHTML = '<div class="msg"><h2>Phim đang được dựng</h2><p>Linh cá sấu và Mai sắp lên sóng.</p><a href="/">Về trang chủ</a></div>';
-      else if (!add.length && more) load();
+      else if (!add.length && more && sid) load();
     }).catch(function () { busy = false; if (!items.length) F.innerHTML = '<div class="msg"><h2>Chưa tải được phim</h2><p>Bạn kiểm tra mạng rồi thử lại.</p><a href="">Tải lại</a></div>'; });
   }
   F.addEventListener('click', function (e) {
@@ -137,7 +153,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
     if (b && b.dataset.a === 'like') { like(f, b); return; }
     if (b && b.dataset.a === 'cm') { openCm(f, b); return; }
     if (b) { var u = location.origin + '/films?v=' + f.id; if (navigator.share) navigator.share({title: f.title, url: u}).catch(function () {}); else navigator.clipboard.writeText(u).then(function () { b.lastChild.textContent = 'Đã chép'; }); return; }
-    if (e.target.closest('.tap')) { if (f.yt) { cur = null; play(el, true); } else if (v) { if (v.paused) v.play(); else if (v.muted) { snd = true; v.muted = false; } else v.pause(); } else { cur = null; play(el, true); } }
+    if (e.target.closest('.tap')) { if (f.yt) { cur = null; play(el, true); } else if (v) { if (Date.now() - un < 700) return; if (v.paused) go(); else v.pause(); } else { cur = null; play(el, true); } }
   });
   // Thích: tính ngay ở Xanh24. Lần đầu trên máy này thì mời đăng ký kênh; chỉ YouTube mới xác nhận được việc đăng ký
   function like(f, b) {
@@ -188,9 +204,9 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   });
   // iPhone: bàn phím che phần dưới trang, nên nâng ô bình luận lên trên bàn phím
   if (window.visualViewport) { var vv = visualViewport, fit = function () { $('cmt').style.bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'; }; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
-  S.addEventListener('click', function (e) { var b = e.target.closest('[data-s]'); if (b) location.search = +b.dataset.s ? '?series=' + b.dataset.s : ''; });
+  S.addEventListener('click', function (e) { var b = e.target.closest('[data-s]'); if (b) location.search = b.dataset.s === 'tam' ? '?show=tam' : +b.dataset.s ? '?series=' + b.dataset.s : ''; });
   addEventListener('keydown', function (e) { if (document.querySelector('.sh.on')) { if (e.key === 'Escape') shut(); return; } var d = {ArrowDown: 1, ArrowUp: -1}[e.key]; if (d) { e.preventDefault(); F.scrollBy({top: d * innerHeight, behavior: 'smooth'}); } });
-  document.addEventListener('visibilitychange', function () { var v = cur && cur.querySelector('video'); if (v) document.hidden ? v.pause() : v.play().catch(function () {}); });
+  document.addEventListener('visibilitychange', function () { if (cur && V.parentNode) document.hidden ? V.pause() : go(); });
   load();
 })();
 </script>

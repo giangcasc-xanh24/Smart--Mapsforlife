@@ -95,6 +95,7 @@ DEFAULTS = {
     "linh": 4,               # trong đó mấy kịch bản Linh là trung tâm (đăng cả TikTok Linh cá sấu)
     "long": 0,               # mấy tập dài (màn ngang) X24 Comedy
     "series_eps": 4,         # mỗi ngày mấy tập của bộ phim nhiều tập
+    "news": 6,               # mỗi ngày mấy tập "Tám chuyện xã hội" từ tin thật (film_news.py), nằm trong số kịch bản ở trên; 0 = tắt
     "ai_budget": 70,         # USD/tháng tối đa cho AI biên kịch, tách khỏi phần của Mai
     "auto_script": True, "min_script": 65,    # tự duyệt kịch bản từ điểm này
     "auto_video": True, "min_video": 65,      # tự duyệt video (theo điểm kịch bản)
@@ -428,25 +429,32 @@ def _series_ctx(sid, ep):
 def write_script(r, feedback="", by="Anh Giang (chủ kênh)"):
     """Viết trọn kịch bản → tổng biên tập AI sửa → giám khảo AI độc lập chấm. Viết lại theo giám khảo mà điểm không hơn thì giữ bản cũ."""
     old = _jl(r["body"], {})
-    keep = {k: old[k] for k in ("genre", "trend") if old.get(k)}
+    keep = {k: old[k] for k in ("genre", "trend", "news") if old.get(k)}
+    import film_news
+    news = keep.get("news") if keep.get("genre") == "tam" else None
+    world = WORLD + (film_news.RULES if news else "") + lessons_text()
     size = "90-150 giây, 16-26 câu thoại, tổng 1100-2200 ký tự lời đọc" if r["format"] == "long" else \
            ("20-35 giây, 6-10 câu thoại, tổng 300-520 ký tự lời đọc" if r["channel"] == "linh" else "30-50 giây, 8-13 câu thoại, tổng 420-760 ký tự lời đọc")
     ask = (f"Viết trọn kịch bản tập phim.\nTên tạm: {r['title']}\nÝ tưởng: {r['logline']}\nCâu mở: {r['hook']}\n"
            f"Tính năng Mai nên lộ ra tự nhiên: {dict(FEATURES).get(r['feature'], '') or 'không cần'}\nKênh: "
            + ("Linh cá sấu (YouTube và TikTok), Linh nói phần lớn, Mai chen 1-3 câu" if r["channel"] == "linh" else "X24 Comedy")
            + f"\nThời lượng: {size}.\n"
-           + (_series_ctx(r["series_id"], r["ep_no"]) + "\n" if r["series_id"] else
+           + (_series_ctx(r["series_id"], r["ep_no"]) + "\n" if r["series_id"] else film_news.brief(news) if news else
               f"Thể loại: hài drama. Kiểu kể của tập này, bắt buộc theo: {DRAMA[r['id'] % len(DRAMA)]}\n" if keep.get("genre") else f"Kiểu kể của tập này, bắt buộc theo: {FORMS[r['id'] % len(FORMS)]}\n")
            + (f"Tập này bám chuyện đang được quan tâm: {keep['trend']}\n" if keep.get("trend") else "")
            + (f"{by} đã xem bản trước và yêu cầu sửa: {feedback}\nBản trước: {r['body'][:5000]}\n" if feedback else "") + "\n" + SCRIPT_FMT)
-    d = _ai(WORLD + lessons_text(), ask, 7000)
+    d = _ai(world, ask, 7000)
     body, flags = clean_body(d, r["format"])
-    d2 = _ai(WORLD + lessons_text() + "\n\nBây giờ bạn là tổng biên tập khó tính. Cắt câu thừa, làm cú chốt bất ngờ hơn, sửa câu khó đọc thành tiếng, bỏ chỗ giống quảng cáo, sửa mọi vi phạm luật cứng.",
+    if news:
+        flags += film_news.verify(_s(d.get("title"), 90), body, news)
+    d2 = _ai(world + "\n\nBây giờ bạn là tổng biên tập khó tính. Cắt câu thừa, làm cú chốt bất ngờ hơn, sửa câu khó đọc thành tiếng, bỏ chỗ giống quảng cáo, sửa mọi vi phạm luật cứng.",
              "Kịch bản nháp:\n" + _dj(dict(body, title=_s(d.get("title"), 90))) + ("\nLỗi máy phát hiện, phải sửa: " + "; ".join(flags) if flags else "")
              + f"\nThời lượng đích: {size}.\n\nViết bản cuối. " + SCRIPT_FMT + '\nThêm vào JSON hai khoá: "score": 0-100 (chấm bản cuối thật khắt khe, 80 trở lên là đáng đăng), "note": "điểm mạnh và điểm yếu, ≤30 từ".', 7000)
     b2, f2 = clean_body(d2, r["format"])
     if len(b2["lines"]) >= 5 and len(f2) <= len(flags):
         body, flags, d = b2, f2, dict(d, **{k: v for k, v in d2.items() if v})
+    if news and body is b2:
+        flags = flags + film_news.verify(_s(d2.get("title") or d.get("title"), 90), body, news)
     title, score, note = _s(d.get("title"), 90) or r["title"], _int(d2.get("score"), 1, 100, r["score"] or 1), _s(d2.get("note"), 300)
     body.update(keep)
     try:
@@ -502,6 +510,10 @@ def pick_develop(day, c):
     if r:
         return r
     import film_kpi
+    import film_news
+    r = q("SELECT * FROM film_scripts WHERE status='idea' AND body LIKE ? AND tries<? ORDER BY id LIMIT 1", (film_news.IS_TAM, MAX_TRIES), one=True) if c["news"] else None   # tin nóng viết trước
+    if r:
+        return r
     done = q("SELECT channel, format, status, score, body FROM film_scripts WHERE day=? AND status<>'idea' AND series_id IS NULL", (day,))
     # viết bù cho bản bị loại, dựng lỗi, hoặc đã viết lại mà vẫn dưới chuẩn (chỉ khi đang tự duyệt; duyệt tay thì chờ anh Giang)
     lost = sum(1 for x in done if x["status"] in ("rejected", "failed") or (c["auto_script"] and x["status"] == "draft" and x["score"] < c["min_script"] and '"fixed"' in x["body"]))
@@ -602,6 +614,10 @@ def write_step():
         import film_kpi
         set_meta("trend_day", day)
         return film_kpi.step_trend(day)
+    import film_news
+    k = film_news.due(day, c)
+    if k:
+        return film_news.step(day, k)
     s = step_series(day, c)
     if s:
         return s
@@ -726,14 +742,16 @@ def worker_count():
 @studio.route("/api/public/studio/worker/next", methods=["POST"])
 @_worker
 def worker_next():
+    import film_news
     set_meta("worker_at", now())
     ex("UPDATE film_scripts SET status='failed', error='Dựng quá số lần cho phép' WHERE status='rendering' AND claimed_at<? AND tries>=?", (now() - STALE, MAX_TRIES))
-    for r in q("SELECT * FROM film_scripts WHERE " + WAITING + " ORDER BY CASE WHEN series_id IS NULL THEN 1 ELSE 0 END, score DESC, id LIMIT 5", (now() - STALE,)):
+    for r in q("SELECT * FROM film_scripts WHERE " + WAITING + " ORDER BY CASE WHEN body LIKE ? THEN 0 WHEN series_id IS NULL THEN 2 ELSE 1 END, score DESC, id LIMIT 5", (now() - STALE, film_news.IS_TAM)):
         if _rowcount("UPDATE film_scripts SET status='rendering', claimed_at=?, tries=tries+1 WHERE id=? AND status=? AND claimed_at=?", (now(), r["id"], r["status"], r["claimed_at"])) == 1:
             b = _jl(r["body"], {})
             s = q("SELECT title FROM film_series WHERE id=?", (r["series_id"],), one=True) if r["series_id"] else None
-            return jsonify(job={"id": r["id"], "title": r["title"], "channel": r["channel"], "format": r["format"], "series": s["title"] if s else "", "ep": r["ep_no"] or 0,
-                                "place": b.get("place") or "san-khau", "lines": b.get("lines") or [], "clip": b.get("clip") or [0, 3]})
+            nw = b.get("news") if b.get("genre") == "tam" else None
+            return jsonify(job={"show": film_news.SHOW if nw else "", "id": r["id"], "title": r["title"], "channel": r["channel"], "format": r["format"], "series": s["title"] if s else "", "ep": r["ep_no"] or 0,
+                                "place": b.get("place") or "san-khau", "lines": film_news.dress(b.get("lines") or [], nw) if nw else b.get("lines") or [], "clip": b.get("clip") or [0, 3]})
     return jsonify(job=None)
 
 
@@ -822,24 +840,35 @@ def films_public():
     n, off = _int(request.args.get("limit"), 1, 40, 20), _int(request.args.get("offset"), 0, 100000, 0)
     sid, first = _int(request.args.get("series"), 0, 1 << 40), _int(request.args.get("v"), 0, 1 << 40)
     names = _series_names()
-    if sid:
+    mix = request.args.get("mix") == "1" and not sid      # trang Films: đề xuất riêng cho từng người, không lưu đệm chung
+    ids = lambda k: [int(x) for x in (request.args.get(k) or "").split(".")[:200] if x.isdigit() and len(x) < 12]
+    show = "tam" if request.args.get("show") == "tam" else ""
+    import film_social
+    left = False
+    if mix:
+        rows, left = film_social.recommend(film_social._who(), n, have=ids("have") + ([first] if first else []), seen=ids("seen"), fin=ids("fin"), show=show)
+    elif sid:
         rows = q("SELECT * FROM film_videos WHERE status='published' AND series_id=? ORDER BY ep_no, id LIMIT ? OFFSET ?", (sid, n, off))
     else:
         rows = q("SELECT * FROM film_videos WHERE status='published' ORDER BY " + ("views+yt_views DESC, " if request.args.get("sort") == "top" else "") + "published_at DESC, id DESC LIMIT ? OFFSET ?", (n, off))
     items = [_pub(v, names) for v in rows]
-    if first and not off:
+    if first and not off and not (mix and first in ids("have")):
         v = q("SELECT * FROM film_videos WHERE id=? AND status='published'", (first,), one=True)
         if v:
             items = [_pub(v, names)] + [x for x in items if x["id"] != first]
-    import film_social
     n_ = film_social.counts([x["id"] for x in items])
     for x in items:
         x["cms"] = n_[x["id"]][1]
         x["likes"] += n_[x["id"]][0]
+        x["src"] = []
+    if items:       # tập "Tám chuyện xã hội" dẫn về bài báo gốc
+        for r in q("SELECT v.id, s.body FROM film_videos v JOIN film_scripts s ON s.id=v.script_id WHERE s.body LIKE ? AND v.id IN (" + ",".join("?" * len(items)) + ")", ('%"genre": "tam"%', *[x["id"] for x in items])):
+            next(x for x in items if x["id"] == r["id"])["src"] = (_jl(r["body"], {}).get("news") or {}).get("src") or []
     used = {r["series_id"] for r in q("SELECT DISTINCT series_id FROM film_videos WHERE status='published' AND series_id IS NOT NULL")}
-    res = jsonify(items=items, series=[{"id": k, "title": t} for k, t in names.items() if k in used], more=len(rows) == n,
+    res = jsonify(items=items, series=[{"id": k, "title": t} for k, t in names.items() if k in used], more=left if mix else len(rows) == n,
+                  tam=bool(q("SELECT 1 x FROM film_videos v JOIN film_scripts s ON s.id=v.script_id WHERE v.status='published' AND s.body LIKE ? LIMIT 1", ('%"genre": "tam"%',), one=True)),
                   cm=cfg()["cm_site"], channel=meta("yt_channel_id"))
-    res.headers["Cache-Control"] = "public, max-age=60"
+    res.headers["Cache-Control"] = "private, no-store" if mix else "public, max-age=60"
     return res
 
 
@@ -912,7 +941,7 @@ def _off():
 def _script_pub(r, names, full=False):
     d = {k: r[k] for k in ("id", "day", "channel", "format", "series_id", "ep_no", "title", "logline", "hook", "feature", "score", "notes", "status", "feedback", "error", "updated_at", "decided_by")}
     b = _jl(r["body"], {})
-    d.update({k: b.get(k) or "" for k in ("genre", "trend")}, qc=b.get("qc") or {})
+    d.update({k: b.get(k) or "" for k in ("genre", "trend")}, qc=b.get("qc") or {}, src=(b.get("news") or {}).get("src") or [])
     d["flags"], d["series"] = _jl(r["flags"], []), names.get(r["series_id"], "")
     if full:
         d["body"] = _jl(r["body"], {})
@@ -942,7 +971,7 @@ def admin_overview():
 @require("users.manage")
 def admin_cfg():
     d, c = request.get_json(silent=True) or {}, cfg()
-    lim = {"cm_per_day": (0, 120), "cm_sync_per_day": (0, 60), "min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
+    lim = {"cm_per_day": (0, 120), "cm_sync_per_day": (0, 60), "min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "news": (0, 12), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
     for k in DEFAULTS:
         if k not in d:
             continue
