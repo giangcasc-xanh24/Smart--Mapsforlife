@@ -57,14 +57,15 @@ def granted():
     return SCOPE in _F().meta("yt_scope")
 
 
-def secure(conn):
+def secure(conn, tables=("film_comments",)):
     """Bảng này tạo sau lần chạy enable_rls.sql trước đó, nên tự khoá theo dòng ngay khi tạo (chỉ Postgres)."""
     from db import IS_PG
     if IS_PG:
-        r = conn.execute("SELECT c.oid::regclass::text t, c.relrowsecurity s FROM pg_class c WHERE c.oid=to_regclass('film_comments')").fetchone()
-        if r and not r["s"]:
-            conn.execute("ALTER TABLE film_comments ENABLE ROW LEVEL SECURITY")
-            conn.execute("ALTER TABLE film_comments FORCE ROW LEVEL SECURITY")
+        for t in tables:
+            r = conn.execute(f"SELECT c.oid::regclass::text t, c.relrowsecurity s FROM pg_class c WHERE c.oid=to_regclass('{t}')").fetchone()
+            if r and not r["s"]:
+                conn.execute(f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY")
+                conn.execute(f"ALTER TABLE {t} FORCE ROW LEVEL SECURITY")
 
 
 # ------------------------------------------------------------------ đọc
@@ -161,8 +162,9 @@ def _system():
 
 
 def _video(yt_id):
+    """Nội dung phim để Mai hiểu câu đùa. yt_id là mã YouTube, hoặc số (id trong film_videos) với bình luận viết trên xanh24.com/films."""
     F = _F()
-    v = q("SELECT v.title, v.descr, s.body FROM film_videos v LEFT JOIN film_scripts s ON s.id=v.script_id WHERE v.yt_id=?", (yt_id,), one=True) if yt_id else None
+    v = q(f"SELECT v.title, v.descr, s.body FROM film_videos v LEFT JOIN film_scripts s ON s.id=v.script_id WHERE v.{'id' if isinstance(yt_id, int) else 'yt_id'}=?", (yt_id,), one=True) if yt_id else None
     if not v:
         return "(video cũ của kênh, không có kịch bản)"
     ls = F._jl(v["body"], {}).get("lines") or []
@@ -301,9 +303,10 @@ def step():
 def ideas(n=8):
     """Điều khán giả xin xem, 7 ngày gần nhất, ý được thích nhiều đứng trước (film_studio.step_ideas dùng)."""
     out = []
-    for r in q("SELECT idea FROM film_comments WHERE idea<>'' AND at>? ORDER BY likes DESC, at DESC LIMIT 40", (now() - 7 * 86400,)):
-        if not any(_F().similar(r["idea"], o) > .6 for o in out):
-            out.append(r["idea"])
+    import film_social
+    for x in [r["idea"] for r in q("SELECT idea FROM film_comments WHERE idea<>'' AND at>? ORDER BY likes DESC, at DESC LIMIT 40", (now() - 7 * 86400,))] + film_social.ideas():
+        if not any(_F().similar(x, o) > .6 for o in out):
+            out.append(x)
     return out[:n]
 
 
@@ -353,7 +356,9 @@ def step_learn():
 # ------------------------------------------------------------------ KPI
 def metrics(a, b):
     r = q("SELECT COUNT(*) n, COALESCE(SUM(CASE WHEN kind NOT IN ('spam','tuc') AND status<>'skipped' THEN 1 ELSE 0 END),0) want, COALESCE(SUM(CASE WHEN status='replied' THEN 1 ELSE 0 END),0) done FROM film_comments WHERE at>=? AND at<?", (a, b), one=True)
-    return {"comments": int(r["n"]) if granted() else None, "answered": round(100 * int(r["done"]) / int(r["want"])) if int(r["want"]) else None}
+    s = q("SELECT COUNT(*) n, COALESCE(SUM(CASE WHEN status<>'skipped' THEN 1 ELSE 0 END),0) want, COALESCE(SUM(CASE WHEN status='shown' THEN 1 ELSE 0 END),0) done FROM film_site_comments WHERE status<>'deleted' AND created_at>=? AND created_at<?", (a, b), one=True)
+    n, want, done = (int(r[k]) + int(s[k]) for k in ("n", "want", "done"))
+    return {"comments": n if granted() or n else None, "answered": round(100 * done / want) if want else None}
 
 
 # ------------------------------------------------------------------ API
@@ -373,10 +378,18 @@ def _run():
     if not F._lock("comments", 280):
         return {"busy": True}
     try:
+        site, bad = None, None
+        try:
+            import film_social
+            site = film_social.step()       # bình luận viết trên xanh24.com/films; lỗi ở đây không chặn bình luận YouTube
+        except Exception as e:
+            bad = e
         d = step()
+        if bad:
+            raise bad
         F.set_meta("cm_error", "")
         F.set_meta("cm_at", now())
-        return {"done": d}
+        return {"done": d, **({"site": site} if site else {})}
     except Exception as e:
         print(f"  (Bình luận YouTube: {type(e).__name__}: {e})")
         F.set_meta("cm_error", str(e)[:300])

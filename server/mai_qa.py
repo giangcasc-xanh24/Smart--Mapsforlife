@@ -111,6 +111,9 @@ def _norm(s):
 
 def is_live(question):
     """Câu hỏi về dữ liệu thay đổi theo thời gian hoặc chuyện riêng → không lưu, không dùng lại."""
+    import mai_platform
+    if mai_platform.fresh(question):
+        return True
     n = " " + _norm(question) + " "
     if any(" " + p + " " in n for p in _LIVE_PHRASES):
         return True

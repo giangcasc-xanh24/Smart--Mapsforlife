@@ -49,6 +49,7 @@ from mai_kpi import kpi as mai_kpi_bp, init_kpi  # noqa: E402
 from film_studio import studio as film_studio_bp, init_studio  # noqa: E402
 from film_kpi import fkpi  # noqa: E402
 from film_comments import fcm  # noqa: E402
+from film_social import fsoc  # noqa: E402
 from film_youtube import fyt as film_youtube_bp  # noqa: E402
 from mai_cards import mc as mai_cards_bp  # noqa: E402
 from x24_events import init_events, xev  # noqa: E402
@@ -119,6 +120,7 @@ app.register_blueprint(mai_kpi_bp)
 app.register_blueprint(film_studio_bp)
 app.register_blueprint(fkpi)
 app.register_blueprint(fcm)
+app.register_blueprint(fsoc)
 app.register_blueprint(film_youtube_bp)
 app.register_blueprint(mai_cards_bp)
 from hn_places import hnp as hn_places_bp  # noqa: E402

@@ -104,6 +104,7 @@ DEFAULTS = {
     "auto_look": True, "min_look": 65,        # AI xem khung hình trước khi tự đăng
     "kpi_growth": 20, "drama_max": 12,        # % tăng mục tiêu mỗi ngày; số kịch bản hài drama tối đa mỗi ngày
     "cm_on": True, "cm_auto": True, "cm_per_day": 80,   # Mai trả lời bình luận YouTube (film_comments.py)
+    "cm_site": True, "cm_sync": True, "cm_sync_per_day": 20,   # bình luận trên xanh24.com/films, đưa lên YouTube (film_social.py)
     "kiosk": True, "kiosk_n": 3, "kiosk_min_views": 0,
 }
 SCRIPT_ST = ("idea", "draft", "approved", "rendering", "rendered", "rejected", "failed")
@@ -175,10 +176,11 @@ def init_studio(log=print):
     conn = connect()
     try:
         import film_comments
-        for stmt in (SCHEMA + ";" + film_comments.SCHEMA).split(";"):
+        import film_social
+        for stmt in (SCHEMA + ";" + film_comments.SCHEMA + ";" + film_social.SCHEMA).split(";"):
             if stmt.strip():
                 conn.execute(stmt.strip())
-        film_comments.secure(conn)
+        film_comments.secure(conn, ("film_comments",) + film_social.TABLES)
         conn.commit()
     finally:
         conn.close()
@@ -806,7 +808,7 @@ def _live_yt(v):
 def _pub(v, series):
     f = _jl(v["files"], {})
     return {"id": v["id"], "title": v["title"], "descr": v["descr"], "v": f.get("v") or "", "h": f.get("h") or "", "poster": f.get("poster") or "", "dur": round(v["dur"] or 0),
-            "yt": _live_yt(v), "views": (v["views"] or 0) + (v["yt_views"] or 0), "series": series.get(v["series_id"], ""), "series_id": v["series_id"], "ep": v["ep_no"] or 0, "channel": v["channel"]}
+            "yt": _live_yt(v), "views": (v["views"] or 0) + (v["yt_views"] or 0), "likes": v["yt_likes"] or 0, "series": series.get(v["series_id"], ""), "series_id": v["series_id"], "ep": v["ep_no"] or 0, "channel": v["channel"]}
 
 
 def _series_names():
@@ -829,8 +831,14 @@ def films_public():
         v = q("SELECT * FROM film_videos WHERE id=? AND status='published'", (first,), one=True)
         if v:
             items = [_pub(v, names)] + [x for x in items if x["id"] != first]
+    import film_social
+    n_ = film_social.counts([x["id"] for x in items])
+    for x in items:
+        x["cms"] = n_[x["id"]][1]
+        x["likes"] += n_[x["id"]][0]
     used = {r["series_id"] for r in q("SELECT DISTINCT series_id FROM film_videos WHERE status='published' AND series_id IS NOT NULL")}
-    res = jsonify(items=items, series=[{"id": k, "title": t} for k, t in names.items() if k in used], more=len(rows) == n)
+    res = jsonify(items=items, series=[{"id": k, "title": t} for k, t in names.items() if k in used], more=len(rows) == n,
+                  cm=cfg()["cm_site"], channel=meta("yt_channel_id"))
     res.headers["Cache-Control"] = "public, max-age=60"
     return res
 
@@ -934,7 +942,7 @@ def admin_overview():
 @require("users.manage")
 def admin_cfg():
     d, c = request.get_json(silent=True) or {}, cfg()
-    lim = {"cm_per_day": (0, 120), "min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
+    lim = {"cm_per_day": (0, 120), "cm_sync_per_day": (0, 60), "min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
     for k in DEFAULTS:
         if k not in d:
             continue

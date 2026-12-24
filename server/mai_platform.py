@@ -60,6 +60,15 @@ NOT_LISTED = {"/admin", "/sb/admin", "/cms", "/hrm/login", "/dashboard/admin", "
 ASK_FILM = re.compile(r" (x24|comedy|films?|clips?|videos?|youtube|linh|tieu pham|phim hai|phim ngan|kenh hai|hai huoc|hai kich|phim (cua )?xanh24|giai tri|cuoi|chan qua|buon qua|tap (moi|nao|phim)) ")
 
 
+ASK_SCREEN = re.compile(r" (man hinh|kiosk|man led) .*(o dau|cho nao|noi nao|bao nhieu|may (man|cai|diem)|gan (day|nhat|toi|minh))|(o dau|cho nao|noi nao|bao nhieu|may|gan day|gan nhat) .*(man hinh|kiosk|man led) ")
+
+
+def fresh(question):
+    """Câu cần số liệu đang có (phim mới, màn hình ở đâu) → không trả bằng câu soạn sẵn trong kho kiến thức."""
+    n = _norm(question)
+    return bool(ASK_FILM.search(n) or ASK_SCREEN.search(n))
+
+
 def pages():
     return [c for c in CATALOG if c[3] is None or c[3]()]
 
