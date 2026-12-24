@@ -157,9 +157,12 @@ check(y["connected"] and y["channel"] == "Xanh24" and not y["setup"]["fail"], "n
 ch = yt["brand"]["brandingSettings"]["channel"]
 check(ch["country"] == "VN" and ch["defaultLanguage"] == "vi" and ch["unsubscribedTrailer"] == "abc" and all(k in ch["keywords"] for k in Y.KEYWORDS) and len(ch["keywords"]) <= 500 and len(ch["description"]) <= 1000, "từ khoá anh giao có đủ, mô tả trong giới hạn, giữ video giới thiệu cũ")
 check(yt["banner"] > 50000 and "rt" not in json.dumps(y), "có ảnh bìa; khoá không lộ ra trang quản trị")
+real_due, Y.due = Y.due, lambda *a: False
+cron(); check(not yt["up"], "chưa tới mốc giờ → chưa đăng")
+Y.due = lambda *a: True
 r = cron()
 m = yt["up"][0]
-check(m["status"]["privacyStatus"] == "private" and m["status"]["publishAt"] and m["status"]["containsSyntheticMedia"] is True, "đăng theo lịch, gắn nhãn AI")
+check(m["status"]["privacyStatus"] == "public" and "publishAt" not in m["status"] and m["status"]["containsSyntheticMedia"] is True, "tới giờ thì đăng công khai thẳng (video hẹn giờ bị tắt bình luận), gắn nhãn AI")
 check({"xanh24", "du lịch", "Linh cá sấu", "ăn uống"} <= set(m["snippet"]["tags"]) and sum(len(t) + 3 for t in m["snippet"]["tags"]) <= 500 and len(m["snippet"]["title"]) <= 100 and "/films?v=" in m["snippet"]["description"], "tiêu đề, thẻ, mô tả chuẩn SEO, có link về mục Films")
 check(any("Linh đi làm" in t for t in yt["pl"]) and yt["items"], "tập phim bộ vào đúng danh sách phát")
 with app.app_context():
@@ -180,11 +183,14 @@ cron(); check(len(yt["up"]) == k + 1, "hết giờ nghỉ → đăng tiếp")
 # --- lịch công chiếu
 s = Y.slots(F.DEFAULTS)
 check(len(set(s)) == 30 and s[0] == 360 and s[-1] == 1380, "30 mốc rải đều 6:00–23:00")
-t0, tk = 1798000000, set()
-for _ in range(60): tk.add(Y.next_slot(s, tk, t0))
-check(len(tk) == 60 and None not in tk and min(tk) > t0 + 1200, "60 video không trùng giờ")
-for _ in range(80): tk.add(Y.next_slot(s, tk, t0))
-check(None in tk, "kín 3 ngày → chờ, không xếp quá xa")
+from datetime import datetime as DT
+at = lambda h, m, d=24: int(DT(2026, 12, d, h, m, tzinfo=Y.ICT).timestamp())
+check(not real_due(s, 0, at(5, 59)) and real_due(s, at(22, 50, 23), at(6, 0)) and not real_due(s, at(6, 1), at(6, 30)) and real_due(s, at(6, 1), at(6, 36)), "đăng đúng mốc, mỗi mốc một video")
+check(not real_due(s, at(10, 6), at(9, 0)) and real_due(s, at(8, 0), at(12, 0)) and not real_due(s, at(12, 0), at(12, 5)), "chờ video đã hẹn trước lên xong; lỡ nhiều mốc cũng chỉ đăng một video")
+n, last = 0, 0
+for k in range(0, 1440, 10):
+    if real_due(s, last, at(0, 0) + k * 60): n, last = n + 1, at(0, 0) + k * 60 + 20
+check(n == 30, f"cron 10 phút một lần vẫn đủ 30 video mỗi ngày ({n})")
 
 # --- cài đặt, duyệt tay, ngân sách
 r = c.put("/api/admin/studio/cfg", headers=H, json={"yt_per_day": 5, "yt_from": 20, "yt_to": 3, "auto_script": False, "la": 1}).json["cfg"]

@@ -97,16 +97,12 @@ def slots(c):
     return [round(a + (b - a) * i / max(1, n - 1)) for i in range(n)]
 
 
-def next_slot(mins, taken, t=None):
-    """Giờ công chiếu trống gần nhất (epoch), cách hiện tại ít nhất 20 phút, xa nhất 3 ngày. Hết chỗ → None."""
-    d0 = datetime.fromtimestamp(t or now(), ICT)
-    base = d0.replace(hour=0, minute=0, second=0, microsecond=0)
-    for i in range(4):
-        for m in mins:
-            s = int((base + timedelta(days=i, minutes=m)).timestamp())
-            if s > d0.timestamp() + 1200 and s not in taken:
-                return s
-    return None
+def due(mins, last, t=None):
+    """Tới giờ đăng video tiếp theo chưa: hôm nay có mốc đã qua mà từ mốc đó chưa đăng video nào. Lỡ nhiều mốc thì chỉ đăng một video, không dồn cục.
+    Không dùng hẹn giờ của YouTube (private + publishAt): video riêng tư không có bình luận, nên lên sóng rồi vẫn bị tắt (24/12/2026)."""
+    d = datetime.fromtimestamp(t or now(), ICT)
+    m = max((x for x in mins if x <= d.hour * 60 + d.minute), default=None)
+    return m is not None and int(d.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()) + m * 60 > last
 
 
 def _call(tok, method, path, body=None):
@@ -184,12 +180,9 @@ class Later(Exception):
 LIMITS = re.compile(r"uploadLimitExceeded|quotaExceeded|rateLimitExceeded|dailyLimitExceeded")
 
 
-def _upload(v, tok, c):
+def _upload(v, tok):
     import film_studio as F
     from media import media_signed_url
-    at = next_slot(slots(c), {r["yt_at"] for r in q("SELECT yt_at FROM film_videos WHERE yt_at>?", (now(),))})
-    if not at:
-        raise Later("Lịch công chiếu 3 ngày tới đã kín")
     f, s = F._jl(v["files"], {}), q("SELECT format FROM film_scripts WHERE id=?", (v["script_id"],), one=True)
     rel = f.get("h") if (s and s["format"] == "long" and f.get("h")) else (f.get("v") or f.get("h"))
     src = media_signed_url((rel or "").replace("/media/", "", 1))
@@ -205,8 +198,7 @@ def _upload(v, tok, c):
     descr = _clean(v["descr"], 3000) + (f"\n\nLinh cá sấu và trợ lý Mai của Xanh24 kể chuyện hài hước mỗi ngày.\nXem đủ các tập: {_base()}/films?v={v['id']}&utm_source=youtube\nHỏi trợ lý Mai: {_base()}"
                                         "\n\nLinh và Mai là nhân vật ảo do Xanh24 sáng tạo, có dùng AI.\n#Xanh24 #LinhCaSau #HaiHuoc")
     meta = {"snippet": {"title": title[:100], "description": descr, "tags": _tags(F._jl(v["tags"], [])), "categoryId": "23", "defaultLanguage": "vi", "defaultAudioLanguage": "vi"},
-            "status": {"privacyStatus": "private", "publishAt": datetime.fromtimestamp(at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                       "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
+            "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
     H = {"Authorization": "Bearer " + tok}
     code, hd, body = _http("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", json.dumps(meta).encode(),
                            {**H, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(len(data))})
@@ -218,7 +210,7 @@ def _upload(v, tok, c):
     code, _, body = _http(loc, data, {**H, "Content-Type": "video/mp4"}, "PUT", 240)
     if code not in (200, 201):
         raise RuntimeError("Tải lên YouTube lỗi (" + _err(code, body) + ")")
-    return json.loads(body)["id"], at
+    return json.loads(body)["id"]
 
 
 def step():
@@ -229,11 +221,12 @@ def step():
         return None
     # Đang tải dở mà máy chủ chết: không tự đăng lại (tránh trùng video), báo lỗi để người bấm Thử lại sau khi xem kênh
     ex("UPDATE film_videos SET yt_state='error', yt_error='Lần đăng trước bị ngắt giữa chừng. Kiểm tra YouTube Studio rồi bấm Thử lại.' WHERE yt_state='uploading' AND updated_at<?", (now() - 900,))
-    v = None if F._int(F.meta("yt_pause", "0"), 0, 1 << 40) > now() else q("SELECT * FROM film_videos WHERE status='published' AND yt_id='' AND yt_state='' ORDER BY published_at, id LIMIT 1", one=True)
+    last = q("SELECT MAX(yt_at) t FROM film_videos WHERE yt_id<>''", one=True)["t"] or 0
+    v = None if F._int(F.meta("yt_pause", "0"), 0, 1 << 40) > now() or not due(slots(c), last) else q("SELECT * FROM film_videos WHERE status='published' AND yt_id='' AND yt_state='' ORDER BY published_at, id LIMIT 1", one=True)
     if v and F._rowcount("UPDATE film_videos SET yt_state='uploading', updated_at=? WHERE id=? AND yt_state=''", (now(), v["id"])) == 1:
         try:
             tok = _token()
-            yid, at = _upload(v, tok, c)
+            yid, at = _upload(v, tok), now()
         except Later as e:
             ex("UPDATE film_videos SET yt_state='' WHERE id=?", (v["id"],))
             F.set_meta("yt_pause", now() + 3 * 3600)
