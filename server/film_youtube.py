@@ -87,8 +87,17 @@ def _token():
 def status():
     import film_studio as F
     cid, sec = _keys()
-    return {"keys": bool(cid and sec), "connected": bool(cid and sec and F.meta("yt_refresh")), "channel": F.meta("yt_channel"), "error": F.meta("yt_error"), "note": F.meta("yt_note"),
+    return {"keys": bool(cid and sec), "connected": bool(cid and sec and F.meta("yt_refresh")), "channel": F.meta("yt_channel"), "error": F.meta("yt_error"), "note": F.meta("yt_note"), "comments": comments_state(),
             "setup": F._jl(F.meta("yt_setup"), {}), "descr": CHANNEL_DESCR, "keywords": CHANNEL_KEYWORDS, "redirect": _redirect_uri()}
+
+
+def comments_state():
+    """Các video đang tắt bình luận và video bị YouTube xếp là dành cho trẻ em (loại này YouTube tự khoá bình luận), theo lần đọc gần nhất."""
+    import film_studio as F
+    st = F._jl(F.meta("yt_cm"), {})
+    t = {r["yt_id"]: r["title"] for r in q("SELECT yt_id, title FROM film_videos WHERE yt_id<>''")} if st.get("off") or st.get("kids") else {}
+    pick = lambda k: [{"yt_id": i, "title": t[i]} for i in st.get(k) or [] if i in t]
+    return {"off": pick("off"), "kids": pick("kids"), "at": st.get("at", 0)}
 
 
 def slots(c):
@@ -252,19 +261,26 @@ def step():
         except Exception as e:
             print(f"  (Xưởng phim: danh sách phát {type(e).__name__}: {e})")
         return {"step": "youtube", "title": v["title"], "at": at}
-    if now() - F._int(F.meta("yt_stats_at", "0"), 0, 1 << 40) > 2 * 3600:
+    if now() - F._int(F.meta("yt_stats_at", "0"), 0, 1 << 40) > 2 * 3600 or not F.meta("yt_cm"):
         F.set_meta("yt_stats_at", now())
         rows = q("SELECT id, yt_id FROM film_videos WHERE yt_id<>'' ORDER BY published_at DESC LIMIT 200")
-        tok, n = _token() if rows else "", 0
+        tok, n, off, kids = _token() if rows else "", 0, [], []
         for i in range(0, len(rows), 50):
             ids = {r["yt_id"]: r["id"] for r in rows[i:i + 50]}
-            code, _, body = _http("https://www.googleapis.com/youtube/v3/videos?part=statistics&maxResults=50&id=" + ",".join(ids), headers={"Authorization": "Bearer " + tok})
+            code, _, body = _http("https://www.googleapis.com/youtube/v3/videos?part=statistics,status&maxResults=50&id=" + ",".join(ids), headers={"Authorization": "Bearer " + tok})
             if code != 200:
                 raise RuntimeError("Không lấy được lượt xem (" + _err(code, body) + ")")
             for it in json.loads(body).get("items") or []:
                 st = it.get("statistics") or {}
                 ex("UPDATE film_videos SET yt_views=?, yt_likes=? WHERE id=?", (int(st.get("viewCount") or 0), int(st.get("likeCount") or 0), ids[it["id"]]))
                 n += 1
+                if (it.get("status") or {}).get("madeForKids"):
+                    kids.append(it["id"])
+                if "commentCount" not in st:      # YouTube bỏ hẳn số bình luận khi video tắt bình luận
+                    off.append(it["id"])
+                else:                             # vừa được bật lại: các câu đang giữ được đăng bù ngay, không chờ 6 giờ
+                    ex("UPDATE film_site_comments SET note='' WHERE yt_state='wait' AND note<>'' AND video_id=?", (ids[it["id"]],))
+        F.set_meta("yt_cm", json.dumps({"off": off, "kids": kids, "at": now()}))
         try:
             _channel(tok or _token())
         except Exception as e:
