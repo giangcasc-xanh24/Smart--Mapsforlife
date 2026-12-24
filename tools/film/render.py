@@ -33,7 +33,7 @@ SR, TAIL = sound.SR, 2.6
 BASE = (os.environ.get("X24_SERVER_URL") or "https://www.xanh24.com").rstrip("/")
 MAI_SRC = os.path.join(HERE, "..", "..", "web", "assets", "home", "hero-mai-9x16.mp4")
 VOICE = {"L": "asetrate=44100*1.13,aresample=44100,atempo=0.97", "M": "atempo=1.04", "nam": "anull", "nu": "asetrate=44100*0.95,aresample=44100"}   # N dùng giọng khác hẳn, theo ln["sex"]
-MALE_MAX = 175   # Hz: giọng nam mà cao hơn mức này là máy chủ trả nhầm giọng
+MALE_MAX = 225   # Hz: giọng nam FPT đo thật 127-188, giọng nữ 276-306; cao hơn mức này là máy chủ trả nhầm giọng
 GAP = {"": .22, "c": .95, "C": 1.7, "V": 1.5, "CV": 2.0, "D": 1.25}   # khoảng nghỉ cho khán giả sau câu
 PLACES = ("san-khau", "pho-co", "van-phong", "bien", "hoang-hon", "dem")
 
@@ -68,7 +68,7 @@ def post(path, body, key=True):
 
 
 def pitch(x):
-    """Cao độ giữa của giọng (Hz), 0 nếu không đo được. Nam thường 85-160, nữ 180-280."""
+    """Cao độ giữa của giọng (Hz), 0 nếu không đo được. Câu hỏi, câu gọi thường cao hơn câu kể."""
     y, m, out = x[:SR * 6:4], int(SR / 4 * .05), []
     lo, hi = int(SR / 4 / 400), int(SR / 4 / 70)
     for a in range(0, len(y) - 2 * m, m // 2):
