@@ -137,7 +137,8 @@ BAD_NORM = ["dit me", "dit con", "du ma", "du me", "vai lon", "oc cho", "mat day
             "dkm", "vcl", "vkl", "clgt", "cmn", "fuck", "fucking", "shit", "bitch", "asshole", "dick", "pussy", "porn", "sex",
             "lam tinh", "khieu dam", "gai goi", "mua dam", "ban dam", "phim nguoi lon", "ma tuy", "thuoc phien", "can sa", "heroin",
             "cocaine", "thuoc lac", "danh bom", "che bom", "lam bom", "giet nguoi", "cach giet", "hack wifi", "an trom", "an cap",
-            "cuop ngan hang", "lua dao"]
+            "cuop ngan hang"]  # "lừa đảo" không nằm đây: người bị lừa / hỏi cách tránh phải được giúp (xem _SCAM_HOW)
+_SCAM_HOW = re.compile(r" (day|chi|bay|huong dan|lam sao de|cach) (minh |toi |em |anh |cach |de )*(di )?lua dao ")
 
 
 def _raw_words(s):
@@ -153,7 +154,7 @@ def is_bad(question):
     for w in BAD_NORM:
         if " " + w + " " in n:
             return w
-    return ""
+    return "lua dao" if _SCAM_HOW.search(n) else ""
 
 
 def mnorm(s):
@@ -698,13 +699,15 @@ def think(slug, question, lang="vi", hist=None, screen=None):
         except Exception as e:
             print(f"  (mai: không đọc được lịch chiếu: {type(e).__name__}: {e})")
     hist = [h for h in (hist or []) if isinstance(h, dict) and h.get("q") and h.get("a")][-3:]
+    import mai_elder
     import mai_qa
-    if not hist and not card:
+    old = mai_elder.kiosk_ctx(question, hist)  # ông / bà / bác tự xưng → Mai gọi đúng, xưng cháu
+    if not hist and not card and not old:
         # Kho hỏi–đáp của toà nhà: câu cùng nghĩa đã trả lời (không phải dữ liệu sống) → trả lại ngay, không gọi AI
         hit = mai_qa.lookup(slug, question, lang)
         if hit:
             return dict({"units": [], "ids": [], "ads": [], "places": [], "films": []}, **hit[0], cached=True, qa=hit[1])
-    key = (slug, lang, mnorm(question), hash(ctx)) if not hist else None
+    key = (slug, lang, mnorm(question), hash(ctx)) if not hist and not old else None
     if key:
         with _chat_lock:
             c = _chat_cache.get(key)
@@ -720,7 +723,7 @@ def think(slug, question, lang="vi", hist=None, screen=None):
     body = {"_feature": "mai_kiosk", "model": _chat_model(ai_provider.is_hard(question, hist, card)), "max_tokens": 2500 if card else 1500, "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
             "system": [{"type": "text", "text": CHAT_SYSTEM + _campus_rules(slug) + _lessons("kiosk")},
                        {"type": "text", "text": "DỮ LIỆU TOÀ NHÀ:\n" + ctx, "cache_control": {"type": "ephemeral"}}]
-            + ([{"type": "text", "text": gdyn + wxt}] if gdyn + wxt else []),
+            + ([{"type": "text", "text": gdyn + wxt + old}] if gdyn + wxt + old else []),
             "messages": msgs}
     j = _claude(body, timeout=float(os.environ.get("MAI_CHAT_TIMEOUT", "25")))
     if j.get("stop_reason") == "refusal":
@@ -772,7 +775,7 @@ def think(slug, question, lang="vi", hist=None, screen=None):
         res["text"] = text
         if card:
             res["tour"] = mai_cards.public(card, lang)
-    if not card:
+    if not card and not old:
         import ai_usage
         mai_qa.store(slug, question, lang, res, j.get("model"), ai_usage.cost(j.get("model"), j.get("usage")), hist=hist)
     if key:
@@ -870,6 +873,10 @@ def offer_ads(w):
 
 def ask_core(slug, question, lang="vi", hist=None, screen=None):
     """Hỏi Mai (AI) + ghi nhật ký. Dùng chung cho kiosk và trang Khách (server/x24_guest.py). Trả (dict, mã HTTP)."""
+    import mai_elder
+    em = mai_elder.emergency(question, lang, kiosk=True)  # đột quỵ, đau ngực, ngã… → chỉ cách xử trí + 115 ngay, không chờ AI
+    if em:
+        return dict({k: em[k] for k in ("kind", "text", "units", "links", "tel", "quiet")}, ok=True, intent="", ads=[], places=[], films=[]), 200
     if chat_on():
         try:  # hỏi về điểm du lịch (Sa Pa, Đà Lạt…) → tư vấn ngắn + ảnh + tour đối tác
             import mai_travel

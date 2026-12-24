@@ -43,6 +43,9 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .a{align-self:flex-start;background:#fff;border:1px solid var(--li);border-bottom-left-radius:6px}
 .a .u{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .a .u span,.a .u a{font-size:.8rem;background:#E8F8F6;color:#007A36;border-radius:999px;padding:2px 10px;text-decoration:none}
+.telb{display:flex;flex-wrap:wrap;gap:8px;max-width:92%}
+.telb a{flex:1 1 180px;text-align:center;background:#B42318;color:#fff;font-weight:700;font-size:1.05rem;border-radius:14px;padding:14px 16px;text-decoration:none}
+.telb a.t2{background:#fff;color:#B42318;border:1.5px solid #B42318}
 .a .u a{background:#FFF1EA;color:#C2410C;border:1px solid #FFD9C6;padding:4px 10px}
 /* thẻ foodtour: infographic ngắn gọn có ảnh, khách chọn trước rồi Mai mới lên lịch chi tiết */
 .spots{display:flex;flex-direction:column;gap:8px;max-width:92%;margin:-2px 0 4px}
@@ -537,6 +540,7 @@ function bubble(m, prevSrc, idx) {
   if (m.wallet) h.push(wcard(m.wallet, m.id || "i" + idx));
   if (m.go_ad) h.push(`<div data-m="${esc(m.id || "")}" data-c="go_ad">${gacard(m.go_ad, m.id || "i" + idx)}</div>`);
   if (m.shop || SHQ[m.id || ""]) h.push(`<div data-m="${esc(m.id || "")}" data-c="shop">${scard(m)}</div>`);
+  if (m.tel && m.tel.length) h.push(`<div class="telb">${m.tel.map((x, i) => `<a href="tel:${esc(String(x.num).replace(/[^\d+]/g, ""))}"${i ? ' class="t2"' : ""}>📞 ${esc(x.label)}</a>`).join("")}</div>`);
   if (m.choices && m.choices.length && idx === (CHAT.msgs || []).length - 1 && !CHAT.offer)
     h.push(`<div class="chs">${m.choices.map(c => `<button data-pick="${esc(c.ask)}"><span>${esc(c.emoji || "✨")}</span>${esc(c.label)}</button>`).join("")}</div>`);
   if (m.spots && m.spots.length) h.push(`<div class="spots">${m.spots.map(spot).join("")}</div>`);
@@ -851,6 +855,7 @@ function thirstCheck() {
   const c = thCfg(), n = Date.now();
   if (!(XW && USER && CHAT && CHAT.xu && CHAT.mine !== false) || CHAT.offer) return;
   if (n - ACT.start < c.after_min * 60e3 || n - (+ls(THK) || 0) < c.every_min * 60e3) return;
+  if (((CHAT.msgs || []).slice(-6)).some(m => m.quiet)) return;  /* vừa nói chuyện buồn, đau, lo: Mai không mời nước */
   const mid = thirstMid(); if (!mid) return;
   ls(THK, String(n)); CHAT.offer = {mid}; maiThirsty(true);
 }
@@ -858,7 +863,7 @@ function thirstView() {
   const o = CHAT && CHAT.offer; if (!o || !XW || o.asked) return "";
   const total = xuHave();
   const cups = (XW.gifts || []).map(g => `<button data-cup="${esc(g.code)}"${o.busy ? " disabled" : ""}>${esc(g.emoji || "")} ${esc(g.name)} <small>${g.xu_cost ? g.xu_cost + " Xu Go!" : "miễn phí"}</small></button>`).join("");
-  return `<div class="thirst">Nói chuyện với bạn vui quá, Mai nói nhiều nên hơi khát rồi. Bạn có muốn mời Mai cốc nước không?</div>`;
+  return `<div class="thirst">${esc(you("Nói chuyện với bạn vui quá, Mai nói nhiều nên hơi khát rồi. Bạn có muốn mời Mai cốc nước không?"))}</div>`;
 }
 /* Menu nước hiện ngay ở ô chat (thay hàng gợi ý) trong lúc Mai mời; giá theo Xu Go! kèm quy đổi tiền (100đ = 1 Xu Go!) */
 /* Ảnh động và video Mai uống theo loại nước (video có tiếng; nước không có video thì Mai quay về video thường) */
@@ -876,7 +881,10 @@ function drinkMenu(mid, pick) {
   if (!USER) return login("Đăng nhập để mời Mai cốc nước bằng Xu Go! (tài khoản mới được tặng 1.000 Xu Go!).", "up");
   return xuLoad().then(() => { if (!XW || !mid) return; ls(THK, String(Date.now())); CHAT.offer = {mid, asked: true, pick: pick || ""}; });
 }
-function maiSays(q, a) { CHAT.msgs = (CHAT.msgs || []).concat([{q, a, units: [], src: "web", t: Date.now() / 1000 | 0}]); }
+/* Người cao tuổi: câu soạn sẵn gọi bác / ông / bà / cụ thay cho "bạn" */
+function eld() { const m = ((CHAT && CHAT.msgs) || []).slice().reverse().find(m => m.eld); return m ? m.eld : ""; }
+function you(t) { const p = eld(); return p ? t.replace(/(^|[^\wÀ-ỹ])([Bb])ạn(?![\wÀ-ỹ])/g, (_, a, b) => a + (b === "B" ? p[0].toUpperCase() + p.slice(1) : p)) : t; }
+function maiSays(q, a) { a = you(a); CHAT.msgs = (CHAT.msgs || []).concat([{q, a, units: [], src: "web", t: Date.now() / 1000 | 0}]); }
 function cup(code) {
   const o = CHAT.offer; if (!o || o.busy) return;
   if (!code) { CHAT.offer = null; maiThirsty(false); maiSays("Để lúc khác nhé", "Không sao đâu, Mai vẫn vui vì được nói chuyện với bạn mà."); return chatView(); }
@@ -1058,7 +1066,8 @@ function ask(text) {
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang nghĩ...</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qI").style.height = "41px"; $("#qB").disabled = true;
   ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: GEO ? {q: text, geo: GEO} : {q: text}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, weather: j.weather || null, go_ad: j.go_ad || null, products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, weather: j.weather || null, go_ad: j.go_ad || null, tel: j.tel || null, quiet: !!j.quiet, eld: j.eld || "", products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
+      if (j.eld) { let z = null; try { z = localStorage.getItem("mai_fz"); } catch (e) {} if (!z) fzSet(1.15); }  /* người cao tuổi chưa chọn cỡ chữ: mặc định chữ lớn */
       if (j.shop_job) { const mid = j.mid; setTimeout(() => shopRun(mid, j.shop_job), 0); }
       if (j.travel_job) { const mid = j.mid; setTimeout(() => travelRun(mid, j.travel_job), 0); }
       if (j.drinks) return drinkMenu(j.mid, j.drink); thirstCheck(); })

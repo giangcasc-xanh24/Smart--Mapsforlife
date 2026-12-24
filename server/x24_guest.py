@@ -338,13 +338,14 @@ def ask(token):
         out = sb_mai.weather(r["building"], question, lang) or dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
          "t": now(), "src": "web", "id": secrets.token_hex(4), "k": str(out.get("kind") or "")[:12]}  # id + loại câu: Túi Xu (cảm ơn Mai)
-    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad", "weather", "travel", "stay"):
+    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad", "weather", "travel", "stay", "tel", "quiet", "eld"):
         if out.get(k):
             m[k] = out[k]
     by = out.pop("by", None)
     if by:
         m["by"] = by  # câu đi qua lối tắt: "mau" = câu soạn sẵn, "mau+ai" = AI viết lại lời (để đếm tỷ lệ)
-    if out.get("intent"):
+    out.pop("emg", None), out.pop("emg_label", None)
+    if out.get("intent") and not out.get("quiet"):  # chuyện sức khoẻ, buồn đau không thành "thói quen"
         m["it"] = str(out["intent"])[:60]  # chủ đề khách hay hỏi → Mai ghi nhớ thói quen (mai_shop.prefs)
     need = out.pop("travel_need", None)
     if need:
@@ -383,9 +384,18 @@ def _ask_general(question, lang, hist, geo=None, uid=None):
             pf = mai_shop.prefs(uid)
         except Exception as e:
             print(f"  (mai prefs: {type(e).__name__}: {e})")
-    out = _ask_general0(question, lang, hist, geo, uid, person, pf)
+    import mai_elder
+    care = mai_elder.state(question, hist, person, pf)
+    person = mai_elder.person_for(person, care)
+    # nguy cấp đang xảy ra → câu an toàn + nút gọi 115 ngay, trước AI, lối tắt và bộ lọc từ xấu
+    out = mai_elder.emergency(question, lang, (person or {}).get("pronoun"))
+    out = dict(out, ok=True) if out else _ask_general0(question, lang, hist, geo, uid, person, pf, care)
     if out and out.get("text"):
         out["text"] = mai_person.personalize(out["text"], person)
+    if out and care["mode"] == "elder":
+        out["eld"] = care["pron"] or "bác"  # trang: chữ to hơn, lời mời nước gọi đúng ngôi
+        if care["quiet"]:
+            out["quiet"] = True
     return out
 
 
@@ -394,7 +404,7 @@ def _nearby_only(done):
     return {"ok": True, "kind": "answer", "text": done.get("text") or "", "spots": done.get("spots") or [], "units": [], "links": []}
 
 
-def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None):
+def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None, care=None):
     import mai_general
     import sb_mai
     task = sb_mai.chat_on() and mai_general.is_task(question, hist)
@@ -427,7 +437,7 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
         return {"ok": True, "kind": "unknown", "text": "Mai đang tạm nghỉ, anh/chị quay lại sau ít phút nhé." if lang == "vi"
                 else "Mai is taking a short break, please come back in a few minutes.", "units": [], "links": []}
     try:
-        res = mai_general.think(question, lang, hist, person, pf, near, geo)
+        res = mai_general.think(question, lang, hist, person, pf, near, geo, care)
     except sb_mai.AIError as e:
         print(f"  (mai web: {e})")
         if near is not None:  # AI lỗi vẫn còn thẻ tìm quanh đây trên Google Maps
@@ -455,7 +465,7 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
         res = mai_tone.say(question, res, lang, hist, person)
         by = "mau+ai" if res.get("toned") else "mau"
     out = {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
-    for k in ("spots", "cards", "tour", "choices", "shop_spec", "learn", "go_ad", "weather", "travel", "travel_need", "stay"):  # thẻ quán Mai gợi ý / foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
+    for k in ("spots", "cards", "tour", "choices", "shop_spec", "learn", "go_ad", "weather", "travel", "travel_need", "stay", "quiet"):  # thẻ quán Mai gợi ý / foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
         if res.get(k):
             out[k] = res[k]
     if by:

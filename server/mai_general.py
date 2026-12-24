@@ -377,9 +377,10 @@ def _parse(raw):
     return {}
 
 
-def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=None):
+def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=None, care=None):
     """Trả lời câu hỏi trên web. Trả dict kind/text/links/intent. Lỗi AI → sb_mai.AIError.
-    near = vị trí khách khi tìm "gần đây" không ra (mai_actions handoff): AI gợi ý theo khu vực, không dùng các kho đáp sẵn."""
+    near = vị trí khách khi tìm "gần đây" không ra (mai_actions handoff): AI gợi ý theo khu vực, không dùng các kho đáp sẵn.
+    care = mai_elder.state(): người cao tuổi / người chăm sóc / câu sức khoẻ → thêm hướng dẫn riêng, không dùng và không lưu kho đáp sẵn."""
     import sb_mai
     t0 = time.time()
     task = is_task(question, hist)
@@ -391,6 +392,8 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
         return {"kind": "refused", "text": refuse, "links": []}
     hist = [h for h in (hist or []) if isinstance(h, dict) and h.get("q") and h.get("a") and h["a"] != unknown][-HIST_N:]
     import mai_cards
+    import mai_elder
+    care = care if (care or {}).get("mode") else None
     off = None if near or task else mai_cards.offer(question, lang)
     if off:  # hỏi chung về ăn uống / foodtour → hiện thẻ có ảnh để khách chọn trước (không gọi AI)
         return off
@@ -398,13 +401,13 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
     import ai_usage
     import mai_platform
     import mai_qa
-    if not hist and not card and not near and not task and not mai_platform.fresh(question) and not mai_qa.is_now(question) and ai_usage.budget().get("kb_first"):
+    if not hist and not card and not near and not task and not care and not mai_platform.fresh(question) and not mai_qa.is_now(question) and ai_usage.budget().get("kb_first"):
         # Miễn phí: câu khớp chắc một câu đã duyệt trong Dữ liệu chung → trả lời thẳng, không gọi AI
         it = sb_mai.match(question, sb_mai.learned(sb_mai.GENERAL))
         if it:
             return {"kind": "answer", "text": (it.get("a_en") if lang == "en" and it.get("a_en") else it["a"]), "links": [],
                     "intent": it.get("t") or "", "model": "kho", "kb": it["id"]}
-    if not hist and not card and not near and len(question) <= sb_mai.MAX_Q:
+    if not hist and not card and not near and not care and len(question) <= sb_mai.MAX_Q:
         # Kho hỏi–đáp: câu cùng nghĩa đã được Mai trả lời trước đó (không phải dữ liệu sống) → trả lại ngay, không gọi AI
         hit = mai_qa.lookup(mai_qa.GENERAL, question, lang)
         if hit:
@@ -430,8 +433,8 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
     import mai_person
     import mai_shop
     who = mai_person.ctx(person, lang) + mai_shop.prefs_ctx(pf)
-    dyn = f"Bây giờ: {_dt(t)} (giờ Hà Nội).{gdyn}{ftxt}{ptxt}{who}{near_ctx(near)}{wxt}"
-    key = ("web", lang, sb_mai.mnorm(question), hash(stable), hash(gdyn + ftxt + ptxt + who + wxt)) if not hist and not near else None
+    dyn = f"Bây giờ: {_dt(t)} (giờ Hà Nội).{gdyn}{ftxt}{ptxt}{who}{near_ctx(near)}{wxt}{mai_elder.ctx(care, lang)}"
+    key = ("web", lang, sb_mai.mnorm(question), hash(stable), hash(gdyn + ftxt + ptxt + who + wxt)) if not hist and not near and not care else None
     if key:
         with _cache_lock:
             c = _cache.get(key)
@@ -444,7 +447,7 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
                  {"role": "assistant", "content": str(h["a"])[:3000 if near_turn else 500]}]
     msgs.append({"role": "user", "content": f"(lang={lang}) {question}"})
     import ai_provider
-    body = {"_feature": "mai_web", "model": sb_mai._chat_model(ai_provider.is_hard(question, hist, card)), "max_tokens": 4000 if task else 2500 if card else 2000,
+    body = {"_feature": "mai_web", "model": sb_mai._chat_model(bool(care) or ai_provider.is_hard(question, hist, card)), "max_tokens": 4000 if task else 2500 if card else 2000,
             "output_config": {"effort": os.environ.get("MAI_CHAT_EFFORT", "low")},
             "system": [{"type": "text", "text": SYSTEM + sb_mai._lessons("web")},
                        {"type": "text", "text": "DỮ LIỆU:\n" + stable, "cache_control": {"type": "ephemeral"}},
@@ -542,7 +545,11 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
         res["kind"] = "answer"
     if card:
         res["tour"] = mai_cards.public(card, lang)
-    if not card and not near and out.get("kind") != "shop" and len(question) <= sb_mai.MAX_Q:
+    if care and (care.get("quiet") or out.get("quiet") is True):  # đang buồn / đau / lo: không mời nước, không thẻ quảng cáo, không ghi chủ đề
+        res["quiet"] = True
+        res["intent"] = ""
+        res.pop("go_ad", None)
+    if not card and not near and not care and out.get("kind") != "shop" and len(question) <= sb_mai.MAX_Q:
         mai_qa.store(mai_qa.GENERAL, question, lang, res, j.get("model"), ai_usage.cost(j.get("model"), j.get("usage")), person, hist)
     if key:
         with _cache_lock:

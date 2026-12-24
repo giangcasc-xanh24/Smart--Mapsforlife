@@ -1,0 +1,482 @@
+{
+ "doc": "Phòng bệnh và chăm sóc người cao tuổi — theo tài liệu anh Giang gửi (24/12/2026)",
+ "also": [],
+ "source": "Diễn đạt lại từ: Cẩm nang chăm sóc sức khoẻ người cao tuổi (Sở Y tế TP.HCM – HCDC); Lê Đình Thanh, Chăm sóc phòng bệnh ở người cao tuổi, Tạp chí Sức khoẻ và Lão hoá 2026;2(8):1-8; Bộ Y tế, QĐ 3991/QĐ-BYT hướng dẫn y học cổ truyền kết hợp y học hiện đại, tập II (chỉ lấy phần phòng bệnh, sinh hoạt, dấu hiệu); Kiến thức cơ bản về chăm sóc người già (altenpflege.de, bản xem trước); cảnh báo về an cung của BV 108 (Báo Đại biểu Nhân dân 8/8/2025). Có bổ sung kiến thức y khoa phổ thông. Chưa được bác sĩ thẩm định.",
+ "items": [
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Bệnh không lây nhiễm là gì?",
+   "v": [
+    "Bệnh mạn tính không lây gồm những bệnh nào"
+   ],
+   "k": [
+    "bệnh không lây nhiễm",
+    "bệnh mạn tính không lây"
+   ],
+   "a": "Là các bệnh không truyền từ người sang người, tiến triển âm thầm nhiều năm: tăng huyết áp, tiểu đường típ 2, ung thư, hen, bệnh phổi tắc nghẽn mạn tính, trầm cảm, lo âu. Theo cẩm nang của HCDC, cứ 100 người mất ở Việt Nam thì khoảng 77 người do nhóm bệnh này. Phần lớn phòng được hoặc giữ ổn định lâu dài nếu phát hiện sớm: không hút thuốc, bớt rượu bia, vận động, ăn lành và khám định kỳ."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Huyết áp bao nhiêu là cao?",
+   "v": [
+    "Thế nào là tăng huyết áp",
+    "Chỉ số huyết áp nào gọi là tăng huyết áp"
+   ],
+   "k": [
+    "huyết áp bao nhiêu là cao",
+    "thế nào là tăng huyết áp",
+    "chỉ số huyết áp nào"
+   ],
+   "a": "Theo cẩm nang của HCDC, đo tại cơ sở y tế mà số trên từ 140 hoặc số dưới từ 90 trở lên thì gọi là tăng huyết áp. Một lần cao chưa đủ kết luận: nghỉ 5 phút đo lại, ghi vài ngày rồi mang đi khám. Bệnh thường không có triệu chứng nên cách duy nhất để biết là đo; hãy nhớ số huyết áp như nhớ tuổi của mình. Từ 180/120 thì cần đến cơ sở y tế ngay."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Đường huyết bao nhiêu là bình thường?",
+   "v": [
+    "Chỉ số đường máu lúc đói bình thường là bao nhiêu"
+   ],
+   "k": [
+    "đường huyết bao nhiêu",
+    "đường máu lúc đói",
+    "chỉ số đường máu"
+   ],
+   "a": "Lúc đói, dưới 5,6 mmol/L là bình thường theo cẩm nang của HCDC. Cao hơn mức đó chưa chắc đã là tiểu đường, nhưng nên đi xét nghiệm lại ở cơ sở y tế. Người thừa cân, ít vận động, có bố mẹ anh chị em bị tiểu đường nên kiểm tra định kỳ. Người đang điều trị thì có mức mục tiêu riêng do bác sĩ đặt, với các cụ thường nới hơn để tránh tụt đường."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Dấu hiệu cảnh báo sớm ung thư là gì?",
+   "v": [
+    "10 dấu hiệu cảnh báo ung thư",
+    "Có dấu hiệu nào nghi ung thư"
+   ],
+   "k": [
+    "dấu hiệu cảnh báo ung thư",
+    "cảnh báo sớm ung thư",
+    "nghi ung thư"
+   ],
+   "a": "Cẩm nang của HCDC nêu các dấu hiệu nên đi khám: vết loét lâu lành; ho dai dẳng, khàn tiếng; khó tiêu, khó nuốt; đổi thói quen đi tiêu, đi tiểu; khối u ở vú hay nơi khác; nốt ruồi đổi màu, đổi hình; hạch to ở cổ, nách, bẹn; ù tai, nghẹt mũi kéo dài; sụt cân, xanh xao không rõ lý do; chảy máu, tiết dịch bất thường. Có dấu hiệu không có nghĩa là ung thư, nhưng kéo dài trên hai tuần thì đừng chờ."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Làm sao để phòng ung thư?",
+   "v": [
+    "Ung thư có phòng được không"
+   ],
+   "k": [
+    "phòng ung thư",
+    "phòng ngừa ung thư",
+    "ung thư có phòng"
+   ],
+   "a": "Không phòng được hết, nhưng giảm nguy cơ được nhiều: không hút thuốc và tránh khói thuốc, không uống rượu bia, ăn nhiều rau và trái cây, vận động, giữ cân nặng, tránh nắng gắt và khói bụi, tiêm viêm gan B, HPV theo chỉ định, và khám tầm soát định kỳ. Người lớn tuổi nên hỏi bác sĩ xem mình cần tầm soát loại nào, vì tuỳ tuổi, sức khoẻ và gia đình. Không có thực phẩm hay viên uống nào phòng được mọi ung thư."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Bệnh phổi tắc nghẽn mạn tính là gì?",
+   "v": [
+    "COPD là bệnh gì",
+    "Ho khạc đờm khò khè lâu năm là bệnh gì"
+   ],
+   "k": [
+    "phổi tắc nghẽn",
+    "copd",
+    "khò khè lâu năm"
+   ],
+   "a": "Là bệnh làm đường thở hẹp dần, hay gặp ở người hút thuốc lá, thuốc lào hoặc hít khói bếp than củi lâu năm: ho, khạc đờm kéo dài, khò khè, khó thở khi gắng sức. Không hết hẳn nhưng giữ ổn định được: bỏ thuốc, tránh khói bụi, nhà thoáng không nấm mốc, tiêm cúm và phế cầu, tập nhẹ, dùng thuốc hít đúng cách bác sĩ chỉ. Khó thở tăng nhanh, tím môi, nói không hết câu, lơ mơ thì gọi 115."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Hen phế quản ở người lớn tuổi cần lưu ý gì?",
+   "v": [
+    "Bị hen suyễn phải tránh gì"
+   ],
+   "k": [
+    "hen phế quản",
+    "hen suyễn"
+   ],
+   "a": "Hen gây từng cơn khó thở, khò khè, tức ngực, ho, hay về đêm. Nên tránh thứ làm lên cơn: khói thuốc, khói bếp, bụi, nấm mốc, lạnh đột ngột; giữ chăn gối sạch, tiêm phòng cúm. Dùng thuốc dự phòng đều cả khi thấy khoẻ, luôn mang thuốc cắt cơn bác sĩ đã kê và nhờ dược sĩ xem lại cách hít. Dùng thuốc cắt cơn rồi mà vẫn khó thở, tím môi, nói đứt quãng thì gọi 115."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Suy yếu tuổi già là gì?",
+   "v": [
+    "Hội chứng suy yếu ở người cao tuổi",
+    "Người già yếu dần đi phải làm sao"
+   ],
+   "k": [
+    "suy yếu tuổi già",
+    "hội chứng suy yếu",
+    "người già yếu dần"
+   ],
+   "a": "Suy yếu là lúc sức dự trữ của cơ thể giảm nên một trận cúm hay cú ngã nhỏ cũng khó hồi phục. Dấu hiệu: sụt cân, nhanh mệt, đi chậm, tay nắm yếu, ít hoạt động. Theo tổng quan của Bệnh viện Thống Nhất (2026), can thiệp càng sớm càng có lợi, và phải kết hợp: tập cơ và thăng bằng, ăn đủ đạm, có người trò chuyện, rà lại thuốc. Tự nhiên yếu nhanh trong vài ngày thì đi khám ngay."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Người già cần bao nhiêu chất đạm mỗi ngày?",
+   "v": [
+    "Người lớn tuổi ăn bao nhiêu thịt cá là đủ"
+   ],
+   "k": [
+    "bao nhiêu chất đạm",
+    "bao nhiêu thịt cá"
+   ],
+   "a": "Tổng quan của Bệnh viện Thống Nhất nêu mức 1,0–1,2 g đạm cho mỗi kg cân nặng một ngày. Người 50 kg cần khoảng 50–60 g, chia đều các bữa. Dễ hình dung: 100 g thịt hoặc cá cho chừng 20 g đạm, một quả trứng khoảng 6 g, thêm đậu phụ và sữa. Người bệnh thận phải theo mức bác sĩ dặn, vì ăn nhiều đạm có thể hại thêm."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Người cao tuổi gầy có tốt không?",
+   "v": [
+    "Cân nặng bao nhiêu là vừa cho người già",
+    "BMI người cao tuổi bao nhiêu là tốt"
+   ],
+   "k": [
+    "cao tuổi gầy",
+    "cân nặng bao nhiêu là vừa cho người già",
+    "bmi người cao tuổi"
+   ],
+   "a": "Không hẳn. BMI bằng cân nặng (kg) chia cho chiều cao (m) hai lần. Mức chung cho người lớn là 18,5–23, nhưng ở người cao tuổi, bài tổng quan của Bệnh viện Thống Nhất coi BMI dưới 22 là dấu hiệu nên kiểm tra dinh dưỡng. Vì vậy các cụ không nên tự nhịn ăn để giảm cân. Quan trọng hơn con số là có sụt cân ngoài ý muốn hay không; nếu có thì đi khám."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Đi chậm có phải dấu hiệu sức khoẻ kém không?",
+   "v": [
+    "Kiểm tra tốc độ đi bộ người già"
+   ],
+   "k": [
+    "đi chậm có phải",
+    "tốc độ đi bộ"
+   ],
+   "a": "Tốc độ đi là một thước đo sức khoẻ tuổi già khá tốt. Bác sĩ hay cho đi 4 mét: chậm hơn 0,8 mét một giây, tức quá 5 giây, thì nên được đánh giá nguy cơ ngã và sức cơ. Muốn thử ở nhà cần lối đi trống và có người đi cạnh. Đi chậm dần có thể do đau khớp, yếu cơ, mắt kém, bệnh tim phổi hoặc thần kinh, nên kể với bác sĩ thay vì nghĩ là già thì vậy."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Phòng sa sút trí tuệ bằng cách nào?",
+   "v": [
+    "Làm sao để tuổi già minh mẫn",
+    "Cách giữ trí nhớ khi về già"
+   ],
+   "k": [
+    "phòng sa sút trí tuệ",
+    "tuổi già minh mẫn",
+    "giữ trí nhớ"
+   ],
+   "a": "Không có cách nào chắc chắn, nhưng làm nhiều việc cùng lúc có ích: giữ tốt huyết áp, đường máu, mỡ máu; vận động đều; ăn nhiều rau, cá; học điều mới, đọc, chơi cờ; gặp gỡ mọi người; ngủ đủ; chữa nghe kém và trầm cảm. Nghiên cứu FINGER ở Phần Lan cho thấy phối hợp như vậy giúp giữ khả năng nhận thức ở người có nguy cơ. Không nên tin viên bổ não quảng cáo chữa hay quên."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Mẹo giúp ngủ ngon không cần thuốc cho người già?",
+   "v": [
+    "Bài tập thở thư giãn dễ ngủ"
+   ],
+   "k": [
+    "thở thư giãn",
+    "ngủ ngon không cần thuốc"
+   ],
+   "a": "Thức dậy đúng một giờ mỗi sáng dù đêm trước ngủ ít; tối không trà, cà phê, rượu, thuốc lá. Trước khi ngủ nằm yên, thả lỏng từng phần từ mặt xuống chân, rồi thở bụng: hít vào nhẹ cho bụng phình, thở ra chậm và dài hơn, làm vài phút. Người có bệnh tim, phổi, huyết áp cao không nên nín thở lâu; thấy chóng mặt thì thở lại bình thường. Mất ngủ trên 4 tuần thì đi khám."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Ợ nóng, trào ngược dạ dày ở người già nên làm gì?",
+   "v": [
+    "Bị trào ngược dạ dày nên sinh hoạt thế nào"
+   ],
+   "k": [
+    "trào ngược",
+    "ợ nóng"
+   ],
+   "a": "Chia nhiều bữa nhỏ, không ăn quá no, không nằm ngay sau ăn (chờ 2–3 giờ), kê cao đầu giường, nằm nghiêng trái, không mặc quần áo chật, bớt rượu, cà phê, đồ nhiều mỡ, và giữ cân nặng. Kéo dài trên hai tuần, nuốt nghẹn, sụt cân, nôn ra máu, đi ngoài phân đen thì phải đi khám. Nóng, đau tức ngực kèm vã mồ hôi, khó thở có thể là tim, gọi 115 ngay chứ đừng đoán là dạ dày."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Tiểu khó do phì đại tuyến tiền liệt nên sinh hoạt thế nào?",
+   "v": [
+    "Đàn ông lớn tuổi tiểu yếu tiểu khó",
+    "U xơ tuyến tiền liệt là gì"
+   ],
+   "k": [
+    "tuyến tiền liệt",
+    "tiểu yếu tiểu khó"
+   ],
+   "a": "Tuyến tiền liệt to dần là thay đổi hay gặp ở nam giới lớn tuổi, gây tiểu yếu, tiểu ngắt quãng, tiểu đêm. Nên vận động đều, không nhịn tiểu lâu, chữa táo bón, bớt rượu và gia vị cay, giảm uống nước từ chiều tối nếu hay tiểu đêm. Khi mua thuốc cảm, thuốc dị ứng nên nói rõ với dược sĩ vì vài loại làm bí tiểu. Bí tiểu hoàn toàn, đau tức bụng dưới, tiểu ra máu, sốt thì đến bệnh viện ngay."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Chóng mặt do rối loạn tiền đình phải làm gì?",
+   "v": [
+    "Bị rối loạn tiền đình nên làm gì"
+   ],
+   "k": [
+    "rối loạn tiền đình",
+    "tiền đình"
+   ],
+   "a": "Đang cơn: ngồi hoặc nằm yên ngay chỗ an toàn, tránh quay đầu nhanh, nhờ người dìu, không lái xe. Loại hay gặp là do sỏi trong tai lệch chỗ, bác sĩ có động tác xoay đầu để chữa; đừng tự làm theo video lần đầu khi cổ yếu hoặc có bệnh tim mạch. Hết cơn thì đứng dậy từ từ, tập nhẹ. Chóng mặt kèm méo miệng, nói khó, nhìn đôi, yếu tay chân, đi không vững đột ngột là nghi đột quỵ, gọi 115."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Loãng xương có dấu hiệu gì?",
+   "v": [
+    "Vì sao người già bị còng lưng, giảm chiều cao"
+   ],
+   "k": [
+    "loãng xương có dấu hiệu",
+    "còng lưng",
+    "giảm chiều cao"
+   ],
+   "a": "Bệnh thường im lặng, không đau, tới khi gãy xương mới biết. Dấu hiệu gợi ý: thấp đi, còng lưng, đau lưng đột ngột, gãy cổ tay, cột sống hay cổ xương đùi sau va chạm rất nhẹ. Người trên 50 tuổi, phụ nữ sau mãn kinh, người dùng corticoid lâu ngày, hút thuốc, uống nhiều rượu có nguy cơ cao hơn. Cách biết chắc là đo mật độ xương bằng máy DEXA ở bệnh viện."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Người già bị sốt xuất huyết cần chú ý gì?",
+   "v": [
+    "Dấu hiệu nặng của sốt xuất huyết",
+    "Sốt xuất huyết ở người cao tuổi"
+   ],
+   "k": [
+    "sốt xuất huyết"
+   ],
+   "a": "Sốt cao đột ngột, đau đầu, đau hốc mắt, đau mình trong vùng đang có dịch thì nên đi khám và xét nghiệm sớm, vì người có bệnh nền dễ nặng. Không uống aspirin, ibuprofen, analgin để hạ sốt vì dễ chảy máu; ai đang uống aspirin theo đơn tim mạch thì hỏi bác sĩ ngay. Vào viện khi li bì, đau bụng nhiều, nôn nhiều, chảy máu chân răng, mũi, phân đen, tiểu ít, kể cả lúc đã hạ sốt. Phòng bệnh: ngủ màn, đổ hết nước đọng."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Sau đột quỵ chăm sóc ở nhà thế nào?",
+   "v": [
+    "Chăm người bị tai biến tại nhà",
+    "Phòng đột quỵ tái phát thế nào"
+   ],
+   "k": [
+    "sau đột quỵ",
+    "sau tai biến",
+    "người bị tai biến",
+    "đột quỵ tái phát"
+   ],
+   "a": "Theo hẹn tái khám và uống thuốc đều, vì bỏ thuốc dễ tái phát. Tập phục hồi chức năng sớm theo hướng dẫn, mỗi ngày một ít, để người bệnh tự làm phần làm được. Kiểm tra khả năng nuốt trước khi cho ăn đặc, ngồi cao khi ăn. Lăn trở thường xuyên phòng loét, để ý buồn chán vì trầm cảm sau đột quỵ rất hay gặp và chữa được. Giữ huyết áp, đường máu, bỏ thuốc lá. Có dấu hiệu méo miệng, yếu, nói khó mới thì gọi 115."
+  },
+  {
+   "t": "Phòng bệnh người cao tuổi",
+   "q": "Người già bị cảm cúm chăm thế nào?",
+   "v": [
+    "Người cao tuổi bị cúm phải làm sao"
+   ],
+   "k": [
+    "bị cảm cúm",
+    "bị cúm"
+   ],
+   "a": "Nghỉ ngơi, giữ ấm, uống nước ấm từng ngụm, ăn cháo súp đủ chất, phòng thoáng, người chăm đeo khẩu trang và rửa tay. Người trên 65 tuổi hoặc có bệnh tim, phổi, tiểu đường nên gọi hoặc gặp bác sĩ sớm, tốt nhất trong hai ngày đầu, vì cúm dễ thành viêm phổi. Các cụ có khi không sốt cao mà chỉ lơ mơ, bỏ ăn, ngã. Khó thở, đau ngực, lú lẫn, tím môi thì gọi 115. Không tự uống kháng sinh."
+  },
+  {
+   "t": "Tiêm phòng người cao tuổi",
+   "q": "Người già có cần tiêm phế cầu không?",
+   "v": [
+    "Vắc xin phế cầu cho người cao tuổi",
+    "Phế cầu là bệnh gì"
+   ],
+   "k": [
+    "phế cầu"
+   ],
+   "a": "Nên hỏi bác sĩ để tiêm, nhất là từ 65 tuổi hoặc có bệnh tim, phổi, tiểu đường. Phế cầu là vi khuẩn lây qua ho, hắt hơi, có thể gây viêm phổi, viêm màng não, nhiễm trùng máu; cẩm nang của HCDC cho biết viêm phổi phế cầu làm 5–20% người cao tuổi mắc bệnh tử vong. Loại vắc xin và số mũi tuỳ người đã từng tiêm gì, nên mang theo sổ tiêm và danh sách thuốc khi đi khám sàng lọc."
+  },
+  {
+   "t": "Tiêm phòng người cao tuổi",
+   "q": "Bệnh zona ở người già có nguy hiểm không?",
+   "v": [
+    "Zona thần kinh là gì",
+    "Giời leo ở người lớn tuổi"
+   ],
+   "k": [
+    "zona",
+    "giời leo"
+   ],
+   "a": "Zona do vi rút thuỷ đậu nằm sẵn trong người thức dậy, hay gặp sau 50 tuổi: đau rát một bên người rồi nổi mụn nước thành dải. Nên đi khám trong 72 giờ đầu vì chữa sớm mới hiệu quả; đừng đắp lá, đắp đậu xanh hay nhờ thầy khoán. Biến chứng hay gặp là đau dây thần kinh kéo dài nhiều tháng. Zona ở mặt, gần mắt, tai, hoặc kèm sốt cao, lơ mơ thì đi viện ngay. Có vắc xin phòng, thường gồm hai mũi, hỏi bác sĩ."
+  },
+  {
+   "t": "Tiêm phòng người cao tuổi",
+   "q": "Vì sao phải tiêm cúm hằng năm?",
+   "v": [
+    "Người cao tuổi tiêm cúm mấy lần",
+    "Tiêm vắc xin cúm có cần nhắc lại không"
+   ],
+   "k": [
+    "tiêm cúm",
+    "vắc xin cúm"
+   ],
+   "a": "Vi rút cúm đổi mỗi năm nên vắc xin cũng được cập nhật, và cần tiêm lại mỗi năm một lần, tốt nhất trước mùa lạnh. Với người lớn tuổi, cúm không chỉ là sổ mũi: nó có thể kéo theo viêm phổi, làm nặng bệnh tim, tiểu đường, khiến các cụ yếu hẳn đi. Theo tổng quan của Bệnh viện Thống Nhất, tiêm cúm giảm khoảng 40–60% nhập viện do cúm. Tiêm rồi vẫn có thể mắc nhưng thường nhẹ hơn."
+  },
+  {
+   "t": "Tiêm phòng người cao tuổi",
+   "q": "RSV là gì, người già có nên tiêm không?",
+   "v": [
+    "Vắc xin RSV cho người cao tuổi",
+    "Vi rút hợp bào hô hấp ở người già"
+   ],
+   "k": [
+    "rsv",
+    "hợp bào hô hấp"
+   ],
+   "a": "RSV là vi rút hợp bào hô hấp, ở người trẻ chỉ như cảm nhưng ở người từ 60 tuổi có bệnh tim, phổi có thể gây viêm phổi nặng. Vắc xin cho người cao tuổi có từ 2023; bài tổng quan của Bệnh viện Thống Nhất ghi giảm khoảng 83% ca bệnh nặng. Có nên tiêm hay không, tiêm loại nào, ở đâu đang có thì hỏi bác sĩ hoặc trung tâm tiêm chủng, vì tuỳ bệnh nền từng người."
+  },
+  {
+   "t": "Tiêm phòng người cao tuổi",
+   "q": "Có bệnh nền thì tiêm vắc xin được không?",
+   "v": [
+    "Người già tiểu đường cao huyết áp có tiêm phòng được không",
+    "Đi tiêm phòng cần chuẩn bị gì"
+   ],
+   "k": [
+    "bệnh nền",
+    "đi tiêm phòng"
+   ],
+   "a": "Phần lớn là được, và người có bệnh tim, phổi, tiểu đường lại càng nên được bảo vệ. Khi đi khám sàng lọc nhớ nói rõ: bệnh đang có, thuốc đang uống (nhất là thuốc chống đông, thuốc ức chế miễn dịch), dị ứng, lần tiêm trước có phản ứng không, hôm nay có sốt không. Tiêm xong ngồi lại 30 phút, có người nhà theo dõi 1–2 ngày. Khó thở, sưng mặt, choáng thì gọi 115."
+  },
+  {
+   "t": "Khám sức khoẻ người cao tuổi",
+   "q": "Khoẻ mạnh thì có cần đi khám sức khoẻ không?",
+   "v": [
+    "Bố mẹ bảo khoẻ không chịu đi khám",
+    "Người già nói không có bệnh nên không khám"
+   ],
+   "k": [
+    "không chịu đi khám",
+    "khoẻ mạnh thì có cần đi khám",
+    "không có bệnh nên không khám"
+   ],
+   "a": "Vẫn nên, vì tăng huyết áp, tiểu đường, nhiều loại ung thư lúc đầu không có triệu chứng; đợi thấy mệt mới khám thì bệnh thường đã nặng và tốn kém hơn. Con cháu có thể nói nhẹ nhàng: mừng vì bố mẹ khoẻ, mình đi khám để giữ được như thế này lâu. Đừng doạ, đừng ép. Cho các cụ chọn ngày, đi cùng, và hứa ăn sáng cùng nhau sau khi lấy máu."
+  },
+  {
+   "t": "Khám sức khoẻ người cao tuổi",
+   "q": "Người già sợ đi khám ra bệnh, sợ tốn tiền thì nói sao?",
+   "v": [
+    "Bố mẹ sợ phát hiện bệnh khổ con cháu"
+   ],
+   "k": [
+    "sợ đi khám",
+    "sợ phát hiện bệnh"
+   ],
+   "a": "Hãy nhận nỗi lo trước: con hiểu bố mẹ sợ làm khổ con cháu. Rồi nói điều thật: phát hiện sớm thì chữa nhẹ nhàng và ít tốn hơn nhiều so với lúc bệnh đã nặng. Nhiều phường có đợt khám miễn phí cho người cao tuổi, có thẻ bảo hiểm y tế cũng đỡ phần lớn. Bố mẹ khoẻ là món quà lớn nhất cho cả nhà. Nếu các cụ vẫn chưa muốn thì để vài hôm rồi nhờ người các cụ tin nói thêm."
+  },
+  {
+   "t": "Khám sức khoẻ người cao tuổi",
+   "q": "Khám định kỳ khác khám chữa bệnh hằng tháng thế nào?",
+   "v": [
+    "Đang khám hằng tháng ở bệnh viện có phải khám thêm không"
+   ],
+   "k": [
+    "khám hằng tháng",
+    "khám định kỳ khác"
+   ],
+   "a": "Hai việc khác nhau. Khám hằng tháng tập trung vào bệnh đang chữa; khám sức khoẻ định kỳ nhìn cả người để tìm bệnh chưa biết: huyết áp, xét nghiệm máu, siêu âm bụng, trí nhớ, tâm trạng. Mới xét nghiệm gần đây thì mang kết quả theo để bác sĩ xem, có thể không phải lấy máu lại. Nhớ mang danh sách thuốc đang uống."
+  },
+  {
+   "t": "Khám sức khoẻ người cao tuổi",
+   "q": "Khám sức khoẻ miễn phí cho người cao tuổi ở phường cần gì?",
+   "v": [
+    "Đi khám sức khoẻ người cao tuổi mang giấy tờ gì"
+   ],
+   "k": [
+    "khám sức khoẻ miễn phí",
+    "đi khám sức khoẻ người cao tuổi mang"
+   ],
+   "a": "Thường phường, xã lập danh sách người cao tuổi đang ở, cả thường trú và tạm trú, rồi gửi giấy mời. Khi đi mang giấy mời, căn cước, thẻ bảo hiểm y tế, danh sách thuốc và kết quả khám cũ; hỏi trước có cần nhịn ăn không. Theo cẩm nang của HCDC (TP.HCM), buổi khám gồm đo chỉ số, khám, lấy máu, siêu âm bụng rồi bác sĩ kết luận. Nơi khác có thể làm khác; chưa thấy giấy mời thì hỏi trạm y tế phường mình."
+  },
+  {
+   "t": "Đông y và người cao tuổi",
+   "q": "Đông y và tây y có dùng cùng lúc được không?",
+   "v": [
+    "Kết hợp đông y với tây y thế nào",
+    "Y học cổ truyền kết hợp y học hiện đại"
+   ],
+   "k": [
+    "đông y và tây y",
+    "đông y với tây y",
+    "y học cổ truyền"
+   ],
+   "a": "Được, khi có bác sĩ theo dõi cả hai. Bộ Y tế có hướng dẫn kết hợp cho nhiều bệnh hay gặp ở người lớn tuổi như mất ngủ, táo bón, loãng xương, tiểu đường, phục hồi sau đột quỵ. Nguyên tắc: không bỏ thuốc tây đang uống, khám ở khoa y học cổ truyền của bệnh viện hoặc phòng khám có giấy phép, và nói cho cả hai bác sĩ biết hết các thuốc, vì thuốc thang cũng tương tác với thuốc chống đông, huyết áp, tiểu đường."
+  },
+  {
+   "t": "Đông y và người cao tuổi",
+   "q": "Có nên tự bốc thuốc nam, thuốc bắc uống không?",
+   "v": [
+    "Bài thuốc nam chữa bệnh cho người già",
+    "Tự sắc thuốc bắc theo mạng"
+   ],
+   "k": [
+    "thuốc bắc",
+    "thuốc nam"
+   ],
+   "a": "Không nên tự bốc. Trong đông y, cùng tên bệnh nhưng mỗi thể dùng bài khác nhau, có khi trái ngược, nên phải được bác sĩ thăm khám mới kê. Thuốc cây cỏ vẫn có thể hại gan, thận, làm hạ đường, hạ áp quá mức; thuốc trôi nổi có khi trộn corticoid. Vì vậy Mai không đưa công thức hay liều. Muốn dùng thì đến khoa y học cổ truyền, mang theo danh sách thuốc đang uống."
+  },
+  {
+   "t": "Đông y và người cao tuổi",
+   "q": "Đột quỵ có nên uống an cung ngưu hoàng không?",
+   "v": [
+    "An cung ngưu hoàng hoàn phòng đột quỵ được không"
+   ],
+   "k": [
+    "an cung ngưu hoàng",
+    "ngưu hoàng"
+   ],
+   "a": "Không tự cho uống. Khi nghi đột quỵ, việc cần nhất là gọi 115 và đến viện trong những giờ đầu; người bệnh lại dễ sặc nếu bị đút thuốc. Bác sĩ Bệnh viện Trung ương Quân đội 108 (8/2025) cảnh báo tự dùng làm lỡ giờ vàng, có thể nặng hơn nếu là chảy máu não, và thuốc có chu sa, hùng hoàng chứa thuỷ ngân, asen. Đây là thuốc bác sĩ y học cổ truyền kê theo từng ca, không phải thuốc để dành phòng đột quỵ."
+  },
+  {
+   "t": "Đông y và người cao tuổi",
+   "q": "Châm cứu, bấm huyệt cho người già có an toàn không?",
+   "v": [
+    "Người cao tuổi có nên châm cứu",
+    "Đi xoa bóp bấm huyệt cần lưu ý gì"
+   ],
+   "k": [
+    "châm cứu",
+    "bấm huyệt"
+   ],
+   "a": "Nhìn chung an toàn khi làm ở cơ sở có giấy phép, thường mỗi buổi 20–30 phút theo đợt. Trước khi làm phải nói nếu đang uống thuốc chống đông, có loãng xương, tiểu đường, máy tạo nhịp tim, mới ngã hoặc mới mổ. Người loãng xương không để nắn bẻ, ấn mạnh cột sống. Không làm khi đang sốt, chỗ da sưng nóng, hoặc bắp chân sưng đau một bên vì có thể là cục máu đông, trường hợp này đi viện ngay."
+  },
+  {
+   "t": "Đông y và người cao tuổi",
+   "q": "Tập dưỡng sinh có lợi gì cho người già?",
+   "v": [
+    "Thái cực quyền tốt cho người cao tuổi thế nào"
+   ],
+   "k": [
+    "tập dưỡng sinh",
+    "thái cực quyền"
+   ],
+   "a": "Dưỡng sinh và thái cực quyền chậm, nhẹ khớp, tập được cả thăng bằng lẫn hơi thở nên rất hợp tuổi này. Tổng quan của Bệnh viện Thống Nhất xếp bài tập thăng bằng như thái cực quyền vào nhóm có bằng chứng cao để phòng ngã; nó cũng giúp dễ ngủ, bớt lo và có bạn tập. Bắt đầu 10–15 phút mỗi lần, đứng gần chỗ vịn, đi giày đế bám. Hỏi nhà văn hoá hoặc Hội Người cao tuổi phường để tìm nhóm gần nhà."
+  },
+  {
+   "t": "Nghề chăm sóc người cao tuổi",
+   "q": "Nguyên tắc chăm sóc người già cho tử tế là gì?",
+   "v": [
+    "Người chăm sóc người già cần phẩm chất gì"
+   ],
+   "k": [
+    "nguyên tắc chăm sóc người già",
+    "người chăm sóc người già cần phẩm chất"
+   ],
+   "a": "Có ba điều gốc: giữ phẩm giá, tôn trọng quyền tự quyết và quan tâm thật lòng. Trong việc hằng ngày là: gõ cửa trước khi vào, kéo rèm khi thay đồ, hỏi trước khi chạm, cho các cụ chọn áo, chọn món, chọn giờ; chuyện bệnh và chuyện riêng không kể ra ngoài. Làm cùng chứ đừng làm thay những gì các cụ còn tự làm được, dù chậm hơn, vì đó là cách giữ sức và giữ lòng tự trọng."
+  },
+  {
+   "t": "Nghề chăm sóc người cao tuổi",
+   "q": "Nên chăm bố mẹ tại nhà hay gửi trung tâm?",
+   "v": [
+    "Các hình thức chăm sóc người cao tuổi",
+    "Chăm sóc ban ngày cho người già là gì"
+   ],
+   "k": [
+    "chăm bố mẹ tại nhà",
+    "hình thức chăm sóc",
+    "chăm sóc ban ngày"
+   ],
+   "a": "Có ba cách: ở nhà có người thân hoặc hộ lý giúp, hợp khi các cụ còn khá và muốn ở chỗ quen; gửi ban ngày, tối về nhà, hợp khi con cháu đi làm và các cụ thích có bạn; ở hẳn viện dưỡng lão, hợp khi cần trông suốt ngày đêm hoặc nhà quá sức. Hãy hỏi mong muốn của các cụ trước, rồi mới tính mức cần giúp, chi phí, quãng đường. Có thể thử ngắn ngày và đổi lại, không phải quyết một lần là xong."
+  },
+  {
+   "t": "Nghề chăm sóc người cao tuổi",
+   "q": "Ghi sổ theo dõi sức khoẻ người già thế nào?",
+   "v": [
+    "Người chăm sóc cần ghi chép gì mỗi ngày"
+   ],
+   "k": [
+    "sổ theo dõi sức khoẻ",
+    "người chăm sóc cần ghi chép"
+   ],
+   "a": "Một quyển vở là đủ, mỗi ngày vài dòng: huyết áp hoặc đường máu nếu bác sĩ dặn đo, thuốc đã uống, ăn uống nhiều hay ít, ngủ, đi vệ sinh, tâm trạng, điều gì khác thường. Trang đầu ghi bệnh nền, dị ứng, danh sách thuốc, số bác sĩ và số con cháu. Sổ này giúp nhiều người thay nhau chăm không bị sót, và bác sĩ nhìn là thấy thay đổi. Để chỗ dễ lấy, mang theo khi đi khám hoặc cấp cứu."
+  }
+ ]
+}
