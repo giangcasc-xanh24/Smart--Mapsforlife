@@ -97,7 +97,7 @@ def http(url, data=None, headers=None, method=None, timeout=60):
         if yt["limit"]: return J({"error": {"message": "x", "errors": [{"reason": "uploadLimitExceeded"}]}}, code=400)
         yt["up"].append(json.loads(data)); return J({}, {"Location": "https://up/1"})
     if url == "https://up/1": return J({"id": "vid%08d" % len(yt["up"])})
-    if "videos?part=statistics" in url: return J({"items": [{"id": i, "statistics": {"viewCount": "500", "likeCount": "9"}} for i in url.split("id=")[1].split(",")]})
+    if "videos?part=statistics" in url: return J({"items": [{"id": i, "statistics": {"viewCount": "500", "likeCount": "9", **({} if yt.get("cmoff") else {"commentCount": "0"})}, "status": {"madeForKids": bool(yt.get("kids"))}} for i in url.split("id=")[1].split(",")]})
     if "channels?part=statistics" in url: return J({"items": [{"statistics": {"subscriberCount": "12", "viewCount": "3456", "videoCount": "5"}}]})
     if "youtubeanalytics" in url:
         if "insightTraffic" in url: return J({"rows": [[F.day_of(), "YT_SEARCH", 7], [F.day_of(), "SHORTS", 90]]})
@@ -437,4 +437,12 @@ sq2 = open(os.path.join(ROOT, "server/migrations_main/0019_film_comments.sql"), 
 sql = open(os.path.join(ROOT, "server/migrations_main/0018_film_studio.sql"), encoding="utf-8").read()
 cols = lambda t: set(re.findall(r"(\w+) (?:TEXT|INTEGER|BIGINT|BIGSERIAL|REAL|DOUBLE)", t))
 check(cols(F.SCHEMA) == cols(sql) and cols(C.SCHEMA) == cols(sq2) and cols(S.SCHEMA) == cols(sq3), "tệp SQL khớp bảng trong mã")
+def stats_now():
+    ex("UPDATE film_meta SET v='0' WHERE k='yt_stats_at'"); ex("UPDATE film_videos SET yt_state='skip' WHERE yt_id='' AND yt_state=''")
+    Y.step(); return Y.status()["comments"]
+with app.app_context():
+    yt["cmoff"] = yt["kids"] = True; st = stats_now()
+    check(st["off"] and st["off"][0]["title"] and len(st["kids"]) == len(st["off"]), "trang Kết nối báo video tắt bình luận và video bị xếp dành cho trẻ em")
+    yt["cmoff"] = yt["kids"] = False; st = stats_now()
+    check(not st["off"] and not st["kids"] and st["at"], "bật lại bình luận → hết cảnh báo")
 print(f"OK {ok} kiểm tra")
