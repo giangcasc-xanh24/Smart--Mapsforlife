@@ -51,6 +51,7 @@
     '#x24tab{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;position:fixed;left:0;right:0;bottom:0;z-index:90;height:calc(' + H + 'px + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom);background:rgba(255,255,255,.97);border-top:1px solid #e4eaf1;box-shadow:0 -6px 20px rgba(17,51,91,.06);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);font:600 11px/1.2 "Be Vietnam Pro",system-ui,-apple-system,sans-serif}' +
     '#x24tab a,#x24tab button{all:unset;box-sizing:border-box;cursor:pointer;height:' + H + 'px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#697c91;text-align:center;-webkit-tap-highlight-color:transparent}' +
     '#x24tab.films{grid-template-columns:2fr 2fr 2fr 2.4fr 3fr 3fr}#x24tab a[hidden]{display:none}' + // ba tab bên trái, hai tab bên phải: Mai vẫn đứng giữa
+    '#x24tab a span{white-space:nowrap}@media(max-width:400px){#x24tab.films{padding-left:2px;padding-right:2px}#x24tab.films a{font-size:10px;letter-spacing:-.01em}}' +
     '#x24tab svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}' +
     '#x24tab .on{color:#008B3E}#x24tab .on svg{stroke-width:2.2}' +
     '#x24tab .mai{position:relative;justify-content:flex-end;padding-bottom:6px;color:#111827}' +

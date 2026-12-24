@@ -1,11 +1,12 @@
 /* Xanh24 - Maps for Life — Service Worker (bộ nhớ đệm ngoại tuyến cho kiosk & web)
- * - Giao diện (HTML/CSS/JS/thư viện bản đồ): dùng bản đã lưu ngay, cập nhật ngầm ở nền.
+ * - Trang HTML và JS/CSS của trang: hỏi máy chủ trước để HTML và JS luôn cùng phiên bản; mạng chậm/mất → bản đã lưu.
+ * - Thư viện, ảnh, tệp có mã băm (/vendor, /assets): dùng bản đã lưu ngay, cập nhật ngầm ở nền.
  * - Dữ liệu công khai (/api/public/*): ưu tiên máy chủ (dữ liệu mới nhất), mất mạng → dùng bản đã lưu.
  * - Bản đồ nền (vector/raster tiles, font, sprite): lưu tối đa ~6000 ô, dùng lại khi mạng chậm/mất.
  * - Ảnh tải lên (/uploads): lưu lâu dài.
  * Không lưu: trang & API quản trị, các lệnh POST.
  */
-const VERSION = 'x24-react-1.0.7';  // 1.0.2: "/" là trang chủ mới, bản đồ ở /ban-do
+const VERSION = 'x24-react-1.0.8';  // 1.0.2: "/" là trang chủ mới, bản đồ ở /ban-do
 const SHELL = `${VERSION}-shell`, DATA = `${VERSION}-data`, TILES = 'x24-tiles-v1', MEDIA = 'x24-media-v1';
 const SHELL_FILES = ['/ban-do', '/vendor/maplibre-gl.js', '/vendor/maplibre-gl.css',
   '/assets/logo.png', '/assets/favicon.png', '/manifest.webmanifest'];
@@ -26,15 +27,25 @@ async function trim(name, max) {
 }
 async function networkFirst(req, cacheName, ms) {
   const c = await caches.open(cacheName);
+  const net = fetch(req).then(res => { if (res && res.ok) c.put(req, res.clone()).catch(() => { }); return res; });
   try {
-    const res = await Promise.race([fetch(req), timeout(ms)]);
-    if (res && res.ok) c.put(req, res.clone());
-    return res;
+    return await Promise.race([net, timeout(ms)]);
   } catch (e) {
     const hit = await c.match(req, { ignoreVary: true });
-    if (hit) return hit;
-    throw e;
+    if (hit) { net.catch(() => { }); return hit; }
+    return net;   // chưa có bản lưu: chờ tiếp máy chủ (vừa thức dậy có thể > 6 giây), không báo lỗi sớm
   }
+}
+/* Mất mạng và trang này chưa từng lưu: báo đúng là mất mạng rồi tự mở lại, không hiện nhầm trang bản đồ */
+const OFFLINE = `<!DOCTYPE html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Xanh24 Go!</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;text-align:center;font:500 17px/1.5 system-ui,sans-serif;color:#111827"><div style="padding:24px"><p>Máy đang mất mạng hoặc mạng quá yếu.<br>Trang sẽ tự mở lại khi có mạng.</p>
+<button onclick="location.reload()" style="border:0;border-radius:999px;background:#008B3E;color:#fff;font:700 16px system-ui;padding:12px 24px">Thử lại</button></div>
+<script>addEventListener('online',()=>location.reload());setInterval(()=>{fetch('/api/health',{cache:'no-store'}).then(r=>{if(r.ok)location.reload()}).catch(()=>{})},15000)</script></body></html>`;
+async function offlinePage(url) {
+  // "/" có tham số (?mode=kiosk, ?poi=…) và /ban-do là ứng dụng bản đồ; "/" và /home là trang chủ
+  const map = url.pathname === '/ban-do' || (url.pathname === '/' && /[?&](mode|poi|pt|device|dir)=/.test(url.search));
+  const hit = await caches.match(map ? '/ban-do' : url.origin + url.pathname, { ignoreVary: true });
+  return hit || new Response(OFFLINE, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 async function staleWhileRevalidate(req, cacheName, ev) {
   const c = await caches.open(cacheName);
@@ -61,7 +72,7 @@ self.addEventListener('fetch', (e) => {
   if (same) {
     const p = url.pathname;
     if (p.startsWith('/admin') || p.startsWith('/cms') || p.startsWith('/hrm') || p.startsWith('/dashboard') || p.startsWith('/api/admin') || p.startsWith('/api/auth') || p === '/sw.js') return;
-    if (req.mode === 'navigate') { e.respondWith(networkFirst(req, SHELL, 5000).catch(() => caches.match('/ban-do'))); return; }
+    if (req.mode === 'navigate') { e.respondWith(networkFirst(req, SHELL, 5000).catch(() => offlinePage(url))); return; }
     if (p.startsWith('/api/public/')) {
       if (p.startsWith('/api/public/version')) return; // luôn hỏi máy chủ
       e.respondWith(networkFirst(req, DATA, p.startsWith('/api/public/route') || p.startsWith('/api/public/reverse') ? 12000 : 6000));
@@ -70,6 +81,8 @@ self.addEventListener('fetch', (e) => {
     if (p.startsWith('/api/') || p.startsWith('/media/')) return; // /media/ chuyển hướng sang link ký có hạn, không lưu
     if (/\.(mp4|webm)$/.test(p)) return; // video: để trình duyệt tự tải theo đoạn (Range), không giữ bản cũ
     if (p.startsWith('/uploads/')) { e.respondWith(cacheFirst(req, MEDIA, MAX_MEDIA)); return; }
+    // JS/CSS không có mã băm trong tên: bản cũ đi với HTML mới là lỗi nút, lỗi trang sau mỗi lần cập nhật
+    if (/\.(js|css)$/.test(p) && !/^\/(vendor|assets)\//.test(p)) { e.respondWith(networkFirst(req, SHELL, 3000)); return; }
     e.respondWith(staleWhileRevalidate(req, SHELL, e));
     return;
   }

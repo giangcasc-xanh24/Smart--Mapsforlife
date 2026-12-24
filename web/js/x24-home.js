@@ -12,9 +12,17 @@
   var ls = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   var TOKEN = ls('x24_go_token') || ls('x24_cms_token');
-  function api(path) {
+  /* Máy chủ vừa thức dậy / sóng yếu: tự hỏi lại 2 lần rồi mới coi là lỗi (trước đây lỗi một lượt là ẩn cả mục) */
+  function api(path, tries) {
     var h = {}; if (TOKEN) h.Authorization = 'Bearer ' + TOKEN;
-    return fetch(path, {headers: h}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+    var left = tries == null ? 2 : tries;
+    return fetch(path, {headers: h}).then(function (r) {
+      if (r.ok) return r.json();
+      var e = new Error(r.status); e.status = r.status; throw e;
+    }).catch(function (e) {
+      if (left < 1 || (e.status && e.status < 500)) throw e;
+      return new Promise(function (ok) { setTimeout(ok, left > 1 ? 1500 : 4000); }).then(function () { return api(path, left - 1); });
+    });
   }
 
   /* ---------- Ô chat dưới Hero ---------- */
@@ -41,11 +49,10 @@
   $$('[data-focus]').forEach(function (el) {
     el.addEventListener('click', function (e) { e.preventDefault(); chat.scrollIntoView({behavior: 'smooth', block: 'center'}); setTimeout(function () { input.focus(); }, 350); });
   });
-  /* Mic: trang /guest có sẵn hỏi bằng giọng nói → mở khung chat rồi bấm mic ở đó */
-  $('#askM').addEventListener('click', function () {
-    wrap.innerHTML = '<iframe title="Trò chuyện với Mai" allow="microphone; clipboard-write; web-share" src="/guest/?embed=1"></iframe>';
-    chat.classList.add('on');
-  });
+  /* Mic: nghe ngay tại ô hỏi, nói xong tự gửi (/js/mai-voice.js). Máy không nghe được thì nút tự ẩn. */
+  if (window.MaiVoice) MaiVoice.attach({btn: $('#askM'), input: input, lang: 'vi', onText: ask, onState: function (s, note) { $('#askN').textContent = note || ''; }});
+  else $('#askM').hidden = true;
+  document.addEventListener('visibilitychange', function () { if (document.hidden && window.MaiVoice) MaiVoice.cancel(); });
   $$('.opt').forEach(function (b) { b.addEventListener('click', function () { $$('.opt').forEach(function (x) { x.classList.toggle('on', x === b); }); }); });
 
   /* ---------- Hero: bật/tắt tiếng video ----------
@@ -71,7 +78,7 @@
   function heroHush() { if (document.visibilityState === 'visible') return; $$('.hero .vid').forEach(function (box) { var v = box.querySelector('video'), b = box.querySelector('.snd'); if (v && !v.muted) { v.muted = true; v.loop = true; if (b) sndUi(b, v); } }); }
   document.addEventListener('visibilitychange', heroHush);
   window.addEventListener('pagehide', function () { $$('.hero video').forEach(function (v) { v.muted = true; }); });
-  var APP = window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches);
+  var APP = document.documentElement.classList.contains('in-app');   // đặt sẵn ở đầu trang (web/home/index.html)
   if (APP) {
     $$('.hero .vid').forEach(function (box) {
       var v = box.querySelector('video'), b = box.querySelector('.snd');
@@ -92,12 +99,12 @@
 
   /* ---------- Khách đã đăng nhập: chào tên + số Xu ---------- */
   if (TOKEN) {
-    api('/api/cms/me').then(function (j) {
-      var u = j.user || {}; if (!u.username) return;
+    var out = function () { document.documentElement.classList.remove('logged'); };   // phiên hết hạn: hiện lại nút Đăng nhập
+    api('/api/cms/me').catch(function (e) { out(); throw e; }).then(function (j) {
+      var u = j.user || {}; if (!u.username) return out();
       var nm = (u.full_name || u.username || '').trim().split(' ').slice(-1)[0];
       $('#hiN').textContent = 'Chào ' + nm + ', hôm nay Mai giúp gì nhé?';
       $('#hi').classList.add('on');
-      $$('#hdIn,#hdUp').forEach(function (a) { a.classList.add('hide'); });
       $$('[data-up]').forEach(function (a) { a.href = '/dashboard/user#xu'; });
       return api('/api/xu/me').then(function (w) {
         var n = (w.xu_mua || 0) + (w.xu_thuong || 0) + (w.xu_qua || 0);
@@ -195,7 +202,13 @@
   var IOS = /iphone|ipad|ipod/i.test(UA) || (/macintosh/i.test(UA) && navigator.maxTouchPoints > 1);
   var HERE = IOS ? 'ios' : /android/i.test(UA) ? 'android' : 'pc';
   var EDGE = /\bEdg\//.test(UA), CHROME = /\bChrome\//.test(UA) && !/\bOPR\//.test(UA);
-  var deferred = null, installed = false, target = HERE;
+  var deferred = window.__x24bip || null, installed = false, target = HERE;
+  /* Nhớ "máy này đã cài" để lần sau nút Tải app ẩn ngay từ đầu. Chỉ quên khi trình duyệt lại mời cài (= đã gỡ app). */
+  function setApp(on) {
+    installed = on; root.classList.toggle('has-app', on);
+    try { if (on) localStorage.setItem('x24_app', '1'); else localStorage.removeItem('x24_app'); } catch (e) {}
+    $$('.store[data-app]').forEach(function (b) { b.classList.toggle('hide', on && b.getAttribute('data-app') === HERE); });
+  }
   var OPEN_STEPS = EDGE ? [
     'Mở menu <b>Start</b> của Windows, gõ <b>Xanh24</b> rồi bấm vào biểu tượng Xanh24 Go!.',
     'Muốn có biểu tượng ngoài màn hình: trong menu Start, giữ chuột vào Xanh24 Go! rồi kéo ra màn hình.'
@@ -232,11 +245,13 @@
     $('#apX').textContent = g.go ? 'Để sau' : 'Đã hiểu';
   }
   function closeApp() { root.classList.remove('show-app'); }
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; installed = false; paintApp(); });
-  window.addEventListener('appinstalled', function () { deferred = null; installed = true; paintApp(); });
-  if (APP) installed = true;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; setApp(false); paintApp(); });
+  window.addEventListener('appinstalled', function () { deferred = null; setApp(true); paintApp(); });
+  if (APP) setApp(true);
+  else if (deferred) setApp(false);
+  else if (root.classList.contains('has-app')) setApp(true);
   // Đã cài thì trình duyệt không cho cài lại: hỏi trước để báo đúng (Chrome/Edge 140+ trên máy tính, Chrome Android)
-  else if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (l) { if (l.length) { installed = true; paintApp(); } }).catch(function () {});
+  if (!APP && navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (l) { if (l.length) { setApp(true); paintApp(); } }).catch(function () {});
   paintApp();
   $$('[data-app]').forEach(function (b) { b.addEventListener('click', function () { target = b.getAttribute('data-app') || HERE; paintApp(); root.classList.add('show-app'); }); });
   $$('[data-close]').forEach(function (b) { b.addEventListener('click', closeApp); });
@@ -246,7 +261,7 @@
     var p = deferred; if (!p) return;
     deferred = null;   // mỗi lời mời cài chỉ dùng được một lần
     p.prompt();
-    p.userChoice.then(function (c) { if (c.outcome === 'accepted') installed = true; else closeApp(); paintApp(); }).catch(paintApp);
+    p.userChoice.then(function (c) { if (c.outcome === 'accepted') setApp(true); else closeApp(); paintApp(); }).catch(paintApp);
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(function () {});
 })();
