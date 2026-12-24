@@ -373,15 +373,33 @@ _CH = [{"emoji": "🎙️", "label": "Bolero xưa", "ask": "Mở nhạc bolero x
        {"emoji": "🪕", "label": "Dân ca, quan họ", "ask": "Mở quan họ Bắc Ninh"}, {"emoji": "⭐", "label": "Nhạc cách mạng", "ask": "Mở nhạc cách mạng"}]
 
 
+_LOST = _pair(r"(?:nhạc|bài hát|bài|tiếng)(?: nhạc)? đâu|(?:(?:sao|mà|vẫn|tôi|bác|chưa|có) )*(?:không|chưa|chẳng)(?: (?:thấy|nghe|có|được|phát|chạy|mở|lên|ra))+(?: (?:nhạc|tiếng|bài|gì))+|nhạc (?:(?:vẫn|đang) )?(?:không|chưa) (?:chạy|phát|mở|lên|kêu)")
+
+
+def lost(raw, playing, hist):
+    """Khách hỏi nhạc đâu, hoặc bảo to nhỏ khi chưa có nhạc nào chạy: nói thật, không để AI đoán. None nếu không phải việc này."""
+    if len(raw) > 60 or not (playing or any("Mai mở " in (h.get("a") or "") for h in (hist or [])[-3:])):
+        return None
+    if playing:
+        return {"text": "Dạ, trình phát ở ngay trên ô nhập câu hỏi. Nếu nhạc chưa chạy, anh/chị chạm nút ▶ trong khung hình giúp Mai. Tiếng còn nhỏ thì bấm nút tăng âm lượng ở cạnh máy ạ.",
+                "music": {"cmd": "play"}} if _hit(_LOST, raw) else None
+    if _hit(_LOST, raw) or command(raw, True):
+        return {"text": "Dạ, hiện chưa có nhạc nào đang chạy trên máy mình ạ. Anh/chị chạm một bài trong danh sách Mai vừa gửi để nghe. Nếu không thấy danh sách, anh/chị đóng trang rồi mở lại, sau đó bảo Mai mở nhạc giúp Mai nhé."}
+    return None
+
+
 def _hour():
     return datetime.now(ICT).hour
 
 
-def handle(question, playing=False, pf=None, lang="vi"):
+def handle(question, playing=False, pf=None, lang="vi", hist=None):
     """Câu trả lời khi khách nhờ mở nhạc / điều khiển nhạc, None khi không phải việc này."""
     if not enabled() or lang == "en":
         return None
     raw = _raw(question)
+    miss = lost(raw, playing, hist)
+    if miss:
+        return dict(miss, kind="music", by="mau")
     c = command(raw, playing)
     if c:
         t = _SAY.get(c["cmd"]) or (f"Dạ, Mai hẹn {c['v']} phút nữa thì nhạc tự nghỉ ạ." if c["cmd"] == "timer" else f"Dạ, Mai để âm lượng {c['v']} phần trăm ạ.")
@@ -418,7 +436,7 @@ def ctx(elder=False):
     """Mai AI biết mình mở được nhạc."""
     if not enabled():
         return ""
-    return ("\nMỞ NHẠC: Mai mở được nhạc từ YouTube ngay trong ô chat (bolero, cải lương, vọng cổ, quan họ, chèo, nhạc cách mạng, tên bài, tên ca sĩ), hẹn giờ tự tắt, to nhỏ. Bạn KHÔNG tự nói là đã mở; muốn mời nghe thì thêm một nút vào "
+    return ("\nMỞ NHẠC: Mai mở được nhạc từ YouTube ngay trong ô chat (bolero, cải lương, vọng cổ, quan họ, chèo, nhạc cách mạng, tên bài, tên ca sĩ), hẹn giờ tự tắt, to nhỏ. Bạn KHÔNG tự nói là đã mở, nhạc đang phát hay đã chỉnh tiếng, vì bạn không nhìn thấy trình phát; muốn mời nghe thì thêm một nút vào "
             '"choices" có "ask" đúng mẫu "Mở bài <tên bài>" hoặc "Mở cải lương xưa". Không chép lời bài hát.'
             + (" Khi trò chuyện về bài hát, gánh hát ngày xưa, hỏi một câu gợi kỷ niệm rồi mới mời nghe." if elder else ""))
 

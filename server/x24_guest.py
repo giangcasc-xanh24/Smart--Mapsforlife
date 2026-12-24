@@ -15,7 +15,7 @@ import secrets
 import threading
 import time
 
-from flask import Blueprint, jsonify, request, send_from_directory
+from flask import Blueprint, jsonify, make_response, request, send_from_directory
 
 from db import connect, ex, now, q
 
@@ -203,11 +203,25 @@ def _pub0(r, uid=None):
 
 
 # ------------------------------------------------------------------ trang
+def build():
+    """Mã bản triển khai; trống khi chạy ngoài Vercel (trang không tự tải lại)."""
+    return re.sub(r"[^A-Za-z0-9]", "", os.environ.get("VERCEL_DEPLOYMENT_ID") or os.environ.get("VERCEL_GIT_COMMIT_SHA") or "")[-16:]
+
+
+@xg.route("/api/public/version/guest")
+def guest_build():
+    """Trang Mai hỏi khi khách quay lại: khác mã trong trang thì tải lại. Không chạm cơ sở dữ liệu; sw.js không lưu /api/public/version*."""
+    return jsonify(build=build())
+
+
 @xg.route("/guest")
 @xg.route("/guest/")
 @xg.route("/guest/<token>")
 def guest_page(token=None):
-    r = send_from_directory(WEB, "index.html")
+    with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
+        r = make_response(f.read().replace("</head>", f'<meta name="x24-build" content="{build()}">\n</head>', 1))
+    r.add_etag()
+    r.make_conditional(request)
     r.headers["Cache-Control"] = "no-cache"
     r.headers["X-Robots-Tag"] = "noindex"
     return r
@@ -345,6 +359,8 @@ def ask(token):
             out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     else:
         out = sb_mai.weather(r["building"], question, lang) or dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
+    if (out.get("music") or {}).get("items") and not d.get("mv"):  # trang mở từ trước khi có trình phát: đừng nói là đang mở nhạc
+        out["text"] = "Dạ, trang này đang là bản cũ nên chưa phát được nhạc. Mình đóng trang rồi mở lại, sau đó bảo Mai mở nhạc lần nữa nhé ạ."
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
          "t": now(), "src": "web", "id": secrets.token_hex(4), "k": str(out.get("kind") or "")[:12]}  # id + loại câu: Túi Xu (cảm ơn Mai)
     for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad", "weather", "travel", "stay", "tel", "quiet", "eld", "care", "music", "news"):
@@ -438,7 +454,7 @@ def _listen(question, lang, hist, pf, playing=False):
             return None
         import mai_music
         import mai_news
-        return mai_music.handle(question, playing, pf, lang) or mai_news.handle(question, hist, lang)
+        return mai_music.handle(question, playing, pf, lang, hist) or mai_news.handle(question, hist, lang)
     except Exception as e:
         print(f"  (mai listen: {type(e).__name__}: {e})")
         return None

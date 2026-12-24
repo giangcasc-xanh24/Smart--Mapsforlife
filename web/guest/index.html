@@ -1078,7 +1078,7 @@ function ask(text) {
   if (!(CHAT && CHAT.msgs && CHAT.msgs.length)) lg.innerHTML = "";
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang nghĩ...</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qI").style.height = "41px"; $("#qB").disabled = true;
-  ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text, ...(GEO ? {geo: GEO} : {}), ...(window.MaiMusic && MaiMusic.playing() ? {mus: 1} : {})}}))
+  ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text, ...(GEO ? {geo: GEO} : {}), ...(window.MaiMusic && MaiMusic.playing() ? {mus: 1} : {}), ...(window.MaiMusic ? {mv: 1} : {})}}))
     .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, weather: j.weather || null, go_ad: j.go_ad || null, tel: j.tel || null, quiet: !!j.quiet, eld: j.eld || "", care: j.care || "", music: j.music || null, news: j.news || null, products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
       if (j.eld) { let z = null; try { z = localStorage.getItem("mai_fz"); } catch (e) {} if (!z) fzSet(1.15); }  /* người cao tuổi chưa chọn cỡ chữ: mặc định chữ lớn */
       if (window.MaiMusic) MaiMusic.asked(j);
@@ -1092,6 +1092,22 @@ function ask(text) {
       if (readOn() && last && last.a && last.q === text) speakMsg(last.a, [...document.querySelectorAll("[data-say]")].pop());
       if (!USER && !(window.MaiMusic && MaiMusic.playing())) inviteCheck(); });
 }
+
+/* ---------- trang mở từ hôm trước: có bản mới thì tự tải lại lúc khách quay lại, không cắt ngang việc đang làm ---------- */
+let FRESH = 0;
+function freshen() {
+  const mine = (document.querySelector('meta[name="x24-build"]') || {}).content;
+  if (!mine || document.hidden || Date.now() - FRESH < 60e3) return;
+  FRESH = Date.now();
+  fetch("/api/public/version/guest", {cache: "no-store"}).then(r => r.json()).then(j => {
+    const i = $("#qI"), busy = BUSY || document.hidden || PRE.q || (i && i.value.trim()) || (window.MaiMusic && MaiMusic.playing()) || TAB !== "chat";
+    let done = ""; try { done = sessionStorage.getItem("x24_fresh"); } catch (e) { return; }
+    if (!j.build || j.build === mine || done === j.build || busy) return;
+    sessionStorage.setItem("x24_fresh", j.build);  /* mỗi bản chỉ tải lại một lần, phòng khi máy vẫn trả trang cũ */
+    location.reload();
+  }).catch(() => {});
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) freshen(); });
 
 /* ---------- tiện ích khi đã đăng ký ---------- */
 function locked() {
@@ -1216,6 +1232,7 @@ loadUser().then(() => { acct(); const u = tokenFromUrl(); return (u ? Promise.re
   if (window.MaiCare) MaiCare.start();
   /* câu hỏi gõ ở trang chủ: gửi luôn cho Mai; ?p= chỉ điền sẵn để khách sửa */
   if (!$("#qI")) return;
+  freshen();
   if (PRE.q) ask(PRE.q); else if (PRE.p) { $("#qI").value = PRE.p; $("#qI").focus(); }
 });
 </script>
