@@ -53,6 +53,16 @@ check("NỀN TẢNG XANH24 ĐANG CÓ" in sysm and "TẬP PHIM X24 COMEDY" in sys
 check([l["url"] for l in r["links"]] == ["/films?v=1", "/films"] and r["links"][0]["kind"] == "x24", "thẻ xem phim + nút mở Films; bỏ id bịa, tập chưa duyệt, tính năng đang tắt")
 check(mai_qa.is_live(Q) and not mai_qa.storable(r), "câu về phim luôn trả lời mới, không lấy câu cũ")
 
+# ---- hỏi màn hình ở đâu: dùng số liệu thật, không lấy câu soạn sẵn trong kho
+import ai_usage
+real = ai_usage.budget
+ai_usage.budget = lambda *a, **k: dict(real(*a, **k), kb_first=True)
+db.ex("INSERT INTO devices(code,name,active,created_at) VALUES('CG-77','Màn hình Điểm 77 — Công viên Thử',1,?)", (t,)); P._live[db.DB_PATH] = (0, None)
+sent.clear(); MG.think("Ở đâu có màn hình Xanh24 Go!?")
+check(sent and "Công viên Thử" in "".join(b["text"] for b in sent[0]["system"]), "hỏi màn hình ở đâu → AI nhận danh sách nơi đặt thật")
+check(not P.fresh("Túi Xu là gì?") and not P.fresh("Màn hình điện thoại bị vỡ thì sửa thế nào"), "câu khác vẫn dùng kho như cũ")
+ai_usage.budget = real
+
 # ---- danh mục đổi → bỏ câu cũ
 db.ex("INSERT INTO mai_qa_cache(scope,lang,question,qnorm,answer,kind,topic,created_at,expires_at) VALUES('_chung','vi','a','a','{}','answer','general',?,?)", (t, t + 9999))
 check(P.sync() is False and db.q("SELECT COUNT(*) n FROM mai_qa_cache", one=True)["n"] == 1, "danh mục không đổi → giữ kho hỏi–đáp")

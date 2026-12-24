@@ -396,7 +396,8 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
         return off
     card = None if task else mai_cards.picked(question, lang)
     import ai_usage
-    if not hist and not card and not near and not task and ai_usage.budget().get("kb_first"):
+    import mai_platform
+    if not hist and not card and not near and not task and not mai_platform.fresh(question) and ai_usage.budget().get("kb_first"):
         # Miễn phí: câu khớp chắc một câu đã duyệt trong Dữ liệu chung → trả lời thẳng, không gọi AI
         it = sb_mai.match(question, sb_mai.learned(sb_mai.GENERAL))
         if it:
@@ -418,7 +419,6 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
         gdyn += mai_cards.tour_ctx(card)
     ftxt, films = films_ctx(question, hist)
     ptxt, places = places_ctx(question, hist)
-    import mai_platform
     vtxt, vids = mai_platform.ctx(question, hist)
     ptxt = vtxt + ptxt
     import x24_weather
