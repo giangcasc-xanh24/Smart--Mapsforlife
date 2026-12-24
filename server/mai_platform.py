@@ -43,7 +43,7 @@ CATALOG = [
      "lưu số liên lạc khẩn cấp, được báo trong ứng dụng và qua email khi có dấu hiệu nguy cấp hoặc lâu không thấy phản hồi (Mai không tự gọi điện, nhắn SMS). "
      "Kết bạn bằng QR hoặc số điện thoại, trò chuyện riêng (Mai không đọc) hoặc chung có Mai tham dự."),
     ("K15", "Nghe nhạc theo yêu cầu cùng Mai", "/guest/", _on("mai_music"),
-     "Trong ô chat, nói hoặc gõ \"Mở bài Tình anh bán chiếu\", \"Mở nhạc bolero xưa\", tên bài hoặc tên ca sĩ: Mai tìm trên YouTube và phát ngay trong trang. Hẹn giờ 15, 30, 60 phút tự nghỉ, nút to nhỏ, đổi bài; "
+     "Trong ô chat, nói hoặc gõ \"Mở bài Tình anh bán chiếu\", \"Mở nhạc bolero xưa\", \"Mở nhạc trẻ\", \"Mở nhạc remix\", \"Mở truyện đêm khuya\", \"Mở truyện ma Đình Soạn\", tên bài hoặc tên ca sĩ: Mai tìm trên YouTube và phát ngay trong trang. Hẹn giờ 15, 30, 60 phút tự nghỉ, nút to nhỏ, đổi bài; "
      "nói \"to lên\", \"nhỏ lại\", \"tắt nhạc\" cũng được. Khoá màn hình hoặc sang ứng dụng khác thì nhạc tạm dừng."),
     ("K16", "Mai kể tin thời sự", "/guest/", _on("mai_news"),
      "Hỏi \"Hôm nay có tin gì mới\", \"Có tin sức khoẻ nào mới\": Mai kể lại bằng lời dễ hiểu tin từ Báo Nhân Dân và VietnamPlus (Thông tấn xã Việt Nam), cập nhật mỗi giờ, có link bài gốc."),
