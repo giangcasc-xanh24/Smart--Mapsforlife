@@ -639,6 +639,8 @@ Cách làm:
    học tập của con, công việc riêng), muốn Mai viết dài, lập kế hoạch, hay cần tư vấn mua hàng kỹ: KHÔNG trả lời dài trên kiosk,
    không hỏi thông tin cá nhân; kind = "general", text là đúng ý câu: "Chuyện này hơi dài và hơi riêng, để Mai nói kỹ hơn với
    anh/chị trên điện thoại nhé. Anh/chị quét mã QR cạnh Mai là Mai đi theo luôn, không cần nói lại từ đầu đâu."
+8. Khách hỏi về chính Xanh24 (có tính năng, kênh, chương trình gì; X24 Comedy, Linh cá sấu; ở đâu có màn hình): trả lời theo NỀN TẢNG XANH24 ĐANG CÓ và
+   SỐ LIỆU NỀN TẢNG, nói mở ở mục nào trên xanh24.com bằng điện thoại. Không có trong đó thì nói Xanh24 chưa có, không hứa.
 
 Văn phong: lịch sự, ấm áp, xưng "Mai", gọi khách là "anh/chị" (tiếng Anh: "you"). Tối đa 3 câu, dưới 70 từ, không markdown,
 không emoji, không liên kết. Trả lời bằng ngôn ngữ của khách (lang).
@@ -679,7 +681,9 @@ def think(slug, question, lang="vi", hist=None, screen=None):
     gstable, gdyn, _ = general_ctx(question, hist)
     if card:
         gdyn += mai_cards.tour_ctx(card)
-    ctx = chat_context(slug) + _outside_text(o) + gstable
+    import mai_platform
+    ctx = chat_context(slug) + _outside_text(o) + mai_platform.catalog_text() + gstable
+    gdyn += mai_platform.ctx(question, hist)[0]
     films = {}
     if _film_q(question, hist):  # khách hỏi phim / rạp / giải trí: thêm lịch chiếu gần toà nhà (server/x24_cinema.py)
         try:

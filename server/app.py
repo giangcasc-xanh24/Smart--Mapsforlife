@@ -1962,6 +1962,11 @@ def create_app():
                 mai_seed.seed(log=lambda m: print(m))  # tài liệu đào tạo Mai nạp sẵn từ server/mai_docs/*.json
             except Exception as e:
                 print(f"  (mai_seed lỗi {type(e).__name__}: {e})")
+            try:
+                import mai_platform
+                mai_platform.sync(log=lambda m: print(m))  # Mai biết tính năng mới của nền tảng, bỏ câu trả lời cũ đã lưu
+            except Exception as e:
+                print(f"  (mai_platform lỗi {type(e).__name__}: {e})")
             from modules import load_plugins
             load_plugins(app)
     finally:

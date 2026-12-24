@@ -1,0 +1,175 @@
+"""Mai biết chính nền tảng của mình: xanh24.com đang có gì, mở ở đâu, số liệu lúc này.
+
+Giang 24/12/2026: hỏi "Xanh24 có kênh film X24 Comedy à" mà Mai nói chưa thấy trong dữ liệu. Trước đó Mai chỉ biết đoạn mô tả viết tay
+(mai_general.GO_TEXT) nên tính năng mới ra là Mai không hay. Mô-đun này cho Mai web và kiosk hai phần:
+- DANH MỤC (CATALOG): mỗi trang / tính năng khách dùng được, chỉ nêu khi tính năng đang bật trên máy chủ này.
+  Thêm trang công khai mới mà quên khai ở đây thì tests/test_mai_platform.py báo lỗi.
+- SỐ LIỆU SỐNG đọc thẳng CSDL (nhớ 5 phút): tập phim X24 Comedy vừa đăng, màn hình, địa điểm, sự kiện, rạp. Có tập mới là Mai biết, không cần nạp tay.
+Danh mục đổi (bản mới lên máy chủ) thì các câu Mai đã lưu trong kho hỏi–đáp được bỏ, để không lặp lại câu "Mai chưa thấy…".
+"""
+import hashlib
+import re
+import threading
+import time
+
+from db import get_setting, now, q, set_setting
+
+_live, _lock = {}, threading.Lock()
+LIVE_SEC = 300
+
+
+def _on(mod):
+    def f():
+        try:
+            return bool(__import__(mod).enabled())
+        except Exception:
+            return False
+    return f
+
+
+# (id, tên, đường dẫn mở, đang bật?, mô tả cho Mai). Chỉ ghi điều khách dùng được thật hôm nay, không ghi kế hoạch.
+CATALOG = [
+    ("K1", "Films Xanh24 · kênh hài X24 Comedy", "/films", _on("film_studio"),
+     "Kênh phim hài ngắn của chính Xanh24, ra mắt 24/12/2026, ngày nào cũng có tập mới. Hai nhân vật: Linh cá sấu (cô gái háu ăn, lanh mồm, nhân vật ảo) và "
+     "Mai (chính Mai, trợ lý thật thà). Chuyện đời thường, ăn uống, đi chơi ở Hà Nội. Xem miễn phí ở mục Films trên xanh24.com, và trên YouTube kênh @xanh24smart."),
+    ("K2", "Bản đồ Xanh24", "/ban-do", None,
+     "Bản đồ Hà Nội: tìm địa điểm, quán ăn, y tế, di tích, điểm du lịch, màn hình Xanh24 Go!; chỉ đường đi bộ, xe máy, ô tô."),
+    ("K3", "Sự kiện Hà Nội", "/events/", _on("x24_events"), "Sự kiện, lễ hội, trận bóng tâm điểm ở Hà Nội, cập nhật tự động; lưu, thích, thêm vào lịch."),
+    ("K4", "Lịch chiếu phim", "/events/phim", _on("x24_cinema"), "Phim đang chiếu và giờ chiếu ở các rạp Hà Nội (khác với Films Xanh24 là phim hài ngắn của Xanh24)."),
+    ("K5", "Trò chuyện với Mai", "/guest/", _on("x24_guest"),
+     "Hỏi Mai miễn phí, không cần đăng nhập; gõ hoặc nói, nghe Mai đọc. Mai chỉ đường, tìm quán quanh đây, thời tiết, tư vấn du lịch, tìm và so sánh hàng để mua, soạn văn bản, dạy học."),
+    ("K6", "Túi Xu Go!", "/dashboard/user#xu", _on("tui_xu"),
+     "Điểm thưởng nội bộ, 100đ = 1 Xu; dùng để mời Mai nước, đổi Voucher Xanh24. Không rút tiền mặt, không tặng người khác. Tài khoản mới được tặng 1.000 Xu (chỉ để mời Mai nước)."),
+    ("K7", "Đăng quảng cáo Xanh24 Go!", "/partner", None,
+     "Tự tạo quảng cáo theo mẫu, chọn màn hình và ngân sách, thanh toán QR, chạy sau khi được duyệt; xem lịch phát và báo cáo. Chạy được cả trên web xanh24.com."),
+    ("K8", "Ghim cửa hàng lên bản đồ", "/cms/login?partner=1", None, "Chủ cửa hàng, quán ăn đăng ký để có mặt trên bản đồ Xanh24."),
+    ("K9", "Quét QR màn hình", "/scan/", _on("x24_checkin"),
+     "Quét mã cạnh Mai trên màn hình để mang cuộc trò chuyện về điện thoại, Mai chào tên, check-in toà nhà; có \"Mã của tôi\" để đưa vào máy quét."),
+    ("K10", "Trang cá nhân", "/dashboard/user", None, "Hồ sơ, địa điểm đã lưu, Túi Xu, đổi mật khẩu. Quên mật khẩu thì lấy lại qua email."),
+    ("K11", "Quản trị toà nhà", "/console", _on("console"), "Dành cho ban quản lý, lễ tân và doanh nghiệp thuê: mời khách, duyệt khách, theo dõi ra vào."),
+    ("K12", "Cài ứng dụng Xanh24 Go!", "/#app", None, "Cài từ trang chủ xanh24.com, nút \"Tải app\": điện thoại Android, iPhone và máy tính."),
+    ("K13", "Chính sách bảo mật", "/chinh-sach-bao-mat", None,
+     "Cách Xanh24 xử lý dữ liệu cá nhân. Đơn vị được uỷ quyền khai thác thương mại: Công ty Cổ phần Hợp tác Toàn Cầu Synera Group, Tầng 5, 38 Bà Triệu, phường Cửa Nam, Hà Nội; "
+     "điện thoại 0941651688, email quantri2@synera.com.vn."),
+]
+# Trang có thật nhưng không giới thiệu cho khách: nội bộ, bản thử, hoặc đường dẫn ngắn / phụ của trang đã có trong danh mục
+NOT_LISTED = {"/admin", "/sb/admin", "/cms", "/hrm/login", "/dashboard/admin", "/dashboard/kiosk", "/demo", "/download", "/downloads", "/quen-mat-khau",
+              "/", "/home", "/mai", "/shop", "/account", "/campaigns", "/campaigns/new", "/kiosk", "/tui-xu", "/phim-ngan",
+              "/films/mai", "/m4l", "/sb/kiosk", "/sb/quet-thu"}
+
+ASK_FILM = re.compile(r" (x24|comedy|films?|clips?|videos?|youtube|linh|tieu pham|phim hai|phim ngan|kenh hai|hai huoc|hai kich|phim (cua )?xanh24|giai tri|cuoi|chan qua|buon qua|tap (moi|nao|phim)) ")
+
+
+def pages():
+    return [c for c in CATALOG if c[3] is None or c[3]()]
+
+
+def catalog_text():
+    """Phần ổn định (được cache trong prompt)."""
+    return "\nNỀN TẢNG XANH24 ĐANG CÓ (id | tên | trang | nội dung):\n" + "\n".join(f"- [{i}] {n} | xanh24.com{u} | {t}" for i, n, u, _, t in pages())
+
+
+def _norm(s):
+    import sb_mai
+    return " " + sb_mai.norm(s) + " "
+
+
+def _one(sql, *a):
+    try:
+        return int((q(sql, a, one=True) or {"n": 0})["n"] or 0)
+    except Exception:  # bảng của tính năng đang tắt
+        return 0
+
+
+def _load():
+    import film_studio as F
+    t = now()
+    d = {"films": [], "series": {}, "nums": []}
+    if _on("film_studio")():
+        try:
+            d["series"] = F._series_names()
+            d["films"] = [dict(id=v["id"], title=v["title"], descr=(v["descr"] or "")[:140], at=v["published_at"] or 0, views=(v["views"] or 0) + (v["yt_views"] or 0),
+                               series=d["series"].get(v["series_id"], ""), ep=v["ep_no"] or 0, dur=round(v["dur"] or 0),
+                               poster=F._jl(v["files"], {}).get("poster") or "", key=_norm(f"{v['title']} {v['descr']}"))
+                          for v in q("SELECT id,series_id,ep_no,title,descr,files,dur,views,yt_views,published_at FROM film_videos WHERE status='published' ORDER BY published_at DESC, id DESC LIMIT 400")]
+        except Exception as e:
+            print(f"  (mai nền tảng: phim {type(e).__name__}: {e})")
+    try:  # "Màn hình Điểm 01 — Công viên Cầu Giấy" → gộp theo nơi đặt
+        where = {}
+        for r in q("SELECT code,name FROM devices WHERE active=1 AND code<>'WEB' ORDER BY code"):
+            k = (r["name"] or r["code"]).split(" — ")[-1].strip()
+            where[k] = where.get(k, 0) + 1
+        if where:
+            d["nums"].append(f"Màn hình Xanh24 Go!: {sum(where.values())} màn, gồm " + "; ".join(f"{k} ({n})" if n > 1 else k for k, n in list(where.items())[:25]))
+    except Exception as e:
+        print(f"  (mai nền tảng: màn hình {type(e).__name__}: {e})")
+    n = _one("SELECT COUNT(*) n FROM pois WHERE status='published'")
+    if n:
+        d["nums"].append(f"Địa điểm trên bản đồ: {n}")
+    if _on("x24_cinema")():
+        n = _one("SELECT COUNT(DISTINCT cinema_id) n FROM x24_showtimes WHERE starts_at>?", t)
+        if n:
+            d["nums"].append(f"Rạp có lịch chiếu sắp tới: {n}")
+    if d["films"]:
+        d["nums"].append(f"Tập phim X24 Comedy đã đăng trong mục Films: {len(d['films'])}{' trở lên' if len(d['films']) == 400 else ''}")
+    return d
+
+
+def live():
+    from db import DB_PATH
+    with _lock:
+        c = _live.get(DB_PATH)
+    if c and time.time() - c[0] < LIVE_SEC:
+        return c[1]
+    d = _load()
+    with _lock:
+        _live[DB_PATH] = (time.time(), d)
+    return d
+
+
+def ctx(question, hist=None):
+    """Phần thay đổi: số liệu lúc này + các tập phim hợp câu hỏi. Trả (văn bản, {id tập: tập})."""
+    try:
+        d = live()
+        txt = "\nSỐ LIỆU NỀN TẢNG XANH24 LÚC NÀY:\n- " + "\n- ".join(d["nums"]) if d["nums"] else ""
+        nq = _norm(question)
+        if not d["films"] or not (ASK_FILM.search(nq) or any(ASK_FILM.search(_norm(h.get("q") or "")) for h in (hist or [])[-1:] if isinstance(h, dict))):
+            return txt, {}
+        words = {w for w in nq.split() if len(w) > 2} - set("xanh24 x24 comedy film films phim video clip kenh linh mai hai tap xem cho minh nghe noi gio youtube".split())
+        hit = sorted((f for f in d["films"] if len(words & set(f["key"].split())) >= 2), key=lambda f: -len(words & set(f["key"].split())))[:5]
+        top = [f for f in sorted(d["films"], key=lambda f: -f["views"])[:4] if f["views"]]
+        pick = {f["id"]: f for f in hit + d["films"][:6] + top}
+        day = lambda ts: time.strftime("%d/%m/%Y", time.gmtime(ts + 7 * 3600)) if ts else ""
+        best = {f["id"] for f in top}
+        txt += "\nTẬP PHIM X24 COMEDY (id | tên | loạt phim | đăng ngày | nội dung):\n" + "\n".join(
+            f"- [V{f['id']}] {f['title']} | {f['series']}{' tập ' + str(f['ep']) if f['series'] and f['ep'] else ''} | {day(f['at'])}{', nhiều người xem' if f['id'] in best else ''} | {f['descr']}"
+            for f in pick.values())
+        return txt, {f"V{k}": f for k, f in pick.items()}
+    except Exception as e:
+        print(f"  (mai nền tảng: {type(e).__name__}: {e})")
+        return "", {}
+
+
+def links(out, vids):
+    """Thẻ tập phim + nút mở trang từ id AI chọn ("videos": ["V3"], "pages": ["K1"]). Chỉ nhận id có thật."""
+    get = lambda k: [x for x in (out.get(k) if isinstance(out.get(k), list) else []) if isinstance(x, str)]
+    res = []
+    for x in get("videos"):
+        f = vids.get(x)
+        if f and len(res) < 3:
+            res.append({"kind": "x24", "label": f["title"][:46], "url": f"/films?v={f['id']}", "title": f["title"][:90], "img": f["poster"],
+                        "sub": " · ".join(s for s in (f["series"], f"{f['dur']} giây" if f["dur"] else "") if s)[:60], "where": ""})
+    by = {c[0]: c for c in pages()}
+    return res + [{"kind": "open", "label": by[x][1], "url": by[x][2]} for x in dict.fromkeys(get("pages")) if x in by][:2]
+
+
+def sync(log=print):
+    """Chạy lúc khởi động: danh mục khác lần trước → bỏ các câu đã lưu trong kho hỏi–đáp (có thể là câu "chưa có")."""
+    h = hashlib.sha256(catalog_text().encode()).hexdigest()[:16]
+    if get_setting("mai_platform", "") == h:
+        return False
+    import mai_qa
+    mai_qa.invalidate()
+    set_setting("mai_platform", h)
+    log("  (Mai: danh mục nền tảng có thay đổi, đã làm mới kho hỏi–đáp)")
+    return True
