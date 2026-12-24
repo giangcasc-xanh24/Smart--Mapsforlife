@@ -109,6 +109,16 @@ def _norm(s):
     return sb_mai.mnorm(s)
 
 
+_NOW = ("hom nay", "toi nay", "sang nay", "chieu nay", "trua nay", "dem nay", "ngay mai", "toi mai", "sang mai", "chieu mai", "cuoi tuan",
+        "tuan nay", "tuan sau", "bay gio", "luc nay", "hien gio", "tonight", "today", "tomorrow", "this weekend")
+
+
+def is_now(question):
+    """Câu hỏi gắn với thời điểm đang hỏi ("tối nay có gì chơi"): câu soạn sẵn không biết hôm nay là ngày nào nên không được trả lời thay."""
+    n = " " + _norm(question) + " "
+    return any(" " + p + " " in n for p in _NOW)
+
+
 def is_live(question):
     """Câu hỏi về dữ liệu thay đổi theo thời gian hoặc chuyện riêng → không lưu, không dùng lại."""
     import mai_platform

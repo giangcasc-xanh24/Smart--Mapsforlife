@@ -418,3 +418,7 @@ section.tint+section.blk{padding-top:72px}
 .sho .tt{position:absolute;z-index:1;left:14px;right:14px;bottom:14px;font-weight:700;font-size:.95rem;line-height:1.35}
 .sho .tt small{display:block;font-weight:600;font-size:.76rem;opacity:.85;margin-bottom:2px}
 @media(max-width:760px){.shorts{grid-auto-columns:42vw}}
+/* Nút "Tải app": ẩn khi đang mở trong app hoặc máy đã cài; nút đăng nhập: ẩn ngay khi có phiên (lớp đặt ở đầu web/home/index.html) */
+.in-app .hd .btn.app,.has-app .hd .btn.app,.in-app #app,.in-app .ft .dl,.logged #hdIn,.logged #hdUp{display:none!important}
+.askn{font-size:.88rem;color:var(--mu)}.askn:not(:empty){margin-top:8px}
+.chat .mic[hidden]{display:none}.chat .mic.on{background:#E5484D;color:#fff}.chat .mic.wait{opacity:.6}

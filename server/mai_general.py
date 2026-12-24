@@ -397,13 +397,13 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
     card = None if task else mai_cards.picked(question, lang)
     import ai_usage
     import mai_platform
-    if not hist and not card and not near and not task and not mai_platform.fresh(question) and ai_usage.budget().get("kb_first"):
+    import mai_qa
+    if not hist and not card and not near and not task and not mai_platform.fresh(question) and not mai_qa.is_now(question) and ai_usage.budget().get("kb_first"):
         # Miễn phí: câu khớp chắc một câu đã duyệt trong Dữ liệu chung → trả lời thẳng, không gọi AI
         it = sb_mai.match(question, sb_mai.learned(sb_mai.GENERAL))
         if it:
             return {"kind": "answer", "text": (it.get("a_en") if lang == "en" and it.get("a_en") else it["a"]), "links": [],
                     "intent": it.get("t") or "", "model": "kho", "kb": it["id"]}
-    import mai_qa
     if not hist and not card and not near and len(question) <= sb_mai.MAX_Q:
         # Kho hỏi–đáp: câu cùng nghĩa đã được Mai trả lời trước đó (không phải dữ liệu sống) → trả lại ngay, không gọi AI
         hit = mai_qa.lookup(mai_qa.GENERAL, question, lang)
