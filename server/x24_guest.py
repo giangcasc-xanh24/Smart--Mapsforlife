@@ -157,6 +157,28 @@ def _pub(r, uid=None):
     return out
 
 
+def _tips(uid, msgs):
+    """Câu gợi ý theo giờ trên máy khách và theo thói quen."""
+    import mai_general
+    import mai_suggest
+    try:
+        import mai_person
+        return mai_suggest.build(mai_general.SUGGESTED, uid, msgs, request.headers.get("X-Tz"), None, mai_person.profile(uid))
+    except Exception as e:
+        print(f"  (mai suggest: {type(e).__name__}: {e})")
+        return {"suggested": mai_general.SUGGESTED, "hello": ""}
+
+
+@xg.route("/api/public/guest/suggest")
+def suggest():
+    """Gợi ý cho ô chat: lúc mới mở trang, và làm mới khi sang khung giờ khác."""
+    if not enabled():
+        return jsonify(ok=False, error="Chưa bật mục Khách"), 404
+    uid, r = _account(), _row(str(request.args.get("t") or "")[:60])
+    msgs = r["msgs"] if r and _can_read(r, uid) and general(r) and not _campus(r) else None
+    return jsonify(ok=True, **_tips(uid, msgs))
+
+
 def _pub0(r, uid=None):
     import sb
     import sb_mai
@@ -167,22 +189,18 @@ def _pub0(r, uid=None):
         except ValueError:
             msgs = []
         lang = r["lang"] or "vi"
+        hello = ""
         sug = mai_general.SUGGESTED_EN if lang == "en" else mai_general.SUGGESTED
         if _campus(r):
             import sb_campus
             sug = sb_campus.suggested(r["building"], lang) or sug
         else:
-            import mai_care
-            if mai_care.enabled() and lang != "en":
-                sug = mai_care.SUGGEST + sug
             if lang != "en":
-                import mai_music
-                import mai_news
-                k = 1 if mai_care.enabled() else 0
-                sug = sug[:k] + (mai_music.SUGGEST if mai_music.enabled() else []) + (mai_news.SUGGEST if mai_news.enabled() else []) + sug[k:]
+                tips = _tips(uid if uid and r["account_id"] == uid else None, msgs)
+                sug, hello = tips["suggested"], tips["hello"]
         return {"token": r["token"], "building": "", "building_name": "Xanh24", "mode": "general", "campus": _campus(r), "lang": lang, "msgs": msgs,
                 "mine": bool(uid and r["account_id"] == uid), "claimed": bool(r["account_id"]), "mai": {},
-                "suggested": sug, "ai": sb_mai.chat_on(),
+                "suggested": sug, "hello": hello, "ai": sb_mai.chat_on(),
                 "source": r["source"], "url": f"{public_base()}/guest/{r['token']}"}
     b = _building(r["building"]) or {}
     kb = sb_mai.kiosk_kb(r["building"]) if b else {}
@@ -391,6 +409,8 @@ def ask(token):
     msgs.append(m)
     ex("UPDATE x24_guest_chats SET msgs=?, account_id=COALESCE(account_id, ?), updated_at=? WHERE id=?",
        (json.dumps(msgs[-MAX_MSGS:], ensure_ascii=False), uid, now(), r["id"]))
+    if general(r) and not _campus(r) and lang != "en":
+        out["suggested"] = _tips(uid, msgs)["suggested"]
     return jsonify(**out, mid=m["id"], k=m["k"])
 
 

@@ -59,7 +59,7 @@ for f in glob.glob(os.path.join(tmp, "go-mail-outbox", "*.eml")):
 
 print("1. Gợi ý và câu kích hoạt")
 s = c.post("/api/public/guest/start", json={}).get_json()
-check(s["suggested"][0] == K.SUGGEST[0], "ô chat có câu gợi ý nhờ Mai chăm sóc, đứng đầu")
+check(K.SUGGEST[0] in s["suggested"][:2], "ô chat có câu gợi ý nhờ Mai chăm sóc, ngay sau câu theo giờ")
 r = ask(None, K.SUGGEST[0])
 check(r["kind"] == "care" and r["care"] == "setup" and not calls, "chạm gợi ý → thẻ thiết lập, không tốn AI")
 for t in ("Tôi muốn Mai chăm sóc mẹ tôi", "Lập tài khoản cho bà ngoại", "Nhờ Mai bầu bạn với bố giúp em", "bật chế độ chăm sóc người thân"):

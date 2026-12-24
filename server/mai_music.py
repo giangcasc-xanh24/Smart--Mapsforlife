@@ -7,7 +7,7 @@
 
 Luật của YouTube (đã đọc 24/12/2026): chỉ phát bằng trình phát nhúng chính thức, luôn hiện khung hình ≥ 200×200, không che, không tách tiếng khỏi hình,
 không tải về, không phát khi khung hình bị ẩn; dữ liệu tìm kiếm giữ tối đa 30 ngày. search.list có hạn mức riêng 100 lượt / ngày cho cả dự án,
-tách khỏi phần đăng video, nên DAILY chia sẵn: cron tối đa 36, khách tối đa 56.
+tách khỏi phần đăng video, nên DAILY chia sẵn: cron tối đa 37, khách tối đa 55.
 Tìm bằng quyền của kênh đã nối trong Xưởng phim (film_youtube) hoặc env YOUTUBE_API_KEY. Tắt hẳn: XANH24_MUSIC=0.
 """
 import html
@@ -27,7 +27,7 @@ from mai_elder import E, W, _hit, _pair, _raw, strip
 
 music_bp = Blueprint("mai_music", __name__)
 ICT = timezone(timedelta(hours=7))
-DAILY = {"cron": 36, "ask": 56}  # cron phải ≥ số dòng nhạc để dòng nào cũng được làm mới mỗi ngày
+DAILY = {"cron": 37, "ask": 55}  # cron phải ≥ số dòng nhạc để dòng nào cũng được làm mới mỗi ngày
 KEEP, FRESH = 29 * 86400, 20 * 86400
 SUGGEST = ["Mở nhạc bolero xưa cho tôi nghe"]
 TABLES = ("x24_music", "x24_music_quota")
@@ -41,6 +41,9 @@ CREATE TABLE IF NOT EXISTS x24_music_quota(
 
 # (mã, tên gọi, câu tìm trên YouTube, mẫu nhận ra). Dòng cụ thể đứng trước dòng chung.
 TOPICS = [
+    # truyện đọc (Giang 24/12/2026): đứng đầu vì "truyện ma đêm khuya" phải ra truyện ma
+    ("truyen-ma", "truyện ma Đình Soạn", "MC Đình Soạn truyện ma", r"(đọc |kể |nghe )?(truyện|chuyện) (ma|kinh dị)( (mc )?đình soạn| kinh dị| đêm khuya| hay| mới| dài tập)*|(mc )?đình soạn"),
+    ("dem-khuya", "truyện đêm khuya", "đọc truyện đêm khuya VOV", r"(đọc |kể |nghe )?(truyện|chuyện) (đêm khuya|ngắn|dài kỳ|audio|radio)( đêm khuya| vov| hay| mới)*|đọc truyện|sách nói"),
     ("tan-co", "tân cổ giao duyên", "tân cổ giao duyên hay nhất", r"tân cổ( giao duyên)?"),
     ("vong-co", "vọng cổ", "vọng cổ hay nhất nghệ sĩ gạo cội", r"vọng cổ|ca cổ|sáu câu"),
     ("trich-doan", "trích đoạn cải lương", "trích đoạn cải lương xưa hay nhất", r"trích đoạn( cải lương)?"),
@@ -66,7 +69,7 @@ TOPICS = [
     ("em-diu", "nhạc êm dễ ngủ", "nhạc không lời nhẹ nhàng dễ ngủ sáo trúc đàn tranh", r"nhạc (êm|nhẹ|nhẹ nhàng|dễ ngủ|ngủ|thư giãn|không lời|hoà tấu|hòa tấu|thiền)( dịu| nhàng| dễ ngủ| thư giãn)*"),
     ("phat-giao", "nhạc Phật giáo", "nhạc Phật giáo nhẹ nhàng", r"nhạc (phật|phật giáo|thiền phật giáo)"),
     ("xuan", "nhạc xuân xưa", "nhạc xuân xưa hay nhất", r"nhạc (xuân|tết)( xưa)?"),
-    ("me-que", "bài hát về mẹ và quê hương", "bài hát về mẹ quê hương hay nhất", r"(nhạc|bài hát|bài) về (mẹ|cha|quê hương|quê)"),
+    ("me-que", "bài hát về mẹ và quê hương", "bài hát về mẹ quê hương hay nhất", r"(nhạc|bài hát|bài) về (mẹ|cha|quê hương|quê)( và quê hương)?"),
     ("khieu-vu", "nhạc khiêu vũ", "hòa tấu nhạc khiêu vũ tango chachacha rumba xưa", r"nhạc (khiêu vũ|tango|dân vũ|dưỡng sinh|chachacha|rumba)|tango"),
     ("remix", "nhạc remix", "nhạc trẻ remix hay nhất", r"nhạc (trẻ |việt |sôi động )?remix( hay| mới| hot| sôi động)*|nhạc (sàn|dj|edm|nonstop)|vinahouse|nonstop( việt mix)?|remix( hay| mới| hot| sôi động)*|edm"),
     ("lofi", "nhạc lofi chill", "nhạc lofi chill Việt nhẹ nhàng hay nhất", r"(nhạc )?(lo-?fi|chill)( chill| lofi| việt| hay)*"),
@@ -88,13 +91,16 @@ ARTISTS = [(n, w) for w, ns in {
     "nhạc cách mạng": "Thu Hiền|Trung Đức|Thanh Hoa|Trọng Tấn|Đăng Dương|Việt Hoàn|Anh Thơ|Tường Vi|Quốc Hương|Kiều Hưng|Thương Huyền|Lê Dung|Trần Khánh|Bích Liên|Tân Nhàn",
     "": "Khánh Ly|Thái Thanh|Sĩ Phú|Tuấn Ngọc|Ánh Tuyết|Hồng Nhung|Ngọc Tân|Văn Cao|Đoàn Chuẩn|Đặng Thế Phong|Hà Thị Cầu|Thuý Cải|Thúy Cải"}.items() for n in ns.split("|")]
 _TOPIC = {t[0]: t for t in TOPICS}
+STORY = ("truyen-ma", "dem-khuya")
+_FIRST = {"truyen-ma": re.compile("đình soạn", re.I), "dem-khuya": re.compile("vov|đài tiếng nói|đêm khuya", re.I)}  # đúng người đọc, đúng chương trình thì lên trước
+_TALE = _pair(W + r"(?:(?:đọc|kể) )?(?:truyện|chuyện) (?:ma|kinh dị|đêm khuya|ngắn|dài kỳ|audio|radio)(?: (?:mc )?đình soạn)?" + E + "|" + W + "(?:mc )?đình soạn" + E + "|" + W + "đọc truyện(?= (?:cho .{1,12} )?nghe)" + "|" + W + "(?:nghe |mở |bật |phát |cho (?:tôi|bác|ông|bà|em|anh|chị|cháu|con|mình) nghe )đọc truyện" + E)
 _TRE = [(t[0], _pair(W + "(?:" + t[3] + ")" + E)) for t in TOPICS]
 _ART = [(n, w, _pair(W + re.escape(n.lower()) + E)) for n, w in ARTISTS]
 
 WHO = r"(?:tôi|tui|tớ|mình|em|anh|chị|cô|chú|bác|ông|bà|cụ|cháu|con|bố|mẹ|má|ba|cả nhà|bọn mình|chúng tôi)"
 _PLAY = _pair(r"^(?:.{0,40}[,.!?] ?)?(?:(?:mai|cháu|con|em|bạn)(?: ơi| à)?,? ?)?(?:(?:hãy|làm ơn|giúp|nhờ|cho|giờ|bây giờ|lại|" + WHO + r"|mai|cháu|có thể|muốn|thích|thèm|đang|được|là|cứ) )*(mở|bật|phát|nghe|hát|ngâm)(?: |$)"
               r"|" + W + r"(?:cho|muốn|thèm|kiếm|tìm)(?: " + WHO + r")?(?: xin)?(?: được)? (?:nghe|xem)(?: |$)|" + W + r"(?:mở|bật|phát)(?: giúp| giùm| dùm| cho)?(?: " + WHO + r")?(?: nghe)? (?:một |vài |mấy |ít )?(?:bài|bản|nhạc|tuồng|vở|dân ca|cải lương|vọng cổ)" + E)
-_NOUN = _pair(W + r"(?:bài hát|bài ca|bài nhạc|bản nhạc|ca khúc|nhạc|tuồng|vở|bài)" + E)
+_NOUN = _pair(W + r"(?:bài hát|bài ca|bài nhạc|bản nhạc|ca khúc|nhạc|tuồng|vở|bài|truyện)" + E)
 _MUSIC = _pair(W + r"(?:nhạc|bài hát|bài ca|ca khúc|đang nghe|âm lượng)" + E)
 # hỏi kiến thức, đi xem, mua, soạn, học… hoặc "nghe" không phải nghe nhạc: để phần khác trả lời
 _NOT = re.compile(W + r"(?:là gì|là ai|có từ|ở đâu|chỗ nào|quán|phòng trà|sự kiện|đêm nhạc|liveshow|nhạc hội|nhà hát|rạp|vé|lịch diễn|mua|bán ở|giá bao|của ai|ai (?:viết|hát|sáng tác|là)|sáng tác|soạn|viết|dịch|lời bài|lời của|kể (?:chuyện|gì|về)|nói về|nghĩa|"
@@ -106,10 +112,10 @@ _NOT_A = re.compile(r"\b(la gi|la ai|o dau|su kien|dem nhac|nha hat|lich dien|lo
 _MIN = _pair(r"(?:trong |khoảng |độ |chừng |đúng |sau )*(\d{1,3}|nửa|một|hai|mười|mười lăm|hai mươi|ba mươi|bốn mươi lăm|bốn lăm) ?(phút|tiếng|giờ|tiếng đồng hồ)(?: nữa)?(?: rồi (?:tắt|nghỉ|thôi))?" + E)
 _NUM = {"nua": .5, "mot": 1, "hai": 2, "muoi": 10, "muoi lam": 15, "hai muoi": 20, "ba muoi": 30, "bon muoi lam": 45, "bon lam": 45}
 _CMD = [(c, _pair(r"^(?:(?:mai|cháu|con|em)(?: ơi| à)?,? ?)?(?:(?:hãy|làm ơn|giúp|cho|" + WHO + r"|bật|mở|vặn|chỉnh|để|nghe) )*(?:" + p + r")(?: (?:đi|nào|nhé|nha|ạ|với|giúp|cho|" + WHO + r"|mai|cháu|chút|một chút|tí|một tí|xíu|lên|hơn|nữa|thôi|cái|được không|rồi))*[.!? ]*$")) for c, p in [
-    ("stop", r"(?:tắt|dừng|ngừng|ngưng|thôi)(?: hẳn| luôn)?(?: (?:cái )?(?:nhạc|bài(?: hát| này)?|đi|tiếng|video|cải lương|bolero))*|(?:không|thôi không) nghe (?:nữa|nhạc nữa)|nghe đủ rồi"),
+    ("stop", r"(?:tắt|dừng|ngừng|ngưng|thôi)(?: hẳn| luôn)?(?: (?:cái )?(?:nhạc|truyện|bài(?: hát| này)?|đi|tiếng|video|cải lương|bolero))*|(?:không|thôi không) nghe (?:nữa|nhạc nữa)|nghe đủ rồi"),
     ("pause", r"tạm (?:dừng|ngừng|nghỉ)(?: nhạc)?|dừng lại một (?:chút|lát)"),
     ("play", r"(?:nghe|phát|mở|hát|chạy)(?: nhạc)? tiếp|tiếp tục(?: nghe| phát| nhạc| hát)*|mở lại(?: nhạc)?"),
-    ("next", r"(?:đổi|chuyển|sang|qua|bỏ|nghe|hát)?(?: qua| sang)? ?bài (?:khác|tiếp(?: theo)?|kế(?: tiếp)?|sau|này đi)|đổi bài|chuyển bài|next"),
+    ("next", r"(?:đổi|chuyển|sang|qua|bỏ|nghe|hát)?(?: qua| sang)? ?(?:bài|truyện|tập) (?:khác|tiếp(?: theo)?|kế(?: tiếp)?|sau|này đi)|đổi bài|chuyển bài|next"),
     ("prev", r"bài (?:trước|vừa rồi|lúc nãy)"),
     ("up", r"(?:tiếng |nhạc |âm lượng |loa )?(?:(?:to|lớn)(?: tiếng)?(?: lên| hơn| nữa| thêm)+|(?:to|lớn) (?:tiếng|nhạc)(?: lên)?|tăng (?:âm lượng|tiếng|loa)|nhỏ quá|bé quá|không nghe thấy gì)(?: nhạc| tiếng)?"),
     ("down", r"(?:tiếng |nhạc |âm lượng |loa )?(?:(?:nhỏ|bé|khẽ)(?: tiếng)?(?: lại| xuống| bớt| đi| hơn| nữa| thôi)+|(?:nhỏ|bé) (?:tiếng|nhạc)(?: lại| xuống)?|giảm (?:âm lượng|tiếng|loa)|bớt (?:to|ồn)|to quá|ồn quá|lớn quá)(?: nhạc| tiếng)?"),
@@ -118,7 +124,7 @@ _VOL = _pair(W + r"(?:âm lượng|tiếng|loa)(?: \w+){0,3} (\d{1,3}) ?(?:%|ph�
 _TIMER = _pair(W + r"(?:hẹn giờ|hẹn|tự tắt|tắt nhạc sau|tắt sau|nghe thêm|cho nghe thêm|thêm)" + E)
 
 _LEAD = re.compile(r"^(?:(?:mai|cháu|con|em|bạn)(?: ơi| à)?[,! ]+|(?:hãy|làm ơn|giúp|nhờ|giờ|bây giờ|muốn|thích|thèm|đang|được|xin|cứ|lại|giùm|dùm|có thể|là|mở|bật|phát|tìm|kiếm|hát|cho|nghe|xem|chọn|một|1|vài|mấy|ít|những|các|chút|" + WHO + r")(?: +|$))")
-_LEAD2 = re.compile(r"^(?:(?:bài hát|bài ca|bản nhạc|ca khúc|bài|bản)(?: của| do)?|nhạc của|nhạc|vở|tuồng)(?: |$)")
+_LEAD2 = re.compile(r"^(?:(?:bài hát|bài ca|bản nhạc|ca khúc|bài|bản)(?: của| do)?|nhạc của|nhạc|vở|tuồng|(?:đọc |kể )?truyện)(?: |$)")
 _TAIL = re.compile(r"(?:[,. ]+(?:(?:đi|nào|nhé|nha|nhá|ạ|với|nghe)[, ]+(?:mai|cháu|con|em)(?: ơi| ạ)?|cho " + WHO + r"|(?:mai|cháu) ơi|đi|nào|nhé|nha|nhá|ạ|với|cái|coi|được không|được chứ|giùm|dùm|giúp|hộ|cho|nghe|xem|chơi|cho vui|cho đỡ buồn|trên youtube|từ youtube|youtube|trên mạng|của mai|bây giờ|lúc này|hay hay|gì đó|gì cũng được)|[.!?, ])+$")
 _BADT = re.compile(r"cờ vàng|quốc hận|việt cộng|vnch|cộng sản|chống phá|phản động|biểu tình|tin nóng|bóc phốt|chửi|18\+|xxx|sex|reaction|cá độ|nhà cái|casino|bay phòng|bay lắc|kẹo ke|phê ke|đập đá|ma t[uú][yý]", re.I)
 
@@ -192,6 +198,10 @@ def artist_of(raw):
     return next(((n, w) for n, w, p in _ART if _hit(p, raw)), None)
 
 
+def name_of(topic):
+    return _TOPIC[topic][1]
+
+
 def clean(raw):
     """(phần còn lại sau khi bỏ lời nhờ vả, phần đó bỏ thêm chữ "bài / nhạc" đứng đầu = tên bài, ca sĩ)."""
     s = _raw(raw).strip(" .!?\"“”'")
@@ -221,18 +231,21 @@ def _cased(question, low):
 def wants(question):
     """{"q": điều muốn nghe, "topic": mã dòng nhạc, "mins": hẹn giờ} khi khách nhờ mở nhạc, None khi không."""
     raw = _raw(question)
-    if not raw or len(raw) > 160 or _NOT.search(raw) or (raw.isascii() and _NOT_A.search(raw)):
+    m = _hit(_TALE, raw)  # "kể chuyện ma", "đọc truyện đêm khuya" là nhờ mở truyện, không phải nhờ Mai soạn hay kể việc khác
+    seen = raw[:m.start()] + " " + raw[m.end():] if m else raw
+    if not raw or len(raw) > 160 or _NOT.search(seen) or (raw.isascii() and _NOT_A.search(seen)):
         return None
     t, art, play = topic_of(raw), artist_of(raw), bool(_hit(_PLAY, raw))
     full, rest = clean(raw)
-    only = t and any(re.fullmatch(r"(?:nhạc |bài )?(?:" + strip(_TOPIC[t][3]) + ")(?: (?:xua|hay|hay nhat|hay hay))*", strip(x)) for x in (full, rest))
+    only = t and any(re.fullmatch(r"(?:nhạc |bài )?(?:" + strip(_TOPIC[t][3]) + ")(?: (?:xua|hay|hay nhat|hay hay))*", strip(x)) for x in (full, rest, re.sub(r"^(?:(?:mở|bật|phát|mo|bat|phat) )+", "", raw)))
     if not play and not (only and len(raw.split()) <= 5):
         return None
     if not (t or art or _hit(_NOUN, raw)):
         return None
-    if only:
-        rest = ""
-    return {"q": _cased(question, rest) if rest else "", "topic": t, "art": art, "mins": minutes(raw)}
+    tale = t in STORY or bool(re.search(r"\b(?:truyện|truyen)\b", raw))
+    if only or tale and strip(rest) in ("", "khac", "doc", "ke"):
+        rest, t = "", t or "dem-khuya"
+    return {"q": _cased(question, rest) if rest else "", "topic": t, "art": art, "mins": minutes(raw), "tale": tale}
 
 
 # ------------------------------------------------------------------ YouTube
@@ -344,6 +357,9 @@ def refresh(n=2, who="cron"):
 def pick(key, n=5):
     """n bài của một dòng nhạc: mỗi lần một thứ tự khác, có lẫn bài mới."""
     items, _ = _load(key)
+    if key in _FIRST:
+        good = [x for x in items if _FIRST[key].search(x["t"] + " " + x["ch"])]
+        items = good if len(good) >= n else good + [x for x in items if x not in good]
     classic, new = [x for x in items if not x.get("n")], [x for x in items if x.get("n")]
     out = random.sample(classic[:18], min(n - 1, len(classic[:18]))) + random.sample(new[:10], min(1, len(new)))
     return (out + [x for x in classic + new if x not in out])[:n]
@@ -366,6 +382,10 @@ def find(w):
         full = f"{art[0]} {t[2] if t else art[1] + ' hay nhất'}"
     elif art:
         full = text + (" " + art[1] if art[1] and strip(art[1]) not in low else "")
+    elif t and t[0] in STORY:
+        full = text if "truyen" in low or "chuyen" in low else f"truyện {text}"
+    elif w.get("tale"):
+        full = f"đọc truyện {text}"
     elif t and strip(t[1]) not in low:
         full = f"{text} {t[1]}"
     else:
@@ -397,7 +417,7 @@ def lost(raw, playing, hist):
     if len(raw) > 60 or not (playing or any("Mai mở " in (h.get("a") or "") for h in (hist or [])[-3:])):
         return None
     if playing:
-        return {"text": "Dạ, trình phát ở ngay trên ô nhập câu hỏi. Nếu nhạc chưa chạy, anh/chị chạm nút ▶ trong khung hình giúp Mai. Tiếng còn nhỏ thì bấm nút tăng âm lượng ở cạnh máy ạ.",
+        return {"text": "Dạ, trình phát ở phía trên khung trò chuyện. Nếu nhạc chưa chạy, anh/chị chạm nút ▶ trong khung hình giúp Mai. Tiếng còn nhỏ thì bấm nút tăng âm lượng ở cạnh máy ạ.",
                 "music": {"cmd": "play"}} if _hit(_LOST, raw) else None
     if _hit(_LOST, raw) or command(raw, True):
         return {"text": "Dạ, hiện chưa có nhạc nào đang chạy trên máy mình ạ. Anh/chị chạm một bài trong danh sách Mai vừa gửi để nghe. Nếu không thấy danh sách, anh/chị đóng trang rồi mở lại, sau đó bảo Mai mở nhạc giúp Mai nhé."}
@@ -435,25 +455,28 @@ def handle(question, playing=False, pf=None, lang="vi", hist=None):
         name, items = w["q"] or _TOPIC[w["topic"]][1], pick(w["topic"]) if w["topic"] else []
         if items and w["q"]:
             name = _TOPIC[w["topic"]][1]
-    name = f"bài {name}" if w["q"] and not (w["art"] or topic_of(name.lower())) else name
+    if w["tale"]:
+        name = name if name.lower().startswith(("truyện", "chuyện", "truyen", "chuyen")) else f"truyện {name}"
+    name = f"bài {name}" if not w["tale"] and w["q"] and not (w["art"] or topic_of(name.lower())) else name
     url = "https://www.youtube.com/results?" + urllib.parse.urlencode({"search_query": w["q"] or _TOPIC[w["topic"]][2]})
     if not items:
         return {"kind": "music", "text": f"Dạ, Mai chưa mở được {name} ngay trong này. Anh/chị bấm nút bên dưới để nghe trên YouTube, hoặc chọn dòng nhạc khác nhé.",
                 "music": {"url": url, "items": []}, "choices": _CH, "by": "mau"}
     h = _hour()
     late = h >= 22 or h < 5
-    mins = w["mins"] or (20 if late else 30)
-    text = f"Dạ, Mai mở {name} cho anh/chị nghe đây ạ. " + (f"Khuya rồi nên Mai để tiếng nhỏ, {mins} phút nữa nhạc tự nghỉ." if late else f"Nghe {mins} phút thì nhạc tự nghỉ cho tai được thư thả.")
+    mins = w["mins"] or (45 if w["tale"] else 20 if late else 30)  # một tập truyện dài hơn vài bài hát
+    what = "truyện" if w["tale"] else "nhạc"
+    text = f"Dạ, Mai mở {name} cho anh/chị nghe đây ạ. " + (f"Khuya rồi nên Mai để tiếng nhỏ, {mins} phút nữa {what} tự nghỉ." if late else f"Nghe {mins} phút thì {what} tự nghỉ cho tai được thư thả.")
     return {"kind": "music", "text": text, "intent": "nghe nhạc", "by": "mau",
-            "music": {"name": name, "url": url, "mins": mins, "vol": 30 if late else 50, "items": [{k: x[k] for k in ("id", "t", "ch", "s")} for x in items]}}
+            "music": {"name": name, "url": url, "mins": mins, "vol": 50 if not late else 40 if w["tale"] else 30, "items": [{k: x[k] for k in ("id", "t", "ch", "s")} for x in items]}}
 
 
 def ctx(elder=False):
     """Mai AI biết mình mở được nhạc."""
     if not enabled():
         return ""
-    return ("\nMỞ NHẠC: Mai mở được nhạc từ YouTube ngay trong ô chat (bolero, cải lương, vọng cổ, quan họ, chèo, nhạc cách mạng, nhạc trẻ, remix, lofi, rap Việt, tên bài, tên ca sĩ), hẹn giờ tự tắt, to nhỏ. Bạn KHÔNG tự nói là đã mở, nhạc đang phát hay đã chỉnh tiếng, vì bạn không nhìn thấy trình phát; muốn mời nghe thì thêm một nút vào "
-            '"choices" có "ask" đúng mẫu "Mở bài <tên bài>" hoặc "Mở cải lương xưa", chọn dòng nhạc hợp tuổi người nghe. Không chép lời bài hát.'
+    return ("\nMỞ NHẠC: Mai mở được nhạc từ YouTube ngay trong ô chat (bolero, cải lương, vọng cổ, quan họ, chèo, nhạc cách mạng, nhạc trẻ, remix, lofi, rap Việt, tên bài, tên ca sĩ), đọc truyện đêm khuya, truyện ma Đình Soạn, hẹn giờ tự tắt, to nhỏ. Bạn KHÔNG tự nói là đã mở, nhạc đang phát hay đã chỉnh tiếng, vì bạn không nhìn thấy trình phát; muốn mời nghe thì thêm một nút vào "
+            '"choices" có "ask" đúng mẫu "Mở bài <tên bài>" hoặc "Mở cải lương xưa", "Mở truyện đêm khuya", chọn dòng nhạc hợp tuổi người nghe. Không chép lời bài hát.'
             + (" Khi trò chuyện về bài hát, gánh hát ngày xưa, hỏi một câu gợi kỷ niệm rồi mới mời nghe." if elder else ""))
 
 

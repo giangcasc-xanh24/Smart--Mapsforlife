@@ -52,6 +52,14 @@ for s, want in {"to lên": "up", "cho to lên một chút": "up", "nhỏ lại c
 check(K.command(R("to lên"), False) is None and K.command(R("bài khác"), False) is None and K.command(R("tắt nhạc"), False), "không mở nhạc thì câu cụt để Mai trả lời như thường")
 check(not any(K.command(R(s), True) for s in ("mẹ tôi ốm", "bao giờ mới dừng thuốc", "tôi đau chân quá", "bớt đau rồi", "chân bác to quá không đi được")), "đang nghe nhạc vẫn không bắt nhầm chuyện sức khoẻ")
 
+for s, want in {"mở truyện ma Đình Soạn": "truyen-ma", "mo truyen ma dinh soan": "truyen-ma", "kể chuyện ma cho tôi nghe": "truyen-ma", "Mở truyện đêm khuya": "dem-khuya", "đọc truyện cho bác nghe": "dem-khuya", "mở truyện khác": "dem-khuya"}.items():
+    w = K.wants(s); check(w and w["topic"] == want and not w["q"] and w["tale"], f"«{s}» → {want}")
+check(K.wants("nghe truyện Chí Phèo")["q"] == "Chí Phèo" and K.wants("mở truyện ma Đình Soạn Quỷ nhập tràng")["q"].endswith("Quỷ nhập tràng"), "gọi đúng tên truyện")
+check(not [s for s in ("truyện ma là gì", "viết truyện ma", "kể chuyện về Bác Hồ", "mua sách truyện ở đâu", "đọc truyện có tốt không", "tôi thích đọc truyện", "kể chuyện vui đi", "kể chuyện ngày xưa cho bác nghe", "soạn thư mời") if K.wants(s)], "không bắt nhầm nhờ viết, nhờ kể chuyện khác")
+import mai_suggest as S
+opens = {s for d in (S.BY_SLOT, S.ELDER) for l in d.values() for s in l if s.startswith("Mở ")} | {f"Mở {x[1]}" for x in K.TOPICS}
+check(not [s for s in opens if not (K.wants(s) or {}).get("topic") or K.wants(s)["q"]], f"mọi câu gợi ý mở nhạc, mở truyện đều bấm được ({[s for s in opens if not (K.wants(s) or {}).get('topic') or K.wants(s)['q']]})")
+
 print("2. Tìm trên YouTube")
 hits = []
 def vid(i, **k):
@@ -98,18 +106,45 @@ check(c.get("/api/public/music/cron").status_code == 401 and c.get("/api/public/
 H = {"Authorization": "Bearer " + "s" * 32}
 with app.app_context():
     db.ex("DELETE FROM x24_music"); db.ex("DELETE FROM x24_music_quota")
-runs = [c.get("/api/public/music/cron", headers=H).get_json() for _ in range(18)]
+runs = [c.get("/api/public/music/cron", headers=H).get_json() for _ in range(19)]
 with app.app_context():
     left = {t[0] for t in K.TOPICS} - {r["key"] for r in db.q("SELECT key FROM x24_music WHERE topic=1")}
-    check(not left and all(r["ok"] for r in runs), f"18 giờ là làm mới đủ {len(K.TOPICS)} dòng nhạc ({left})")
+    check(not left and all(r["ok"] for r in runs), f"19 giờ là làm mới đủ {len(K.TOPICS)} dòng nhạc ({left})")
     check(len(K.TOPICS) <= K.DAILY["cron"], "số dòng nhạc nằm trong hạn mức cron mỗi ngày")
-    db.ex("UPDATE x24_music SET tried_at=? WHERE key='bolero'", (int(time.time()) - 86400,))
+    db.ex("UPDATE x24_music SET tried_at=? WHERE key='bolero'", (int(time.time()) - 86400,)); db.ex("DELETE FROM x24_music_quota")
 c.get("/api/public/music/cron", headers=H)
 with app.app_context():
     it, _ = K._load("bolero")
     check({x["id"] for x in it} >= {"k0", "m0"} and "publishedAfter" in " ".join(hits[-4:]), "ngày hôm sau thêm bài mới đăng, giữ bài kinh điển")
     it[0]["at"] -= 31 * 86400; K._save("bolero", "", it, 1)
     check(len(K._load("bolero")[0]) == len(it) - 1, "dữ liệu YouTube quá 29 ngày tự bỏ")
+
+print("3b. Gợi ý theo giờ, theo thói quen")
+import mai_general as MG0
+at = lambda h, d=1: 1798045200 - 1798045200 % 86400 + d * 86400 + (h - 7) * 3600  # h giờ Việt Nam
+with app.app_context():
+    def tip(h, qs=(), tz="420", person=None):
+        ms = [{"q": x, "a": "", "src": "web", "t": a, **k} for x, a, k in qs]
+        return S.build(MG0.SUGGESTED, None, json.dumps(ms), tz, at(h), person)
+    n = tip(23)
+    check(S.GHOST in n["suggested"] and n["suggested"][0] == S.NIGHT and "Khuya" in n["hello"], "23 giờ: truyện đêm khuya, truyện ma")
+    check(tip(7)["suggested"][0] == S.NEWS and tip(7)["suggested"][2] == S.WEATHER and S.FILM in tip(19)["suggested"][:3], "sáng: tin, thời tiết; tối: phim")
+    check(S.slot(at(7), -480) == "chieu" and S.slot(at(7), 420) == "sang" and tip(7, tz="-480")["hello"] == S.HELLO["chieu"] and S.offset("abc") == S.offset("9999") == 420, "tính theo múi giờ của máy: 7 giờ sáng Việt Nam là buổi chiều ở California")
+    e = tip(23, person={"elder": True})["suggested"]
+    check(tip(10, person={"elder": True, "pronoun": "bác"})["hello"].startswith("Bác cần"), "lời mời gọi đúng ngôi")
+    check(S.GHOST not in e and S.NIGHT in e, "người cao tuổi: không tự mời truyện ma")
+    hb = tip(20, [("mở nhạc remix", at(20, 0), {}), ("Mở nhạc remix sôi động", at(21, -1), {}), ("Tôi mất ngủ, thuốc nào tốt", at(20, 0), {"quiet": 1})])
+    check(hb["suggested"][0] == "Mở nhạc remix" and "hay nghe nhạc remix" in hb["hello"], f"hay nghe remix buổi tối → gợi ý trước ({hb['hello']})")
+    check("remix" not in tip(20, [("mở nhạc remix", at(20, 0), {})])["hello"], "mới nhờ một lần chưa coi là thói quen")
+    hg = tip(23, [("mở truyện ma Đình Soạn", at(23, -d), {}) for d in range(2)], person={"elder": True})["suggested"]
+    check(hg[0] == "Mở truyện ma Đình Soạn", "người cao tuổi tự hay nghe truyện ma thì vẫn gợi ý")
+    ha = tip(15, [("nghe nhạc Sơn Tùng", at(15, 0), {}), ("mở bài Lạc trôi Sơn Tùng", at(15, 0) + 60, {})])["suggested"]
+    check(ha[0] == "Mở nhạc Sơn Tùng", "nhớ cả ca sĩ hay nghe")
+    os.environ["XANH24_MUSIC"] = "0"
+    check(not [x for x in tip(23)["suggested"] if x.startswith("Mở ")] and not tip(23)["hello"], "tắt nhạc thì không gợi ý mở nhạc")
+    os.environ.pop("XANH24_MUSIC")
+g = c.get("/api/public/guest/suggest", headers={"X-Tz": "420"}).get_json()
+check(g["ok"] and g["suggested"] and "hello" in g, "trang hỏi được gợi ý khi chưa có cuộc trò chuyện")
 
 print("4. Tin thời sự")
 def rss(host, n, cat):
@@ -161,7 +196,8 @@ print("5. Trong ô chat")
 js = open(os.path.join(ROOT, "web/js/mai-music.js"), encoding="utf-8").read()
 check(all(json.dumps(x, ensure_ascii=False) in js for x in K.SUGGEST + N.SUGGEST), "gợi ý trên trang trùng gợi ý máy chủ")
 t = c.post("/api/public/guest/start", json={}).get_json()
-check(t["suggested"][:3] == ["Nhờ Mai chăm sóc bố mẹ, ông bà"] + K.SUGGEST + N.SUGGEST, "gợi ý mở nhạc, đọc tin đứng đầu ô chat")
+import mai_suggest as S
+check(t["suggested"][1] == "Nhờ Mai chăm sóc bố mẹ, ông bà" and t["hello"] and 6 <= len(t["suggested"]) <= 12, "ô chat có gợi ý và lời mời theo giờ")
 ask = lambda s, **k: c.post(f"/api/public/guest/{t['token']}/ask", json=dict({"mv": 1}, q=s, **k)).get_json()
 n = len(calls)
 r = ask("Ông muốn nghe bài Kiếp nghèo")
@@ -177,7 +213,7 @@ check('name="x24-build" content="dplA1b2"' in g.get_data(as_text=True) and c.get
 check(c.get("/guest/", headers={"If-None-Match": g.headers["ETag"]}).status_code == 304, "trang không đổi thì trả 304")
 os.environ.pop("VERCEL_DEPLOYMENT_ID")
 check(ask("nhỏ lại", mus=1)["music"] == {"cmd": "down"}, "đang nghe: nói nhỏ lại")
-check(ask(t["suggested"][2])["news"], "bấm gợi ý đọc tin")
+check(ask(N.SUGGEST[0])["news"], "bấm gợi ý đọc tin")
 check(ask("Tôi đau ngực dữ dội, khó thở quá", mus=1).get("tel"), "đang nghe nhạc mà nguy cấp: vẫn ra số 115")
 ask("Ông nhớ quê quá")
 sysm = json.dumps(calls[-1], ensure_ascii=False)
