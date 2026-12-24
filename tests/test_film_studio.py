@@ -76,6 +76,10 @@ def http(url, data=None, headers=None, method=None, timeout=60):
     J = lambda o, h=None, code=200: (code, h or {}, json.dumps(o).encode())
     if "oauth2.googleapis.com/token" in url: return J({"access_token": "tk", "refresh_token": "rt", "scope": Y.SCOPES})
     if "channelBanners" in url: yt["banner"] = len(data); return J({"url": "https://b"})
+    if "commentThreads?" in url and data:
+        if yt.get("cmoff"): return J({"error": {"message": "The video has disabled comments."}}, code=403)
+        yt.setdefault("top", []).append(json.loads(data)["snippet"]); return J({"id": "t%d" % len(yt["top"])})
+    if "comments?id=" in url and method == "DELETE": yt["del"] = url; return J({}, code=204)
     if "commentThreads?" in url: return J({"items": yt["cm"]})
     if "comments?part=snippet" in url:
         if yt.get("cmfail"): return J({"error": {"message": "quota"}}, code=403)
@@ -278,8 +282,43 @@ with app.app_context():
     m = C.metrics(*K.bounds(K.day_add(F.day_of(), -1))); check(m["comments"] >= 7 and 50 <= m["answered"] <= 100, f"KPI bình luận: {m}")
     ex("UPDATE film_comments SET created_at=0"); yt["cm"] = []; cc(); check(q("SELECT COUNT(*) n FROM film_comments", one=True)["n"] == 0, "bình luận quá 30 ngày tự xoá")
     F.set_meta("yt_scope", "youtube"); k = len(yt["said"]); yt["cm"] = [th("z", "hi", "U1")]; check(cc()["done"] is None and len(yt["said"]) == k, "chưa có quyền bình luận → không làm gì")
+# --- thích và bình luận trên xanh24.com/films
+import film_social as S, x24_guest as XG
+with app.app_context():
+    F.set_meta("yt_scope", Y.SCOPES); st["know"] = "general"
+    v1, v2 = [r["id"] for r in q("SELECT id FROM film_videos WHERE status='published' ORDER BY id LIMIT 2")]
+    ex("UPDATE film_videos SET yt_id='vidA', yt_at=1, yt_likes=0 WHERE id=?", (v1,)); ex("UPDATE film_videos SET yt_id='', yt_likes=0 WHERE id=?", (v2,))
+a, b = app.test_client(), app.test_client()
+U = f"/api/public/films/{v1}"
+r = [a.post(U + "/like", json={"on": True}), a.post(U + "/like", json={"on": True}), b.post(U + "/like", json={"on": True})]
+check([x.json["likes"] for x in r] == [1, 1, 2] and a.post(U + "/like", json={"on": False}).json["likes"] == 1 and a.post("/api/public/films/99999/like").status_code == 404, "thích: một máy một lần, bỏ thích được")
+say = lambda cl, t, name="Hoa", vid=v1: cl.post(f"/api/public/films/{vid}/comments", json={"name": name, "text": t})
+check(say(a, "x").status_code == 400 and say(a, "chào", "Mai AI").status_code == 400 and say(a, "chào", "hack.com").status_code == 400, "chặn câu quá ngắn, tên giả làm Mai, tên có đường dẫn")
+i1 = say(a, "Linh <b>duyên</b> quá").json["item"]
+check(i1["state"] == "wait" and "<" not in i1["text"] and i1["mine"] and b.get(U + "/comments").json["items"] == [], "câu mới chỉ người viết thấy tới khi Mai đọc xong")
+check(b.post(f"/api/public/films/comments/{i1['id']}/mai").status_code == 404 and b.delete(f"/api/public/films/comments/{i1['id']}").status_code == 404, "người khác không động được vào")
+m1 = a.post(f"/api/public/films/comments/{i1['id']}/mai").json["item"]; o = b.get(U + "/comments").json["items"]
+check(m1["reply"] and not m1["state"] and len(o) == 1 and o[0]["reply"] == m1["reply"] and not o[0]["mine"] and "who" not in o[0], "Mai trả lời ngay, mọi người cùng thấy")
+XG._rate.clear(); ids = [say(b, t, "", v).json["item"]["id"] for t, v in (("tôi đòi hoàn tiền", v1), ("vay nhanh inbox", v1), ("hay lắm, gọi 0912345678", v1), ("phim chưa lên YouTube", v2))]
+for i in ids: b.post(f"/api/public/films/comments/{i}/mai")
+own = {x["id"]: x["state"] for x in b.get(U + "/comments").json["items"]}
+check([own[i] for i in ids[:3]] == ["hold", "no", "hold"] and len(a.get(U + "/comments").json["items"]) == 1, "nhạy cảm và số điện thoại chờ duyệt, spam không hiện")
+check(next(x for x in app.test_client().get("/api/public/films?limit=40").json["items"] if x["id"] == v1)["cms"] == 1, "trang Films có số bình luận")
+yt["cm"] = []; k = len(yt["said"]); d = cc()
+check(d["site"]["youtube"] == 1 and len(yt["top"]) == 1 and yt["top"][0]["videoId"] == "vidA" and "Hoa bình luận ở Films Xanh24" in yt["top"][0]["topLevelComment"]["snippet"]["textOriginal"] and yt["said"][-1]["parentId"] == "t1" and yt["said"][-1]["textOriginal"].endswith("Mai AI"), "kênh đăng lại lên YouTube có tên người viết, kèm trả lời của Mai; phim chưa lên YouTube thì chờ")
+cc(); check(len(yt["top"]) == 1 and len(yt["said"]) == k + 1, "không đăng trùng")
+A1 = "/api/admin/studio/site-comments"
+check(c.get(A1).status_code == 401 and c.get(A1, headers=H).json["items"][0]["status"] == "hold" and c.put(f"{A1}/{ids[0]}", headers=H, json={"action": "show", "text": "Bên em liên hệ lại ạ"}).json["ok"], "duyệt tay trong trang quản trị")
+yt["cmfail"] = True; check(cc()["error"], "đăng trả lời lỗi → báo lỗi"); yt["cmfail"] = False; cc()
+check(len(yt["top"]) == 2 and yt["said"][-1]["parentId"] == "t2", "chỉ đăng nốt phần trả lời còn thiếu, không đăng lại bình luận")
+check(a.delete(f"/api/public/films/comments/{i1['id']}").json["ok"] and len(a.get(U + "/comments").json["items"]) == 1, "người viết xoá thì mất ngay"); cc(); cc()
+with app.app_context():
+    check("id=t1" in yt["del"] and not q("SELECT 1 x FROM film_site_comments WHERE id=?", (i1["id"],), one=True), "bản trên YouTube cũng được gỡ")
+    yt["cmoff"] = True; ex("UPDATE film_videos SET yt_id='vidB', yt_at=1 WHERE id=?", (v2,)); cc()
+    check(q("SELECT yt_state FROM film_site_comments WHERE id=?", (ids[3],), one=True)["yt_state"] == "off", "video tắt bình luận thì bỏ qua, không thử mãi")
+sq3 = open(os.path.join(ROOT, "server/migrations_main/0020_film_social.sql"), encoding="utf-8").read()
 sq2 = open(os.path.join(ROOT, "server/migrations_main/0019_film_comments.sql"), encoding="utf-8").read()
 sql = open(os.path.join(ROOT, "server/migrations_main/0018_film_studio.sql"), encoding="utf-8").read()
 cols = lambda t: set(re.findall(r"(\w+) (?:TEXT|INTEGER|BIGINT|BIGSERIAL|REAL|DOUBLE)", t))
-check(cols(F.SCHEMA) == cols(sql) and cols(C.SCHEMA) == cols(sq2), "tệp SQL khớp bảng trong mã")
+check(cols(F.SCHEMA) == cols(sql) and cols(C.SCHEMA) == cols(sq2) and cols(S.SCHEMA) == cols(sq3), "tệp SQL khớp bảng trong mã")
 print(f"OK {ok} kiểm tra")
