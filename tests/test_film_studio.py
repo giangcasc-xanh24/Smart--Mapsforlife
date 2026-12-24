@@ -380,6 +380,17 @@ with app.app_context():
     check("https://laodong.vn/pho-1.ldo" in N.credit(n1) and "commons.wikimedia.org" in N.credit(n1), "mô tả YouTube dẫn nguồn tin và ảnh")
     F.set_meta("news_at", "0"); check(N.due(day, dict(F.cfg(), news=0)) == 0, "tắt được tuyến này")
     ex("UPDATE film_scripts SET status='approved', created_at=1 WHERE id=?", (s1["id"],)); N.step(day, 0); check(q("SELECT status FROM film_scripts WHERE id=?", (s1["id"],), one=True)["status"] == "rejected", "tin nguội thì bỏ")
+with app.app_context():   # gọi máy dựng ngay khi có việc; người duyệt thì điểm chữ không chặn video
+    hit = []; F._github = lambda u, t: hit.append((u, t)); ex("UPDATE film_scripts SET status='approved', claimed_at=0 WHERE id=?", (s1["id"],)); F.set_meta("kick_at", "0")
+    os.environ.pop("GITHUB_RENDER_TOKEN", None); check(not F.kick_render() and not hit, "chưa có khoá GitHub thì chạy theo lịch cũ")
+    os.environ["GITHUB_RENDER_TOKEN"] = "khoa-thu"; check(F.kick_render() and not F.kick_render() and len(hit) == 1 and hit[0][0].endswith("film-render.yml/dispatches"), "có việc thì gọi máy dựng, 10 phút một lần")
+    def boom(u, t): raise OSError("khoa-thu")
+    F._github = boom; F.set_meta("kick_at", "0"); check(not F.kick_render() and F.meta("kick_err") == "OSError", "GitHub lỗi thì ghi lại, không lộ khoá"); del os.environ["GITHUB_RENDER_TOKEN"]
+    vs = {}
+    for who in ("admin", "tự động"):
+        ex("UPDATE film_scripts SET status='rendered', score=50, flags='[]', decided_by=? WHERE id=?", (who, s1["id"])); vs[who] = ex("INSERT INTO film_videos(title,script_id,status,files,feedback,created_at) VALUES('v',?,'review','{}','',?)", (s1["id"], int(time.time())))
+        F.auto_approve(); vs[who] = q("SELECT status FROM film_videos WHERE id=?", (vs[who],), one=True)["status"]
+    check(vs == {"admin": "published", "tự động": "review"}, "kịch bản anh Giang đã duyệt thì video không chờ duyệt điểm lần nữa")
 sq3 = open(os.path.join(ROOT, "server/migrations_main/0020_film_social.sql"), encoding="utf-8").read()
 sq2 = open(os.path.join(ROOT, "server/migrations_main/0019_film_comments.sql"), encoding="utf-8").read()
 sql = open(os.path.join(ROOT, "server/migrations_main/0018_film_studio.sql"), encoding="utf-8").read()
