@@ -69,11 +69,12 @@ _LIVE_PHRASES = ["the nay", "troi lanh", "troi ret", "troi nong", "troi mua", "t
                  "don hang", "cua toi", "cua minh", "lich su giao dich", "lich su dat", "lich su mua", "dang ky", "dat cho", "dat ban", "dat lich", "qua tang", "tang qua",
                  "quang cao", "khai truong", "thoi tiet", "nhiet do", "how much", "my account", "this weekend", "gia ve", "gia bao",
                  "gia ca", "gia tien", "bang gia", "muc gia", "gia the nao", "gia vang", "vi cua", "vi xu", "trong vi", "vi toi",
-                 "vi minh", "con bao", "troi nong", "troi lanh", "do am", "chung khoan", "tin tuc", "hien tai"]
+                 "vi minh", "con bao", "troi nong", "troi lanh", "do am", "chung khoan", "tin tuc", "hien tai",
+                 "linh ca sau", "tap moi", "co gi moi", "tinh nang moi", "bao nhieu man hinh", "may man hinh"]
 _LIVE_WORDS = {"mua", "phim", "rap", "sale", "voucher", "xu", "nap", "weather", "rain", "today", "tonight",
                "tomorrow", "weekend", "now", "event", "events", "festival", "concert", "movie", "movies", "film", "cinema", "showtime",
                "price", "discount", "promotion", "wallet", "balance", "order", "booking", "buy", "gift", "advert", "concert",
-               "workshop", "trien", "concerts", "news"}
+               "workshop", "trien", "concerts", "news", "comedy", "x24", "films", "clip", "video"}
 _NEG = {"khong", "chua", "cam", "not", "no", "dont", "cannot", "without"}
 
 
@@ -280,7 +281,7 @@ def storable(res):
         return False
     if any(res.get(k) for k in ("films", "ads", "cards", "tour", "shop_spec", "go_ad", "learn", "wallet", "weather", "cached")):
         return False
-    if any((l or {}).get("kind") in ("event", "film") for l in res.get("links") or []):
+    if any((l or {}).get("kind") in ("event", "film", "x24") for l in res.get("links") or []):
         return False
     return True
 

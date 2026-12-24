@@ -17,7 +17,7 @@ _cache, _cache_lock = {}, threading.Lock()  # câu hỏi giống hệt (không c
 _STOP = set(("toi minh ban cho hoi muon can biet nao gi la co khong o dau the nay nhe a oi va voi cua tai tren duoi "
              "di den mot nhung cac rat qua thi ma nay kia do nao hay xem tim goi y giup em anh chi ha noi hanoi").split())
 
-SUGGESTED = ["Cuối tuần này Hà Nội có sự kiện gì?", "Có nhà thuốc nào gần đây?", "Chỉ đường cho tôi tới Hồ Gươm", "Tư vấn foodtour Hà Nội", "Gợi ý quà tặng sinh nhật", "Tối nay xem phim gì, rạp nào chiếu?", "Có sự kiện miễn phí nào sắp tới?",
+SUGGESTED = ["Cuối tuần này Hà Nội có sự kiện gì?", "Có nhà thuốc nào gần đây?", "Chỉ đường cho tôi tới Hồ Gươm", "Tư vấn foodtour Hà Nội", "Gợi ý quà tặng sinh nhật", "Cho mình xem phim hài X24 Comedy", "Tối nay xem phim gì, rạp nào chiếu?", "Có sự kiện miễn phí nào sắp tới?",
              "Gợi ý chỗ cà phê yên tĩnh", "Làm sao đưa quảng cáo lên màn hình Xanh24 Go!?"]
 SUGGESTED_EN = ["What's on in Hanoi this weekend?", "Hanoi food tour ideas", "Which films are showing tonight?", "Any free events coming up?",
                 "Suggest a quiet café", "How do I advertise on Xanh24 Go! screens?"]
@@ -69,6 +69,11 @@ B7. ĂN UỐNG / ĐỊA ĐIỂM KHI DỮ LIỆU CHƯA CÓ (VD "quanh đây ăn s
     (trang tự làm thẻ xem / chỉ đường bằng Google Maps) và nói là gợi ý theo hiểu biết của Mai, nên xem giờ mở cửa trước khi đi.
     Không chắc thì không nêu tên quán, chỉ gợi ý món. Không ghi số nhà, giờ mở cửa, giá. (3) Kèm "choices" để khách chọn món / khẩu vị /
     khoảng cách. kind = "general". Dòng "VỊ TRÍ KHÁCH" (nếu có) cho biết khách đang ở khu nào: gợi ý quán thuộc khu đó hoặc rất gần.
+B9. CHÍNH NỀN TẢNG XANH24 (khách hỏi Xanh24 có gì, có tính năng / kênh / chương trình nào không, dùng thế nào, ở đâu có màn hình; hoặc nhu cầu của
+    khách làm được ngay trên Xanh24): dùng NỀN TẢNG XANH24 ĐANG CÓ và SỐ LIỆU NỀN TẢNG. Có thì xác nhận chắc chắn, kể một chi tiết thật, đưa id trang vào
+    "pages" (trang tự làm nút mở). Khách hỏi phim hài, X24 Comedy, Linh cá sấu, hoặc đang buồn chán muốn cười: đưa 1–3 tập vào "videos" (trang tự vẽ thẻ xem
+    ngay); trong phim Mai là diễn viên nên nói tự nhiên, vui. Đừng lẫn với phim chiếu rạp ("films"). Không có trong danh mục thì nói Xanh24 chưa có, không hứa.
+    Dữ liệu này mới hơn lịch sử trò chuyện: câu trước Mai lỡ nói "chưa thấy" thì lần này trả lời theo dữ liệu.
 B5. Câu bất lịch sự, tục tĩu, xúc phạm, quấy rối, khiêu dâm, bạo lực, phạm pháp: kind = "refuse".
 B8. TRỢ LÝ CÁ NHÂN: Mai là trợ lý riêng nên LUÔN giúp các việc trí tuệ thông thường, kind = "general", không từ chối, không nói
     "Mai chỉ giúp tìm sự kiện, quán ăn…": dạy và luyện học (ngoại ngữ như tiếng Anh, Trung, Đức…, toán, kế toán, kỹ năng; giải thích
@@ -141,7 +146,7 @@ không emoji trong "text", không đường link. Trả lời bằng ngôn ngữ
 
 Trả lời CHỈ một đối tượng JSON:
 {"kind": "answer|general|shop|weather|travel|unknown|refuse", "place": "chỉ khi kind = weather hoặc travel", "intent": "ý người dùng, 3–8 từ tiếng Việt", "text": "câu trả lời",
- "events": ["E12"], "films": ["F12"], "places": ["P33"], "shop": {"stage": "ask|search", "query": "…", "need": "…", "budget_vnd": [0, 1000000]},
+ "events": ["E12"], "films": ["F12"], "places": ["P33"], "videos": ["V3"], "pages": ["K1"], "shop": {"stage": "ask|search", "query": "…", "need": "…", "budget_vnd": [0, 1000000]},
  "choices": [{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước ngon"}], "learn": ["đi giày size 42"], "maps": ["Phở Thìn Lò Đúc"],
  "go_ad": {"goal": "khai_truong"}}
 kind: answer = dựa trên dữ liệu; general = xã giao / kiến thức phổ thông; shop = tư vấn mua sắm."""
@@ -413,12 +418,15 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
         gdyn += mai_cards.tour_ctx(card)
     ftxt, films = films_ctx(question, hist)
     ptxt, places = places_ctx(question, hist)
+    import mai_platform
+    vtxt, vids = mai_platform.ctx(question, hist)
+    ptxt = vtxt + ptxt
     import x24_weather
     wxt = "" if task else x24_weather.context(question, geo)  # "trời lạnh thế này nấu món gì": thời tiết là bối cảnh, không phải câu hỏi
     t = now()
     # Phần ỔN ĐỊNH (hướng dẫn + Xanh24 Go! + kiến thức chung + sự kiện) đặt trước và được cache: từ câu hỏi thứ hai trong
     # 5 phút chỉ tính ~5–10% giá. Phần thay đổi theo câu hỏi (giờ hiện tại, phim, địa điểm khớp từ khoá) đặt sau.
-    stable = f"{GO_TEXT}{gstable}{etxt}"
+    stable = f"{GO_TEXT}{mai_platform.catalog_text()}{gstable}{etxt}"
     import mai_person
     import mai_shop
     who = mai_person.ctx(person, lang) + mai_shop.prefs_ctx(pf)
@@ -507,6 +515,7 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
         links.append({"kind": "place", "label": _short(p["name"]), "url": f"/?poi={p['poi']}&src=go", "title": p["name"][:90],
                       "img": p.get("img") or "", "sub": _short(p.get("category") or "", 40), "where": _short(p.get("address") or "", 60),
                       "route": f"/?mode=web&poi={p['poi']}&dir=driving&locate=1"})
+    links += mai_platform.links(out, vids)
     res = {"kind": kind, "text": text, "links": links, "intent": str(out.get("intent") or "")[:80], "model": j.get("model")}
     sp = maps_spots(out.get("maps"), near)
     if sp:
