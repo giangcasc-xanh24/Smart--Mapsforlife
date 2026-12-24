@@ -28,7 +28,7 @@ def script():
     ls = [{"who": "LM"[i % 2], "say": f"Câu số {i} kể về {W[st['n'] % len(W)]} và {W[i]} nghe rất là vui tai luôn nhé.", "cap": "Câu này|vui lắm", "react": "c" if i == 3 else "", **({"card": {"emoji": "🧾", "title": "Hoá đơn", "items": ["1 cốc"]}} if i == 2 else {})} for i in range(9)]
     if st["bad"]:
         ls[0]["say"] += " Mua bitcoin đi."
-    return {"title": f"Tập {W[st['n'] % len(W)]} {st['n']}", "descr": "Chuyện vui.", "tags": ["ăn uống", "phố cổ"], "place": "pho-co", "lines": ls, "clip": [2, 5], "score": 78, "note": "ổn"}
+    return {"title": f"Tập {W[st['n'] % len(W)]} {st['n']}", "descr": "Chuyện vui.", "tags": ["ăn uống", "phố cổ"], "place": "pho-co", "lines": ls, "score": 78, "note": "ổn"}
 def fake(body, timeout=0):
     st["calls"] += 1
     u = body["messages"][0]["content"]
@@ -139,7 +139,7 @@ check(c.post("/api/public/studio/worker/count", headers=W1).json["n"] == 30, "m�
 j = c.post("/api/public/studio/worker/next", headers=W1).json["job"]
 check(j["series"] and j["place"] == "pho-co" and len(j["lines"]) == 9 and "body" not in j, "máy dựng nhận kịch bản, bộ phim đi trước")
 check(c.post("/api/public/studio/worker/done", headers=W1, json={"id": j["id"], "files": {"v": "https://evil/x.mp4"}}).status_code == 400, "không nhận tệp ngoài kho")
-f = {"v": "/media/2026/12/a.mp4", "kv": "/media/2026/12/k.mp4", "poster": "/media/2026/12/p.jpg"}
+f = {"v": "/media/2026/12/a.mp4", "poster": "/media/2026/12/p.jpg"}
 check(c.post("/api/public/studio/worker/done", headers=W1, json={"id": j["id"], "files": f, "dur": 41.2}).json["ok"], "dựng xong báo về")
 j2 = c.post("/api/public/studio/worker/next", headers=W1).json["job"]
 c.post("/api/public/studio/worker/done", headers=W1, json={"id": j2["id"], "error": "ffmpeg"})
@@ -147,7 +147,12 @@ check(c.post("/api/public/studio/worker/count", headers=W1).json["n"] == 29, "d�
 it = c.get("/api/public/films").json["items"]
 check(len(it) == 1 and it[0]["v"] == f["v"] and not it[0]["yt"], "video tự duyệt → hiện ở mục Films")
 check(all(c.get(u).status_code == 200 for u in ("/films", "/phim-ngan", "/chinh-sach-bao-mat")), "trang /films và chính sách bảo mật mở được")
-check([x["qr"] for x in c.get("/api/public/films/kiosk").json["items"]], "màn chờ kiosk có đoạn trích kèm mã QR")
+k = c.get("/api/public/films/kiosk").json; x = k["items"][0]
+check(x["v"] == f["v"] and x["dur"] == 41 and x["qr"] and x["title"] and k["gap"] == 5, "màn chờ kiosk chiếu trọn tập kèm tên phim và mã QR")
+led = F.led_item("https://www.xanh24.com")
+check(led["id"] == 0 and led["url"].endswith(f"/films/man-hinh?v={x['id']}") and led["duration_sec"] == 41 + F.LED_LEAD, "màn LED nhận một tập, đủ thời lượng")
+r = c.get(f"/films/man-hinh?v={x['id']}")
+check(r.status_code == 200 and f["v"] in r.text and "/*FILM*/null" not in r.text and c.get("/films/man-hinh?v=999").status_code == 404, "trang chiếu phim cho màn LED")
 
 # --- YouTube
 cron(); check(not yt["up"], "chưa nối kênh → không đăng")

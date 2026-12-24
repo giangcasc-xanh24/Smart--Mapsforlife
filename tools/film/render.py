@@ -183,15 +183,6 @@ def render(job, d, at=None):
         files["v"] = f"{d}/v.mp4"
         sh("ffmpeg", "-v", "error", "-y", "-i", main, "-filter_complex", "[0]split[a][b];[a]scale=180:320:force_original_aspect_ratio=increase,crop=180:320,boxblur=6,scale=1080:1920[g];[b]scale=1080:-2[f];[g][f]overlay=0:(H-h)/2",
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", files["v"])
-    a, b = job.get("clip") or [0, 3]
-    a = min(int(a), len(tl["tr"]) - 1)
-    b = min(max(a, int(b)), len(tl["tr"]) - 1)
-    c0 = max(0, tl["tr"][a]["s"] - .1)
-    c1 = min(tl["tr"][b + 1]["s"] - .1 if b + 1 < len(tl["tr"]) else tl["end"], c0 + 22)
-    for k in [k for k in ("v", "h") if k in files]:  # đoạn trích nhẹ cho màn chờ kiosk
-        L, files["k" + k] = c1 - c0, f"{d}/k{k}.mp4"
-        sh("ffmpeg", "-v", "error", "-y", "-ss", f"{c0:.3f}", "-i", files[k], "-t", f"{L:.3f}", "-vf", f"scale=trunc(iw/3)*2:-2,fade=t=out:st={L - .4:.3f}:d=0.4", "-af", f"afade=t=out:st={L - .4:.3f}:d=0.4",
-           "-c:v", "libx264", "-profile:v", "main", "-preset", "veryfast", "-crf", "23", "-maxrate", "2500k", "-bufsize", "5000k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", files["k" + k])
     files["poster"] = f"{d}/poster.jpg"
     sh("ffmpeg", "-v", "error", "-y", "-ss", "1.1", "-i", files["v"], "-frames:v", 1, "-vf", "scale=720:-2", "-q:v", 4, files["poster"])
     for k, p in files.items():

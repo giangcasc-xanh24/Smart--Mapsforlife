@@ -313,6 +313,22 @@ mark{background:#FFF2B8;color:inherit;border-radius:3px;padding:0 1px}
 .fx-flip.on.fx-go{animation-name:flip-in}.fx-flip.off{animation-name:flip-out}
 .idle-slide img,.idle-slide video{width:100%;height:100%;object-fit:cover}
 .idle-slide iframe{width:100%;height:100%;border:0}
+/* phim X24 Comedy trọn tập: màn dọc phim ở trên, lời mời và mã QR ở dưới phụ đề; màn ngang phim bên trái, mã QR bên phải; phim quay ngang thì phủ kín, thẻ nhỏ ở góc */
+.idle-film{position:absolute;inset:0;background:radial-gradient(80% 60% at 50% 70%,#0F5A41,transparent 75%),#07130D}
+.idle-slide .idle-film video{position:absolute;left:0;top:0;width:100%;height:82%;object-fit:contain}
+.if-t{position:absolute;left:4vw;right:4vw;bottom:400px;display:flex;align-items:center;gap:2.4vw;padding:1.6vw;border-radius:3vw;background:#0B2A1B;border:3px solid #5BE3A0;color:#fff}
+.if-t .qr{flex:none;width:18vw;line-height:0;border-radius:1.2vw;overflow:hidden}.if-t .qr svg{width:100%;height:auto}
+.if-t small{display:block;font-size:2.2vw;font-weight:800;color:#5BE3A0}
+.if-t b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:3.1vw;line-height:1.25;font-weight:800;margin:.4vw 0 .8vw}
+.if-t p{display:none;margin:0 0 1.4vh;font-size:2.3vh;line-height:1.45;color:#D7EFE3}
+.if-t span{display:block;font-size:2.6vw;line-height:1.3;font-weight:800;color:#FFD84D}
+@media(orientation:landscape){
+.idle-slide .idle-film video{width:auto;height:100%;aspect-ratio:9/16;left:6vw}
+.if-t{left:calc(6vw + 56.25vh + 4vw);right:4vw;top:130px;bottom:340px;gap:3vw;padding:0;background:none;border:0}
+.if-t .qr{width:min(34vh,22vw);border-radius:1.4vh}.if-t small{font-size:2.6vh}.if-t b{font-size:4.2vh;-webkit-line-clamp:3}.if-t span{font-size:3vh}
+.if-t p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.idle-slide .idle-film.wide video{left:0;width:100%;aspect-ratio:auto}
+.wide .if-t{left:3vw;right:auto;max-width:44vw;top:130px;bottom:auto;gap:1.6vw;padding:1.4vh;border-radius:2vh;background:rgba(7,19,13,.85)}.wide .if-t .qr{width:15vh}.wide .if-t b{font-size:2.6vh}.wide .if-t p{display:none}.wide .if-t span{font-size:2.2vh}}
 .idle-top{position:absolute;left:0;right:0;top:0;padding:28px 40px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(6,16,40,.55),transparent)}
 .idle-logo{height:76px;background:#fff;border-radius:18px;padding:8px 14px;box-shadow:var(--sh-2)}
 .idle-clock{text-align:right;line-height:1.1}

@@ -20,7 +20,7 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, g, jsonify, request, send_from_directory
+from flask import Blueprint, Response, g, jsonify, request, send_from_directory
 
 from auth import audit, require
 from db import connect, ex, get_setting, now, q, set_setting
@@ -107,12 +107,13 @@ DEFAULTS = {
     "kpi_growth": 20, "drama_max": 12,        # % tăng mục tiêu mỗi ngày; số kịch bản hài drama tối đa mỗi ngày
     "cm_on": True, "cm_auto": True, "cm_per_day": 80,   # Mai trả lời bình luận YouTube (film_comments.py)
     "cm_site": True, "cm_sync": True, "cm_sync_per_day": 20,   # bình luận trên xanh24.com/films, đưa lên YouTube (film_social.py)
-    "kiosk": True, "kiosk_n": 3, "kiosk_min_views": 0,
+    "kiosk": True, "kiosk_n": 3, "kiosk_gap": 5, "kiosk_min_views": 0,   # màn chờ kiosk: mấy phim luân phiên, cách nhau mấy phút
 }
 SCRIPT_ST = ("idea", "draft", "approved", "rendering", "rendered", "rejected", "failed")
 VIDEO_ST = ("review", "published", "rejected", "hidden")
 STALE = 100 * 60          # máy dựng giữ kịch bản quá lâu (chết giữa chừng) → cho máy khác nhận lại
 MAX_TRIES = 3
+LED_LEAD = 8              # giây dư cho màn LED tải phim và để mã QR đứng lại sau khi hết tập
 MAX_MORE = 10             # mỗi ngày viết bù tối đa mấy kịch bản
 IS_DRAMA = '%"genre": "drama"%'
 
@@ -335,9 +336,7 @@ def clean_body(d, fmt="short"):
     bad = sorted({m.group(0).lower() for m in BANNED.finditer(unicodedata.normalize("NFC", text))})
     if bad:
         flags.append("Từ cần xem lại: " + ", ".join(bad))
-    clip = d.get("clip") if isinstance(d.get("clip"), list) and len(d.get("clip")) == 2 else [0, 3]
-    a = _int(clip[0], 0, max(0, len(lines) - 1), 0)
-    body = {"place": place, "lines": lines, "clip": [a, max(a, _int(clip[1], 0, max(0, len(lines) - 1), a))],
+    body = {"place": place, "lines": lines,
             "descr": str(d.get("descr") or "").strip()[:900],
             "tags": [_s(re.sub(r"[#,<>]", " ", str(t)), 40) for t in (d.get("tags") if isinstance(d.get("tags"), list) else [])[:8] if str(t).strip()]}
     if d.get("genre") == "drama":
@@ -351,8 +350,7 @@ JUDGE_BY = "Giám khảo AI"
 SCRIPT_FMT = """Trả về DUY NHẤT một JSON:
 {"title":"tên tập ≤60 ký tự, gây tò mò, có từ khoá người ta hay tìm (tên món, tên chỗ, tình huống), không giật tít sai","descr":"mô tả 2-3 câu cho YouTube, câu đầu nói rõ tập này về chuyện gì","tags":["6-8 từ khoá riêng của tập, không dấu #"],
 "place":"bối cảnh chính, một mã trong: """ + "; ".join(f"{k} ({v})" for k, v in PLACES.items()) + """",
-"lines":[{"who":"L|M|N","role":"chỉ với N","say":"lời để máy đọc: viết số, viết tắt thành chữ; xanh24.com viết là 'Xanh hai tư chấm com'","cap":"phụ đề, ngắt dòng bằng | mỗi đoạn ≤30 ký tự","react":"tiếng sau câu: '' không, c cười nhỏ, C cười to, V vỗ tay, CV cả hai, D tiếng dồn kịch tính (chỉ dùng cho hài drama, ngay sau câu gây sốc, tối đa 2 lần)","place":"chỉ ghi khi câu này chuyển sang bối cảnh khác","card":{"emoji":"một biểu tượng","title":"≤24 ký tự","items":["≤3 dòng ngắn"]}}],
-"clip":[chỉ số câu đầu, chỉ số câu cuối của đoạn 10-15 giây hay nhất, tự đứng một mình được, để chiếu ở màn chờ kiosk]}
+"lines":[{"who":"L|M|N","role":"chỉ với N","say":"lời để máy đọc: viết số, viết tắt thành chữ; xanh24.com viết là 'Xanh hai tư chấm com'","cap":"phụ đề, ngắt dòng bằng | mỗi đoạn ≤30 ký tự","react":"tiếng sau câu: '' không, c cười nhỏ, C cười to, V vỗ tay, CV cả hai, D tiếng dồn kịch tính (chỉ dùng cho hài drama, ngay sau câu gây sốc, tối đa 2 lần)","place":"chỉ ghi khi câu này chuyển sang bối cảnh khác","card":{"emoji":"một biểu tượng","title":"≤24 ký tự","items":["≤3 dòng ngắn"]}}]}
 HÌNH: người xem thấy Linh (người thật) nói trước máy quay hoặc Mai trong màn hình, không thấy hành động nào khác. Vì vậy mọi miếng hài phải nằm trong LỜI và trong card; đừng viết chuyện phải nhìn thấy mới hiểu.
 card là bảng minh hoạ hiện cạnh người nói (hoá đơn, tin nhắn, danh sách, biển báo), dùng 1-3 câu trong tập, chỗ nào hình làm câu vui hơn; bỏ khoá card ở các câu khác. Card không nhắc lại nguyên lời thoại."""
 
@@ -784,7 +782,7 @@ def worker_next():
             s = q("SELECT title FROM film_series WHERE id=?", (r["series_id"],), one=True) if r["series_id"] else None
             nw = b.get("news") if b.get("genre") == "tam" else None
             return jsonify(job={"show": film_news.SHOW if nw else "", "id": r["id"], "title": r["title"], "channel": r["channel"], "format": r["format"], "series": s["title"] if s else "", "ep": r["ep_no"] or 0,
-                                "place": b.get("place") or "san-khau", "lines": film_news.dress(b.get("lines") or [], nw) if nw else b.get("lines") or [], "clip": b.get("clip") or [0, 3]})
+                                "place": b.get("place") or "san-khau", "lines": film_news.dress(b.get("lines") or [], nw) if nw else b.get("lines") or []})
     return jsonify(job=None)
 
 
@@ -805,7 +803,7 @@ MEDIA = re.compile(r"^/(media|uploads)/[\w/.-]+$")
 
 
 def clean_files(f):
-    return {k: f[k] for k in ("v", "h", "kv", "kh", "poster", "sheet") if isinstance(f, dict) and isinstance(f.get(k), str) and MEDIA.match(f[k]) and ".." not in f[k]}
+    return {k: f[k] for k in ("v", "h", "poster", "sheet") if isinstance(f, dict) and isinstance(f.get(k), str) and MEDIA.match(f[k]) and ".." not in f[k]}
 
 
 @studio.route("/api/public/studio/worker/done", methods=["POST"])
@@ -919,7 +917,7 @@ def film_view(vid):
 
 
 def kiosk_items():
-    """Đoạn trích cho màn chờ kiosk: tập ghim tay trước, rồi tập nhiều người xem nhất 60 ngày qua."""
+    """Phim cho màn chờ kiosk, chiếu trọn tập: tập ghim tay trước, rồi tập nhiều người xem nhất 60 ngày qua."""
     if not enabled():
         return []
     try:
@@ -933,20 +931,50 @@ def kiosk_items():
         out = []
         for v in rows:
             f = _jl(v["files"], {})
-            if not f.get("kv"):
+            if not (f.get("v") or f.get("h")):
                 continue
-            out.append({"id": v["id"], "title": v["title"], "v": f["kv"], "h": f.get("kh") or "", "qr": go_qr.encode(f"{base}/films?v={v['id']}")})
-            if len(out) >= c["kiosk_n"]:
-                break
-        return out
+            out.append({"id": v["id"], "title": v["title"], "descr": _s(v["descr"], 150), "dur": round(v["dur"] or 0), "v": f.get("v") or f["h"], "h": f.get("h") or "",
+                        "poster": f.get("poster") or "", "qr": go_qr.encode(f"{base}/films?v={v['id']}")})
+        return out[:c["kiosk_n"]]
     except Exception as e:
         print(f"  (Xưởng phim: kiosk {type(e).__name__}: {e})")
         return []
 
 
+def kiosk_gap():
+    """Số phút giữa hai lần chiếu phim trên màn chờ."""
+    return cfg()["kiosk_gap"]
+
+
+def led_item(base):
+    """Mục phim trong danh sách phát của màn LED (app phát danh sách, không mở trang kiosk): một trang tự phát trọn tập kèm mã QR.
+    Mỗi lúc chỉ một tập để phim không dồn liền nhau, đổi tập theo giờ. id 0 không phải quảng cáo nên không tính lượt phát."""
+    items = [x for x in kiosk_items() if x["dur"]]
+    if not items:
+        return None
+    x = items[now() // (kiosk_gap() * 60) % len(items)]
+    return {"id": 0, "kind": "url", "title": "X24 Comedy: " + x["title"], "url": f"{base}/films/man-hinh?v={x['id']}", "html": "",
+            "duration_sec": min(x["dur"] + LED_LEAD, 600), "start_at": None, "end_at": None, "priority": 0, "campaign_id": None, "offline": False, "sound": False, "rev": f"film{x['id']}"}
+
+
+@studio.route("/films/man-hinh")
+def films_screen():
+    """Trang chiếu một tập trên màn LED, mở từ led_item."""
+    vid = _int(request.args.get("v"), 0, 1 << 40)
+    x = next((x for x in kiosk_items() if x["id"] == vid), None)
+    if not x:
+        return "Không có phim này", 404
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "phim", "man-hinh.html"), encoding="utf-8") as fh:
+        html = fh.read().replace("/*FILM*/null", _dj(x).replace("<", "\\u003c"))
+    res = Response(html, mimetype="text/html")
+    res.headers["Cache-Control"] = "no-cache"
+    res.headers["X-Robots-Tag"] = "noindex"
+    return res
+
+
 @studio.route("/api/public/films/kiosk")
 def films_kiosk():
-    res = jsonify(items=kiosk_items())
+    res = jsonify(items=kiosk_items(), gap=kiosk_gap())
     res.headers["Cache-Control"] = "public, max-age=300"
     return res
 
@@ -1006,7 +1034,7 @@ def admin_overview():
 @require("users.manage")
 def admin_cfg():
     d, c = request.get_json(silent=True) or {}, cfg()
-    lim = {"tt_per_day": (1, 5), "cm_per_day": (0, 120), "cm_sync_per_day": (0, 60), "min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "news": (0, 12), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
+    lim = {"tt_per_day": (1, 5), "cm_per_day": (0, 120), "cm_sync_per_day": (0, 60), "min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "news": (0, 12), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_gap": (1, 120), "kiosk_min_views": (0, 10 ** 9)}
     for k in DEFAULTS:
         if k not in d:
             continue
@@ -1063,7 +1091,7 @@ def admin_script_set(sid):
         if r["status"] not in ("draft", "approved", "failed", "rejected"):
             return jsonify(error="Kịch bản đang dựng hoặc đã dựng, không sửa được"), 409
         old = _jl(r["body"], {})
-        body, flags = clean_body(dict(old, **{k: d[k] for k in ("lines", "place", "descr", "tags", "clip") if k in d}), r["format"])
+        body, flags = clean_body(dict(old, **{k: d[k] for k in ("lines", "place", "descr", "tags") if k in d}), r["format"])
         body.update({k: old[k] for k in ("qc", "fixed") if k in old})
         ex("UPDATE film_scripts SET title=?, body=?, flags=?, updated_at=? WHERE id=?", (_s(d.get("title"), 90) or r["title"], _dj(body), _dj(flags), now(), sid))
     elif act == "approve":
@@ -1125,8 +1153,6 @@ def admin_video_add():
     files, title = clean_files(d.get("files") or {}), _s(d.get("title"), 90)
     if not title or not (files.get("v") or files.get("h")):
         return jsonify(error="Cần tên và tệp video"), 400
-    if files.get("v") and 0 < float(d.get("dur") or 0) <= 60:
-        files.setdefault("kv", files["v"])
     vid = ex("INSERT INTO film_videos(channel,title,descr,files,dur,status,created_at,updated_at) VALUES('x24',?,?,?,?,'review',?,?)",
              (title, str(d.get("descr") or "")[:900], _dj(files), float(d.get("dur") or 0), now(), now()))
     audit("studio.video.add", "film_videos", str(vid), title)

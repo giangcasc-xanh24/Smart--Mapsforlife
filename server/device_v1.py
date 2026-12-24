@@ -687,6 +687,12 @@ def playlist_for(code, t=None, ahead=PLAYLIST_AHEAD, targeted_only=False):
 def device_playlist():
     # Màn toà nhà (SB) chỉ phát quảng cáo đặt cho đúng màn (giống gói dữ liệu /sb/kiosk/): app chỉ tải về máy đúng các tệp đó
     pl = playlist_for(g.dv["device_code"], targeted_only=g.dv["profile"] == "sb")
+    if g.dv["profile"] == "led":  # màn cảm ứng và màn toà nhà lấy phim X24 Comedy ngay trong trang kiosk
+        import film_studio
+        film = film_studio.led_item(os.environ.get("XANH24_PUBLIC_URL", "").strip().rstrip("/") or request.host_url.rstrip("/"))
+        if film:
+            pl["items"].append(film)
+            pl["version"] = hashlib.sha256((pl["version"] + film["rev"] + str(film["duration_sec"])).encode()).hexdigest()[:16]
     d = _json() or {}
     if d.get("version") and d.get("version") == pl["version"]:
         return jsonify(unchanged=True, version=pl["version"], server_time=pl["server_time"], valid_until=pl["valid_until"])

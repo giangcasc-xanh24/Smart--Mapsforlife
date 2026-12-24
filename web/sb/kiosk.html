@@ -509,6 +509,20 @@ body.land{--dk:calc(var(--u)*84)}
 #idle .shtag .q{background:#fff;padding:calc(var(--u)*.6);border-radius:calc(var(--u)*1);line-height:0;flex:none}
 #idle .shtag b{display:block;font-size:calc(var(--u)*2.5);line-height:1.2;font-weight:800}
 #idle .shtag span{font-size:calc(var(--u)*1.9);color:#9CF0C8;font-weight:700}
+/* phim X24 Comedy: chiếu trọn khung, lời mời và mã QR nằm ngoài vùng phụ đề. Màn dọc: dưới phim, trên đầu Mai. Màn ngang: cột bên phải */
+#idle .slide[data-film]{background:radial-gradient(80% 60% at 50% 70%,#0F5A41,transparent 75%),#07130D}
+#idle .slide[data-film]>video{height:calc(100% - var(--u)*25);object-fit:contain;background:none}
+#idle .flm{position:absolute;z-index:2;left:calc(var(--u)*4);right:calc(var(--u)*4);bottom:calc(var(--u)*31.5);display:flex;gap:calc(var(--u)*2.6);align-items:center;padding:calc(var(--u)*1.6);border-radius:calc(var(--u)*3);background:#0B2A1B;border:calc(var(--u)*.3) solid #5BE3A0;color:#fff}
+#idle .flm .qr{padding:0;border:0;border-radius:calc(var(--u)*1.4);flex:none;line-height:0;overflow:hidden}
+#idle .flm small{display:block;font-size:calc(var(--u)*2.3);font-weight:800;color:#5BE3A0}
+#idle .flm b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:calc(var(--u)*3.3);line-height:1.25;font-weight:800;margin:calc(var(--u)*.5) 0 calc(var(--u)*.9)}
+#idle .flm p{display:none;margin:0;font-size:calc(var(--u)*2.4);line-height:1.45;color:#D7EFE3}
+#idle .flm span{display:block;font-size:calc(var(--u)*2.7);line-height:1.3;font-weight:800;color:#FFD84D}
+body.land #idle .slide[data-film]>video{position:absolute;left:0;bottom:0;height:calc(100% - var(--u)*11);width:calc(100vw - var(--dk) - calc(var(--u)*4.8))}
+body.std #idle .slide[data-film]>video{height:100%}
+body.land #idle .flm{left:auto;right:calc(var(--u)*2.4);width:var(--dk);top:calc(var(--u)*13);bottom:calc(var(--u)*33);gap:calc(var(--u)*3.6);padding:0 calc(var(--u)*2);background:none;border:0}
+body.land #idle .flm b{font-size:calc(var(--u)*4.4);-webkit-line-clamp:3}
+body.land #idle .flm p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:calc(var(--u)*1.4)}
 #idle .fitx{position:absolute;z-index:1;right:calc(var(--u)*2.4);width:var(--dk);top:calc(var(--u)*14);bottom:calc(var(--u)*20);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:calc(var(--u)*1.4);padding:0 calc(var(--u)*4);color:#fff}
 #idle .fitx small{font-size:calc(var(--u)*2.4);font-weight:700;color:#7FE3DA}
 #idle .fitx b{font-size:calc(var(--u)*6.6);font-weight:900;line-height:1.08;letter-spacing:-.02em}
@@ -1212,11 +1226,17 @@ function assistant() {
 }
 // Video Mai: video chào phát 1 lần mỗi phiên (có tiếng), xong nối video lặp (tắt tiếng) trong khung cho tới khi khách rời Lễ tân ảo.
 // Chưa có video lặp thì giữ khung hình cuối. Tải sẵn vào RAM để bấm là phát ngay và vẫn phát khi mất mạng.
-const MAIM = {}; let MAI_SEEN = false;
+const MAIM = {}, FILMFAIL = {}; let MAI_SEEN = false;
 function maiPrefetch() {
   const m = (D && D.mai) || {}, keep = shorts().map(f => f.src);
   Object.keys(MAIM).forEach(u => { if (MAIM[u] && /^\/media\//.test(u) && typeof MAIM[u] === "string" && !keep.includes(u) && ![m.video_intro, m.video_loop, m.video_go].includes(u)) { const b = MAIM[u]; delete MAIM[u]; setTimeout(() => URL.revokeObjectURL(b), 600e3); } });
-  [m.video_intro, m.video_loop, m.video_go].concat(shorts().map(f => f.src)).forEach(u => {
+  // phim dài và nặng hơn (15–25 MB): tải lần lượt từng tập, tập lỗi thì thử lại sau 2 phút
+  const fs = keep.filter(u => !MAIM[u] && !(FILMFAIL[u] && Date.now() - FILMFAIL[u] < 120e3))[0];
+  if (fs && !keep.some(u => MAIM[u] === 1)) {
+    MAIM[fs] = 1;
+    fetch(fs).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => { MAIM[fs] = URL.createObjectURL(b); }).catch(() => { delete MAIM[fs]; FILMFAIL[fs] = Date.now(); }).then(maiPrefetch);
+  }
+  [m.video_intro, m.video_loop, m.video_go].forEach(u => {
     if (!u || MAIM[u]) return; MAIM[u] = 1;
     fetch(u).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => { MAIM[u] = URL.createObjectURL(b); }).catch(() => { delete MAIM[u]; });
   });
@@ -1643,12 +1663,16 @@ function adHtml(a, muted) {
 // Thiếu quảng cáo trả phí thì slot QC phát quảng cáo nhà "Đặt quảng cáo tại đây"; thông báo BQL luôn đứng đầu slot thông tin.
 let PAID = [], INFO = [], pi = -1, ii = -1;
 // Video dọc Mai giới thiệu Xanh24 Go!: một lượt trong slot thông tin, trên màn đứng hoặc màn ngang của toà nhà (chiếu trọn khung), khi video đã nằm trọn trong RAM (mất mạng vẫn phát)
-// Phim ngắn nhiều người xem (server/film_studio.py): đoạn trích 10–20 giây, mỗi vòng slot thông tin chiếu một tập, kèm mã QR xem trọn
-let shi = -1;
-const shorts = () => { const land = document.body.classList.contains("land") && !document.body.classList.contains("std"); return ((D && D.shorts) || []).map(f => Object.assign({}, f, {src: land ? f.h : f.v})).filter(f => f.src); };
+// Phim X24 Comedy (server/film_studio.py): chiếu trọn tập ở slot thông tin, cứ shorts_gap phút một tập, kèm mã QR mời xem thêm
+let shi = -1, filmAt = 0;
+const shorts = () => { const land = document.body.classList.contains("land"); return ((D && D.shorts) || []).map(f => Object.assign({}, f, {src: land && f.h || f.v, wide: land && !!f.h})).filter(f => f.src); };
 const shortOk = f => typeof MAIM[f.src] === "string" && !(BAD[f.src] && Date.now() - BAD[f.src] < 600e3);
 function nextShort() { const a = shorts(); for (let k = 0; k < a.length; k++) { shi = (shi + 1) % a.length; if (shortOk(a[shi])) return a[shi]; } return null; }
-const shortTag = f => `<div class="shtag"><div class="q">${qrSvg(f.qr, vmin(11))}</div><div><b>${esc(f.title)}</b><span>${LANG === "vi" ? "Quét mã xem trọn tập" : "Scan to watch"}</span></div></div>`;
+const filmDue = () => Date.now() - filmAt >= ((D && D.shorts_gap) || 5) * 60e3;
+const shortTag = f => { const s = LANG === "vi" ? "Quét mã xem thêm nhiều tập hài khác" : "Scan for more episodes";
+  // phim quay ngang trên màn ngang phủ kín màn: chỉ để một thẻ nhỏ ở góc trống
+  return f.wide ? `<div class="shtag"><div class="q">${qrSvg(f.qr, vmin(14))}</div><div><b>X24 Comedy · ${esc(f.title)}</b><span>${s}</span></div></div>`
+    : `<div class="flm">${qrSvg(f.qr, vmin(document.body.classList.contains("land") ? 30 : 19))}<div><small>X24 COMEDY</small><b>${esc(f.title)}</b><p>${esc(f.descr)}</p><span>${s}</span></div></div>`; };
 const goVid = () => ((D && D.mai) || {}).video_go || "";
 const goReady = () => (!document.body.classList.contains("land") || document.body.classList.contains("std")) && typeof MAIM[goVid()] === "string" && !(BAD[goVid()] && Date.now() - BAD[goVid()] < 600e3);
 function buildIdle() {
@@ -1658,7 +1682,6 @@ function buildIdle() {
   PAID = D.features.ads_idle ? activeAds() : [];
   const house = houseSlides();
   INFO = house.filter(h => !h.promo); if (goVid()) INFO.splice(Math.min(1, INFO.length), 0, {house: true, vid: goVid()});
-  if (shorts().length) INFO.splice(Math.min(2, INFO.length), 0, {house: true, film: true});
   maiPrefetch();
   const promo = house.filter(h => h.promo);
   const adSlots = Math.round(5 * (ac.idle_ads_percent || 80) / 100);
@@ -1713,7 +1736,7 @@ window.x24Power = on => {
 // Quảng cáo dọc trên màn ngang: chiếu trọn khung (không cắt), cột bên kia ghi tên địa điểm
 function fitSlide(el, m) {
   const w = m && (m.videoWidth || m.naturalWidth), h = m && (m.videoHeight || m.naturalHeight);
-  if (!w || !h || h < w * 1.05 || !document.body.classList.contains("land")) return;
+  if (!w || !h || el.dataset.film || h < w * 1.05 || !document.body.classList.contains("land")) return;
   el.dataset.fit = "1";
   el.insertAdjacentHTML("afterbegin", (m.tagName === "IMG" ? `<div class="fitb"></div>` : "") + `<div class="fitx"><small>${esc(t("welcome"))}</small><b>${esc(bName())}</b><span>${esc(D.building.address || "")}</span></div>`);
   const bg = el.querySelector(".fitb"); if (bg) bg.style.backgroundImage = `url("${m.src.replace(/"/g, "%22")}")`;
@@ -1738,16 +1761,15 @@ function nextSlide() {
     else if (!(SL.promo || []).length && !INFO.length) s = {html: "", dur: 5};
     else { const pr = SL.promo || []; s = Object.assign({}, pr[(pi = (pi + 1) % Math.max(pr.length, 1))] || INFO[0], {dur: slot.max}); }
   } else {
-    ii = (ii + 1) % Math.max(INFO.length, 1);
-    let sh = null;
-    for (let k = 0; k < INFO.length; k++) { // video chưa tải xong về máy thì nhường slide kế tiếp
-      const it = INFO[ii]; if (it.film) sh = nextShort();
-      if (it.film ? sh : !it.vid || goReady()) break;
-      ii = (ii + 1) % INFO.length;
+    if (filmDue()) maiPrefetch();
+    const sh = filmDue() ? nextShort() : null;
+    if (sh) { filmAt = Date.now(); s = {house: true, film: sh, vid: sh.src, dur: slot.dur, html: adHtml({kind: "video", url: maiSrc(sh.src)}, true) + shortTag(sh)}; }
+    else {
+      ii = (ii + 1) % Math.max(INFO.length, 1);
+      for (let k = 0; k < INFO.length && INFO[ii].vid && !goReady(); k++) ii = (ii + 1) % INFO.length; // video chưa tải xong về máy thì nhường slide kế tiếp
+      s = Object.assign({}, INFO[ii] || {html: ""}, {dur: slot.dur});
+      if (s.vid) s.html = goReady() ? adHtml({kind: "video", url: maiSrc(s.vid)}, true) : "";
     }
-    s = Object.assign({}, INFO[ii] || {html: ""}, {dur: slot.dur});
-    if (s.film) { if (sh) { s.vid = sh.src; s.html = adHtml({kind: "video", url: maiSrc(sh.src)}, true) + shortTag(sh); } else s.html = ""; }
-    else if (s.vid) s.html = goReady() ? adHtml({kind: "video", url: maiSrc(s.vid)}, true) : "";
   }
   const st = $("#stage"), el = document.createElement("div"), old = [...st.children];
   // cùng một slide thông tin lặp lại (VD chỉ có 1 slide): giữ nguyên, không chạy hiệu ứng chuyển cảnh vào chính nó
@@ -1759,6 +1781,7 @@ function nextSlide() {
   if (s.ad && !old.length && INFO.length) { const base = document.createElement("div"); base.className = "slide on"; base.innerHTML = INFO[0].html; base.dataset.html = INFO[0].html; st.appendChild(base); old.push(base); }
   el.className = "slide"; el.innerHTML = s.ad ? adHtml(s.ad, true) : s.html;
   if (!s.ad) el.dataset.html = s.html;
+  if (s.film && !s.film.wide) el.dataset.film = "1";
   st.appendChild(el);
   let shown = false;
   const reveal = () => {
@@ -2048,7 +2071,8 @@ function tick() {
   $("#dt").textContent = (LANG === "vi" ? ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])[d.getDay()] + ", " + d.getDate() + "/" + (d.getMonth() + 1);
   // Có bản trang mới (deploy): tải lại khi màn đang chờ, hoặc khi phiên bị treo (không ai chạm 3 phút).
   // Trước đây chỉ kiểm tra lúc đổi slide quảng cáo → màn OP-01 chạy mã cũ nhiều giờ, không nhận các bản sửa (vd. góc thời tiết).
-  if (RELOAD && !MOBILE && Date.now() - lastTouch > (inSession ? 180e3 : 15e3)) {
+  if (RELOAD && !MOBILE && (inSession || !$("#stage .slide.on .flm,#stage .slide.on .shtag")) && // đang chiếu phim: chờ hết tập, nextSlide tự tải lại
+     Date.now() - lastTouch > (inSession ? 180e3 : 15e3)) {
     RELOAD = false;
     if (NATIVE && X24Go.log) { try { X24Go.log("reload", "Trang kiosk có bản mới, tự tải lại"); } catch (e) {} }
     location.reload(); return;
