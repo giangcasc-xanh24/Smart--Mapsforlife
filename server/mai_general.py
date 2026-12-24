@@ -424,6 +424,11 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
     ptxt, places = places_ctx(question, hist)
     vtxt, vids = mai_platform.ctx(question, hist)
     ptxt = vtxt + ptxt
+    if not task and not (care or {}).get("group"):  # Mai mở được nhạc, có tin thật để trò chuyện (nhất là với người cao tuổi)
+        import mai_music
+        import mai_news
+        old = (care or {}).get("mode") == "elder"
+        ptxt += mai_music.ctx(old) + (mai_news.ctx(question, hist, old) if lang == "vi" else "")
     import x24_weather
     wxt = "" if task else x24_weather.context(question, geo)  # "trời lạnh thế này nấu món gì": thời tiết là bối cảnh, không phải câu hỏi
     t = now()

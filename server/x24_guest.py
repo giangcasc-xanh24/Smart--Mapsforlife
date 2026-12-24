@@ -175,6 +175,11 @@ def _pub0(r, uid=None):
             import mai_care
             if mai_care.enabled() and lang != "en":
                 sug = mai_care.SUGGEST + sug
+            if lang != "en":
+                import mai_music
+                import mai_news
+                k = 1 if mai_care.enabled() else 0
+                sug = sug[:k] + (mai_music.SUGGEST if mai_music.enabled() else []) + (mai_news.SUGGEST if mai_news.enabled() else []) + sug[k:]
         return {"token": r["token"], "building": "", "building_name": "Xanh24", "mode": "general", "campus": _campus(r), "lang": lang, "msgs": msgs,
                 "mine": bool(uid and r["account_id"] == uid), "claimed": bool(r["account_id"]), "mai": {},
                 "suggested": sug, "ai": sb_mai.chat_on(),
@@ -333,7 +338,7 @@ def ask(token):
         if not geo and _campus(r):
             import sb_campus
             geo = sb_campus.default_geo(r)
-        out = _ask_general(question, lang, hist, geo, uid)
+        out = _ask_general(question, lang, hist, geo, uid, bool(d.get("mus")))
     elif sb_mai.chat_on():
         out, code = sb_mai.ask_core(r["building"], question, lang, hist, (r["screen"] or None))
         if code != 200:
@@ -342,7 +347,7 @@ def ask(token):
         out = sb_mai.weather(r["building"], question, lang) or dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
          "t": now(), "src": "web", "id": secrets.token_hex(4), "k": str(out.get("kind") or "")[:12]}  # id + loại câu: Túi Xu (cảm ơn Mai)
-    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad", "weather", "travel", "stay", "tel", "quiet", "eld", "care"):
+    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad", "weather", "travel", "stay", "tel", "quiet", "eld", "care", "music", "news"):
         if out.get(k):
             m[k] = out[k]
     by = out.pop("by", None)
@@ -373,7 +378,7 @@ def ask(token):
     return jsonify(**out, mid=m["id"], k=m["k"])
 
 
-def _ask_general(question, lang, hist, geo=None, uid=None):
+def _ask_general(question, lang, hist, geo=None, uid=None, playing=False):
     """Trợ lý riêng trên web: đọc hồ sơ chủ tài khoản MỖI câu (tên, giới tính, tuổi) để xưng hô và tư vấn hợp người."""
     import mai_person
     try:
@@ -406,6 +411,8 @@ def _ask_general(question, lang, hist, geo=None, uid=None):
             out = mai_care.handle(question, uid, hist)
         except Exception as e:
             print(f"  (mai care: {type(e).__name__}: {e})")
+    if not out:
+        out = _listen(question, lang, hist, pf, playing)
     out = dict(out, ok=True) if out else _ask_general0(question, lang, hist, geo, uid, person, pf, care)
     try:
         if mai_care.observe(uid, question, care, out):
@@ -421,6 +428,20 @@ def _ask_general(question, lang, hist, geo=None, uid=None):
         if care["quiet"]:
             out["quiet"] = True
     return out
+
+
+def _listen(question, lang, hist, pf, playing=False):
+    """Mở nhạc theo yêu cầu, điều khiển nhạc đang mở, kể tin thời sự: Mai làm ngay, không gọi AI."""
+    import mai_general
+    try:
+        if mai_general.is_task(question, hist):
+            return None
+        import mai_music
+        import mai_news
+        return mai_music.handle(question, playing, pf, lang) or mai_news.handle(question, hist, lang)
+    except Exception as e:
+        print(f"  (mai listen: {type(e).__name__}: {e})")
+        return None
 
 
 def _nearby_only(done):

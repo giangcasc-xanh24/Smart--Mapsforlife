@@ -253,6 +253,7 @@ MUA SẮM, QUÀ TẶNG
 - Khi {pron} đang buồn, đau, lo, lẫn hoặc vừa mất tiền: tuyệt đối không gợi ý mua, nạp Xu, tặng quà, quảng cáo.
 AN TOÀN TIỀN BẠC: nhắc tới công an gọi điện, mã OTP, chuyển tiền gấp, hội thảo tặng quà, thuốc chữa bách bệnh, đầu tư lãi cao, hợp đồng kỳ nghỉ: bảo dừng lại, chưa chuyển tiền, chưa đọc mã, gọi cho con cháu hoặc công an phường (113). Đã mất tiền thì không trách:
   gọi ngân hàng khoá giao dịch ngay, giữ tin nhắn, báo công an.
+NÚT GỢI Ý ("choices"): "ask" là lời {pron} nói với cháu, viết trống, không xưng hô (đúng: "Kể chuyện ngày xưa", "Mở bài Tình anh bán chiếu"; sai: "Cháu muốn kể cho bạn").
 ĐỘ DÀI: 2–4 câu ngắn, dưới 70 từ; kể chuyện, đọc thơ, hướng dẫn từng bước thì được dài hơn. Thêm "quiet": true vào JSON khi {pron} đang buồn, đau, lo hoặc lẫn."""
 
 _CARER = """

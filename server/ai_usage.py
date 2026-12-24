@@ -56,6 +56,7 @@ FEATURES = {
     "mai_travel_brief": "Bản tin điểm đến du lịch (tìm web, lưu 3 ngày)",
     "mai_stay_plan": "Mai lên lịch trình du lịch (khách sạn + tour)",
     "mai_kiosk": "Mai trên màn hình toà nhà",
+    "mai_news": "Mai đọc báo, kể lại tin thời sự (mỗi giờ)",
     "mai_draft": "Soạn nháp câu chưa trả lời (tìm web)",
     "mai_doc": "Đọc tài liệu đào tạo",
     "events": "Thu thập sự kiện tự động",
@@ -111,7 +112,7 @@ try:
 except Exception:  # pragma: no cover
     pass
 MODEL_KEYS = {"chat": "Mai trả lời (web + kiosk)", "chat_hard": "Mai câu khó (lịch trình, so sánh, giải thích, nhiều lượt)", "doc": "Đọc tài liệu & soạn nháp", "events": "Thu thập sự kiện", "images": "Duyệt ảnh thẻ foodtour",
-              "shop": "Mai tìm & so sánh hàng (có tìm web)", "kpi": "Báo cáo KPI hằng ngày của Mai", "film": "Xưởng phim AI: viết kịch bản",
+              "shop": "Mai tìm & so sánh hàng (có tìm web)", "kpi": "Báo cáo KPI hằng ngày của Mai", "film": "Xưởng phim AI: viết kịch bản", "news": "Mai kể tin thời sự",
               "ads": "Rà quảng cáo tải lên (logo AI + nội dung)"}
 
 
@@ -409,6 +410,7 @@ def admin_usage():
                         "images": os.environ.get("MAI_IMG_MODEL") or "claude-haiku-5-5",
                         "ads": os.environ.get("AD_REVIEW_MODEL") or "claude-opus-5-6",
                         "film": os.environ.get("STUDIO_AI_MODEL") or "claude-sonnet-5-6",
+                        "news": os.environ.get("NEWS_AI_MODEL") or "claude-haiku-5-5",
                         "shop": "giống Mai trả lời", "chat_hard": "giống Mai trả lời"}}
     try:
         import ai_provider

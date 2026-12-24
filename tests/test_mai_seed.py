@@ -62,7 +62,7 @@ with app.app_context():
             for v in [i["q"]] + (i.get("v") or []):
                 if (M.match(v, items) or {}).get("id") != (own or {}).get("id"):
                     miss.append(v)
-    check(not miss, f"mọi câu mẫu khớp đúng mục trong cả kho chung ({miss[:3]})")
+    check(not miss, f"mọi câu mẫu khớp đúng mục trong cả kho chung ({miss[:12]})")
 
     # chạy lại: không nạp trùng
     check(S.seed(log=lambda m: None) == 0 and len(docs()) == len(d0), "khởi động lại không nạp trùng")

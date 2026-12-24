@@ -1,0 +1,168 @@
+"""Mai mở nhạc theo yêu cầu (server/mai_music.py) và kể tin thời sự (server/mai_news.py): hiểu câu nói, lọc video, hạn mức, tự nạp mới, đối chiếu tin, bảng, cron."""
+import json, os, sys, tempfile, time
+from email.utils import formatdate
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+tmp = tempfile.mkdtemp()
+os.environ.update({"XANH24_DATA_DIR": tmp, "XANH24_DB": os.path.join(tmp, "t.db"), "XANH24_ADMIN_PASSWORD": "Admin@2026x", "XANH24_SB": "1", "XANH24_MAI": "1",
+                   "XANH24_GUEST": "1", "XANH24_CARE": "1", "ANTHROPIC_API_KEY": "test", "CRON_SECRET": "s" * 32, "MAI_TONE": "0", "YOUTUBE_API_KEY": "yt"})
+for k in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY", "MAI_CHAT", "XANH24_MUSIC", "XANH24_NEWS"):
+    os.environ.pop(k, None)
+sys.path.insert(0, os.path.join(ROOT, "server"))
+import db; db.UPLOAD_DIR = os.path.join(tmp, "uploads")
+from app import create_app
+import film_news, film_youtube, mai_music as K, mai_news as N, mai_general as MG, sb_mai as M, x24_guest as G
+
+app = create_app(); c = app.test_client()
+G._rate_ok = lambda *a, **k: True
+K._hour = lambda: 10
+ok = 0
+def check(cond, msg):
+    global ok
+    if not cond:
+        print("FAIL:", msg); sys.exit(1)
+    ok += 1; print("  ✓", msg)
+
+print("1. Hiểu câu nhờ mở nhạc")
+for s, want in {"Mở bài Tình anh bán chiếu cho tôi nghe": "Tình anh bán chiếu", "mo bai da co hoai lang": "Da co hoai lang", "buồn quá, mở bài Diễm xưa đi cháu": "Diễm xưa",
+                "bác muốn nghe bài Lòng mẹ": "Lòng mẹ", "mở bài Mẹ yêu con": "Mẹ yêu con", "mở bài Nhạc rừng": "Nhạc rừng", "bật nhạc Chế Linh nhé": "Chế Linh", "tôi muốn nghe Út Trà Ôn": "Út Trà Ôn",
+                "cho bác nghe cải lương Lan và Điệp với": "Cải lương Lan và Điệp", "nghe bài Người đi ngoài phố nha con": "Người đi ngoài phố"}.items():
+    check((K.wants(s) or {}).get("q") == want, f"«{s}» → {want}")
+for s, want in {"Mai ơi mở nhạc bolero xưa đi": "bolero", "bolero": "bolero", "nghe quan họ": "quan-ho", "Mở nhạc dễ ngủ": "em-diu", "ngâm thơ cho bà nghe": "ngam-tho", "Mở bài hát về mẹ": "me-que",
+                "Mở vọng cổ 20 phút rồi tắt": "vong-co", "Mở cải lương xưa": "cai-luong", "Mở nhạc cách mạng": "cach-mang"}.items():
+    w = K.wants(s)
+    check(w and w["topic"] == want and not w["q"], f"«{s}» → dòng {want}")
+check(K.wants("Mở vọng cổ 20 phút rồi tắt")["mins"] == 20 and K.wants("mở bolero nửa tiếng")["mins"] == 30, "hiểu giờ hẹn trong câu")
+no = ["Cải lương là gì?", "ở đâu có đêm nhạc bolero", "tôi nghe nói cải lương sắp hết", "mở cửa lúc mấy giờ", "mở bài văn tả mẹ", "viết bài hát tặng vợ", "nghe nhạc có tốt không", "bác bị nặng tai nghe không rõ",
+      "quán cà phê nhạc Trịnh", "mở bản đồ", "nghe con nói này", "vé cải lương bao nhiêu", "con tôi hay nghe điện thoại", "Hồi trước tôi hay nghe cải lương với ông nhà tôi", "tôi thích cải lương lắm", "Hôm nay có tin gì mới",
+      "tôi nghe bài này thấy buồn", "Ai sáng tác bài Kiếp nghèo", "phát hiện ung thư sớm thế nào", "Đăng quảng cáo lên màn hình Xanh24 Go!", "chỉ đường tới nhà hát chèo", "đừng mở nhạc nữa", "Cuối tuần này Hà Nội có sự kiện gì?"] + MG.SUGGESTED
+check(not [s for s in no if K.wants(s)], f"không bắt nhầm câu hỏi khác ({[s for s in no if K.wants(s)]})")
+R = K._raw
+for s, want in {"to lên": "up", "cho to lên một chút": "up", "nhỏ lại chút": "down", "to quá": "down", "bài khác đi": "next", "mở bài khác": "next", "tắt nhạc đi cháu": "stop", "thôi không nghe nữa": "stop", "nghe tiếp": "play",
+                "tạm dừng": "pause", "hẹn giờ 20 phút": "timer", "nghe thêm nửa tiếng": "timer", "âm lượng 40": "vol"}.items():
+    check((K.command(R(s), True) or {}).get("cmd") == want, f"đang nghe, «{s}» → {want}")
+check(K.command(R("to lên"), False) is None and K.command(R("bài khác"), False) is None and K.command(R("tắt nhạc"), False), "không mở nhạc thì câu cụt để Mai trả lời như thường")
+check(not any(K.command(R(s), True) for s in ("mẹ tôi ốm", "bao giờ mới dừng thuốc", "tôi đau chân quá", "bớt đau rồi", "chân bác to quá không đi được")), "đang nghe nhạc vẫn không bắt nhầm chuyện sức khoẻ")
+
+print("2. Tìm trên YouTube")
+hits = []
+def vid(i, **k):
+    v = {"id": i, "snippet": {"title": "Bài &amp; ca " + i, "channelTitle": "Kênh", "liveBroadcastContent": "none"}, "status": {"embeddable": True, "privacyStatus": "public"}, "contentDetails": {"duration": "PT5M10S"}}
+    for a, b in k.items():
+        x, y = a.split("__"); v[x][y] = b
+    return v
+BAD = [vid("nhung", status__embeddable=False), vid("ngan", contentDetails__duration="PT45S"), vid("chan", contentDetails__regionRestriction={"blocked": ["VN"]}), vid("live", snippet__liveBroadcastContent="live"),
+       vid("treem", status__madeForKids=True), vid("xau", snippet__title="Nhạc quốc hận"), vid("tuoi", contentDetails__contentRating={"ytRating": "ytAgeRestricted"})]
+mode = {"code": 200}
+def http(url, data=None, headers=None, method=None, timeout=60):
+    hits.append(url)
+    if mode["code"] != 200:
+        return mode["code"], {}, json.dumps({"error": {"message": "quotaExceeded"}}).encode()
+    p = "m" if "publishedAfter" in url or "m0" in url else "k"
+    good = [vid(f"{p}{n}") for n in range(8)]
+    if "/search?" in url:
+        return 200, {}, json.dumps({"items": [{"id": {"videoId": v["id"]}} for v in BAD + good]}).encode()
+    return 200, {}, json.dumps({"items": BAD + good}).encode()
+film_youtube._http = http
+with app.app_context():
+    r = K.handle("Mở bài Tình anh bán chiếu", False)
+    ids = [x["id"] for x in r["music"]["items"]]
+    check(ids == ["k0", "k1", "k2", "k3", "k4"], "bỏ video cấm nhúng, quá ngắn, chặn ở Việt Nam, trực tiếp, trẻ em, không hợp, giới hạn tuổi")
+    check(r["music"]["items"][0]["t"] == "Bài & ca k0" and r["music"]["mins"] == 30 and r["music"]["vol"] == 50 and "Tình anh bán chiếu" in r["text"], "có tên bài, hẹn 30 phút, tiếng vừa phải")
+    n = len(hits); K.handle("mở bài tình anh bán chiếu đi", False)
+    check(len(hits) == n, "bài đã tìm thì không tốn lượt YouTube nữa")
+    K._hour = lambda: 23
+    r = K.handle("Mở bolero", False); K._hour = lambda: 10
+    check(r["music"]["vol"] == 30 and r["music"]["mins"] == 20 and "Khuya" in r["text"], "khuya thì tiếng nhỏ, hẹn 20 phút")
+    check(K.handle("Mở nhạc cho tôi nghe")["choices"] and K.handle("Mở nhạc cho tôi nghe", pf={"notes": ["thích nghe cải lương"]})["music"]["name"] == "cải lương", "chưa rõ dòng nhạc thì hỏi; đã biết sở thích thì mở luôn")
+    db.ex("UPDATE x24_music_quota SET n=? WHERE who='ask'", (K.DAILY["ask"],))
+    r = K.handle("Mở bài Hạ trắng")
+    check(r["music"]["items"] == [] and r["music"]["url"].startswith("https://www.youtube.com/results") and r["choices"], "hết lượt tìm trong ngày: đưa link YouTube, không báo lỗi")
+    mode["code"] = 403; db.ex("DELETE FROM x24_music_quota")
+    r = K.handle("Mở cải lương Tô Ánh Nguyệt")
+    check(r["music"]["items"] and r["music"]["name"] == "cải lương", "YouTube lỗi: mở dòng nhạc đã có sẵn trong kho")
+    mode["code"] = 200
+
+print("3. Tự nạp mới")
+check(c.get("/api/public/music/cron").status_code == 401 and c.get("/api/public/news/cron").status_code == 401, "cron cần khoá")
+H = {"Authorization": "Bearer " + "s" * 32}
+with app.app_context():
+    db.ex("DELETE FROM x24_music"); db.ex("DELETE FROM x24_music_quota")
+runs = [c.get("/api/public/music/cron", headers=H).get_json() for _ in range(15)]
+with app.app_context():
+    left = {t[0] for t in K.TOPICS} - {r["key"] for r in db.q("SELECT key FROM x24_music WHERE topic=1")}
+    check(not left and all(r["ok"] for r in runs), f"15 giờ là làm mới đủ {len(K.TOPICS)} dòng nhạc ({left})")
+    check(len(K.TOPICS) <= K.DAILY["cron"], "số dòng nhạc nằm trong hạn mức cron mỗi ngày")
+    db.ex("UPDATE x24_music SET tried_at=? WHERE key='bolero'", (int(time.time()) - 86400,))
+c.get("/api/public/music/cron", headers=H)
+with app.app_context():
+    it, _ = K._load("bolero")
+    check({x["id"] for x in it} >= {"k0", "m0"} and "publishedAfter" in " ".join(hits[-4:]), "ngày hôm sau thêm bài mới đăng, giữ bài kinh điển")
+    it[0]["at"] -= 31 * 86400; K._save("bolero", "", it, 1)
+    check(len(K._load("bolero")[0]) == len(it) - 1, "dữ liệu YouTube quá 29 ngày tự bỏ")
+
+print("4. Tin thời sự")
+def rss(host, n, cat):
+    return "<rss><channel>" + "".join(f"<item><title><![CDATA[Tin {cat} số {i} của {host}]]></title><link>https://{host}/bai-{cat}-{i}.html</link><pubDate>{time.strftime('%a, %d %b %Y %H:%M:%S', time.gmtime(time.time() + 7 * 3600 - 600 * (i + 1)))} +07:00</pubDate>"
+        f"<description><![CDATA[<img src='x'>Quốc hội vừa họp tại Hà Nội và thông qua việc tăng lương hưu thêm {i + 5}% cho người nghỉ hưu trong cả nước từ tháng tới.<ul><li>Bài liên quan bí mật</li></ul>]]></description></item>" for i in range(n)) + "</channel></rss>"
+feeds = {f[2]: rss("nhandan.vn" if "nhandan" in f[2] else "www.vietnamplus.vn", 2, f[0] + str(k)) for k, f in enumerate(N.FEEDS)}
+def get(url, limit=0):
+    if "thegioi-209" in url:
+        raise OSError("mạng")
+    return feeds[url]
+film_news._get = get
+x = N.parse(rss("nhandan.vn", 1, "a"), "xa-hoi")[0]
+check("bí mật" not in x["lead"] and abs(time.time() - 600 - x["at"]) < 90, "bỏ danh sách bài liên quan, hiểu múi giờ +07:00")
+check(not N.parse(rss("evil.vn", 1, "a"), "xa-hoi"), "chỉ nhận link của báo Nhân Dân và VietnamPlus")
+src = ("Tăng lương hưu 8%", "Quốc hội họp sáng nay tại Hà Nội, thông qua nghị quyết tăng lương hưu 8% cho người nghỉ hưu từ ngày 1/7.")
+check(N.faithful("Người nghỉ hưu sắp được tăng lương thêm 8 phần trăm, Quốc hội vừa thông qua ở Hà Nội.", *src) == "", "bản kể đúng dữ kiện thì nhận")
+check(N.faithful("Lương hưu tăng 9 phần trăm.", *src) and N.faithful("Ông Nguyễn Văn A cho biết lương hưu tăng 8 phần trăm.", *src) and N.faithful("Lương hưu ở Huế tăng 8 phần trăm.", *src), "thêm con số, tên người, địa danh lạ thì bỏ")
+check(N.faithful("Quốc hội họp sáng nay tại Hà Nội, thông qua nghị quyết tăng lương hưu 8% cho người nghỉ hưu.", *src) == "chép câu của báo", "chép câu của báo thì bỏ")
+calls = []
+def fake(body, timeout=110):
+    calls.append(body)
+    if body["_feature"] == "mai_news":
+        n = body["messages"][0]["content"].count("\n\n[") + 1
+        its = [{"i": i, "ok": i != 1, "say": f"Tin kể {len(calls)}{'abcdefghijklm'[i]}: lương hưu sắp được tăng thêm, bà con về hưu ai cũng mừng." if i != 2 else "Ông Trần Bịa nói lương hưu tăng 99 phần trăm trong năm nay."} for i in range(n)]
+        for z in its: z["say"] = z["say"].replace(f"{len(calls)}", "")
+        out = {"items": its}
+    else:
+        out = {"kind": "general", "intent": "chuyện", "text": "Dạ, Mai nghe đây ạ.", "ids": []}
+    return {"model": "x", "stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}]}
+M._claude = fake
+j = c.get("/api/public/news/cron", headers=H).get_json()
+check(j["ok"] and j["new"] == 22 and j["read"] == 12 and j["told"] == 10 and len(j["feeds_err"]) == 1, f"một nguồn hỏng không làm hỏng lượt; bỏ tin không hợp và tin AI bịa ({j})")
+check(c.get("/api/public/news/cron", headers=H).get_json()["new"] == 0, "không nạp trùng tin")
+yes = ["Đọc tin thời sự hôm nay cho tôi nghe", "hôm nay có tin gì mới", "có tin gì không cháu", "Kể tin khác", "Có tin sức khoẻ nào mới", "Tin thế giới hôm nay", "tin về lương hưu", "đọc báo cho bác nghe", "co tin gi moi"]
+check(all(N.wants(s) for s in yes), "hiểu câu hỏi thời sự")
+no = ["tôi không tin", "nhắn tin cho con tôi", "báo giá quảng cáo", "thông tin toà nhà", "cháu có tin không", "đăng tin lên màn hình", "tin tức sự kiện", "Có nhà thuốc nào gần đây?", "thời tiết hôm nay"] + MG.SUGGESTED
+check(not [s for s in no if N.wants(s)], f"không bắt nhầm ({[s for s in no if N.wants(s)]})")
+with app.app_context():
+    a = N.handle("Hôm nay có tin gì mới")
+    check(len(a["news"]) == 3 and all(x["u"].startswith("https://") and x["s"] for x in a["news"]) and "Thứ ba:" in a["text"], "kể ba tin, kèm tên báo và link bài gốc")
+    b = N.handle("Kể tin khác", [{"q": "x", "a": a["text"]}])
+    check(not {x["u"] for x in a["news"]} & {x["u"] for x in b["news"]}, "tin khác: không lặp tin đã kể")
+    check("chưa thấy tin" in N.handle("có tin về giá vàng không")["text"], "không có tin thì nói thật")
+    check("chưa thấy tin" not in N.handle("có tin gì về lương hưu không")["text"], "tìm đúng chuyện khách hỏi")
+    x = N.ctx("chuyện đó bao giờ áp dụng", [{"q": "hôm nay có tin gì mới", "a": a["text"]}])
+    check("chi tiết trong tin" in x and "KHÔNG khen chê" in x and N.ctx("chào Mai") == "" and "Chỉ nhắc một tin khi hợp" in N.ctx("chào cháu", None, True), "hỏi tiếp thì AI có chi tiết; người cao tuổi luôn có chuyện để kể")
+
+print("5. Trong ô chat")
+js = open(os.path.join(ROOT, "web/js/mai-music.js"), encoding="utf-8").read()
+check(all(json.dumps(x, ensure_ascii=False) in js for x in K.SUGGEST + N.SUGGEST), "gợi ý trên trang trùng gợi ý máy chủ")
+t = c.post("/api/public/guest/start", json={}).get_json()
+check(t["suggested"][:3] == ["Nhờ Mai chăm sóc bố mẹ, ông bà"] + K.SUGGEST + N.SUGGEST, "gợi ý mở nhạc, đọc tin đứng đầu ô chat")
+ask = lambda s, **k: c.post(f"/api/public/guest/{t['token']}/ask", json=dict(q=s, **k)).get_json()
+n = len(calls)
+r = ask("Ông muốn nghe bài Kiếp nghèo")
+check(r["kind"] == "music" and r["music"]["items"] and "cho ông nghe" in r["text"] and r.get("eld") == "ông" and len(calls) == n, "gọi đúng ngôi người cao tuổi, không tốn AI")
+check(ask("nhỏ lại", mus=1)["music"] == {"cmd": "down"}, "đang nghe: nói nhỏ lại")
+check(ask(t["suggested"][2])["news"], "bấm gợi ý đọc tin")
+check(ask("Tôi đau ngực dữ dội, khó thở quá", mus=1).get("tel"), "đang nghe nhạc mà nguy cấp: vẫn ra số 115")
+ask("Ông nhớ quê quá")
+sysm = json.dumps(calls[-1], ensure_ascii=False)
+check("MỞ NHẠC: Mai mở được" in sysm and "TIN THỜI SỰ" in sysm and "viết trống, không xưng hô" in sysm, "AI biết Mai mở được nhạc và có tin để trò chuyện")
+m = c.get(f"/api/public/guest/{t['token']}").get_json()
+check(any(x.get("music") for x in (m.get("msgs") or m.get("chat", {}).get("msgs"))), "mở lại cuộc trò chuyện vẫn thấy danh sách bài")
+os.environ["XANH24_MUSIC"] = os.environ["XANH24_NEWS"] = "0"
+check(ask("Mở nhạc bolero").get("kind") != "music" and ask("hôm nay có tin gì mới").get("kind") != "news", "tắt được bằng biến môi trường")
+print(f"OK {ok} kiểm tra")

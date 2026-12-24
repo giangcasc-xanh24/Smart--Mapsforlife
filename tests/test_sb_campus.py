@@ -100,7 +100,7 @@ check(g1["mode"] == "general" and g1["campus"] is True and len(g1["msgs"]) == 1 
 h2 = c.post("/api/public/guest/handoff", json={"b": "ocean-park", "screen": "OP-01", "msgs": []}).get_json()
 check(c.get("/api/public/guest/" + h2["token"]).get_json()["mode"] == "building", "khách ở Ocean Park vẫn gặp lễ tân toà nhà")
 seen = {}
-x24_guest._ask_general = lambda q_, lang, hist, geo=None, uid=None: seen.update(geo=geo) or {"ok": True, "kind": "general", "text": "x", "links": []}
+x24_guest._ask_general = lambda q_, lang, hist, geo=None, uid=None, playing=False: seen.update(geo=geo) or {"ok": True, "kind": "general", "text": "x", "links": []}
 c.post(f"/api/public/guest/{h['token']}/ask", json={"q": "quán ăn gần đây"})
 check(seen["geo"] == [b["lat"], b["lng"]], "chưa có vị trí điện thoại: Mai hiểu khách đang ở trường")
 c.post(f"/api/public/guest/{h['token']}/ask", json={"q": "quán ăn gần đây", "geo": [21.03, 105.85]})
