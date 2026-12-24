@@ -1,4 +1,4 @@
-"""Mai mở nhạc theo yêu cầu cho người cao tuổi (Giang 24/12/2026): bolero, cải lương, vọng cổ, dân ca, nhạc xưa…
+"""Mai mở nhạc theo yêu cầu (Giang 24/12/2026): bolero, cải lương, vọng cổ, dân ca, nhạc xưa cho người cao tuổi; nhạc trẻ, remix cho người trẻ.
 
 1. handle(): hiểu câu "mở bài Tình anh bán chiếu", "nghe cải lương Lệ Thuỷ", "to lên chút", "hẹn 20 phút rồi tắt" mà không cần AI,
    trả danh sách video YouTube + lệnh cho trình phát (web/js/mai-music.js).
@@ -7,7 +7,7 @@
 
 Luật của YouTube (đã đọc 24/12/2026): chỉ phát bằng trình phát nhúng chính thức, luôn hiện khung hình ≥ 200×200, không che, không tách tiếng khỏi hình,
 không tải về, không phát khi khung hình bị ẩn; dữ liệu tìm kiếm giữ tối đa 30 ngày. search.list có hạn mức riêng 100 lượt / ngày cho cả dự án,
-tách khỏi phần đăng video, nên DAILY chia sẵn: cron tối đa 30, khách tối đa 60.
+tách khỏi phần đăng video, nên DAILY chia sẵn: cron tối đa 36, khách tối đa 56.
 Tìm bằng quyền của kênh đã nối trong Xưởng phim (film_youtube) hoặc env YOUTUBE_API_KEY. Tắt hẳn: XANH24_MUSIC=0.
 """
 import html
@@ -27,7 +27,7 @@ from mai_elder import E, W, _hit, _pair, _raw, strip
 
 music_bp = Blueprint("mai_music", __name__)
 ICT = timezone(timedelta(hours=7))
-DAILY = {"cron": 30, "ask": 60}
+DAILY = {"cron": 36, "ask": 56}  # cron phải ≥ số dòng nhạc để dòng nào cũng được làm mới mỗi ngày
 KEEP, FRESH = 29 * 86400, 20 * 86400
 SUGGEST = ["Mở nhạc bolero xưa cho tôi nghe"]
 TABLES = ("x24_music", "x24_music_quota")
@@ -68,9 +68,20 @@ TOPICS = [
     ("xuan", "nhạc xuân xưa", "nhạc xuân xưa hay nhất", r"nhạc (xuân|tết)( xưa)?"),
     ("me-que", "bài hát về mẹ và quê hương", "bài hát về mẹ quê hương hay nhất", r"(nhạc|bài hát|bài) về (mẹ|cha|quê hương|quê)"),
     ("khieu-vu", "nhạc khiêu vũ", "hòa tấu nhạc khiêu vũ tango chachacha rumba xưa", r"nhạc (khiêu vũ|tango|dân vũ|dưỡng sinh|chachacha|rumba)|tango"),
+    ("remix", "nhạc remix", "nhạc trẻ remix hay nhất", r"nhạc (trẻ |việt |sôi động )?remix( hay| mới| hot| sôi động)*|nhạc (sàn|dj|edm|nonstop)|vinahouse|nonstop( việt mix)?|remix( hay| mới| hot| sôi động)*|edm"),
+    ("lofi", "nhạc lofi chill", "nhạc lofi chill Việt nhẹ nhàng hay nhất", r"(nhạc )?(lo-?fi|chill)( chill| lofi| việt| hay)*"),
+    ("rap", "rap Việt", "rap Việt hay nhất", r"nhạc rap( việt)?|rap việt|nhạc hip ?hop"),
+    ("ballad", "nhạc ballad", "nhạc trẻ ballad tâm trạng hay nhất", r"(nhạc )?ballad|nhạc (buồn|tâm trạng|thất tình)"),
+    ("8x-9x", "nhạc trẻ 8X 9X", "nhạc trẻ 8X 9X đời đầu hay nhất", r"nhạc (trẻ )?(xưa )?(8x|9x)( ?9x)?( đời đầu)?|làn sóng xanh"),
+    ("nhac-tre", "nhạc trẻ", "nhạc trẻ Việt Nam hay nhất", r"nhạc (trẻ|hot|trending|thịnh hành)( việt| mới| hay| hot| trending| hiện nay| bây giờ| sôi động)*|v-?pop"),
+    ("au-my", "nhạc Âu Mỹ", "nhạc Âu Mỹ US UK hay nhất", r"nhạc (âu mỹ|us ?uk|quốc tế|tiếng anh)"),
+    ("han", "nhạc Hàn", "nhạc Hàn K-pop hay nhất", r"nhạc hàn( quốc)?|k-?pop"),
 ]
 # (tên đầy đủ, mẫu, từ thêm vào câu tìm): nghe tên là biết dòng nhạc
 ARTISTS = [(n, w) for w, ns in {
+    # đứng đầu: "Phan Mạnh Quỳnh" phải nhận ra trước "Mạnh Quỳnh"
+    "nhạc trẻ": "Sơn Tùng M-TP|Sơn Tùng|Mỹ Tâm|Đen Vâu|Hoà Minzy|Hòa Minzy|Đức Phúc|Bích Phương|Noo Phước Thịnh|Đông Nhi|Hồ Ngọc Hà|Hoàng Thuỳ Linh|Hoàng Thùy Linh|Phương Mỹ Chi|HIEUTHUHAI|SOOBIN|Vũ Cát Tường|"
+                "Phan Mạnh Quỳnh|Hồ Quang Hiếu|Đan Trường|Lam Trường|Ưng Hoàng Phúc|Bảo Thy|Khởi My|Trúc Nhân|Văn Mai Hương|Chillies|Da LAB|Karik|Đàm Vĩnh Hưng|Hà Anh Tuấn|Tùng Dương|Mỹ Linh|Thanh Lam|Lou Hoàng|Trịnh Thăng Bình",
     "cải lương vọng cổ": "Út Trà Ôn|Lệ Thuỷ|Lệ Thủy|Minh Vương|Minh Cảnh|Minh Phụng|Mỹ Châu|Bạch Tuyết|Ngọc Giàu|Thanh Nga|Thanh Sang|Út Bạch Lan|Thành Được|Hữu Phước|Diệp Lang|Thanh Tuấn|Vũ Linh|Tài Linh|"
                          "Phượng Liên|Châu Thanh|Phượng Hằng|Kim Tử Long|Ngọc Huyền|Thoại Mỹ|Trọng Phúc|Viễn Châu|Hùng Cường|Tấn Tài|Phùng Há|Thanh Kim Huệ|Thanh Hằng",
     "bolero": "Chế Linh|Thanh Tuyền|Giao Linh|Tuấn Vũ|Hương Lan|Duy Khánh|Hoàng Oanh|Phương Dung|Thanh Thuý|Thanh Thúy|Nhật Trường|Trường Vũ|Như Quỳnh|Phi Nhung|Mạnh Quỳnh|Lệ Quyên|Quang Lê|Trúc Phương|Lam Phương|Sơn Tuyền|Thiên Trang|Elvis Phương|Hoàng Thi Thơ",
@@ -109,14 +120,18 @@ _TIMER = _pair(W + r"(?:hẹn giờ|hẹn|tự tắt|tắt nhạc sau|tắt sau|
 _LEAD = re.compile(r"^(?:(?:mai|cháu|con|em|bạn)(?: ơi| à)?[,! ]+|(?:hãy|làm ơn|giúp|nhờ|giờ|bây giờ|muốn|thích|thèm|đang|được|xin|cứ|lại|giùm|dùm|có thể|là|mở|bật|phát|tìm|kiếm|hát|cho|nghe|xem|chọn|một|1|vài|mấy|ít|những|các|chút|" + WHO + r")(?: +|$))")
 _LEAD2 = re.compile(r"^(?:(?:bài hát|bài ca|bản nhạc|ca khúc|bài|bản)(?: của| do)?|nhạc của|nhạc|vở|tuồng)(?: |$)")
 _TAIL = re.compile(r"(?:[,. ]+(?:(?:đi|nào|nhé|nha|nhá|ạ|với|nghe)[, ]+(?:mai|cháu|con|em)(?: ơi| ạ)?|cho " + WHO + r"|(?:mai|cháu) ơi|đi|nào|nhé|nha|nhá|ạ|với|cái|coi|được không|được chứ|giùm|dùm|giúp|hộ|cho|nghe|xem|chơi|cho vui|cho đỡ buồn|trên youtube|từ youtube|youtube|trên mạng|của mai|bây giờ|lúc này|hay hay|gì đó|gì cũng được)|[.!?, ])+$")
-_BADT = re.compile(r"cờ vàng|quốc hận|việt cộng|vnch|cộng sản|chống phá|phản động|biểu tình|tin nóng|bóc phốt|chửi|18\+|xxx|sex|reaction|cá độ|nhà cái|casino", re.I)
+_BADT = re.compile(r"cờ vàng|quốc hận|việt cộng|vnch|cộng sản|chống phá|phản động|biểu tình|tin nóng|bóc phốt|chửi|18\+|xxx|sex|reaction|cá độ|nhà cái|casino|bay phòng|bay lắc|kẹo ke|phê ke|đập đá|ma t[uú][yý]", re.I)
 
-_KARA = re.compile(r"karaoke|\bbeat\b|tập hát|dạy hát|hướng dẫn|nhạc đệm|tone (?:nam|nữ)|dễ hát|dể hát|dây (?:kép|đào)", re.I)
+_KARA = re.compile(r"karaoke|tập hát|dạy hát|hướng dẫn|nhạc đệm|tone (?:nam|nữ)|dễ hát|dể hát|dây (?:kép|đào)", re.I)
+
+_BEAT, _MIX = re.compile(r"\bbeat\b", re.I), re.compile(r"remix|rap|edm|house|nonstop|\bdj\b", re.I)  # "beat" trong tên bài remix, rap không phải nhạc đệm
 
 
 def _sung(items, text):
     """Khách muốn nghe hát: bỏ bản karaoke, nhạc đệm, dạy hát, trừ khi chính họ xin."""
-    return items if _KARA.search(text or "") else [x for x in items if not _KARA.search(x["t"]) and "karaoke" not in x["ch"].lower()]
+    if _KARA.search(text or "") or _BEAT.search(text or ""):
+        return items
+    return [x for x in items if not _KARA.search(x["t"]) and "karaoke" not in x["ch"].lower() and (_MIX.search(f"{text} {x['t']}") or not _BEAT.search(x["t"]))]
 
 
 def enabled():
@@ -370,7 +385,8 @@ def find(w):
 _SAY = {"stop": "Dạ, Mai tắt nhạc rồi ạ.", "pause": "Dạ, Mai tạm dừng. Muốn nghe tiếp anh/chị bảo Mai một tiếng ạ.", "play": "Dạ, mình nghe tiếp ạ.", "next": "Dạ, Mai đổi bài khác ạ.",
         "prev": "Dạ, Mai mở lại bài trước ạ.", "up": "Dạ, Mai vặn to hơn một chút ạ.", "down": "Dạ, Mai vặn nhỏ bớt ạ."}
 _CH = [{"emoji": "🎙️", "label": "Bolero xưa", "ask": "Mở nhạc bolero xưa"}, {"emoji": "🎭", "label": "Cải lương", "ask": "Mở cải lương xưa"},
-       {"emoji": "🪕", "label": "Dân ca, quan họ", "ask": "Mở quan họ Bắc Ninh"}, {"emoji": "⭐", "label": "Nhạc cách mạng", "ask": "Mở nhạc cách mạng"}]
+       {"emoji": "🪕", "label": "Dân ca, quan họ", "ask": "Mở quan họ Bắc Ninh"}, {"emoji": "⭐", "label": "Nhạc cách mạng", "ask": "Mở nhạc cách mạng"},
+       {"emoji": "🎧", "label": "Nhạc trẻ", "ask": "Mở nhạc trẻ"}, {"emoji": "🔥", "label": "Remix sôi động", "ask": "Mở nhạc remix"}]
 
 
 _LOST = _pair(r"(?:nhạc|bài hát|bài|tiếng)(?: nhạc)? đâu|(?:(?:sao|mà|vẫn|tôi|bác|chưa|có) )*(?:không|chưa|chẳng)(?: (?:thấy|nghe|có|được|phát|chạy|mở|lên|ra))+(?: (?:nhạc|tiếng|bài|gì))+|nhạc (?:(?:vẫn|đang) )?(?:không|chưa) (?:chạy|phát|mở|lên|kêu)")
@@ -436,8 +452,8 @@ def ctx(elder=False):
     """Mai AI biết mình mở được nhạc."""
     if not enabled():
         return ""
-    return ("\nMỞ NHẠC: Mai mở được nhạc từ YouTube ngay trong ô chat (bolero, cải lương, vọng cổ, quan họ, chèo, nhạc cách mạng, tên bài, tên ca sĩ), hẹn giờ tự tắt, to nhỏ. Bạn KHÔNG tự nói là đã mở, nhạc đang phát hay đã chỉnh tiếng, vì bạn không nhìn thấy trình phát; muốn mời nghe thì thêm một nút vào "
-            '"choices" có "ask" đúng mẫu "Mở bài <tên bài>" hoặc "Mở cải lương xưa". Không chép lời bài hát.'
+    return ("\nMỞ NHẠC: Mai mở được nhạc từ YouTube ngay trong ô chat (bolero, cải lương, vọng cổ, quan họ, chèo, nhạc cách mạng, nhạc trẻ, remix, lofi, rap Việt, tên bài, tên ca sĩ), hẹn giờ tự tắt, to nhỏ. Bạn KHÔNG tự nói là đã mở, nhạc đang phát hay đã chỉnh tiếng, vì bạn không nhìn thấy trình phát; muốn mời nghe thì thêm một nút vào "
+            '"choices" có "ask" đúng mẫu "Mở bài <tên bài>" hoặc "Mở cải lương xưa", chọn dòng nhạc hợp tuổi người nghe. Không chép lời bài hát.'
             + (" Khi trò chuyện về bài hát, gánh hát ngày xưa, hỏi một câu gợi kỷ niệm rồi mới mời nghe." if elder else ""))
 
 

@@ -31,6 +31,15 @@ for s, want in {"Mai ơi mở nhạc bolero xưa đi": "bolero", "bolero": "bole
                 "Mở vọng cổ 20 phút rồi tắt": "vong-co", "Mở cải lương xưa": "cai-luong", "Mở nhạc cách mạng": "cach-mang"}.items():
     w = K.wants(s)
     check(w and w["topic"] == want and not w["q"], f"«{s}» → dòng {want}")
+for s, want in {"Mở nhạc trẻ": "nhac-tre", "nhạc remix": "remix", "Bật nhạc trẻ remix sôi động đi": "remix", "mở vinahouse": "remix", "Mở nhạc lofi chill": "lofi", "mở rap việt": "rap", "mo nhac tre": "nhac-tre", "mở nhạc 8x 9x": "8x-9x",
+                "Mở nhạc Hàn": "han", "nghe nhạc Âu Mỹ": "au-my", "mở nhạc buồn": "ballad", "Mở nhạc trẻ mới": "nhac-tre"}.items():
+    w = K.wants(s); check(w and w["topic"] == want and not w["q"], f"«{s}» → dòng {want}")
+for s, want in {"mở nhạc Sơn Tùng": "Sơn Tùng", "mở bài Lạc trôi remix": "Lạc trôi remix", "nghe Phan Mạnh Quỳnh": "Phan Mạnh Quỳnh", "mở bolero remix": "Bolero remix"}.items():
+    check(K.wants(s)["q"] == want, f"«{s}» → {want}")
+check(K.artist_of("nghe phan mạnh quỳnh")[1] == "nhạc trẻ" and K.artist_of("nghe mạnh quỳnh")[1] == "bolero", "không lẫn Phan Mạnh Quỳnh với Mạnh Quỳnh")
+check(not [s for s in ("mo rap chieu phim", "rạp nào gần đây", "nhạc trẻ là gì", "remix ảnh giúp tôi", "tôi đang buồn quá", "quán chill ở Hà Nội", "chỗ nào chill") if K.wants(s)], "không bắt nhầm rạp phim, quán chill")
+check(K.DAILY["cron"] >= len(K.TOPICS) and sum(K.DAILY.values()) <= 92, "đủ lượt làm mới mọi dòng nhạc mỗi ngày, không vượt hạn mức YouTube")
+check(K._sung([{"t": "Remix beat cực căng", "ch": "x"}], "remix") and not K._sung([{"t": "Lạc trôi (beat)", "ch": "x"}], "Lạc trôi") and not K.playable({"snippet": {"title": "Nonstop bay phòng kẹo ke"}, "status": {"embeddable": True, "privacyStatus": "public"}, "contentDetails": {"duration": "PT5M"}}), "remix giữ được, bỏ nhạc đệm và tiêu đề cổ vũ chất cấm")
 check(K.wants("Mở vọng cổ 20 phút rồi tắt")["mins"] == 20 and K.wants("mở bolero nửa tiếng")["mins"] == 30, "hiểu giờ hẹn trong câu")
 no = ["Cải lương là gì?", "ở đâu có đêm nhạc bolero", "tôi nghe nói cải lương sắp hết", "mở cửa lúc mấy giờ", "mở bài văn tả mẹ", "viết bài hát tặng vợ", "nghe nhạc có tốt không", "bác bị nặng tai nghe không rõ",
       "quán cà phê nhạc Trịnh", "mở bản đồ", "nghe con nói này", "vé cải lương bao nhiêu", "con tôi hay nghe điện thoại", "Hồi trước tôi hay nghe cải lương với ông nhà tôi", "tôi thích cải lương lắm", "Hôm nay có tin gì mới",
@@ -89,10 +98,10 @@ check(c.get("/api/public/music/cron").status_code == 401 and c.get("/api/public/
 H = {"Authorization": "Bearer " + "s" * 32}
 with app.app_context():
     db.ex("DELETE FROM x24_music"); db.ex("DELETE FROM x24_music_quota")
-runs = [c.get("/api/public/music/cron", headers=H).get_json() for _ in range(15)]
+runs = [c.get("/api/public/music/cron", headers=H).get_json() for _ in range(18)]
 with app.app_context():
     left = {t[0] for t in K.TOPICS} - {r["key"] for r in db.q("SELECT key FROM x24_music WHERE topic=1")}
-    check(not left and all(r["ok"] for r in runs), f"15 giờ là làm mới đủ {len(K.TOPICS)} dòng nhạc ({left})")
+    check(not left and all(r["ok"] for r in runs), f"18 giờ là làm mới đủ {len(K.TOPICS)} dòng nhạc ({left})")
     check(len(K.TOPICS) <= K.DAILY["cron"], "số dòng nhạc nằm trong hạn mức cron mỗi ngày")
     db.ex("UPDATE x24_music SET tried_at=? WHERE key='bolero'", (int(time.time()) - 86400,))
 c.get("/api/public/music/cron", headers=H)
