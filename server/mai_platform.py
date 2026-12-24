@@ -55,7 +55,7 @@ CATALOG = [
 # Trang có thật nhưng không giới thiệu cho khách: nội bộ, bản thử, hoặc đường dẫn ngắn / phụ của trang đã có trong danh mục
 NOT_LISTED = {"/admin", "/sb/admin", "/cms", "/hrm/login", "/dashboard/admin", "/dashboard/kiosk", "/demo", "/download", "/downloads", "/quen-mat-khau",
               "/", "/home", "/mai", "/shop", "/account", "/campaigns", "/campaigns/new", "/kiosk", "/tui-xu", "/phim-ngan",
-              "/films/mai", "/m4l", "/sb/kiosk", "/sb/quet-thu"}
+              "/films/mai", "/films/man-hinh", "/m4l", "/sb/kiosk", "/sb/quet-thu"}
 
 ASK_FILM = re.compile(r" (x24|comedy|films?|clips?|videos?|youtube|linh|tieu pham|phim hai|phim ngan|kenh hai|hai huoc|hai kich|phim (cua )?xanh24|giai tri|cuoi|chan qua|buon qua|tap (moi|nao|phim)) ")
 

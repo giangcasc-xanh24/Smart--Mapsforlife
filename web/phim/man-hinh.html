@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>X24 Comedy trên màn hình Xanh24 Go!</title>
+<!-- Một tập phim cho màn LED (server/film_studio.py: led_item). App chuyển mục khi hết giờ, không cắt trước khi hết tập.
+     Góc dưới bên phải để trống: app đặt mã QR "Đặt quảng cáo" ở đó. -->
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#07130D;color:#fff;font-family:"Be Vietnam Pro",Roboto,system-ui,sans-serif}
+body{background:radial-gradient(80% 60% at 60% 60%,#0F5A41,transparent 75%),#07130D}
+video{position:absolute;left:0;top:0;width:100%;height:74%;object-fit:contain}
+#t{position:absolute;left:4vw;right:30vw;top:75.5%;bottom:1.5%;display:flex;flex-direction:column;justify-content:center;gap:1vh}
+#q{width:26vw;background:#fff;line-height:0;flex:none}#q svg{width:100%;height:auto}
+small{font-size:3vw;font-weight:800;color:#5BE3A0}
+b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:3.6vw;line-height:1.25}
+span{font-size:3.2vw;line-height:1.3;font-weight:800;color:#FFD84D}
+@media(max-aspect-ratio:1/1){#t{display:grid;grid-template-columns:26vw 1fr;grid-template-rows:1fr auto auto auto 1fr;column-gap:3vw;align-items:center}#q{grid-row:1/6}small{grid-row:2}b{grid-row:3}span{grid-row:4}}
+@media(min-aspect-ratio:1/1){
+video{width:56.25vh;height:100%;left:7vw}
+body.w video{left:0;width:64vw}
+#t{left:calc(7vw + 56.25vh + 5vw);right:4vw;top:5vh;bottom:30vh;gap:1.6vh}
+body.w #t{left:67vw;right:2vw}
+#q{width:34vh}small{font-size:4vh}b{font-size:4.8vh}span{font-size:4.2vh;max-width:calc(100% - 4vw)}}
+</style>
+</head>
+<body>
+<video id="v" muted autoplay playsinline preload="auto"></video>
+<div id="t"><div id="q"></div><small>X24 COMEDY</small><b id="n"></b><span>Quét mã xem thêm nhiều tập hài khác</span></div>
+<script>
+var F = /*FILM*/null, V = document.getElementById('v'), wide = innerWidth > innerHeight && F.h, d = '', n = F.qr.length + 8;
+if (wide) document.body.className = 'w';
+F.qr.forEach(function (r, y) { for (var x = 0; x < r.length; x++) if (r[x] === '1') d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z'; });
+document.getElementById('q').innerHTML = '<svg viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges"><path d="' + d + '"/></svg>';
+document.getElementById('n').textContent = F.title;
+if (F.poster) V.poster = F.poster;
+V.src = wide ? F.h : F.v; V.play().catch(function () {});
+</script>
+</body>
+</html>

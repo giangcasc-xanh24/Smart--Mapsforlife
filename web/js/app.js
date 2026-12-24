@@ -1506,9 +1506,9 @@ function initKiosk() {
   const hb = async () => {
     try {
       const r = await api('/api/public/heartbeat', { method: 'POST', body: JSON.stringify({ device: DEVICE, screen: `${screen.width}x${screen.height}`, gps: S.live ? { lat: S.live.lat, lng: S.live.lng, acc: S.live.acc, src: S.live.src } : null }) });
-      if (S.cfgVer == null) S.cfgVer = r.config_version; else if (r.config_version !== S.cfgVer && Idle.active) location.reload();
+      if (S.cfgVer == null) S.cfgVer = r.config_version; else if (r.config_version !== S.cfgVer && Idle.active && !filmOn) location.reload();
       // Dữ liệu mới (địa điểm, quảng cáo, ranh giới…) được duyệt trên máy chủ → tự nạp lại khi kiosk đang ở chế độ chờ
-      if (r.data_version != null) { if (S.dataVer == null) S.dataVer = S.boot.data_version ?? r.data_version; if (r.data_version !== S.dataVer) { S.dataPending = true; if (Idle.active) location.reload(); } }
+      if (r.data_version != null) { if (S.dataVer == null) S.dataVer = S.boot.data_version ?? r.data_version; if (r.data_version !== S.dataVer) { S.dataPending = true; if (Idle.active && !filmOn) location.reload(); } }
     } catch { }
   };
   hb(); setInterval(hb, 60000);
@@ -1521,13 +1521,13 @@ function applyIdleText() {
   $('#idleQuick').innerHTML = qs.map(([c, ic]) => `<button data-qcat="${c}">${icon(ic, 22)} ${esc(c === 'transit' ? t('transit') : catName(S.catMap[c]) || c)}</button>`).join('');
 }
 async function loadAds() {
+  if (filmOn) { adsLate = true; return; } // không cắt ngang tập phim đang chiếu
   try { S.ads = (await api('/api/public/ads' + (DEVICE ? `?device=${encodeURIComponent(DEVICE)}` : ''))).items; } catch { S.ads = S.ads || []; }
   if (!S.ads.length) S.ads = [{ id: 0, media_type: 'html', html: `<div class='ad-hero ad-g1'><div class='ad-kicker'>Xanh24</div><h1>Go!</h1><p>${esc(t('idleSub'))}</p></div>`, duration_sec: 10 }];
   // Màn dọc: Mai giới thiệu Xanh24 Go! một lượt ở cuối mỗi vòng (id 0: không tính lượt phát quảng cáo)
   if (introUrl && innerHeight > innerWidth) S.ads = [...S.ads, { id: 0, media_type: 'video', media_url: introUrl, duration_sec: 10, intro: true }];
-  // Một đoạn phim ngắn nhiều người xem mỗi vòng (server/film_studio.py), đã nằm trọn trong bộ nhớ
-  const film = introFilms.length && innerHeight > innerWidth ? introFilms[filmIdx++ % introFilms.length] : null;
-  if (film) S.ads = [...S.ads, { id: 0, media_type: 'video', media_url: film.blob, duration_sec: 15, intro: true }];
+  // Phim X24 Comedy (server/film_studio.py) chiếu trọn tập, cứ filmGap phút một tập; tập nào chiếu thì playSlide chọn lúc tới lượt
+  if (introFilms.length) S.ads = [...S.ads, { id: 0, media_type: 'film', duration_sec: 60, intro: true }];
   const stage = $('#idleStage');
   stage.innerHTML = S.ads.map((a, i) => {
     let inner = '';
@@ -1541,24 +1541,25 @@ async function loadAds() {
   slideIdx = -1; if (Idle.active) playSlide(0);
 }
 // Tải trọn video vào bộ nhớ rồi mới đưa vào vòng chờ: mạng yếu / mất mạng không làm đứng màn
-let introUrl = '', introFilms = [], filmIdx = 0;
+let introUrl = '', introFilms = [], filmIdx = 0, filmAt = 0, filmGap = 5, filmOn = false, adsLate = false;
 async function loadFilms() {
   try {
-    const items = (await api('/api/public/films/kiosk')).items || [], old = introFilms, out = [];
+    const j = await api('/api/public/films/kiosk'), items = j.items || [], old = introFilms, out = [], land = innerWidth > innerHeight;
+    filmGap = j.gap || 5;
     for (const f of items) {
-      const had = old.find(o => o.v === f.v);
+      const src = land && f.h || f.v, had = old.find(o => o.src === src);
       if (had) out.push(had);
-      else await fetch(f.v).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => out.push({ ...f, blob: URL.createObjectURL(b) })).catch(() => { });
+      else await fetch(src).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => out.push({ ...f, src, blob: URL.createObjectURL(b) })).catch(() => { });
     }
     introFilms = out;
+    if (!old.length && out.length && Idle.active) loadAds();
     // tập bị thay: giải phóng bộ nhớ sau khi vòng chờ cũ đã vẽ lại
     setTimeout(() => old.filter(o => !out.includes(o)).forEach(o => URL.revokeObjectURL(o.blob)), 15 * 60000);
   } catch { }
 }
 function loadIntro() {
-  if (innerHeight <= innerWidth) return;
   loadFilms();
-  if (introUrl) return;
+  if (introUrl || innerHeight <= innerWidth) return;
   fetch('/assets/home/hero-mai-9x16.mp4').then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => { introUrl = URL.createObjectURL(b); if (Idle.active) loadAds(); }).catch(() => { });
 }
 let slideT, slideIdx = -1;
@@ -1568,6 +1569,18 @@ function pickFx() { let f; do f = FX[Math.floor(Math.random() * FX.length)]; whi
 // App Xanh24 Go! Kiosk: báo từng quảng cáo đã hiển thị để app ghi lượt phát có chữ ký (trang Go! không tự gửi proof nữa)
 const NATIVE_ADS = !!(window.X24Go && window.X24Go.native && window.X24Go.native());
 let shownAd = null;
+function filmHtml(f) {
+  return `<div class="idle-film${f.src === f.v ? '' : ' wide'}"><video src="${esc(f.blob)}" playsinline preload="auto"></video><div class="if-t"><div class="qr">${qrSVG(`${baseUrl()}/films?v=${f.id}`, { size: 300, dark: '#000' })}</div>
+    <div><small>X24 COMEDY</small><b>${esc(f.title)}</b><p>${esc(f.descr)}</p><span>${LANG === 'vi' ? 'Quét mã xem thêm nhiều tập hài khác' : 'Scan for more episodes'}</span></div></div></div>`;
+}
+// Hết tập (hoặc khách chạm màn): làm bù việc đã hoãn để không cắt ngang phim. Trả true khi đã tự vẽ lại màn chờ
+function filmDone() {
+  if (!filmOn) return false;
+  filmOn = false;
+  if (S.dataPending && Idle.active) { flushEvents(); location.reload(); return true; }
+  if (adsLate) { adsLate = false; loadAds(); return Idle.active; }
+  return false;
+}
 function reportShown() {
   if (NATIVE_ADS && shownAd?.id) { try { window.X24Go.played(String(shownAd.id), String(Date.now() - shownAd.t0)); } catch (e) { } }
   shownAd = null;
@@ -1575,9 +1588,14 @@ function reportShown() {
 function playSlide(i) {
   clearTimeout(slideT);
   reportShown();
+  if (filmDone()) return;
   const slides = $$('.idle-slide'); if (!slides.length) return;
   const prev = slideIdx;
   slideIdx = (i + slides.length) % slides.length;
+  if (S.ads[slideIdx].media_type === 'film') {
+    if (Date.now() - filmAt < filmGap * 60000) slideIdx = (slideIdx + 1) % slides.length; // chưa tới giờ chiếu phim: qua mục kế
+    else { filmOn = true; filmAt = Date.now(); slides[slideIdx].innerHTML = filmHtml(introFilms[filmIdx++ % introFilms.length]); }
+  }
   // chuyển cảnh: hiệu ứng ngẫu nhiên, cảnh cũ ra cùng lúc cảnh mới vào (lần đầu hiện ngay)
   const fx = prev >= 0 && prev !== slideIdx && slides[prev] ? pickFx() : '';
   slides.forEach((s, k) => {
@@ -1589,7 +1607,7 @@ function playSlide(i) {
   const ad = S.ads[slideIdx]; const v = slides[slideIdx].querySelector('video');
   if (NATIVE_ADS && window.X24Go.showing) { try { window.X24Go.showing(String(ad?.id || 0)); } catch (e) { } } // ảnh chụp màn hình ghi đúng quảng cáo
   if (v) { v.currentTime = 0; v.muted = ad?.sound === false; v.play().catch(() => { v.muted = true; v.play().catch(() => { }); }); // có tiếng theo cài đặt từng video (/admin → Quảng cáo chờ)
-    v.onended = () => playSlide(slideIdx + 1); if (ad?.intro) v.onerror = () => playSlide(slideIdx + 1); slideT = setTimeout(() => playSlide(slideIdx + 1), Math.max(ad.duration_sec || 30, 5) * 1000 + 60000); }
+    v.onended = () => playSlide(slideIdx + 1); if (ad?.intro) v.onerror = () => playSlide(slideIdx + 1); slideT = setTimeout(() => playSlide(slideIdx + 1), (filmOn ? 600 : Math.max(ad.duration_sec || 30, 5)) * 1000 + 60000); }
   else slideT = setTimeout(() => playSlide(slideIdx + 1), Math.max(ad.duration_sec || 10, 3) * 1000);
   if (ad?.id) { track('ad_impression', { ad: ad.id }); shownAd = { id: ad.id, t0: Date.now() }; }
 }
@@ -1601,7 +1619,7 @@ function enterIdle(reset = true) {
   $('#idle').hidden = false; playSlide(0);
 }
 function exitIdle() {
-  Idle.active = false; Idle.last = Date.now(); clearTimeout(slideT); reportShown();
+  Idle.active = false; Idle.last = Date.now(); clearTimeout(slideT); reportShown(); filmDone();
   $$('.idle-slide video').forEach(v => v.pause());
   $('#idle').hidden = true;
   S.session = Math.random().toString(36).slice(2);
@@ -1661,7 +1679,7 @@ function deviceMenu() {
   }
 }
 // Ứng dụng kiosk Android báo có dữ liệu mới → nạp lại khi về chế độ chờ
-window.X24DataChanged = () => { S.dataPending = true; if (Idle.active) { flushEvents(); location.reload(); } };
+window.X24DataChanged = () => { S.dataPending = true; if (Idle.active && !filmOn) { flushEvents(); location.reload(); } };
 
 boot().catch((e) => {
   console.error(e);

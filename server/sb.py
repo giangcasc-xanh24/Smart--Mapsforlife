@@ -581,7 +581,8 @@ def bundle(slug, code=None):
            "page_rev": _page_rev(skin_of(b))}
     out["films"] = _films(b, code) if on["events"] else []
     import film_studio
-    out["shorts"] = film_studio.kiosk_items() if on["events"] and ads_config(b).get("films", 1) != 0 else []  # phim ngắn nhiều người xem, chiếu ở slot thông tin màn chờ
+    out["shorts"] = film_studio.kiosk_items() if ads_config(b).get("films", 1) != 0 else []  # phim X24 Comedy, chiếu trọn tập ở slot thông tin màn chờ
+    out["shorts_gap"] = film_studio.kiosk_gap()
     if sb_campus.is_campus(b):
         out["campus"] = sb_campus.bundle(b)
     r = _db_row(slug)
