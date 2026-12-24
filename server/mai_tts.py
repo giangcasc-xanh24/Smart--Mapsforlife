@@ -50,6 +50,14 @@ VOICES = {  # nhà cung cấp → (giọng tiếng Việt, giọng tiếng Anh, 
     "fpt": ("banmai", "", 13 / 1e6),  # console.fpt.ai: 500.000đ / 1,5 triệu ký tự
     "fptai": ("std_banmai", "", 16.5 / 1e6),  # FPT AI Factory, model FPT.TTS-pro
 }
+# Vai phụ trong phim X24 Comedy cần giọng khác Mai. Thử lần lượt, giọng nào nhà cung cấp không nhận thì nghỉ một giờ rồi mới thử lại.
+CAST = {
+    "azure": {"nam": ("vi-VN-NamMinhNeural",), "nu": ("vi-VN-HoaiMyNeural",)},
+    "google": {"nam": ("vi-VN-Chirp3-HD-Charon",), "nu": ("vi-VN-Chirp3-HD-Kore",)},
+    "fpt": {"nam": ("leminh", "giahuy"), "nu": ("thuminh", "lannhi")},
+    "fptai": {"nam": ("std_quanganh", "fci_xuantoan", "fci_vietkhoa"), "nu": ("fci_phuongan", "std_banmai")},
+}
+_cast_bad = {}  # giọng → lúc được thử lại
 # Khoá tạo ở neo.fpt.ai (FPT AI Factory hiện nay) dùng token-api.fpt.ai; khoá AI Marketplace cũ dùng mkp-api.fptcloud.com.
 # Thử lần lượt, cổng nào nhận khoá thì nhớ lại dùng tiếp. FPT_TTS_URL đặt cứng một địa chỉ nếu cần.
 FPTAI_URLS = ("https://token-api.fpt.ai/v1/audio/speech", "https://mkp-api.fptcloud.com/v1/audio/speech")
@@ -305,7 +313,24 @@ def _daily_ok():
     return True
 
 
-def speak(text, lang="vi"):
+def speak_cast(text, cast):
+    """Như speak() nhưng bằng giọng nam / nữ của vai phụ."""
+    last = LookupError("voice")
+    for v in CAST.get(provider()[0], {}).get(cast, ()):
+        if time.time() < _cast_bad.get(v, 0):
+            continue
+        try:
+            return speak(text, "vi", v)
+        except (PermissionError, ValueError):
+            raise
+        except Exception as e:
+            if isinstance(e, urllib.error.HTTPError) and e.code in (400, 404, 422):   # không có giọng này
+                _cast_bad[v] = time.time() + 3600
+            last = e
+    raise last
+
+
+def speak(text, lang="vi", voice=""):
     """Trả (mp3 bytes, đã có sẵn trong đệm?) hoặc ném lỗi. Dùng cho API và để thử."""
     name, key = provider()
     if not name:
@@ -313,7 +338,7 @@ def speak(text, lang="vi"):
     t = speakable(text, lang)
     if not t:
         raise ValueError("empty")
-    voice = voice_for(name, lang)
+    voice = voice or voice_for(name, lang)
     if not voice:  # FPT chỉ có giọng tiếng Việt
         raise LookupError("lang")
     rate = os.environ.get("MAI_TTS_RATE", "") if name == "azure" else (_fpt_speed() if name in ("fpt", "fptai") else "")
@@ -358,7 +383,8 @@ def tts():
     if not _rate_ok("tts|" + _ip()):
         return jsonify(ok=False, error="rate"), 429
     try:
-        data, cached = speak(text, lang)
+        cast = j.get("cast") if j.get("cast") in ("nam", "nu") else ""
+        data, cached = speak_cast(text, cast) if cast else speak(text, lang)
     except ValueError:
         return jsonify(ok=False, error="empty"), 400
     except LookupError:

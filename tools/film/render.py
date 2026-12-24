@@ -32,8 +32,9 @@ import sound  # noqa: E402
 SR, TAIL = sound.SR, 2.6
 BASE = (os.environ.get("X24_SERVER_URL") or "https://www.xanh24.com").rstrip("/")
 MAI_SRC = os.path.join(HERE, "..", "..", "web", "assets", "home", "hero-mai-9x16.mp4")
-VOICE = {"L": "asetrate=44100*1.13,aresample=44100,atempo=0.97", "M": "atempo=1.04", "N": "asetrate=44100*0.86,aresample=44100"}
-GAP = {"": .22, "c": .85, "C": 1.5, "V": 1.5, "CV": 2.0, "D": 1.25}   # khoảng nghỉ cho khán giả sau câu
+VOICE = {"L": "asetrate=44100*1.13,aresample=44100,atempo=0.97", "M": "atempo=1.04", "nam": "anull", "nu": "asetrate=44100*0.95,aresample=44100"}   # N dùng giọng khác hẳn, theo ln["sex"]
+MALE_MAX = 175   # Hz: giọng nam mà cao hơn mức này là máy chủ trả nhầm giọng
+GAP = {"": .22, "c": .95, "C": 1.7, "V": 1.5, "CV": 2.0, "D": 1.25}   # khoảng nghỉ cho khán giả sau câu
 PLACES = ("san-khau", "pho-co", "van-phong", "bien", "hoang-hon", "dem")
 
 
@@ -66,17 +67,36 @@ def post(path, body, key=True):
         time.sleep(4 * (k + 1))
 
 
+def pitch(x):
+    """Cao độ giữa của giọng (Hz), 0 nếu không đo được. Nam thường 85-160, nữ 180-280."""
+    y, m, out = x[:SR * 6:4], int(SR / 4 * .05), []
+    lo, hi = int(SR / 4 / 400), int(SR / 4 / 70)
+    for a in range(0, len(y) - 2 * m, m // 2):
+        w = y[a:a + 2 * m] - y[a:a + 2 * m].mean()
+        if np.sqrt((w ** 2).mean()) < .3 * np.sqrt((y ** 2).mean()):
+            continue
+        r = np.correlate(w, w, "full")[len(w) - 1:] / (np.arange(len(w), 0, -1) / len(w))
+        k = lo + int(np.argmax(r[lo:hi]))
+        k = next((j for j in range(lo + 1, k) if r[j] > .88 * r[k] and r[j] >= r[j - 1] and r[j] >= r[j + 1]), k)   # tránh nhầm xuống nửa cao độ
+        if r[k] > .5 * r[0]:
+            out.append(SR / 4 / k)
+    return float(np.median(out)) if out else 0.0
+
+
 def speak(i, ln, d):
     """Giọng một câu: gọi giọng đọc của Mai, chỉnh cao độ theo nhân vật, cắt lặng hai đầu, cân bằng độ to."""
-    b = post("/api/public/mai/tts", {"text": ln["say"], "lang": "vi"}, key=False)
+    cast = ("nu" if ln.get("sex") == "nu" else "nam") if ln["who"] == "N" else ""
+    b = post("/api/public/mai/tts", {"text": ln["say"], "lang": "vi", "cast": cast}, key=False)
     if not isinstance(b, bytes) or len(b) < 500:
         raise RuntimeError("Không lấy được giọng đọc")
     open(f"{d}/v{i}.mp3", "wb").write(b)
     cut = "silenceremove=start_periods=1:start_threshold=-45dB"
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"{d}/v{i}.mp3", "-af", f"aresample=44100,{VOICE[ln['who']]},{cut},areverse,{cut},areverse", "-ac", "1", "-f", "s16le", "-"], capture_output=True, check=True).stdout
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"{d}/v{i}.mp3", "-af", f"aresample=44100,{VOICE[cast or ln['who']]},{cut},areverse,{cut},areverse", "-ac", "1", "-f", "s16le", "-"], capture_output=True, check=True).stdout
     x = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
     if len(x) < SR * .2:
         raise RuntimeError("Giọng đọc rỗng")
+    if cast == "nam" and pitch(x) > MALE_MAX:
+        raise RuntimeError(f"Vai nam nhưng nhận giọng nữ ({pitch(x):.0f} Hz)")
     return np.clip(x / (np.sqrt((x ** 2).mean()) + 1e-6) * .11, -1, 1)
 
 
@@ -244,12 +264,12 @@ def main():
             with tempfile.TemporaryDirectory() as d:
                 files, total = render(job, d)
                 urls = {k: upload(p, f"phim-{job['id']}-{k}" + os.path.splitext(p)[1]) for k, p in files.items()}
-            post("/api/public/studio/worker/done", {"id": job["id"], "files": urls, "dur": round(total, 1), "qc": job.get("qc")})
+            post("/api/public/studio/worker/done", {"id": job["id"], "files": urls, "dur": round(total, 1), "qc": job.get("qc"), "sv": sound.VERSION, "redo": job.get("redo") or 0})
             n += 1
         except Exception as e:
             bad += 1
             traceback.print_exc()
-            post("/api/public/studio/worker/done", {"id": job["id"], "error": f"{type(e).__name__}: {e}"[:400]})
+            post("/api/public/studio/worker/done", {"id": job["id"], "redo": job.get("redo") or 0, "error": f"{type(e).__name__}: {e}"[:400]})
     return 1 if bad else 0
 
 

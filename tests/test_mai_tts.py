@@ -187,4 +187,16 @@ k = open(os.path.join(ROOT, "web", "sb", "kiosk.html"), encoding="utf-8").read()
 check('src="/js/mai-speak.js"' in g and 'id="qS"' in g and "data-say" in g and "MaiSpeak.prime()" in g, "xanh24.com/guest: nút loa tự đọc + nút Nghe từng câu")
 check('src="/js/mai-speak.js"' in k and "MaiSpeak.say(txt" in k and "MaiSpeak.stop()" in k, "kiosk đọc câu trả lời bằng giọng máy chủ, hết phiên thì dừng")
 
+# ---- giọng nam / nữ cho vai phụ trong phim
+real_speak, real_prov, asked = T.speak, T.provider, []
+def cast_speak(text, lang="vi", voice=""):
+    asked.append(voice)
+    if voice == "std_quanganh": raise urllib.error.HTTPError("u", 400, "voice", {}, None)
+    return MP3, False
+T.speak, T.provider = cast_speak, lambda: ("fptai", "sk-x")
+check(T.speak_cast("Chào Linh", "nam")[0] == MP3 and asked == ["std_quanganh", "fci_xuantoan"], "giọng nam đầu không có thì dùng giọng nam kế tiếp")
+asked.clear(); T.speak_cast("Chào Linh", "nam"); check(asked == ["fci_xuantoan"], "giọng không có thì không hỏi lại ngay")
+asked.clear(); c.post("/api/public/mai/tts", json={"text": "Con ơi", "cast": "nu"}, headers={"X-Forwarded-For": "8.8.4.4"}); check(asked == ["fci_phuongan"], "vai nữ dùng giọng khác Mai")
+asked.clear(); c.post("/api/public/mai/tts", json={"text": "Con ơi", "cast": "std_abc"}, headers={"X-Forwarded-For": "8.8.4.5"}); check(asked == [""], "không cho gọi giọng tuỳ ý từ ngoài")
+T.speak, T.provider = real_speak, real_prov
 print(f"OK {ok} kiểm tra")

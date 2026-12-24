@@ -450,4 +450,23 @@ with app.app_context():
     check(st["off"] and st["off"][0]["title"] and len(st["kids"]) == len(st["off"]), "trang Kết nối báo video tắt bình luận và video bị xếp dành cho trẻ em")
     yt["cmoff"] = yt["kids"] = False; st = stats_now()
     check(not st["off"] and not st["kids"] and st["at"], "bật lại bình luận → hết cảnh báo")
+sx = lambda role, **k: F.sex_of({"role": role, **k})
+check([sx(x) for x in ("Mẹ Linh, gọi điện", "bà nội của Linh", "Bạn thân của Linh", "cô gái đang check-in")] == ["nu"] * 4 and [sx(x) for x in ("sếp của Linh", "anh đồng nghiệp", "bạn hẹn của Linh", "anh bạn học cũ, ở quán cà phê", "người lạ")] == ["nam"] * 5 and sx("sếp", sex="nu") == "nu", "nhân vật thứ ba có giọng nam hoặc nữ đúng vai")
+with app.app_context():
+    ex("UPDATE film_scripts SET status='rendered' WHERE status IN ('approved','rendering')"); ex("UPDATE film_videos SET yt_state='skip' WHERE yt_id=''")
+    sid9 = ex("INSERT INTO film_scripts(title,body,status,created_at) VALUES('Cũ',?,'rendered',1)", (json.dumps({"lines": [{"who": "N", "role": "Mẹ Linh", "say": "Con ơi"}]}),))
+    vid9 = ex("INSERT INTO film_videos(script_id,title,files,status,yt_id,yt_state,dur,created_at) VALUES(?,'Cũ',?,'published','','',30,1)", (sid9, json.dumps({"v": "/media/cu.mp4", "qc": {"look": 80}})))
+W = lambda k, b=None: c.post("/api/public/studio/worker/" + k, headers=W1, json=b or {}).json
+j9 = W("next")["job"]
+check(j9["redo"] == vid9 and j9["lines"][0]["sex"] == "nu" and W("next")["job"] is None and W("count")["n"] == 0, "tập tiếng cũ chưa lên YouTube được dựng lại, mỗi lần một máy")
+with app.app_context():
+    ex("UPDATE film_meta SET v='0' WHERE k IN ('yt_pause','yt_stats_at')"); ex("UPDATE film_videos SET yt_at=1 WHERE yt_id<>''"); yt["limit"] = False; n0 = len(yt["up"]); Y.step()
+    check(len(yt["up"]) == n0, "bản tiếng cũ không được đăng YouTube")
+W("done", {"id": sid9, "redo": vid9, "files": {"v": "/media/moi.mp4"}, "dur": 31, "sv": 2})
+with app.app_context():
+    v9 = q("SELECT * FROM film_videos WHERE id=?", (vid9,), one=True); f9 = json.loads(v9["files"])
+    check(f9["v"] == "/media/moi.mp4" and f9["sv"] == 2 and f9["qc"]["look"] == 80 and v9["status"] == "published" and not F.redo_list(), "dựng lại xong thì thay tệp tại chỗ, giữ nguyên bài đăng")
+    ex("UPDATE film_videos SET files='{\"v\": \"/media/a.mp4\", \"redo_n\": 3}' WHERE id=?", (vid9,))
+W("done", {"id": sid9, "redo": vid9, "error": "x"})
+with app.app_context(): check(not F.redo_list() and json.loads(q("SELECT files FROM film_videos WHERE id=?", (vid9,), one=True)["files"])["v"] == "/media/a.mp4", "dựng lại hỏng 3 lần thì giữ bản cũ")
 print(f"OK {ok} kiểm tra")

@@ -237,6 +237,7 @@ def step():
     ex("UPDATE film_videos SET yt_state='error', yt_error='Lần đăng trước bị ngắt giữa chừng. Kiểm tra YouTube Studio rồi bấm Thử lại.' WHERE yt_state='uploading' AND updated_at<?", (now() - 900,))
     last = q("SELECT MAX(yt_at) t FROM film_videos WHERE yt_id<>''", one=True)["t"] or 0
     v = None if F._int(F.meta("yt_pause", "0"), 0, 1 << 40) > now() or not due(slots(c), last) else q("SELECT v.*, s.body FROM film_videos v LEFT JOIN film_scripts s ON s.id=v.script_id WHERE v.status='published' AND v.yt_id='' AND v.yt_state='' "
+      "AND NOT (v.script_id IS NOT NULL AND v.files LIKE '%\"v\"%' AND v.files NOT LIKE '%\"sv\"%') "      # bản tiếng cũ: chờ dựng lại
       "ORDER BY CASE WHEN s.body LIKE ? THEN 0 ELSE 1 END, v.published_at, v.id LIMIT 1", ('%"genre": "tam"%',), one=True)     # chuyện thời sự lên trước cho kịp nóng
     if v and F._rowcount("UPDATE film_videos SET yt_state='uploading', updated_at=? WHERE id=? AND yt_state=''", (now(), v["id"])) == 1:
         try:

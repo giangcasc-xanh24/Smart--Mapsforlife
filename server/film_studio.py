@@ -301,6 +301,16 @@ def _recent_titles(n=150):
 
 
 # ------------------------------------------------------------------ kiểm tra kịch bản
+_NU = re.compile(r"^(mẹ|má|bà|cô|chị|dì|thím|mợ|vợ|nữ|bé gái|con gái|em gái|bạn gái|bạn thân|hoa hậu)\b|\b(cô gái|nữ|chị|mẹ|bà)\b", re.I)
+
+
+def sex_of(x):
+    """Giọng của nhân vật thứ ba: nam hay nu. AI ghi rõ thì theo, kịch bản cũ thì đoán theo vai."""
+    if x.get("sex") in ("nam", "nu"):
+        return x["sex"]
+    return "nu" if _NU.search(unicodedata.normalize("NFC", re.split(r"\s+(?:của|với)\s+", str(x.get("role") or ""))[0])) else "nam"
+
+
 def clean_body(d, fmt="short"):
     """Chuẩn hoá kịch bản AI/người viết về đúng khuôn máy dựng hiểu. Trả (body, cảnh báo)."""
     flags, lines = [], []
@@ -317,6 +327,7 @@ def clean_body(d, fmt="short"):
             ln["place"] = x["place"]
         if who == "N":
             ln["role"] = _s(x.get("role"), 30) or "Người lạ"
+            ln["sex"] = sex_of(dict(x, role=ln["role"]))
         c = x.get("card")
         if isinstance(c, dict) and _s(c.get("title"), 40):
             ln["card"] = {"emoji": _s(c.get("emoji"), 8), "title": _s(c.get("title"), 40), "items": [_s(i, 34) for i in (c.get("items") if isinstance(c.get("items"), list) else [])[:3] if _s(i, 34)]}
@@ -350,7 +361,7 @@ JUDGE_BY = "Giám khảo AI"
 SCRIPT_FMT = """Trả về DUY NHẤT một JSON:
 {"title":"tên tập ≤60 ký tự, gây tò mò, có từ khoá người ta hay tìm (tên món, tên chỗ, tình huống), không giật tít sai","descr":"mô tả 2-3 câu cho YouTube, câu đầu nói rõ tập này về chuyện gì","tags":["6-8 từ khoá riêng của tập, không dấu #"],
 "place":"bối cảnh chính, một mã trong: """ + "; ".join(f"{k} ({v})" for k, v in PLACES.items()) + """",
-"lines":[{"who":"L|M|N","role":"chỉ với N","say":"lời để máy đọc: viết số, viết tắt thành chữ; xanh24.com viết là 'Xanh hai tư chấm com'","cap":"phụ đề, ngắt dòng bằng | mỗi đoạn ≤30 ký tự","react":"tiếng sau câu: '' không, c cười nhỏ, C cười to, V vỗ tay, CV cả hai, D tiếng dồn kịch tính (chỉ dùng cho hài drama, ngay sau câu gây sốc, tối đa 2 lần)","place":"chỉ ghi khi câu này chuyển sang bối cảnh khác","card":{"emoji":"một biểu tượng","title":"≤24 ký tự","items":["≤3 dòng ngắn"]}}]}
+"lines":[{"who":"L|M|N","role":"chỉ với N","sex":"chỉ với N: nam|nu, đúng giới của vai; cùng một vai thì giữ nguyên cả tập","say":"lời để máy đọc: viết số, viết tắt thành chữ; xanh24.com viết là 'Xanh hai tư chấm com'","cap":"phụ đề, ngắt dòng bằng | mỗi đoạn ≤30 ký tự","react":"tiếng sau câu: '' không, c cười nhỏ, C cười to, V vỗ tay, CV cả hai, D tiếng dồn kịch tính (chỉ dùng cho hài drama, ngay sau câu gây sốc, tối đa 2 lần)","place":"chỉ ghi khi câu này chuyển sang bối cảnh khác","card":{"emoji":"một biểu tượng","title":"≤24 ký tự","items":["≤3 dòng ngắn"]}}]}
 HÌNH: người xem thấy Linh (người thật) nói trước máy quay hoặc Mai trong màn hình, không thấy hành động nào khác. Vì vậy mọi miếng hài phải nằm trong LỜI và trong card; đừng viết chuyện phải nhìn thấy mới hiểu.
 card là bảng minh hoạ hiện cạnh người nói (hoá đơn, tin nhắn, danh sách, biển báo), dùng 1-3 câu trong tập, chỗ nào hình làm câu vui hơn; bỏ khoá card ở các câu khác. Card không nhắc lại nguyên lời thoại."""
 
@@ -736,6 +747,7 @@ def _worker(fn):
     return w
 
 
+OLD_SOUND = "yt_id='' AND yt_state='' AND script_id IS NOT NULL AND files LIKE '%\"v\"%' AND files NOT LIKE '%\"sv\"%'"
 WAITING = "status='approved' OR (status='rendering' AND claimed_at<?)"
 
 
@@ -767,7 +779,37 @@ def _github(url, tok):
 def worker_count():
     """Máy dựng hỏi trước khi cài công cụ: hết việc thì tắt ngay, đỡ tốn giờ máy."""
     set_meta("worker_at", now())
-    return jsonify(n=q("SELECT COUNT(*) n FROM film_scripts WHERE " + WAITING, (now() - STALE,), one=True)["n"])
+    return jsonify(n=q("SELECT COUNT(*) n FROM film_scripts WHERE " + WAITING, (now() - STALE,), one=True)["n"] + len(redo_list()))
+
+
+def redo_list():
+    """Tập dựng trước khi có tiếng cười và giọng vai phụ mới (24/12/2026) mà chưa lên YouTube: dựng lại rồi mới đăng. Hỏng 3 lần thì giữ bản cũ."""
+    return [v for v in q("SELECT * FROM film_videos WHERE " + OLD_SOUND + " AND status IN ('published','review') ORDER BY id")
+            if now() - _int(_jl(v["files"], {}).get("redo_at"), 0, 1 << 40) > STALE]
+
+
+def _job(r, **more):
+    import film_news
+    b = _jl(r["body"], {})
+    s = q("SELECT title FROM film_series WHERE id=?", (r["series_id"],), one=True) if r["series_id"] else None
+    nw = b.get("news") if b.get("genre") == "tam" else None
+    lines = [dict(x, sex=sex_of(x)) if x.get("who") == "N" else x for x in b.get("lines") or []]
+    return {"show": film_news.SHOW if nw else "", "id": r["id"], "title": r["title"], "channel": r["channel"], "format": r["format"], "series": s["title"] if s else "", "ep": r["ep_no"] or 0,
+            "place": b.get("place") or "san-khau", "lines": film_news.dress(lines, nw) if nw else lines, **more}
+
+
+def _redo_done(d):
+    v = q("SELECT * FROM film_videos WHERE id=? AND " + OLD_SOUND, (_int(d["redo"], 0, 1 << 40),), one=True)
+    if not v:
+        return jsonify(ok=True)
+    old, new = _jl(v["files"], {}), clean_files(d.get("files"))
+    if d.get("error") or not new.get("v"):
+        if _int(old.get("redo_n"), 0, 99) >= MAX_TRIES:
+            old["sv"] = 0
+    else:
+        old.update(new, sv=_int(d.get("sv"), 1, 99, 1))
+    ex("UPDATE film_videos SET files=?, dur=?, updated_at=? WHERE id=? AND yt_id=''", (_dj(old), float(d.get("dur") or 0) or v["dur"], now(), v["id"]))
+    return jsonify(ok=True)
 
 
 @studio.route("/api/public/studio/worker/next", methods=["POST"])
@@ -778,11 +820,12 @@ def worker_next():
     ex("UPDATE film_scripts SET status='failed', error='Dựng quá số lần cho phép' WHERE status='rendering' AND claimed_at<? AND tries>=?", (now() - STALE, MAX_TRIES))
     for r in q("SELECT * FROM film_scripts WHERE " + WAITING + " ORDER BY CASE WHEN body LIKE ? THEN 0 WHEN series_id IS NULL THEN 2 ELSE 1 END, score DESC, id LIMIT 5", (now() - STALE, film_news.IS_TAM)):
         if _rowcount("UPDATE film_scripts SET status='rendering', claimed_at=?, tries=tries+1 WHERE id=? AND status=? AND claimed_at=?", (now(), r["id"], r["status"], r["claimed_at"])) == 1:
-            b = _jl(r["body"], {})
-            s = q("SELECT title FROM film_series WHERE id=?", (r["series_id"],), one=True) if r["series_id"] else None
-            nw = b.get("news") if b.get("genre") == "tam" else None
-            return jsonify(job={"show": film_news.SHOW if nw else "", "id": r["id"], "title": r["title"], "channel": r["channel"], "format": r["format"], "series": s["title"] if s else "", "ep": r["ep_no"] or 0,
-                                "place": b.get("place") or "san-khau", "lines": film_news.dress(b.get("lines") or [], nw) if nw else b.get("lines") or []})
+            return jsonify(job=_job(r))
+    for v in redo_list():
+        r, f = q("SELECT * FROM film_scripts WHERE id=?", (v["script_id"],), one=True), _jl(v["files"], {})
+        f.update(redo_at=now(), redo_n=_int(f.get("redo_n"), 0, 99) + 1, **({} if r else {"sv": 0}))
+        if _rowcount("UPDATE film_videos SET files=? WHERE id=? AND files=?", (_dj(f), v["id"], v["files"])) == 1 and r:
+            return jsonify(job=_job(r, redo=v["id"]))
     return jsonify(job=None)
 
 
@@ -810,6 +853,8 @@ def clean_files(f):
 @_worker
 def worker_done():
     d = request.get_json(silent=True) or {}
+    if d.get("redo"):
+        return _redo_done(d)
     r = q("SELECT * FROM film_scripts WHERE id=?", (_int(d.get("id"), 0, 1 << 40),), one=True)
     if not r:
         return jsonify(error="Không có kịch bản"), 404
@@ -822,6 +867,7 @@ def worker_done():
     files = clean_files(d.get("files"))
     if not files.get("v"):
         return jsonify(error="Thiếu video dọc"), 400
+    files["sv"] = _int(d.get("sv"), 1, 99, 1)
     if _rowcount("UPDATE film_scripts SET status='rendered', error='', updated_at=? WHERE id=? AND status='rendering'", (now(), r["id"])) != 1:
         return jsonify(error="Kịch bản không còn ở bước dựng"), 409
     b = _jl(r["body"], {})
