@@ -153,8 +153,20 @@ def mai_frames():
 def render(job, d, at=None):
     long = job.get("format") == "long"
     W, H = (1920, 1080) if long else (1080, 1920)
+    for i, ln in enumerate(job["lines"]):   # ảnh minh hoạ của bảng tin; tải hỏng thì bảng vẫn hiện chữ
+        c = ln.get("card") or {}
+        if c.get("img"):
+            try:
+                if not re.fullmatch(r"/uploads/[\w/.-]+", c["img"]) or ".." in c["img"]:
+                    raise ValueError("đường dẫn ảnh lạ")
+                urllib.request.urlretrieve(BASE + c["img"], f"{d}/img{i}.jpg")
+                c["img"] = f"img{i}.jpg"
+            except (OSError, ValueError) as e:
+                print(f"Bỏ ảnh minh hoạ: {e}", flush=True)
+                for k in ("img", "by"):
+                    c.pop(k, None)
     tl = timeline(job, d)
-    json.dump({"w": W, "h": H, "title": job["title"], "channel": job.get("channel") or "x24", "series": job.get("series") or "", "ep": job.get("ep") or 0,
+    json.dump({"w": W, "h": H, "title": job["title"], "channel": job.get("channel") or "x24", "series": job.get("series") or "", "ep": job.get("ep") or 0, "show": job.get("show") or "",
                "place": job.get("place") if job.get("place") in PLACES else "san-khau"}, open(f"{d}/job.json", "w"), ensure_ascii=False)
     env = dict(os.environ, MAI_DIR=mai_frames())
     env.pop("STUDIO_WORKER_KEY", None)

@@ -101,6 +101,63 @@ def ideas():
     return [r["idea"] for r in q("SELECT idea FROM film_site_comments WHERE idea<>'' AND status='shown' AND created_at>? ORDER BY created_at DESC LIMIT 20", (now() - 7 * 86400,))]
 
 
+# ------------------------------------------------------------------ đề xuất phim
+def _traits(v):
+    """Đặc điểm của một phim để so với phim người xem đã thích: bộ phim, thể loại, kênh, tính năng, bối cảnh, từ khoá."""
+    F = _F()
+    b = F._jl(v["body"], {})
+    out = {("kieu", b.get("genre") or "hai"): 1.0, ("kenh", v["channel"]): .3}
+    if v["series_id"]:
+        out[("bo", v["series_id"])] = 1.6
+    if v["feature"] and v["feature"] != "khong":
+        out[("viec", v["feature"])] = .8
+    if b.get("place"):
+        out[("canh", b["place"])] = .3
+    for w in F._words(" ".join(str(t) for t in F._jl(v["tags"], [])[:8])):
+        out[("tu", w)] = .35
+    return out
+
+
+def recommend(who, n, have=(), seen=(), fin=(), show="", rnd=None):
+    """n phim kế tiếp: ngẫu nhiên có trọng số. Phim giống phim đã thích hoặc đã xem hết lên trước, phim mới và phim nhiều người thích được cộng điểm,
+    phim đã xem thì lùi lại, và cứ 4 phim có 1 phim chọn hoàn toàn ngẫu nhiên để người xem gặp tuyến mới. have = phim trang đã tải, không trả lại."""
+    import math
+    import random
+    F, rnd, t = _F(), rnd or random.Random(), now()
+    rows = [v for v in q("SELECT v.*, s.body, s.feature FROM film_videos v LEFT JOIN film_scripts s ON s.id=v.script_id WHERE v.status='published' ORDER BY v.published_at DESC, v.id DESC LIMIT 500")]
+    if show:
+        rows = [v for v in rows if F._jl(v["body"], {}).get("genre") == show]
+    tr = {v["id"]: _traits(v) for v in rows}
+    liked = {r["video_id"] for r in q("SELECT video_id FROM film_likes WHERE who=? ORDER BY at DESC LIMIT 100", (who,))} if who else set()
+    taste = {}
+    for i, w in [(i, 1.0) for i in liked] + [(i, .35) for i in fin if i not in liked]:
+        for k, x in (tr.get(i) or {}).items():
+            taste[k] = taste.get(k, 0) + w * x
+    top = max(taste.values(), default=0)
+    lk = counts([v["id"] for v in rows])
+    seen, have = set(seen), set(have)
+
+    def base(v):
+        age = max(0, t - (v["published_at"] or 0)) / 86400
+        news = F._jl(v["body"], {}).get("genre") == "tam"      # chuyện thời sự nguội nhanh hơn chuyện hài thường
+        s = 1.2 * math.exp(-age / (2 if news else 10)) - (1.5 if news and age > 7 else 0)
+        s += .12 * math.log1p((v["views"] or 0) + (v["yt_views"] or 0)) + .25 * math.log1p(lk[v["id"]][0] + (v["yt_likes"] or 0))
+        if top:
+            mine = tr[v["id"]]
+            s += 2.2 * sum(x * taste.get(k, 0) / top for k, x in mine.items()) / sum(mine.values())
+        return s - (2.5 if v["id"] in seen or v["id"] in liked else 0) + rnd.random() * 1.4
+    pool = sorted(((base(v), v) for v in rows if v["id"] not in have), key=lambda x: -x[0])
+    out = []
+    while pool and len(out) < n:
+        if len(out) % 4 == 3:
+            fresh = [i for i, (_, v) in enumerate(pool) if v["id"] not in seen and v["id"] not in liked]
+            i = rnd.choice(fresh) if fresh else 0
+        else:       # tránh hai phim liền nhau cùng một bộ
+            i = next((i for i, (_, v) in enumerate(pool[:12]) if not out or not v["series_id"] or v["series_id"] != out[-1]["series_id"]), 0)
+        out.append(pool.pop(i)[1])
+    return out, bool(pool)
+
+
 # ------------------------------------------------------------------ Mai trả lời
 def answer(rows):
     """Mai đọc và trả lời các bình luận đang 'new'. Mỗi câu chỉ một lượt máy chủ được giữ."""

@@ -31,7 +31,7 @@ def _on(mod):
 CATALOG = [
     ("K1", "Films Xanh24 · kênh hài X24 Comedy", "/films", _on("film_studio"),
      "Kênh phim hài ngắn của chính Xanh24, ra mắt 24/12/2026, ngày nào cũng có tập mới. Hai nhân vật: Linh cá sấu (cô gái háu ăn, lanh mồm, nhân vật ảo) và "
-     "Mai (chính Mai, trợ lý thật thà). Chuyện đời thường, ăn uống, đi chơi ở Hà Nội. Xem miễn phí ở mục Films trên xanh24.com, và trên YouTube kênh @xanh24smart."),
+     "Mai (chính Mai, trợ lý thật thà). Chuyện đời thường, ăn uống, đi chơi ở Hà Nội, và tuyến Tám chuyện xã hội bàn vui về chuyện có thật trên báo. Xem miễn phí ở mục Films trên xanh24.com, và trên YouTube kênh @xanh24smart."),
     ("K2", "Bản đồ Xanh24", "/ban-do", None,
      "Bản đồ Hà Nội: tìm địa điểm, quán ăn, y tế, di tích, điểm du lịch, màn hình Xanh24 Go!; chỉ đường đi bộ, xe máy, ô tô."),
     ("K3", "Sự kiện Hà Nội", "/events/", _on("x24_events"), "Sự kiện, lễ hội, trận bóng tâm điểm ở Hà Nội, cập nhật tự động; lưu, thích, thêm vào lịch."),

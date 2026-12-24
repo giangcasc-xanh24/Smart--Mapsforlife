@@ -5,7 +5,7 @@ const {chromium} = require('playwright'), fs = require('fs'), path = require('pa
   const dir = process.argv[2], secs = process.argv.slice(3), tl = JSON.parse(fs.readFileSync(dir + '/tl.json')), job = JSON.parse(fs.readFileSync(dir + '/job.json'));
   const TY = {html: 'text/html; charset=utf-8', jpg: 'image/jpeg', webp: 'image/webp', woff2: 'font/woff2'};
   const srv = http.createServer((q, s) => {
-    const p = decodeURIComponent(q.url.split('?')[0]), root = p.startsWith('/mai/') ? process.env.MAI_DIR : __dirname, f = path.join(root, p.startsWith('/mai/') ? p.slice(4) : p);
+    const p = decodeURIComponent(q.url.split('?')[0]), root = p.startsWith('/mai/') ? process.env.MAI_DIR : p.startsWith('/tap/') ? dir : __dirname, f = path.join(root, /^\/(mai|tap)\//.test(p) ? p.slice(4) : p);
     if (!f.startsWith(path.resolve(root))) { s.statusCode = 403; return s.end(); }
     fs.readFile(f, (e, b) => { if (e) { s.statusCode = 404; return s.end(); } s.setHeader('content-type', TY[f.split('.').pop()] || 'application/octet-stream'); s.end(b); });
   }).listen(0, '127.0.0.1');

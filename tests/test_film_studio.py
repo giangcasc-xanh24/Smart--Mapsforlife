@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "server"))
 import db; db.UPLOAD_DIR = os.path.join(tmp, "uploads")
 from app import create_app
 import sb_mai as M, film_studio as F, film_youtube as Y, media, ai_usage
+import film_news; film_news.due = (lambda real: lambda day, c: real(day, c) if c.get('news') == 0 else 0)(film_news.due)
 app = create_app(); c = app.test_client()
 ok = 0
 def check(cond, msg):
@@ -316,6 +317,69 @@ with app.app_context():
     check("id=t1" in yt["del"] and not q("SELECT 1 x FROM film_site_comments WHERE id=?", (i1["id"],), one=True), "bản trên YouTube cũng được gỡ")
     yt["cmoff"] = True; ex("UPDATE film_videos SET yt_id='vidB', yt_at=1 WHERE id=?", (v2,)); cc()
     check(q("SELECT yt_state FROM film_site_comments WHERE id=?", (ids[3],), one=True)["yt_state"] == "off", "video tắt bình luận thì bỏ qua, không thử mãi")
+# --- đề xuất phim
+import random
+with app.app_context():
+    ex("DELETE FROM film_likes")
+    base = q("SELECT * FROM film_scripts WHERE status<>'idea' AND body<>'{}' LIMIT 1", one=True)
+    for i in range(40):
+        sid = ex("INSERT INTO film_scripts(title,body,status,feature,created_at) VALUES(?,?,'rendered',?,1)", (f"R{i}", json.dumps({"genre": "drama" if i % 4 == 0 else "", "place": "bien"}), "an-uong" if i % 4 == 0 else "khong"))
+        ex("INSERT INTO film_videos(title,script_id,status,published_at,files) VALUES(?,?,'published',?,'{}')", (f"R{i}", sid, int(time.time()) - 86400))
+    R = {r["title"]: r["id"] for r in q("SELECT id,title FROM film_videos WHERE title LIKE 'R%'")}; dr = {R[f"R{i}"] for i in range(0, 40, 4)}
+    share = lambda who: sum(v["id"] in dr for k in range(30) for v in S.recommend(who, 8, rnd=random.Random(k))[0]) / 240
+    a0 = share("la"); [ex("INSERT INTO film_likes(video_id,who,at) VALUES(?,?,1)", (R[f"R{i}"], "thich")) for i in (0, 4)]
+    a1 = share("thich"); check(a1 > a0 * 1.8 and a1 < .95, f"thích hài drama → được gợi ý nhiều hơn, vẫn có tuyến khác ({a0:.0%} → {a1:.0%})")
+    one = lambda k: [v["id"] for v in S.recommend("la", 6, rnd=random.Random(k))[0]]
+    check(one(1) != one(2), "mỗi lần mở một thứ tự khác")
+    vs = [v["id"] for v in S.recommend("la", 6, seen=list(R.values())[:34], rnd=random.Random(3))[0]]; check(len(set(vs) & set(list(R.values())[:34])) <= 2, "phim đã xem lùi lại sau")
+    x1 = app.test_client().get("/api/public/films?mix=1&limit=6"); h = ".".join(str(x["id"]) for x in x1.json["items"])
+    x2 = app.test_client().get("/api/public/films?mix=1&limit=6&have=" + h).json; check(x1.json["more"] and "no-store" in x1.headers["Cache-Control"] and not {x["id"] for x in x2["items"]} & {x["id"] for x in x1.json["items"]}, "tải tiếp không trùng phim, không lưu đệm chung")
+    ex("DELETE FROM film_videos WHERE title LIKE 'R%'"); ex("DELETE FROM film_scripts WHERE title LIKE 'R%' AND created_at=1"); ex("DELETE FROM film_likes")
+# --- Tám chuyện xã hội
+import film_news as N, mai_cards as MC
+rfc = time.strftime("%a, %d %b %Y %H:%M:%S +0000", time.gmtime(time.time() - 3600))
+it = lambda u, t, d=rfc: f"<item><title><![CDATA[{t}]]></title><link>{u}</link><pubDate>{d}</pubDate></item>"
+trend = "<rss><item><title>phở chua</title><ht:approx_traffic>5000+</ht:approx_traffic>" + "".join(f"<ht:news_item><ht:news_item_title>Phở chua gây sốt</ht:news_item_title><ht:news_item_url>{u}</ht:news_item_url></ht:news_item>" for u in ("https://laodong.vn/pho-1.ldo", "https://tinla.example/pho")) + "</item></rss>"
+def get(url, limit=0):
+    if url == N.TRENDS: return trend
+    if "dantri" in url and "rss" in url: raise OSError("hỏng")
+    if "rss" in url: return "<rss>" + it("https://vnexpress.net/pho-2.html", "B&aacute;t phở chua") + it("https://vnexpress.net/cu.html", "Cũ", "Mon, 01 Jan 2024 00:00:00 +0000") + it("https://la.example/x", "Lạ") + it("https://tuoitre.vn/a.htm", "Xe đạp") + it("https://znews.vn/b.html", "Mèo") + "</rss>"
+    return "<html><body><p>" + "Quán phở chua ở Hà Nội đông khách mùa lạnh. " * 30 + "</p></body></html>"
+N._get = get
+with app.app_context():
+    items = N.collect(); U1 = {x["url"] for x in items}
+    check(U1 == {"https://laodong.vn/pho-1.ldo", "https://vnexpress.net/pho-2.html", "https://tuoitre.vn/a.htm", "https://znews.vn/b.html"} and "Dân trí" in F.meta("news_err") and any(x["title"] == "Bát phở chua" for x in items), "đọc tin: chỉ báo trong danh sách, bỏ tin cũ, một nguồn hỏng vẫn chạy")
+    check(N.outlet("https://tuoitre.vn.lua.dao/x") == "" and N.outlet("https://video.vnexpress.net/x") == "VnExpress", "tên miền giả bị loại")
+    real, nw = F._ai, {"errs": [], "facts": [[1, 2], [1, 2], [2, 1], [1]], "seen": []}
+    def ai(system, user, mt, timeout=0):
+        nw["seen"].append((system, user))
+        if "TIÊU ĐỀ:" in user:
+            ix = {x["url"]: i for i, x in enumerate(items)}
+            return {"stories": [{"topic": "một báo", "ids": [ix["https://vnexpress.net/pho-2.html"]]}, {"topic": "Phở chua đông khách", "ids": [ix["https://laodong.vn/pho-1.ldo"], ix["https://vnexpress.net/pho-2.html"]]}]}
+        if "BÀI 1" in user: return {"ok": True, "topic": "Phở chua lên ngôi", "facts": [{"t": f"Dữ kiện {i}", "in": b} for i, b in enumerate(nw["facts"])], "angle": "Linh xếp hàng nhầm quán", "img": "noodle soup"}
+        if "KỊCH BẢN \"" in user and "DỮ KIỆN ĐÃ" in user: return {"errors": nw["errs"]}
+        return real(system, user, mt, timeout)
+    F._ai = ai
+    img = lambda i, l: {"title": "noodle", "thumb": "", "url": f"https://upload.wikimedia.org/{i}.jpg", "author": "An", "license": l, "page": "https://commons.wikimedia.org/x"}
+    MC.search_images = lambda *a, **k: [img(1, "CC BY-SA 4.0"), img(2, "CC BY 4.0")]; MC.ai_fit = lambda s_, it_, k, rules=None: [0]; MC._fetch_image = lambda u: u.encode(); MC._save_img = lambda b: {"url": "/uploads/2026/12/" + b.decode().rsplit("/", 1)[1]}
+    day = F.day_of(); r = N.step(day, 1); s1 = q("SELECT * FROM film_scripts WHERE body LIKE ?", (N.IS_TAM,), one=True); n1 = json.loads(s1["body"])["news"]
+    check(r["added"] == 1 and n1["facts"] == ["Dữ kiện 0", "Dữ kiện 1", "Dữ kiện 2"] and len(n1["src"]) == 2 and n1["img"]["url"].endswith("/2.jpg"), "chỉ giữ dữ kiện có hai báo nêu, ảnh đúng giấy phép")
+    nw["facts"] = [[1, 2], [1]]; check(N.read({"items": [x for x in items if "pho" in x["url"]]}) is None, "không đủ dữ kiện được xác nhận thì bỏ chuyện")
+    check(F.pick_develop(day, F.cfg())["id"] == s1["id"], "tin nóng được viết trước")
+    nw["seen"].clear(); F.write_script(s1); s1 = q("SELECT * FROM film_scripts WHERE id=?", (s1["id"],), one=True)
+    check(json.loads(s1["body"])["news"]["src"] and s1["flags"] == "[]" and any("TÁM CHUYỆN XÃ HỘI" in a and "Dữ kiện 1" in b for a, b in nw["seen"]) and s1["status"] == "approved", "viết từ dữ kiện, khớp tin thì tự duyệt")
+    nw["errs"] = ["Linh nói quán đóng cửa, tin không có"]; F.write_script(s1); s2 = q("SELECT * FROM film_scripts WHERE id=?", (s1["id"],), one=True)
+    check(s2["status"] == "draft" and "Đối chiếu tin" in s2["flags"], "câu không khớp tin → chờ anh Giang duyệt")
+    F._ai = real; ex("UPDATE film_scripts SET status='approved', claimed_at=0, flags='[]' WHERE id=?", (s1["id"],))
+W_ = {"Authorization": "Bearer khoa-may-dung"}
+job = c.post("/api/public/studio/worker/next", headers=W_, json={}).json["job"]; cd = [x["card"] for x in job["lines"] if (x.get("card") or {}).get("note")]
+check(job["id"] == s1["id"] and job["show"] == N.SHOW and len(cd) == 1 and cd[0]["img"] and "Lao Động" in cd[0]["note"] and "An, CC BY 4.0" in cd[0]["by"], "máy dựng nhận tập thời sự trước, có bảng tin ghi tên báo và tác giả ảnh")
+with app.app_context():
+    vv = ex("INSERT INTO film_videos(title,script_id,status,published_at,files) VALUES('Tám 1',?,'published',?,'{}')", (s1["id"], int(time.time())))
+    j = app.test_client().get("/api/public/films?mix=1&show=tam").json; check([x["id"] for x in j["items"]] == [vv] and len(j["items"][0]["src"]) == 2 and j["tam"], "lọc riêng tuyến Tám chuyện, có đường dẫn bài báo")
+    check("https://laodong.vn/pho-1.ldo" in N.credit(n1) and "commons.wikimedia.org" in N.credit(n1), "mô tả YouTube dẫn nguồn tin và ảnh")
+    F.set_meta("news_at", "0"); check(N.due(day, dict(F.cfg(), news=0)) == 0, "tắt được tuyến này")
+    ex("UPDATE film_scripts SET status='approved', created_at=1 WHERE id=?", (s1["id"],)); N.step(day, 0); check(q("SELECT status FROM film_scripts WHERE id=?", (s1["id"],), one=True)["status"] == "rejected", "tin nguội thì bỏ")
 sq3 = open(os.path.join(ROOT, "server/migrations_main/0020_film_social.sql"), encoding="utf-8").read()
 sq2 = open(os.path.join(ROOT, "server/migrations_main/0019_film_comments.sql"), encoding="utf-8").read()
 sql = open(os.path.join(ROOT, "server/migrations_main/0018_film_studio.sql"), encoding="utf-8").read()

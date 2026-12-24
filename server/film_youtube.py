@@ -183,7 +183,7 @@ LIMITS = re.compile(r"uploadLimitExceeded|quotaExceeded|rateLimitExceeded|dailyL
 def _upload(v, tok):
     import film_studio as F
     from media import media_signed_url
-    f, s = F._jl(v["files"], {}), q("SELECT format FROM film_scripts WHERE id=?", (v["script_id"],), one=True)
+    f, s = F._jl(v["files"], {}), q("SELECT format, body FROM film_scripts WHERE id=?", (v["script_id"],), one=True)
     rel = f.get("h") if (s and s["format"] == "long" and f.get("h")) else (f.get("v") or f.get("h"))
     src = media_signed_url((rel or "").replace("/media/", "", 1))
     if not src:
@@ -194,8 +194,13 @@ def _upload(v, tok):
         raise RuntimeError("Tệp video quá lớn hoặc rỗng")
     series = q("SELECT title FROM film_series WHERE id=?", (v["series_id"],), one=True) if v["series_id"] else None
     title, tail = _clean(v["title"], 90), f" | {_clean(series['title'], 40)} tập {v['ep_no']}" if series else " | Linh cá sấu"
+    b = F._jl(s["body"], {}) if s else {}
+    news = b.get("news") if b.get("genre") == "tam" else None
+    if news:
+        import film_news
+        tail = " | " + film_news.SHOW
     title += tail if len(title + tail) <= 100 else ""
-    descr = _clean(v["descr"], 3000) + (f"\n\nLinh cá sấu và trợ lý Mai của Xanh24 kể chuyện hài hước mỗi ngày.\nXem đủ các tập: {_base()}/films?v={v['id']}&utm_source=youtube\nHỏi trợ lý Mai: {_base()}"
+    descr = _clean(v["descr"], 3000) + (_clean(film_news.credit(news), 1500) if news else "") + (f"\n\nLinh cá sấu và trợ lý Mai của Xanh24 kể chuyện hài hước mỗi ngày.\nXem đủ các tập: {_base()}/films?v={v['id']}&utm_source=youtube\nHỏi trợ lý Mai: {_base()}"
                                         "\n\nLinh và Mai là nhân vật ảo do Xanh24 sáng tạo, có dùng AI.\n#Xanh24 #LinhCaSau #HaiHuoc")
     meta = {"snippet": {"title": title[:100], "description": descr, "tags": _tags(F._jl(v["tags"], [])), "categoryId": "23", "defaultLanguage": "vi", "defaultAudioLanguage": "vi"},
             "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
@@ -222,7 +227,8 @@ def step():
     # Đang tải dở mà máy chủ chết: không tự đăng lại (tránh trùng video), báo lỗi để người bấm Thử lại sau khi xem kênh
     ex("UPDATE film_videos SET yt_state='error', yt_error='Lần đăng trước bị ngắt giữa chừng. Kiểm tra YouTube Studio rồi bấm Thử lại.' WHERE yt_state='uploading' AND updated_at<?", (now() - 900,))
     last = q("SELECT MAX(yt_at) t FROM film_videos WHERE yt_id<>''", one=True)["t"] or 0
-    v = None if F._int(F.meta("yt_pause", "0"), 0, 1 << 40) > now() or not due(slots(c), last) else q("SELECT * FROM film_videos WHERE status='published' AND yt_id='' AND yt_state='' ORDER BY published_at, id LIMIT 1", one=True)
+    v = None if F._int(F.meta("yt_pause", "0"), 0, 1 << 40) > now() or not due(slots(c), last) else q("SELECT v.*, s.body FROM film_videos v LEFT JOIN film_scripts s ON s.id=v.script_id WHERE v.status='published' AND v.yt_id='' AND v.yt_state='' "
+      "ORDER BY CASE WHEN s.body LIKE ? THEN 0 ELSE 1 END, v.published_at, v.id LIMIT 1", ('%"genre": "tam"%',), one=True)     # chuyện thời sự lên trước cho kịp nóng
     if v and F._rowcount("UPDATE film_videos SET yt_state='uploading', updated_at=? WHERE id=? AND yt_state=''", (now(), v["id"])) == 1:
         try:
             tok = _token()
@@ -239,7 +245,8 @@ def step():
         F.set_meta("yt_note", "")
         try:  # xếp vào danh sách phát; hỏng thì bỏ qua, video đã lên rồi
             s = q("SELECT title, premise FROM film_series WHERE id=?", (v["series_id"],), one=True) if v["series_id"] else None
-            pid = _playlist(tok, f"s{v['series_id']}", s["title"] + " | X24 Comedy", s["premise"]) if s else F.meta("yt_pl:" + v["channel"])
+            pid = _playlist(tok, f"s{v['series_id']}", s["title"] + " | X24 Comedy", s["premise"]) if s else \
+                _playlist(tok, "tam", "Tám chuyện xã hội | X24 Comedy", "Linh cá sấu hóng hớt, Mai đính chính: chuyện có thật đang được bàn tán, kể theo kiểu hài.") if '"genre": "tam"' in (v["body"] or "") else F.meta("yt_pl:" + v["channel"])
             if pid:
                 _call(tok, "POST", "playlistItems?part=snippet", {"snippet": {"playlistId": pid, "resourceId": {"kind": "youtube#video", "videoId": yid}}})
         except Exception as e:
