@@ -102,6 +102,7 @@ DEFAULTS = {
     "auto_lessons": True,    # tự áp dụng bài học AI rút ra
     "youtube": True,         # tự đăng YouTube sau khi duyệt (chỉ chạy khi đã nối kênh)
     "yt_per_day": 30, "yt_from": 6, "yt_to": 23,   # số video công chiếu mỗi ngày, rải đều từ giờ này tới giờ kia (giờ Hà Nội)
+    "tiktok": True, "tt_per_day": 4,          # gửi bản nháp vào hộp thư TikTok (film_tiktok.py); TikTok chỉ cho 5 bản chờ mỗi 24 giờ
     "auto_look": True, "min_look": 65,        # AI xem khung hình trước khi tự đăng
     "kpi_growth": 20, "drama_max": 12,        # % tăng mục tiêu mỗi ngày; số kịch bản hài drama tối đa mỗi ngày
     "cm_on": True, "cm_auto": True, "cm_per_day": 80,   # Mai trả lời bình luận YouTube (film_comments.py)
@@ -663,6 +664,14 @@ def tick():
     except Exception as e:
         print(f"  (Xưởng phim: YouTube {type(e).__name__}: {e})")
         out.append({"step": "youtube", "error": str(e)[:200]})
+    try:
+        import film_tiktok
+        y = film_tiktok.step()
+        if y:
+            out.append(y)
+    except Exception as e:
+        print(f"  (Xưởng phim: TikTok {type(e).__name__}: {e})")
+        out.append({"step": "tiktok", "error": str(e)[:200]})
     import film_kpi
     try:
         w = film_kpi.step_look()
@@ -984,10 +993,11 @@ def _video_pub(v, names):
 def admin_overview():
     if not enabled():
         return _off()
+    import film_tiktok
     import film_youtube
     cnt = lambda t: {r["status"]: r["n"] for r in q(f"SELECT status, COUNT(*) n FROM {t} GROUP BY status")}
     return jsonify(enabled=True, cfg=cfg(), progress=progress(), scripts=cnt("film_scripts"), videos=cnt("film_videos"), features=FEATURES, spent=round(ai_spent(), 2), places=PLACES,
-                   youtube=film_youtube.status(), worker_key=bool(os.environ.get("STUDIO_WORKER_KEY") or os.environ.get("CRON_SECRET")),
+                   youtube=film_youtube.status(), tiktok=film_tiktok.status(), worker_key=bool(os.environ.get("STUDIO_WORKER_KEY") or os.environ.get("CRON_SECRET")),
                    kick=bool(os.environ.get("GITHUB_RENDER_TOKEN")), kick_err=meta("kick_err", ""),
                    lessons_pending=q("SELECT COUNT(*) n FROM film_lessons WHERE status='proposed'", one=True)["n"])
 
@@ -996,7 +1006,7 @@ def admin_overview():
 @require("users.manage")
 def admin_cfg():
     d, c = request.get_json(silent=True) or {}, cfg()
-    lim = {"cm_per_day": (0, 120), "cm_sync_per_day": (0, 60), "min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "news": (0, 12), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
+    lim = {"tt_per_day": (1, 5), "cm_per_day": (0, 120), "cm_sync_per_day": (0, 60), "min_look": (40, 100), "kpi_growth": (0, 100), "drama_max": (0, 40), "ai_budget": (0, 5000), "news": (0, 12), "yt_per_day": (1, 90), "yt_from": (0, 22), "yt_to": (1, 23), "ideas": (0, 200), "develop": (0, 100), "linh": (0, 100), "long": (0, 20), "series_eps": (0, 14), "min_script": (50, 100), "min_video": (50, 100), "kiosk_n": (0, 8), "kiosk_min_views": (0, 10 ** 9)}
     for k in DEFAULTS:
         if k not in d:
             continue
