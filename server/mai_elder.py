@@ -145,7 +145,8 @@ _MY_AGE = re.compile(W + r"(?:tôi|mình|tui|toi|minh)(?: (?:năm nay|đã|đư�
 _CARE = _pair(W + r"(người già|người cao tuổi|người lớn tuổi|viện dưỡng lão|nhà dưỡng lão|tuổi già|hộ lý|chăm (sóc )?(bố|mẹ|ông|bà|cụ)|cha mẹ già|bố mẹ già)" + E)
 _HEALTH = _pair(W + r"(bệnh|huyết áp|tiểu đường|đái tháo đường|mỡ máu|đột quỵ|tai biến|đau (lưng|đầu|khớp|gối|bụng|ngực|chân|tay|vai|dạ dày|nhức)|nhức mỏi|mất ngủ|khó ngủ|chóng mặt|"
                 r"hoa mắt|ù tai|táo bón|tiểu đêm|tim mạch|(uống|đơn|liều|loại|hết|quên) thuốc|thuốc (ngủ|bổ|tây|nam|bắc|huyết áp|giảm đau)|uống thuốc|khám|bác sĩ|xương khớp|loãng xương|parkinson|alzheimer|lẫn|lú lẫn|sa sút trí tuệ|hay quên|sụt cân|biếng ăn|khó thở|sốt|ho nhiều|"
-                r"vắc xin|vaccine|tiêm phòng|phẫu thuật|mổ|đục thuỷ tinh thể|đục thủy tinh thể|tim đập|run tay|thực phẩm chức năng|thuốc bổ)" + E)
+                r"vắc xin|vaccine|tiêm phòng|phẫu thuật|mổ|đục thuỷ tinh thể|đục thủy tinh thể|tim đập|run tay|thực phẩm chức năng|thuốc bổ|"
+                r"(cai|bỏ|thèm) thuốc|cai nghiện thuốc|zona|giời leo|phế cầu|ung thư|tiền đình|trào ngược|đông y|châm cứu|bấm huyệt|an cung|tuyến tiền liệt)" + E)
 _SAD = _pair(W + r"(buồn( quá| lắm| chán| tủi)?|cô đơn|cô quạnh|lủi thủi|tủi thân|thui thủi|nhớ (chồng|vợ|con|ông ấy|bà ấy|ông nhà|bà nhà|nhà tôi)|(chồng|vợ|ông nhà|bà nhà|con)( [\wÀ-ỹ]+)? (mất|qua đời)|"
              r"gánh nặng|vô dụng|không ai (hỏi|quan tâm|nói chuyện)|chẳng ai|bị bỏ rơi|muốn khóc|khóc|lo quá|sợ quá|bị lừa|mất tiền)" + E, True)
 

@@ -1,6 +1,6 @@
 """Mai với người cao tuổi: nhận dấu hiệu nguy cấp (trả lời 115 ngay, không qua AI), nhận ra ai đang nói chuyện và xưng hô đúng,
 không bán hàng khi khách buồn / đau, không ghi nhớ chuyện sức khoẻ."""
-import json, os, sys, tempfile
+import json, os, re, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tmp = tempfile.mkdtemp()
 os.environ.update({"XANH24_DATA_DIR": tmp, "XANH24_DB": os.path.join(tmp, "t.db"), "XANH24_ADMIN_PASSWORD": "Admin@2026x", "XANH24_XU": "1",
@@ -65,6 +65,17 @@ check([E.pronoun_for("female", a) for a in (59, 60, 74, 75, 84, 85)] == ["", "b�
 x = E.ctx({"mode": "elder", "pron": "bà"})
 check("{" not in x and 'Gọi "bà"' in x and "KHÔNG tự xin" in x and "tuyệt đối không gợi ý mua" in x and "CHƯA có tính năng kết bạn" in x and "KHÔNG chẩn đoán" in x, "đủ mục: xưng hô, quà, mua sắm, kết nối, sức khoẻ")
 check(E.ctx({"mode": ""}) == "" and E.ctx(None) == "", "khách thường: câu lệnh không dài thêm")
+
+# ---------- 3b. tài liệu Giang gửi 24/12: phòng bệnh, tiêm phòng, đông y, cai thuốc lá
+for t in ("Ông nhà tôi muốn cai thuốc lá", "Zona có lây không", "Có nên tiêm phế cầu", "Bị trào ngược thì ăn gì", "Đi châm cứu ở đâu tốt"):
+    check(E.state(t)["mode"], f"câu về sức khoẻ có hướng dẫn hộ lý: {t}")
+check(not E.state("Khu vực hút thuốc ở tầng mấy")["mode"], "hỏi khu vực hút thuốc của toà nhà không bị coi là hỏi bệnh")
+for f in ("phong-benh-nguoi-cao-tuoi", "cai-thuoc-la", "cham-soc-nguoi-cao-tuoi"):
+    its = json.load(open(os.path.join(ROOT, "server/mai_docs", f + ".json"), encoding="utf-8"))["items"]
+    bad = [v for i in its for v in [i["q"]] + (i.get("v") or []) if E.danger(v) and v != "Người tiểu đường run tay vã mồ hôi"]  # câu này đúng là dấu hiệu tụt đường
+    check(not bad, f"{f}: câu hỏi kiến thức không bị nhầm là cấp cứu {bad[:3]}")
+    txt = " ".join(i["a"] for i in its).lower()
+    check(not re.search(r"\d ?mg\b|viên/ngày|sắc uống|thang/ngày", txt), f"{f}: không có liều thuốc, không có bài thuốc sắc")
 
 # ---------- 4. qua máy chủ thật
 sent, reply = [], {"text": '{"kind":"general","text":"Cháu nghe đây ạ.","intent":"tâm sự","quiet":true,"go_ad":{"goal":"khac"},"learn":["bị tiểu đường","sống một mình","thích nghe chèo"]}'}
