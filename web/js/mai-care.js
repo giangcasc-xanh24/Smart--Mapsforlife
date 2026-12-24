@@ -1,0 +1,212 @@
+/* Mục "Người thân & bạn bè" trên trang Mai (/guest): Mai chăm sóc người thân, kết bạn bằng QR, trò chuyện riêng hoặc có Mai.
+   Máy chủ: server/mai_care.py (chỉ chạy khi XANH24_CARE=1; chưa bật thì trang như cũ).
+   Dùng chung $, esc, api, login, USER, TOKEN, CHAT, TAB, render, qrSvg, fzSet của web/guest/index.html. */
+(function () {
+  "use strict";
+  const P = new URLSearchParams(location.search);
+  let CS = (P.get("cs") || "").slice(0, 60), KN = (P.get("kn") || "").slice(0, 60), WANT = P.get("tab") === "kn";
+  let S = null, ROOM = null, timer = 0, ntimer = 0;
+  const A = "/api/public/care", post = (p, b, m) => api(A + p, {method: m || "POST", body: b || {}});
+  const css = `.kn{padding:10px 0 24px;display:flex;flex-direction:column;gap:12px}.kn h3{margin:0;font-size:1.08rem}.kn .hd{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.kn .card p{margin:6px 0 0;line-height:1.5}.kn .card p.st{color:var(--tx)}.kn .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.kn .btn,.knm .btn{min-height:44px;justify-content:center;cursor:pointer}
+.kn .li{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:0;border-top:1px solid var(--li);padding:12px 2px;font:inherit;color:inherit}.kn button.li{cursor:pointer}.kn .li:first-of-type{border-top:0}
+.kn .li b{display:block}.kn .li small{color:var(--mu);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kn .li>span:first-child{flex:1;min-width:0}.kn .bd{background:var(--or);color:#fff;border-radius:999px;font-size:.78rem;font-weight:700;padding:2px 9px}
+.kn .tag{font-size:.78rem;font-weight:600;border-radius:999px;padding:3px 10px;background:#EAF6EE;color:#00692F}.kn .tag.w{background:#FFF1E8;color:#B23B00}
+.knn{border:1px solid var(--li);border-left:5px solid var(--cy);background:#fff;border-radius:14px;padding:12px 14px;margin-top:10px}.knn.e{border-color:#B42318;background:#FFF5F4}.knn.s{border-left-color:var(--or)}.knn p{margin:0;white-space:pre-line;line-height:1.5}.knn .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.knn .btn{min-height:44px;cursor:pointer}.knn a.red{background:#B42318}
+.kno{align-self:stretch;margin:2px 0 6px}.kno .btn{white-space:normal;text-align:center;min-height:44px;cursor:pointer}
+.knm textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--li);border-radius:10px;font:inherit;font-size:16px;min-height:74px}.knm h3{margin:0 30px 4px 0}.knm .sub{color:var(--mu);font-size:.9rem;margin:0 0 8px;line-height:1.5}.knm .q{max-width:230px;margin:10px auto}.knm .q svg{width:100%;height:auto;display:block;stroke:none}.knm .q svg *{stroke:none}
+.knm ul{margin:8px 0;padding-left:20px;line-height:1.55}.knm .ck{display:flex;gap:10px;align-items:center;color:var(--tx);font-size:1rem;padding:9px 0;min-height:26px}.knm .ck input{width:22px;height:22px;flex:none}.knm .w100{width:100%;margin-top:8px}.knm .lnk{word-break:break-all;font-size:.84rem;background:#F6F8F4;border-radius:10px;padding:9px 11px}
+.knm.big .box{font-size:1.12rem;max-width:520px}.knm.big .btn{font-size:1.12rem;min-height:54px}.knm .cc{border:1px solid var(--li);border-radius:12px;padding:4px 10px 10px;margin-top:8px}
+.rm{display:flex;flex-direction:column;flex:1;min-height:0}.rm .rmt{display:flex;align-items:center;gap:8px;padding:8px 0}.rm .rmt b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rm .rmt small{display:block;font-weight:400;color:var(--mu);overflow:hidden;text-overflow:ellipsis}.rm .rmt button{border:0;background:none;color:var(--cy);font:inherit;font-weight:600;min-height:44px;padding:0 8px;cursor:pointer}
+.rm .lg{flex:1;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0}.rm .m{max-width:82%;background:#fff;border:1px solid var(--li);border-radius:16px;padding:9px 13px;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}.rm .m.me{align-self:flex-end;background:#E4F4EA;border-color:#CDE9D7}.rm .m.bot{background:#F0FAF4;border-color:#BFE3CC}.rm .m small{display:block;font-weight:700;color:var(--cy);font-size:.8rem}.rm .wr{display:block;margin-top:6px;color:#B23B00;font-size:.86rem;font-weight:600}
+.rm .cm{border:1px solid #BFE3CC;background:#F0FAF4;color:#00692F;border-radius:999px;padding:0 14px;font:inherit;font-weight:600;min-height:44px;white-space:nowrap;cursor:pointer}`;
+  const stl = document.createElement("style"); stl.textContent = css; document.head.appendChild(stl);
+  const on = () => !!(S && S.on), tel = p => String(p || "").replace(/[^\d+]/g, "");
+  const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+  const at = t => new Date(t * 1000).toLocaleString("vi-VN", {hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit"});
+  function modal(html, big) {
+    $("#mod").innerHTML = `<div class="modal knm${big ? " big" : ""}"><div class="box" role="dialog" aria-modal="true"><button class="x" id="knX" aria-label="Đóng">${IC.x}</button>${html}<div class="err" id="knE" role="alert"></div></div></div>`;
+    $("#knX").onclick = close; return $("#mod .box");
+  }
+  const close = () => { $("#mod").innerHTML = ""; };
+  const fail = e => { const b = $("#knE"); if (b) { b.textContent = e.message || "Có lỗi, thử lại nhé."; b.scrollIntoView({block: "nearest"}); } else toast(e.message); };
+  function toast(t) { modal(`<p style="margin:8px 30px 12px 0;line-height:1.5">${esc(t)}</p><button class="btn w100" id="knK">Đã hiểu</button>`); $("#knK").onclick = close; }
+  /* hỏi lại trong trang, không dùng hộp thoại của trình duyệt */
+  function sure(t, yes, fn) { modal(`<p style="margin:8px 30px 12px 0;line-height:1.5">${esc(t)}</p><button class="btn w100" id="knK">${esc(yes)}</button><button class="btn sec w100" id="knN">Thôi</button>`); $("#knN").onclick = close; $("#knK").onclick = () => fn().then(() => { close(); return load(); }).catch(fail); }
+
+  /* ---------- trạng thái + tin báo ---------- */
+  function load() {
+    return api(A + "/state").then(j => { S = j;
+      if (j.token) { TOKEN = j.token; ls(TK, TOKEN); }
+      strip(); if (TAB === "kn" && !ROOM) render(); return j; }).catch(() => S);
+  }
+  function strip() {  /* tin báo + "Hôm nay bác khoẻ không" phía trên ô chat; khách chưa đăng nhập giữ lời mời đăng ký cũ */
+    const el = $("#ndg"); if (!el || !USER || !on() || !S.login) return;
+    if ((S.caring || []).length || (S.cared || []).length) { const c = document.querySelector(`.chips [data-s="${MaiCare.chip}"]`); if (c) c.remove(); }
+    if (ROOM) return;
+    const rank = {emergency: 0, silent: 1, tired: 2, msg: 3}, ns = (S.notes || []).slice().sort((a, b) => (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9)), n = ns[0];
+    let h = "";
+    if (n) { const c = (S.caring || []).find(c => n.text.includes(c.name)), nums = /emergency|silent|tired/.test(n.kind) && c ? [[`Gọi ${c.name}`, c.phone]].concat((c.contacts || []).map(x => [`Gọi ${x.name}`, x.phone])).filter(x => x[1]).slice(0, 3) : [];
+      h += `<div class="knn ${n.kind === "emergency" ? "e" : n.kind === "silent" ? "s" : ""}" role="status"><p>${n.kind === "msg" && !/qua Mai:/.test(n.text) && n.from ? `<b>${esc(n.from)} nhắn:</b> ` : ""}${esc(n.text)}</p><div class="row">${nums.map(x => `<a class="btn${n.kind === "emergency" ? " red" : ""}" href="tel:${esc(tel(x[1]))}">${esc(x[0])}</a>`).join("")}<button class="btn sec" data-ns="${n.id}">Đã xem${ns.length > 1 ? ` (còn ${ns.length - 1} tin)` : ""}</button></div></div>`; }
+    else if ((S.cared || []).some(c => c.share) && !S.feel) { const p = S.cared[0].pron;
+      h += `<div class="knn"><p>Hôm nay ${esc(p)} thấy trong người thế nào ạ?</p><div class="row"><button class="btn" data-fl="ok">${esc(cap(p))} khoẻ</button><button class="btn sec" data-fl="tired">Hơi mệt</button></div></div>`; }
+    el.innerHTML = h;
+    el.onclick = ev => { const b = ev.target.closest("[data-ns],[data-fl]"); if (!b) return; b.disabled = true;
+      (b.dataset.ns ? post("/seen", {ids: [+b.dataset.ns]}) : post("/ping", {feel: b.dataset.fl}).then(() => { if (b.dataset.fl === "tired") post("/flush"); })).then(load).catch(() => { b.disabled = false; }); };
+  }
+
+  /* ---------- trang chính ---------- */
+  function view() {
+    if (ROOM) return roomView();
+    if (!on() || !S.login) { $("#view").innerHTML = `<div class="kn"><p>Đang mở…</p></div>`; load(); return; }
+    const badge = c => c.status === "invited" ? `<span class="tag w">Chờ đồng ý</span>` : !c.share ? `<span class="tag w">Đang tắt báo tin</span>` : c.sum && c.sum.late ? `<span class="tag w">Chưa thấy phản hồi</span>` : `<span class="tag">Mai đang bầu bạn</span>`;
+    const you = c => c.status_text.replace(/anh\/chị/g, "bạn").replace(/Anh\/chị/g, "Bạn");
+    const caring = S.caring.map(c => `<div class="card"><div class="hd"><h3>${esc(c.name)}${c.rel !== "người thân" ? ` <small style="font-weight:400;color:var(--mu)">(${esc(c.rel)})</small>` : ""}</h3>${badge(c)}</div><p class="st">${esc(you(c))}</p>
+      ${c.contacts.length ? "" : `<p>Chưa có số liên lạc khẩn cấp. Thêm một người ở gần để Mai đưa vào tin báo.</p>`}
+      <div class="row">${c.status === "invited" && c.made ? `<button class="btn" data-lk="${c.id}">Lấy mã QR</button>` : ""}${c.phone ? `<a class="btn" href="tel:${esc(tel(c.phone))}">Gọi điện</a>` : ""}${c.status === "active" ? `<button class="btn sec" data-ms="${c.id}">Nhắn qua Mai</button>` : ""}<button class="btn sec" data-ed="${c.id}">Cài đặt</button></div></div>`).join("");
+    const cared = S.cared.map(c => `<div class="card"><h3>${esc(c.name)} nhờ Mai bầu bạn với mình</h3><p>${c.share ? `Mai báo cho ${esc(c.name)} ý chính về sức khoẻ, tâm trạng, chuyện nguy cấp, và khi hơn ${c.silent_hours} giờ không thấy mình trả lời. Mai không kể nguyên văn.` : "Mình đang tắt phần báo tin. Mai không báo gì cả, kể cả khi có chuyện gấp."}</p>
+      <div class="row">${c.phone ? `<a class="btn" href="tel:${esc(tel(c.phone))}">Gọi ${esc(c.name)}</a>` : ""}<button class="btn sec" data-sh="${c.id}|${c.share ? 0 : 1}">${c.share ? "Tắt báo tin" : "Bật lại báo tin"}</button><button class="btn sec" data-en="${c.id}">Dừng hẳn</button></div></div>`).join("");
+    const asks = S.asks.map(a => `<div class="card"><h3>${esc(a.name)} muốn nhờ Mai chăm sóc bạn</h3><p>Bạn xem Mai sẽ báo những gì rồi quyết định nhé.</p><div class="row"><button class="btn" data-ca="${a.id}">Xem lời mời</button></div></div>`).join("");
+    const rooms = S.rooms.map(r => `<button class="li" data-rm="${r.id}"><span><b>${esc(r.name)}${r.mai ? ` · có Mai` : ""}</b><small>${esc(r.last || "Chưa có tin nhắn")}</small></span>${r.unread ? `<span class="bd">${r.unread}</span>` : ""}</button>`).join("");
+    const fr = S.friends.map(f => f.ask ? `<div class="li"><span><b>${esc(f.name)}</b><small>muốn kết bạn</small></span><button class="btn" data-fa="${f.uid}|accept">Đồng ý</button><button class="btn sec" data-fa="${f.uid}|remove">Bỏ qua</button></div>`
+      : `<button class="li" data-fo="${f.uid}"><span><b>${esc(f.name)}</b></span><span style="color:var(--cy);font-weight:600">Mở</span></button>`).join("");
+    $("#view").innerHTML = `<div class="kn">${asks}${cared}
+      <div class="hd"><h3>Mai chăm sóc người thân</h3>${S.caring.length ? `<button class="btn sec" data-nw="1">Thêm người thân</button>` : ""}</div>
+      ${caring || `<div class="card"><p style="margin:0">Mai bầu bạn, nhắc và để ý sức khoẻ cho bố mẹ, ông bà. Bạn hỏi Mai là biết hôm nay các cụ thế nào, và được báo khi có dấu hiệu nguy cấp hoặc lâu không thấy phản hồi.</p><div class="row"><button class="btn" data-nw="1">Nhờ Mai chăm sóc người thân</button></div></div>`}
+      <div class="hd" style="margin-top:6px"><h3>Trò chuyện</h3>${S.friends.some(f => !f.ask) ? `<button class="btn sec" data-gr="1">Tạo nhóm</button>` : ""}</div>
+      <div class="card" style="padding:4px 14px">${rooms || `<p style="margin:12px 0">Kết bạn xong, chạm vào tên để trò chuyện riêng hoặc trò chuyện có Mai.</p>`}</div>
+      <div class="hd" style="margin-top:6px"><h3>Bạn bè</h3></div>
+      <div class="card" style="padding:4px 14px 14px">${fr}<div class="row"><button class="btn" data-qr="1">Mã QR của tôi</button><button class="btn sec" data-ph="1">Thêm bằng số điện thoại</button></div></div></div>`;
+    const by = id => S.caring.find(c => c.id === +id);
+    $("#view .kn").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; const d = b.dataset;
+      if (d.nw) return setup(); if (d.ed) return setup(by(d.ed)); if (d.lk) return link(by(d.lk)); if (d.ms) return msgTo(by(d.ms));
+      if (d.sh) { const [i, v] = d.sh.split("|"); return sure(+v ? "Bật lại để người thân nhận tin về mình?" : "Tắt rồi thì người thân không nhận tin gì nữa, kể cả khi có chuyện gấp hoặc lâu không thấy mình trả lời. Mình chắc chưa?", +v ? "Bật lại" : "Tắt báo tin", () => post(`/${i}/share`, {on: !!+v})); }
+      if (d.en) return sure("Dừng hẳn việc Mai báo tin cho người này?", "Dừng hẳn", () => post("/" + d.en, {}, "DELETE"));
+      if (d.ca) { const a = S.asks.find(x => x.id === +d.ca); return agree({by: a.name, pron: a.pron, silent_hours: a.silent_hours}, () => post(`/${a.id}/consent`, {agree: true}), () => post(`/${a.id}/consent`, {agree: false})); }
+      if (d.rm) return room(+d.rm); if (d.fa) { const [u, act] = d.fa.split("|"); return post("/friends/" + u, {act}).then(load).catch(fail); }
+      if (d.fo) return friend(S.friends.find(f => f.uid === +d.fo)); if (d.gr) return group(); if (d.qr) return myQr(); if (d.ph) return byPhone(); };
+  }
+
+  /* ---------- nhờ Mai chăm sóc: lập / sửa ---------- */
+  function setup(c, f) {
+    if (!USER) { login("Đăng ký hoặc đăng nhập để nhờ Mai chăm sóc người thân.", "up"); WANT = "setup"; return; }
+    if (!S || !S.login) return load().then(() => S && S.login && setup(c, f));
+    const n = !c, o = (list, v) => list.map(x => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join(""), k = (c && c.contacts) || [];
+    const ct = i => { const x = k[i] || {}; return `<div class="cc"><div class="two"><div><label>Tên</label><input name="cn${i}" maxlength="60" value="${esc(x.name || "")}" placeholder="${i ? "Hàng xóm, bác sĩ quen" : "Cô Hoa, em gái"}"></div><div><label>Điện thoại</label><input name="cp${i}" type="tel" inputmode="tel" maxlength="20" value="${esc(x.phone || "")}"></div></div><label>Email (không bắt buộc, để nhận tin khẩn)</label><input name="ce${i}" type="email" maxlength="120" value="${esc(x.email || "")}"></div>`; };
+    const box = modal(`<h3>${n ? f ? `Nhờ Mai chăm sóc ${esc(f.name)}` : "Nhờ Mai chăm sóc người thân" : esc(c.name)}</h3><p class="sub">${n ? f ? "Người này cần bấm đồng ý thì Mai mới bắt đầu." : "Bạn lập giúp tài khoản, người thân quét mã trên máy của mình và bấm đồng ý là Mai bắt đầu." : "Thay đổi áp dụng ngay."}</p><form id="knF">
+      ${n && !f ? `<label>Họ tên người thân</label><input name="name" required minlength="2" maxlength="80"><div class="two"><div><label>Năm sinh</label><input name="year" inputmode="numeric" pattern="[0-9]{4}" title="4 chữ số" placeholder="1950"></div><div><label>Giới tính</label><select name="gender"><option value="undisclosed">Chưa chọn</option><option value="female">Nữ</option><option value="male">Nam</option></select></div></div><label>Điện thoại của người thân (nếu có)</label><input name="phone" type="tel" inputmode="tel" maxlength="20">` : ""}
+      <div class="two"><div><label>Người này là</label><select name="rel">${o(S.rels, c ? c.rel : "mẹ")}</select></div><div><label>Mai gọi là</label><select name="pron">${o(S.prons, c ? c.pron : "bác")}</select></div></div>
+      <label>Báo cho tôi khi không thấy phản hồi quá</label><select name="silent_hours">${S.silent.map(h => `<option value="${h}"${h === (c ? c.silent_hours : 24) ? " selected" : ""}>${h} giờ</option>`).join("")}</select>
+      <label>Kể thêm để Mai hiểu (sở thích, thói quen, điều cần để ý)</label><textarea name="note" maxlength="500" placeholder="Mẹ thích nghe cải lương, hay đau khớp gối, uống thuốc huyết áp buổi sáng">${esc(c ? c.note : "")}</textarea>
+      <label style="margin-top:12px;color:var(--tx);font-weight:600">Số liên lạc khẩn cấp</label><p class="sub" style="margin:0">Người ở gần, qua xem được khi cần. Bạn hỏi ý họ trước nhé. Mai đưa số này vào tin báo; Mai không tự gọi điện hay nhắn SMS.</p>${ct(0)}${ct(1)}
+      <button class="btn w100" id="knB">${n ? f ? "Gửi lời mời" : "Lập tài khoản, lấy mã QR" : "Lưu"}</button></form>${n ? "" : `${c.made ? `<button class="btn sec w100" id="knL">Đăng nhập trên máy khác</button>` : ""}<button class="btn sec w100" id="knD">Dừng nhờ Mai chăm sóc</button>`}`);
+    if (!n) { if ($("#knL")) $("#knL").onclick = () => link(c); $("#knD").onclick = () => sure(`Dừng nhờ Mai chăm sóc ${c.name}? Tài khoản của người đó vẫn dùng được bình thường.`, "Dừng lại", () => post("/" + c.id, {}, "DELETE")); }
+    box.querySelector("#knF").onsubmit = ev => { ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target)), b = $("#knB"); $("#knE").textContent = "";
+      d.contacts = [0, 1].map(i => ({name: d["cn" + i], phone: d["cp" + i], email: d["ce" + i]})).filter(x => x.name || x.phone || x.email);
+      if (f) d.uid = f.uid; b.disabled = true;
+      (n ? post(f ? "/friend" : "", d) : post("/" + c.id, d, "PUT")).then(j => { TAB = "kn"; load(); if (n && !f) showLink(j, d.name); else if (n) toast(`Đã gửi lời mời. ${f.name} mở mục Người thân & bạn bè để đồng ý.`); else close(); })
+        .catch(e => { b.disabled = false; fail(e); }); };
+  }
+  const link = c => post(`/${c.id}/link`).then(j => showLink(j, c.name)).catch(e => toast(e.message));
+  function showLink(j, name) {
+    modal(`<h3>Mở Mai trên máy của ${esc(name)}</h3><p class="sub">Dùng camera điện thoại hoặc máy tính bảng của ${esc(name)} quét mã này, hoặc gửi đường link qua Zalo. Mã dùng một lần, trong 7 ngày. Đừng gửi cho người khác vì ai mở trước sẽ vào được tài khoản này.</p>${j.qr ? `<div class="q">${qrSvg(j.qr)}</div>` : ""}<div class="lnk">${esc(j.url)}</div><button class="btn w100" id="knS">${navigator.share ? "Gửi link" : "Sao chép link"}</button>`);
+    share(j.url, `Mai chờ trò chuyện cùng ${name}. Bấm vào đây để bắt đầu:`);
+  }
+  function share(url, text) { $("#knS").onclick = () => { if (navigator.share) return navigator.share({text, url}).catch(() => {});
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { $("#knS").textContent = "Đã sao chép"; }).catch(() => fail(new Error("Bạn chạm giữ vào đường link để sao chép nhé."))); }; }
+  function msgTo(c) {
+    modal(`<h3>Nhắn ${esc(c.name)} qua Mai</h3><p class="sub">Lời nhắn hiện ngay khi ${esc(c.name)} mở Mai. Việc gấp thì bạn gọi điện nhé.</p><form id="knF"><textarea name="t" maxlength="500" required aria-label="Lời nhắn"></textarea><button class="btn w100">Gửi</button></form>`);
+    $("#knF").onsubmit = ev => { ev.preventDefault(); post(`/${c.id}/say`, {text: ev.target.t.value}).then(() => toast("Mai đã để lời nhắn.")).catch(fail); };
+  }
+
+  /* ---------- người được chăm: đọc rõ rồi đồng ý ---------- */
+  function agree(j, yes, no) {
+    const p = j.pron || "bác", P2 = cap(p);
+    modal(`<h3>${j.again ? `Mở lại Mai trên máy này` : `${esc(j.by)} nhờ Mai bầu bạn với ${esc(p)}`}</h3>
+      <p style="line-height:1.55;margin:6px 0">Cháu là Mai, trợ lý ảo của Xanh24. ${j.again ? `Bấm nút dưới đây để vào tài khoản của ${esc(j.name)}.` : `Cháu trò chuyện, giúp việc nhỏ và để ý sức khoẻ cùng ${esc(p)}.`}</p>
+      ${j.again ? "" : `<b>Cháu sẽ báo cho ${esc(j.by)}:</b><ul><li>${P2} có trò chuyện không, nghe vui hay mệt, có nhắc đau ốm gì</li><li>Khi có dấu hiệu nguy cấp (cả số liên lạc khẩn cấp cũng nhận tin)</li><li>Khi quá ${j.silent_hours} giờ không thấy ${esc(p)} trả lời</li></ul><p style="line-height:1.55;margin:6px 0">Cháu <b>không</b> kể nguyên văn. ${no ? "" : `${esc(j.by)} có thể giúp mở tài khoản này trên máy khác, khi đó xem được cả trò chuyện; mỗi lần có máy mới, cháu báo ${esc(p)} biết. `}${P2} tắt lúc nào cũng được trong mục Người thân &amp; bạn bè. Có chuyện gấp, ${esc(p)} gọi 115 trước.</p>`}
+      <button class="btn w100" id="knY">${j.again ? "Vào trò chuyện với Mai" : `${P2} đồng ý`}</button><button class="btn sec w100" id="knN">${no ? "Không đồng ý" : "Để sau"}</button>`, true);
+    $("#knY").onclick = () => { $("#knY").disabled = true; yes().then(r => { close(); return r; }).then(r => r && r.token ? enter(r.token) : load()).catch(e => { fail(e); if ($("#knY")) $("#knY").disabled = false; }); };
+    $("#knN").onclick = () => no ? no().then(() => { close(); load(); }).catch(fail) : close();
+  }
+  function enter(t) {  /* máy của người thân vào tài khoản mới: bỏ cuộc trò chuyện cũ của khách trên máy */
+    TOKEN = t; ls(TK, t); ls(LAST, null); CS = ""; CHAT = null; TAB = "chat"; fzSet(1.15, true); history.replaceState(null, "", "/guest/");
+    return loadUser().then(() => { acct(); return open(""); }).then(load);
+  }
+  function fromLink() {
+    if (CS) { const code = CS; api(`${A}/link/${encodeURIComponent(code)}`).then(j => {
+        const go = () => agree(j, () => post("/link/" + encodeURIComponent(code), {agree: true}));
+        if (!USER) return go();
+        modal(`<h3>Máy này đang đăng nhập ${esc(USER.full_name || USER.username)}</h3><p class="sub">Mã này dành cho máy của ${esc(j.name)}. Nếu đây là máy của ${esc(j.name)} thì tiếp tục, tài khoản đang mở sẽ được đăng xuất. Nếu là máy của bạn, bạn mở mã trên máy kia nhé.</p><button class="btn w100" id="knK">Đây là máy của ${esc(j.name)}</button><button class="btn sec w100" id="knN">Không phải, đóng lại</button>`);
+        $("#knN").onclick = () => { CS = ""; close(); }; $("#knK").onclick = go;
+      }).catch(e => { CS = ""; toast(e.message); }); return; }
+    if (KN) { if (!USER) return login("Đăng ký hoặc đăng nhập để kết bạn trên Xanh24.", "up"); const code = KN; KN = "";
+      api(`${A}/friends/link/${encodeURIComponent(code)}`).then(j => { if (j.me) return toast("Đây là mã của chính bạn. Đưa mã cho người bạn muốn kết nối quét nhé.");
+        modal(`<h3>Kết bạn với ${esc(j.name)}?</h3><p class="sub">Hai người nhắn tin được cho nhau. Bạn bỏ kết bạn hoặc chặn lúc nào cũng được.</p><button class="btn w100" id="knK">Kết bạn</button><button class="btn sec w100" id="knN">Để sau</button>`);
+        $("#knN").onclick = close; $("#knK").onclick = () => post("/friends/link/" + encodeURIComponent(code)).then(() => { close(); TAB = "kn"; ROOM = null; return load(); }).catch(fail); }).catch(e => toast(e.message)); return; }
+    if (WANT === "setup") { WANT = false; return setup(); }
+    if (WANT) { WANT = false; TAB = "kn"; render(); }
+  }
+
+  /* ---------- kết bạn ---------- */
+  function myQr() { post("/friends/qr").then(j => { modal(`<h3>Mã QR kết bạn của tôi</h3><p class="sub">Đưa mã cho người bạn muốn kết nối quét, hoặc gửi link. Mã dùng được trong 24 giờ.</p>${j.qr ? `<div class="q">${qrSvg(j.qr)}</div>` : ""}<div class="lnk">${esc(j.url)}</div><button class="btn w100" id="knS">${navigator.share ? "Gửi link" : "Sao chép link"}</button>`); share(j.url, "Kết bạn với mình trên Xanh24 Go! nhé:"); }).catch(e => toast(e.message)); }
+  function byPhone() { modal(`<h3>Thêm bạn bằng số điện thoại</h3><form id="knF"><label>Số điện thoại</label><input name="phone" type="tel" inputmode="tel" required maxlength="20"><button class="btn w100">Gửi lời mời</button></form>`);
+    $("#knF").onsubmit = ev => { ev.preventDefault(); post("/friends/ask", {phone: ev.target.phone.value}).then(j => { load(); toast(j.text); }).catch(fail); }; }
+  function friend(f) {
+    const cared = S.caring.some(c => c.name === f.name) || S.cared.some(c => c.name === f.name);
+    modal(`<h3>${esc(f.name)}</h3><button class="btn w100" data-k="r0">Trò chuyện riêng</button><p class="sub" style="margin:4px 0 0">Chỉ hai người. Mai không đọc.</p><button class="btn w100" data-k="r1">Trò chuyện có Mai</button><p class="sub" style="margin:4px 0 0">Gọi “Mai ơi” thì Mai trả lời cho cả hai.</p>
+      ${cared ? "" : `<button class="btn sec w100" data-k="care">Nhờ Mai chăm sóc người này</button>`}<button class="btn sec w100" data-k="remove">Bỏ kết bạn</button><button class="btn sec w100" data-k="block">Chặn</button>`).onclick = ev => {
+      const k = (ev.target.closest("[data-k]") || {dataset: {}}).dataset.k; if (!k) return;
+      if (k[0] === "r" && k.length === 2) return post("/rooms", {uids: [f.uid], mai: k === "r1"}).then(j => { close(); room(j.id); }).catch(fail);
+      if (k === "care") return setup(null, f);
+      sure(k === "block" ? `Chặn ${f.name}? Người này không nhắn hay mời kết bạn với bạn được nữa.` : `Bỏ kết bạn với ${f.name}?`, k === "block" ? "Chặn" : "Bỏ kết bạn", () => post("/friends/" + f.uid, {act: k})); };
+  }
+  function group() {
+    modal(`<h3>Tạo nhóm trò chuyện</h3><form id="knF"><label>Tên nhóm (không bắt buộc)</label><input name="name" maxlength="60" placeholder="Gia đình mình">${S.friends.filter(f => !f.ask).map(f => `<label class="ck"><input type="checkbox" name="u" value="${f.uid}">${esc(f.name)}</label>`).join("")}<label class="ck" style="border-top:1px solid var(--li)"><input type="checkbox" name="mai" checked>Có Mai tham dự</label><button class="btn w100">Tạo nhóm</button></form>`);
+    $("#knF").onsubmit = ev => { ev.preventDefault(); const d = new FormData(ev.target); post("/rooms", {uids: d.getAll("u").map(Number), mai: !!d.get("mai"), name: d.get("name")}).then(j => { close(); room(j.id); }).catch(fail); };
+  }
+
+  /* ---------- phòng trò chuyện ---------- */
+  function room(id) { ROOM = {id, msgs: [], last: 0}; TAB = "kn"; $("#ndg").innerHTML = ""; const r = S && S.rooms.find(x => x.id === id); if (r) r.unread = 0; render(); pull(true); }
+  function leaveRoom() { ROOM = null; clearTimeout(timer); load(); render(); }
+  function pull(first) {
+    clearTimeout(timer); const R = ROOM; if (!R) return Promise.resolve();
+    if (TAB !== "kn") return Promise.resolve();
+    return api(`${A}/rooms/${R.id}?after=${R.last}`).then(j => { if (ROOM !== R) return; R.info = j;
+      const fresh = j.msgs.filter(m => m.id > R.last); R.msgs = R.msgs.concat(fresh); if (fresh.length) R.last = fresh[fresh.length - 1].id; if (first) roomView(); else if (fresh.length) paint(); })
+      .catch(e => { if (e.status === 404 && ROOM === R) { leaveRoom(); toast(e.message); } })
+      .finally(() => { if (ROOM === R) timer = setTimeout(pull, document.hidden ? 30000 : 5000); });
+  }
+  function paint() {
+    const lg = $("#rmL"); if (!lg) return; const stick = lg.scrollHeight - lg.scrollTop - lg.clientHeight < 80 || !lg.childElementCount;
+    lg.innerHTML = ROOM.msgs.map(m => `<div class="m${m.me ? " me" : m.mai ? " bot" : ""}">${m.me ? "" : `<small>${esc(m.name)}</small>`}${esc(m.text)}${m.warn ? `<span class="wr">Tin này nhắc tới tiền hoặc mã xác nhận. Gọi điện hỏi lại chính người đó trước khi làm theo, và đừng đọc mã OTP cho ai.</span>` : ""}${m.tel ? `<span style="display:block;margin-top:8px"><a class="btn" style="background:#B42318" href="tel:115">Gọi 115</a></span>` : ""}</div>`).join("") + (ROOM.wait ? `<div class="m bot"><small>Mai</small>Mai đang nghĩ…</div>` : "");
+    if (stick) lg.scrollTop = lg.scrollHeight;
+  }
+  function roomView() {
+    const i = ROOM.info; if (!i) { $("#view").innerHTML = `<div class="kn"><p>Đang mở…</p></div>`; if (!timer) pull(true); return; }
+    $("#view").innerHTML = `<div class="rm"><div class="rmt"><button id="rmB">Quay lại</button><b>${esc(i.name)}<small>${i.mai ? "Có Mai tham dự" : "Riêng tư, Mai không đọc"} · ${i.members.length} người</small></b><button id="rmO">Rời đi</button></div><div class="lg" id="rmL" aria-live="polite"></div>
+      <form class="inp" id="rmF"><textarea id="rmI" rows="1" maxlength="2000" placeholder="Nhắn tin…" aria-label="Nhắn tin" enterkeyhint="send"></textarea>${i.mai ? `<button type="button" class="cm" id="rmM">Hỏi Mai</button>` : ""}<button class="send" aria-label="Gửi">${IC.send}</button></form><div class="err" id="rmE" role="alert" style="margin:4px 0 0"></div></div>`;
+    paint(); $("#rmL").scrollTop = 1e9;
+    $("#rmB").onclick = leaveRoom; $("#rmO").onclick = () => { const id = ROOM.id; sure("Rời cuộc trò chuyện này?", "Rời đi", () => post(`/rooms/${id}/leave`).then(() => { ROOM = null; clearTimeout(timer); render(); })); };
+    const inp = $("#rmI"), send = () => { const t = inp.value.trim(); if (!t) return; const R = ROOM; inp.value = ""; $("#rmE").textContent = "";
+      post(`/rooms/${R.id}/msg`, {text: t}).then(j => { if (j.mai) { R.wait = true; post(`/rooms/${R.id}/mai`, {id: j.id}).catch(e => { if ($("#rmE")) $("#rmE").textContent = e.message; }).finally(() => { R.wait = false; if (ROOM === R) { paint(); pull(); } if (S.cared.length) post("/flush").catch(() => {}); }); } return pull(); }).then(() => { if (ROOM === R) paint(); })
+        .catch(e => { inp.value = t; if ($("#rmE")) $("#rmE").textContent = e.message; }); };
+    inp.addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); send(); } });
+    $("#rmF").onsubmit = ev => { ev.preventDefault(); send(); };
+    if ($("#rmM")) $("#rmM").onclick = () => { if (!/mai ơi/i.test(inp.value)) inp.value = "Mai ơi, " + inp.value; inp.focus(); };
+  }
+
+  window.MaiCare = {
+    on, load, view, strip, inRoom: () => !!ROOM,
+    unread: () => S && S.login ? (S.notes || []).length + (S.asks || []).length + (S.rooms || []).reduce((n, r) => n + r.unread, 0) + (S.friends || []).filter(f => f.ask).length : 0,
+    sug: a => on() && !(S.caring || []).length && !(S.cared || []).length ? a : a.filter(x => !/^Nhờ Mai chăm sóc/.test(x)),
+    chip: "Nhờ Mai chăm sóc bố mẹ, ông bà",
+    /* thẻ dưới câu trả lời của Mai */
+    card: (m, first) => !on() || !m.care || (m.care === "offer" && !first) ? "" : `<div class="kno"><button class="btn${m.care === "offer" ? " sec" : ""}" data-care="${esc(m.care)}">${{setup: "Bắt đầu nhờ Mai chăm sóc", offer: "Nhờ Mai bầu bạn, để ý giúp người thân", connect: "Mở mã QR và bạn bè", tab: "Xem mục Người thân"}[m.care] || "Mở"}</button></div>`,
+    click: k => { if (k === "setup" || k === "offer") return setup(); if (!USER) { WANT = true; return login("Đăng nhập để kết nối với người thân, bạn bè.", "in"); } TAB = "kn"; ROOM = null; render(); load(); },
+    asked: j => { if (j.care_flush) post("/flush").catch(() => {}); if (S && S.login && (S.cared.length || j.kind === "care")) load(); },
+    login: () => load().then(fromLink),
+    out: () => { S = S && {on: S.on}; ROOM = null; clearTimeout(timer); $("#ndg").innerHTML = ""; },
+    start: () => load().then(() => { if (!on()) return; render(); fromLink(); clearInterval(ntimer); ntimer = setInterval(() => { if (USER && !document.hidden && !ROOM && !$("#mod").innerHTML && TAB === "chat") load(); }, 60000); }),
+  };
+})();

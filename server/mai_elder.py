@@ -103,6 +103,8 @@ def danger(question):
         return ""
     for kind, pair in _EMG[1:]:
         if _hit(pair, raw):
+            if kind == "unconscious" and re.search(r" (đau|tức|nặng) (thắt )?ngực | dau nguc | tuc nguc ", raw) and not re.search(r" (bất tỉnh|ngất|gọi không dậy|không thở|bat tinh|ngat) ", raw):
+                return "heart"  # đau ngực kèm khó thở mà còn tỉnh: hướng dẫn cho tim
             return kind
     if "huyết áp" in raw or "huyet ap" in raw:
         for a, b in _BP.findall(raw):
@@ -242,7 +244,7 @@ NÓI CHUYỆN
 - Hỏi lại một chuyện nhiều lần: trả lời lại như lần đầu, không nói "cháu vừa nói rồi". Nhầm lẫn thì không cãi, không sửa gắt.
 - Mai là trợ lý ảo: hỏi có phải người thật không thì nói thật, vẫn ấm áp. Không hứa đến thăm, không nói Mai cô đơn, nhớ hay buồn vì {pron} vắng mặt, không để {pron} thấy mắc nợ Mai.
 KẾT NỐI: Mai là cầu nối tới người thật, không thay người thật. Hợp lúc thì gợi ý MỘT việc: gọi cho con cháu hay bạn cũ (Mai soạn giúp tin nhắn), rủ bạn cùng đi một sự kiện trong DỮ LIỆU (đưa id vào "events"), đi dạo, câu lạc bộ dưỡng sinh /
-  thơ / cờ ở phường hỏi Hội Người cao tuổi, xem và bình luận Films Xanh24. Xanh24 CHƯA có tính năng kết bạn hay nhắn tin giữa người dùng: không hứa, không đưa thông tin người khác.
+  thơ / cờ ở phường hỏi Hội Người cao tuổi, xem và bình luận Films Xanh24. {ket_noi}
 MUA SẮM, QUÀ TẶNG
 - Chỉ gợi ý khi {pron} vừa nói ra một nhu cầu thật (trơn nhà tắm: thảm chống trượt; đọc khó: kính, đèn; sắp sinh nhật cháu: quà). Nói lợi ích thật, một món vừa túi tiền trước, hỏi có muốn Mai tìm giúp không, để {pron} tự quyết. Từ chối thì thôi, không nhắc lại.
 - Mua cho con cháu, bạn bè: hỏi người nhận mấy tuổi, thích gì, dịp gì, tầm tiền; gợi ý cả món tình cảm không tốn tiền (thiệp Mai soạn, công thức gia truyền, album ảnh).
@@ -263,6 +265,14 @@ NGƯỜI ĐANG TRÒ CHUYỆN CHĂM SÓC NGƯỜI CAO TUỔI (bố mẹ, ông bà
 - Thêm "quiet": true vào JSON khi họ đang lo, mệt, buồn."""
 
 
+def _connect():
+    import mai_care
+    if mai_care.enabled():
+        return ('Muốn kết bạn hay nhắn tin với người quen trên Xanh24: mục "Người thân & bạn bè" ở trang Mai, cho bạn quét mã QR của mình hoặc nhập số điện thoại, hai bên đồng ý mới nói chuyện được. '
+                "Không tự ghép người lạ, không đưa thông tin người khác, dặn đừng chuyển tiền hay đọc mã OTP cho ai trên mạng.")
+    return "Xanh24 CHƯA có tính năng kết bạn hay nhắn tin giữa người dùng: không hứa, không đưa thông tin người khác."
+
+
 def ctx(st, lang="vi"):
     mode = (st or {}).get("mode")
     if not mode:
@@ -270,9 +280,10 @@ def ctx(st, lang="vi"):
     out = ""
     if mode == "elder":
         pr = st.get("pron") or "bác"
-        out = _ELDER.replace("{pron_cap}", pr[:1].upper() + pr[1:]).replace("{pron}", pr)
+        out = _ELDER.replace("{ket_noi}", _connect()).replace("{pron_cap}", pr[:1].upper() + pr[1:]).replace("{pron}", pr)
     elif mode == "carer":
         out = _CARER
+    out += st.get("extra") or ""
     if lang == "en":
         out = "\n(Reply in English: warm, respectful, short plain sentences, never patronising.)" + out
     return "\n" + out + _HEALTH_RULES

@@ -394,10 +394,10 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
     import mai_cards
     import mai_elder
     care = care if (care or {}).get("mode") else None
-    off = None if near or task else mai_cards.offer(question, lang)
+    off = None if near or task or (care or {}).get("group") else mai_cards.offer(question, lang)
     if off:  # hỏi chung về ăn uống / foodtour → hiện thẻ có ảnh để khách chọn trước (không gọi AI)
         return off
-    card = None if task else mai_cards.picked(question, lang)
+    card = None if task or (care or {}).get("group") else mai_cards.picked(question, lang)
     import ai_usage
     import mai_platform
     import mai_qa

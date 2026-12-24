@@ -47,6 +47,12 @@
       "timezone": "Asia/Ho_Chi_Minh",
       "path": "/api/public/campus-news/cron",
       "requestMethod": "GET"
+    },
+    "mai-care": {
+      "schedule": "*/15 * * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/public/care/cron",
+      "requestMethod": "GET"
     }
   }
 }
