@@ -98,7 +98,8 @@ def spec(raw):
 
 
 # ---------- sở thích, thói quen học từ lịch sử ----------
-LEARN_BAD = re.compile(r"bệnh|thuốc|mang thai|tôn giáo|đảng|chính trị|lương|nợ|vay|mật khẩu|số tài khoản|cmnd|cccd|địa chỉ nhà", re.I)
+LEARN_BAD = re.compile(r"bệnh|thuốc|mang thai|tôn giáo|đảng|chính trị|lương|nợ|vay|mật khẩu|số tài khoản|cmnd|cccd|địa chỉ nhà|"
+                       r"huyết áp|tiểu đường|đái tháo|ung thư|đột quỵ|tai biến|trí nhớ|hay quên|trầm cảm|cô đơn|(sống|ở) một mình|tiết kiệm|lương hưu", re.I)
 
 
 def learn(raw):

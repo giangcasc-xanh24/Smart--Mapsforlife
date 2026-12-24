@@ -30,7 +30,10 @@ def profile(uid):
     pro = {"male": "anh", "female": "chị"}.get(gender, "bạn")
     if age is not None and age < 18:
         pro = "bạn"
-    return {"name": name, "full_name": full, "gender": gender, "age": age, "pronoun": pro, "call": f"{pro} {name}".strip()}
+    import mai_elder
+    old = mai_elder.pronoun_for(gender, age)  # từ 60 tuổi: bác / ông / bà / cụ, Mai xưng cháu
+    pro = old or pro
+    return {"name": name, "full_name": full, "gender": gender, "age": age, "pronoun": pro, "call": f"{pro} {name}".strip(), "elder": bool(old)}
 
 
 def ctx(p, lang="vi"):
@@ -39,6 +42,10 @@ def ctx(p, lang="vi"):
         return ("\nNGƯỜI DÙNG: khách chưa đăng nhập, gọi \"anh/chị\"." if lang == "vi" else "\nUSER: guest (not logged in).")
     g = {"male": "nam", "female": "nữ"}.get(p["gender"], "chưa cho biết")
     a = f", {p['age']} tuổi" if p["age"] is not None else ""
+    if p.get("elder") and lang != "en":
+        who = f"{p['full_name'] or p['name']}, " if p.get("name") else ""
+        return (f"\nCHỦ TÀI KHOẢN (người đang trò chuyện): {who}người cao tuổi, giới tính {g}{a}. Gọi \"{p['call']}\" (nhiều nhất một lần trong câu trả lời), "
+                f"còn lại là \"{p['pronoun']}\"; Mai xưng \"cháu\" hoặc \"Mai\", lễ phép. KHÔNG gọi \"anh\", \"chị\", \"anh/chị\" hay \"bạn\".")
     if lang == "en":
         return f"\nACCOUNT OWNER: {p['name']} (gender: {p['gender'] or 'not given'}{a}). Address them by name."
     return (f"\nCHỦ TÀI KHOẢN (người đang trò chuyện): {p['full_name'] or p['name']} — giới tính {g}{a}. "
