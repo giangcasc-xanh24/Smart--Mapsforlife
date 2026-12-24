@@ -316,7 +316,11 @@ check(a.delete(f"/api/public/films/comments/{i1['id']}").json["ok"] and len(a.ge
 with app.app_context():
     check("id=t1" in yt["del"] and not q("SELECT 1 x FROM film_site_comments WHERE id=?", (i1["id"],), one=True), "bản trên YouTube cũng được gỡ")
     yt["cmoff"] = True; ex("UPDATE film_videos SET yt_id='vidB', yt_at=1 WHERE id=?", (v2,)); cc()
-    check(q("SELECT yt_state FROM film_site_comments WHERE id=?", (ids[3],), one=True)["yt_state"] == "off", "video tắt bình luận thì bỏ qua, không thử mãi")
+    st3 = lambda: dict(q("SELECT yt_state, yt_tries, note FROM film_site_comments WHERE id=?", (ids[3],), one=True)); nt = len(yt["top"])
+    check(st3()["yt_state"] == "wait" and st3()["yt_tries"] == 0 and "tắt bình luận" in st3()["note"], "video tắt bình luận thì giữ câu đó lại, không mất lượt thử")
+    yt["cmoff"] = False; cc(); check(len(yt["top"]) == nt and st3()["yt_state"] == "wait", "chưa đủ 6 giờ thì chưa thử lại")
+    ex("UPDATE film_site_comments SET updated_at=updated_at-30000, yt_state='error', note='YouTube báo lỗi (403: The comment thread could not be created due to insufficient permissions.)' WHERE id=?", (ids[3],))
+    cc(); ex("UPDATE film_site_comments SET updated_at=1 WHERE id=?", (ids[3],)); cc(); check(st3()["yt_state"] == "done" and len(yt["top"]) == nt + 1, "bật bình luận lên thì tự đăng bù")
 # --- đề xuất phim
 import random
 with app.app_context():

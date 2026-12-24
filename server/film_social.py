@@ -197,6 +197,10 @@ def _ai_left():
 
 
 # ------------------------------------------------------------------ đưa lên YouTube
+OFF = "Video này đang tắt bình luận trên YouTube"
+OFF_RE = re.compile(r"disabled|tắt bình luận|could not be created due to insufficient permissions", re.I)   # YouTube trả lời câu thứ ba khi video tắt bình luận
+
+
 def _gone(e):
     return bool(re.search(r"404|not ?found|could not be found", str(e), re.I))
 
@@ -222,12 +226,14 @@ def sync(c):
     # máy chủ chết giữa chừng: không biết đã đăng chưa nên không đăng lại, tránh trùng
     ex("UPDATE film_site_comments SET yt_state='error', note='Lần đăng lên YouTube bị ngắt giữa chừng' WHERE yt_state='posting' AND updated_at<?", (t - 900,))
     ex("UPDATE film_site_comments SET yt_state='off' WHERE yt_state='wait' AND created_at<?", (t - WAIT_DAYS * 86400,))
+    # video tắt bình luận: giữ câu đó, 6 giờ thử lại một lần, anh Giang bật lên là tự đăng bù
+    ex("UPDATE film_site_comments SET yt_state='wait', yt_tries=0, note=? WHERE yt_state='error' AND yt_thread='' AND note LIKE ?", (OFF, "%could not be created due to insufficient permissions%"))
     gone = q("SELECT * FROM film_site_comments WHERE status IN ('deleted','hidden') AND yt_thread<>'' AND yt_state<>'posting' LIMIT 20")
     rows = []
     if c["cm_sync"]:
         left = c["cm_sync_per_day"] - q("SELECT COUNT(*) n FROM film_site_comments WHERE yt_at>=?", (film_kpi.bounds(F.day_of())[0],), one=True)["n"]
         rows = q("SELECT s.*, v.yt_id FROM film_site_comments s JOIN film_videos v ON v.id=s.video_id WHERE s.status='shown' AND v.status='published' AND v.yt_id<>'' AND v.yt_at<=? "
-                 "AND (s.yt_state='half' AND s.yt_tries<4 OR s.yt_state='wait' AND ?>0) ORDER BY s.created_at LIMIT ?", (t, left, max(1, min(BATCH, left)))) if left > 0 else []
+                 "AND (s.yt_state='half' AND s.yt_tries<4 OR s.yt_state='wait' AND ?>0 AND (s.note<>? OR s.updated_at<?)) ORDER BY s.created_at LIMIT ?", (t, left, OFF, t - 6 * 3600, max(1, min(BATCH, left)))) if left > 0 else []
     if not gone and not rows:
         return 0
     tok, n = Y._token(), 0
@@ -243,12 +249,12 @@ def sync(c):
                 th = j.get("id") or ""
                 ex("UPDATE film_site_comments SET yt_thread=?, yt_at=? WHERE id=?", (th, now(), r["id"]))
             j = Y._call(tok, "POST", "comments?part=snippet", {"snippet": {"parentId": th, "textOriginal": r["reply"] + C.SIGN}})
-            ex("UPDATE film_site_comments SET yt_state='done', yt_reply=? WHERE id=?", (j.get("id") or "", r["id"]))
+            ex("UPDATE film_site_comments SET yt_state='done', note='', yt_reply=? WHERE id=?", (j.get("id") or "", r["id"]))
             n += 1
         except RuntimeError as e:
-            off = re.search(r"disabled|tắt bình luận", str(e), re.I)
-            st = "off" if off and not th else "half" if th else "wait" if r["yt_tries"] < 3 else "error"
-            ex("UPDATE film_site_comments SET yt_state=?, note=? WHERE id=?", (st, "Video này đang tắt bình luận trên YouTube" if off else str(e)[:200], r["id"]))
+            off = OFF_RE.search(str(e)) and not th
+            st = "wait" if off else "half" if th else "wait" if r["yt_tries"] < 3 else "error"
+            ex("UPDATE film_site_comments SET yt_state=?, yt_tries=CASE WHEN ? THEN 0 ELSE yt_tries END, note=? WHERE id=?", (st, bool(off), OFF if off else str(e)[:200], r["id"]))
             if not off:
                 raise       # hết hạn mức hoặc mất quyền: dừng, lượt sau làm tiếp
     return n
