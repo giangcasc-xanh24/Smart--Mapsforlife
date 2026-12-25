@@ -74,6 +74,26 @@ mail = db.q("SELECT mail_status FROM x24_care_notes WHERE kind='emergency'", one
 check(mail == "sent", "thư báo đi ngay")
 check(call("/sos", {"key": "khoa-sai"})[0] == 403, "khoá sai thì không báo được")
 
+print("3b. Gọi qua mạng với người nhà")
+ps = call("/hello", {"key": p["key"]})[1]["people"]
+check(ps[0].get("uid") == lan_id and "uid" not in ps[1], "con cháu gọi được qua mạng, số khẩn cấp chỉ gọi bằng SIM")
+check(call("/ring", {"key": p["key"]})[1]["call"] is None and call("/ring", {"key": "khoa-sai"})[1]["call"] is None, "không ai gọi thì không đổ chuông")
+elder = db.q("SELECT uid FROM x24_mai_devices WHERE status='active'", one=True)["uid"]
+db.ex("DELETE FROM x24_care_days")
+cl = care("/call", {"uid": elder, "video": True}, lan)[1]
+r = call("/ring", {"key": p["key"]})[1]["call"]
+check(r == {"id": cl["id"], "name": "Nguyễn Lan", "video": True}, "con gọi tới thì máy của bà đổ chuông")
+check(not db.q("SELECT 1 FROM x24_care_days", one=True), "máy tự hỏi không bị tính là bà có phản hồi")
+check(care(f"/call/{r['id']}/answer", {}, tok)[0] == 200 and call("/ring", {"key": p["key"]})[1]["call"] is None, "bà nghe máy bằng mã của máy, chuông tắt")
+care(f"/call/{r['id']}/end", {"k": cl["k"]}, lan)
+import mai_care as K
+K._befriend(elder, la_id)
+ps = call("/hello", {"key": p["key"]})[1]["people"]
+check(ps[-1] == {"name": "Người Lạ", "phone": "", "uid": la_id}, "bạn bè gọi được qua mạng, không lộ số điện thoại")
+os.environ["XANH24_CALL"] = "0"
+check(all("uid" not in x and x["phone"] for x in call("/hello", {"key": p["key"]})[1]["people"]), "tắt gọi qua mạng thì chỉ còn số điện thoại")
+del os.environ["XANH24_CALL"]
+
 print("4. Máy thứ hai, gỡ máy")
 _, p2 = call("/pair", {"kind": "watch", "model": "Galaxy Watch"})
 j = call("/claim/" + p2["code"], {"care": cid}, lan)[1]

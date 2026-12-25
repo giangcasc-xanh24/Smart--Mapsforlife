@@ -12,6 +12,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -20,6 +22,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
+import org.json.JSONObject
 
 /**
  * Giữ cho "Mai ơi" nghe được cả khi app không ở trước mặt. Luôn có thông báo "Mai đang chờ gọi" để mọi người biết micro đang mở.
@@ -40,6 +43,7 @@ class EarService : Service() {
         prefs = Prefs(this)
         ear = Ear(this) { ui.post { woke() } }
         self = this
+        ui.postDelayed(poll, RING_MS)
         registerReceiver(power, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED)
@@ -61,6 +65,7 @@ class EarService : Service() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(power) }
+        ui.removeCallbacksAndMessages(null)
         ear.stop()
         lock?.release()
         self = null
@@ -91,6 +96,34 @@ class EarService : Service() {
         ui.postDelayed({ if (MainActivity.front == null) { wanted = true; apply() } }, 15_000)
     }
 
+    // ---------------------------------------------------------------- người nhà gọi tới lúc app không ở trước mặt (ở trước mặt thì trang tự hỏi)
+    private var ringId = 0
+    private val poll = object : Runnable {
+        override fun run() {
+            ui.postDelayed(this, RING_MS)
+            if (MainActivity.front != null || MainActivity.inCall || prefs.key.isEmpty() || asking) { if (ringId != 0) hush(); return }
+            asking = true
+            Thread {
+                val c = runCatching { Net.json("/api/public/mai-app/ring", JSONObject().put("key", prefs.key), readMs = 7_000).optJSONObject("call") }
+                ui.post { asking = false; if (self === this@EarService && c.isSuccess) c.getOrNull().let { if (it == null) hush() else ringing(it) } }
+            }.start()
+        }
+    }
+    private var asking = false
+
+    private fun hush() { ringId = 0; (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(3) }
+
+    private fun ringing(c: JSONObject) {
+        if (MainActivity.front != null || c.optInt("id") == ringId) return
+        ringId = c.optInt("id")
+        val open = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("ring", true)
+        if (Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this) || prefs.dedicated) { lock?.acquire(20_000); runCatching { startActivity(open) }; return }
+        val n = builder(CH_RING).setContentTitle("${c.optString("name")} đang gọi").setContentText("Chạm vào đây để nghe máy").setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_CALL).setContentIntent(pending(open, 3)).setFullScreenIntent(pending(open, 3), true).build()
+        n.flags = n.flags or Notification.FLAG_INSISTENT // chuông lặp tới khi chạm vào hoặc bên kia thôi gọi
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(3, n)
+    }
+
     private fun pending(i: Intent, id: Int) = PendingIntent.getActivity(this, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     @Suppress("DEPRECATION")
@@ -99,8 +132,12 @@ class EarService : Service() {
             val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(NotificationChannel(CH_WAIT, "Mai đang chờ gọi", NotificationManager.IMPORTANCE_LOW))
             nm.createNotificationChannel(NotificationChannel(CH_CALL, "Mai trả lời", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CH_RING, "Người nhà gọi tới", NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())
+                enableVibration(true); vibrationPattern = longArrayOf(0, 600, 300, 600)
+            })
             Notification.Builder(this, ch)
-        } else Notification.Builder(this).setPriority(if (ch == CH_CALL) Notification.PRIORITY_HIGH else Notification.PRIORITY_LOW)
+        } else Notification.Builder(this).setPriority(if (ch != CH_WAIT) Notification.PRIORITY_HIGH else Notification.PRIORITY_LOW)
         return b.setSmallIcon(R.drawable.ic_mai).setColor(0xFF00702F.toInt())
     }
 
@@ -110,6 +147,8 @@ class EarService : Service() {
     companion object {
         private const val CH_WAIT = "wait"
         private const val CH_CALL = "call"
+        private const val CH_RING = "ring"
+        private const val RING_MS = 8_000L
         private var self: EarService? = null
         /** Trang (hoặc đồng hồ) muốn máy chờ câu gọi; lúc Mai nói hoặc đang nghe câu hỏi thì tắt. */
         @Volatile var wanted = false

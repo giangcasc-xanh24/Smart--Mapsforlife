@@ -94,11 +94,12 @@ class MainActivity : Activity() {
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); if (::root.isInitialized) take(i) }
 
     private fun take(i: Intent) {
-        if (!i.getBooleanExtra("wake", false)) return
-        i.removeExtra("wake")
+        val ring = i.getBooleanExtra("ring", false)
+        if (!ring && !i.getBooleanExtra("wake", false)) return
+        i.removeExtra("wake"); i.removeExtra("ring")
         // được gọi lúc máy đang khoá: sáng màn và hiện Mai lên trên màn khoá cho lần này
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
-        onWake()
+        if (!ring) onWake() // có người nhà gọi tới: trang vừa hiện lên là tự hỏi máy chủ và đổ chuông
     }
 
     fun onWake() { if (reply != null) emit(JSONObject().put("t", "wake")) else wakePending = true }
@@ -122,7 +123,7 @@ class MainActivity : Activity() {
             stt?.stop(true); stt = null
             tts?.stop()
             if (!prefs.dedicated && Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(false); setTurnScreenOn(false) }
-            EarService.background()
+            if (!inCall) EarService.background() // đang gọi thì cuộc gọi giữ micro
         }
         super.onStop()
     }
@@ -132,6 +133,7 @@ class MainActivity : Activity() {
         ui.removeCallbacksAndMessages(null)
         tts?.shutdown()
         web?.destroy()
+        inCall = false
         super.onDestroy()
     }
 
@@ -168,7 +170,7 @@ class MainActivity : Activity() {
         }
         w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean = r.isForMainFrame && !r.url.toString().startsWith("$origin/mai-oi")
-            override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; reply = null }
+            override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; reply = null; inCall = false; keepOn() }
             override fun onPageFinished(v: WebView, u: String) { if (!failed) { down?.let { root.removeView(it) }; down = null } }
             override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) offline() }
             override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) { if (r.isForMainFrame) offline() }
@@ -228,6 +230,7 @@ class MainActivity : Activity() {
             }
             "key" -> { prefs.key = m.optString("key"); if (prefs.key.isEmpty()) EarService.quit(this) }
             "wake" -> EarService.want(this, m.optBoolean("on"))
+            "incall" -> { inCall = m.optBoolean("on"); keepOn() }
             "listen" -> {
                 EarService.want(this, false)
                 stt?.stop(true)
@@ -274,6 +277,7 @@ class MainActivity : Activity() {
     private fun askMic() {
         asked = true
         val l = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) l += Manifest.permission.CAMERA // hỏi lúc con cháu cài máy, để ông bà khỏi gặp giữa cuộc gọi
         if (packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) l += Manifest.permission.CALL_PHONE
         if (Build.VERSION.SDK_INT >= 33) l += Manifest.permission.POST_NOTIFICATIONS
         requestPermissions(l.toTypedArray(), 7)
@@ -302,7 +306,7 @@ class MainActivity : Activity() {
         val on = prefs.dedicated
         packageManager.setComponentEnabledSetting(ComponentName(this, "com.xanh24.go.mai.Home"),
             if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
-        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        keepOn()
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(on); setTurnScreenOn(on) }
         if (owner) runCatching {
             val admin = ComponentName(this, AdminReceiver::class.java)
@@ -314,6 +318,7 @@ class MainActivity : Activity() {
                     ComponentName(this, "com.xanh24.go.mai.Home"))
                 dpm.setKeyguardDisabled(admin, true)
                 dpm.setPermissionGrantState(admin, packageName, Manifest.permission.RECORD_AUDIO, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+                dpm.setPermissionGrantState(admin, packageName, Manifest.permission.CAMERA, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
                 dpm.setPermissionGrantState(admin, packageName, Manifest.permission.CALL_PHONE, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
             } else {
                 dpm.clearPackagePersistentPreferredActivities(admin, packageName)
@@ -322,6 +327,10 @@ class MainActivity : Activity() {
         }
         bars()
         EarService.refresh()
+    }
+
+    private fun keepOn() {
+        if (prefs.dedicated || inCall) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     private fun lock() {
@@ -355,6 +364,9 @@ class MainActivity : Activity() {
         private val MEDIA = mapOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE to Manifest.permission.RECORD_AUDIO, PermissionRequest.RESOURCE_VIDEO_CAPTURE to Manifest.permission.CAMERA)
         /** Màn hình Mai đang ở trước mặt (để dịch vụ nghe báo thẳng, khỏi mở lại). */
         var front: MainActivity? = null
+            private set
+        /** Đang gọi với người nhà (từ lúc đổ chuông tới khi tắt máy): không nghe "Mai ơi", không cập nhật app. */
+        @Volatile var inCall = false
             private set
     }
 }

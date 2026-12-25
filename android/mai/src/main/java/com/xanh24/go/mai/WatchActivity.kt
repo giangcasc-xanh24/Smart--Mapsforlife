@@ -243,7 +243,7 @@ class WatchActivity : Activity() {
     private fun family() {
         page("call") { box ->
             box.addView(label(if (Phone.can(this)) a("Gọi ai") + "?" else "Đồng hồ không có SIM. Dùng nút Báo khẩn để nhắn cho người nhà.", 17f, true))
-            if (Phone.can(this)) for (k in 0 until people.length()) people.getJSONObject(k).let { x -> box.addView(button(x.optString("name"), GREEN) { Phone.call(this, x.optString("phone")) }) }
+            if (Phone.can(this)) for (k in 0 until people.length()) people.getJSONObject(k).let { x -> if (x.optString("phone").isNotEmpty()) box.addView(button(x.optString("name"), GREEN) { Phone.call(this, x.optString("phone")) }) }
             if (Phone.can(this)) box.addView(button("115", RED) { Phone.call(this, "115") })
             box.addView(button("Quay lại", GRAY) { home() })
         }
