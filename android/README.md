@@ -112,3 +112,4 @@ lệnh từ xa, chụp màn hình, lịch bật/tắt, cảnh báo (4), thí đi
 - Cập nhật: tối đa mỗi ngày hỏi `/api/public/tien-ich/ban-moi` một lần, theo cùng quy tắc với app Cho ông bà; người dùng bấm Cập nhật thì tải, kiểm SHA-256 và chứng chỉ ký rồi cài.
 - Chưa có: báo tin nhắn, cuộc gọi khi app đang đóng (WebView không có thông báo đẩy).
 - Ảnh khởi động `res/drawable-nodpi/khoi_dong.webp`; biểu tượng là ảnh đại diện của Mai.
+- Nhạc, phim của Mai trong app: `android/chung/kotlin/Stage.kt` (dùng chung với "Cho ông bà") lo toàn màn hình, độ sáng và khung nổi khi sang ứng dụng khác. YouTube không cho phát khi khuất hình, nên tắt màn hình hoặc đóng khung nổi thì nhạc tạm dừng.

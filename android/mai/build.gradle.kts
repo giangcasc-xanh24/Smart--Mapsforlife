@@ -51,6 +51,7 @@ android {
         }
     }
 
+    sourceSets["main"].java.srcDir("../chung/kotlin") // phần dùng chung giữa các app
     buildFeatures { buildConfig = true }
     androidResources { noCompress += "zip" }
     packaging { jniLibs { useLegacyPackaging = true } } // nén thư viện nghe trong APK cho nhẹ lúc tải

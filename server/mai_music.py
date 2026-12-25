@@ -112,14 +112,25 @@ _NOT_A = re.compile(r"\b(la gi|la ai|o dau|su kien|dem nhac|nha hat|lich dien|lo
 _MIN = _pair(r"(?:trong |khoảng |độ |chừng |đúng |sau )*(\d{1,3}|nửa|một|hai|mười|mười lăm|hai mươi|ba mươi|bốn mươi lăm|bốn lăm) ?(phút|tiếng|giờ|tiếng đồng hồ)(?: nữa)?(?: rồi (?:tắt|nghỉ|thôi))?" + E)
 _NUM = {"nua": .5, "mot": 1, "hai": 2, "muoi": 10, "muoi lam": 15, "hai muoi": 20, "ba muoi": 30, "bon muoi lam": 45, "bon lam": 45}
 _CMD = [(c, _pair(r"^(?:(?:mai|cháu|con|em)(?: ơi| à)?,? ?)?(?:(?:hãy|làm ơn|giúp|cho|" + WHO + r"|bật|mở|vặn|chỉnh|để|nghe) )*(?:" + p + r")(?: (?:đi|nào|nhé|nha|ạ|với|giúp|cho|" + WHO + r"|mai|cháu|chút|một chút|tí|một tí|xíu|lên|hơn|nữa|thôi|cái|được không|rồi))*[.!? ]*$")) for c, p in [
-    ("stop", r"(?:tắt|dừng|ngừng|ngưng|thôi)(?: hẳn| luôn)?(?: (?:cái )?(?:nhạc|truyện|bài(?: hát| này)?|đi|tiếng|video|cải lương|bolero))*|(?:không|thôi không) nghe (?:nữa|nhạc nữa)|nghe đủ rồi"),
-    ("pause", r"tạm (?:dừng|ngừng|nghỉ)(?: nhạc)?|dừng lại một (?:chút|lát)"),
-    ("play", r"(?:nghe|phát|mở|hát|chạy)(?: nhạc)? tiếp|tiếp tục(?: nghe| phát| nhạc| hát)*|mở lại(?: nhạc)?"),
-    ("next", r"(?:đổi|chuyển|sang|qua|bỏ|nghe|hát)?(?: qua| sang)? ?(?:bài|truyện|tập) (?:khác|tiếp(?: theo)?|kế(?: tiếp)?|sau|này đi)|đổi bài|chuyển bài|next"),
+    ("small", r"(?:thu nhỏ|thu bé)(?: lại)?(?: (?:video|hình|phim|màn hình|khung))*(?: lại)?|(?:thoát|tắt|bỏ|hết)(?: chế độ)? (?:toàn|full|phóng to)(?: ?màn(?: hình)?)?"),
+    ("full", r"(?:phóng|phóng to|xem|chiếu|mở rộng|to)?(?: (?:to|video|nhạc|phim|hình|nó|này|ra|lên|đang bật|thành|chế độ))* ?(?:toàn|full|kín|hết|đầy)(?: cả)? ?(?:màn(?: hình)?|screen)(?: (?:video|nhạc|phim|hình|bài|này|đang (?:bật|mở|phát|xem|nghe)))*|phóng to(?: (?:video|hình|phim|lên|ra|màn hình))*"),
+    ("pause", r"(?:dừng|ngừng|ngưng)(?: lại)?(?: (?:nhạc|truyện|phim|video|bài(?: hát| này)?))*(?: lại)?|tạm (?:dừng|ngừng|nghỉ)(?: (?:nhạc|phim|video))?|dừng lại một (?:chút|lát)"),
+    ("stop", r"(?:tắt|dừng|ngừng|ngưng|thôi)(?: hẳn| luôn)?(?: (?:cái )?(?:nhạc|truyện|phim|bài(?: hát| này)?|đi|tiếng|video|cải lương|bolero))*|(?:không|thôi không) nghe (?:nữa|nhạc nữa)|nghe đủ rồi"),
+    ("play", r"(?:nghe|phát|mở|hát|chạy|bật|xem|chiếu)(?: (?:nhạc|phim|video|bài hát))? tiếp(?: (?:nhạc|phim|video|bài hát))?|tiếp tục(?: nghe| phát| nhạc| hát| xem| phim| bật)*|(?:mở|bật|phát) lại(?: (?:nhạc|phim|video))?|(?:mở|bật)? ?(?:nhạc|phim) (?:lên|lại|tiếp)"),
+    ("next", r"(?:đổi|chuyển|sang|qua|bỏ|nghe|hát)?(?: qua| sang)? ?(?:bài|truyện|tập|phim|video) (?:khác|tiếp(?: theo)?|kế(?: tiếp)?|sau|này đi)|đổi bài|chuyển bài|next"),
     ("prev", r"bài (?:trước|vừa rồi|lúc nãy)"),
     ("up", r"(?:tiếng |nhạc |âm lượng |loa )?(?:(?:to|lớn)(?: tiếng)?(?: lên| hơn| nữa| thêm)+|(?:to|lớn) (?:tiếng|nhạc)(?: lên)?|tăng (?:âm lượng|tiếng|loa)|nhỏ quá|bé quá|không nghe thấy gì)(?: nhạc| tiếng)?"),
     ("down", r"(?:tiếng |nhạc |âm lượng |loa )?(?:(?:nhỏ|bé|khẽ)(?: tiếng)?(?: lại| xuống| bớt| đi| hơn| nữa| thôi)+|(?:nhỏ|bé) (?:tiếng|nhạc)(?: lại| xuống)?|giảm (?:âm lượng|tiếng|loa)|bớt (?:to|ồn)|to quá|ồn quá|lớn quá)(?: nhạc| tiếng)?"),
 ]]
+# độ sáng màn hình: hiểu cả khi không mở nhạc, nên câu phải nói rõ "sáng" hoặc "màn hình"
+_HEAD, _END = r"^(?:(?:mai|cháu|con|em)(?: ơi| à)?,? ?)?(?:(?:hãy|làm ơn|giúp|cho|để|chỉnh|" + WHO + r") )*", r"(?: (?:đi|nào|nhé|nha|ạ|với|giúp|cho|" + WHO + r"|mai|cháu|chút|một chút|tí|một tí|xíu|nữa|hơn|bớt|lại|xuống|lên|được không|rồi|thôi|quá))*[.!? ]*$"
+_LIGHT = [(c, _pair(_HEAD + "(?:" + p + ")" + _END)) for c, p in [
+    ("dark", r"(?:tắt|tối|làm tối)(?: hẳn| đen)? (?:cái )?màn hình|màn hình (?:tối (?:hẳn|đen|nhất)|tắt)|(?:độ )?sáng (?:thấp|nhỏ|tối) nhất|giảm (?:độ )?sáng (?:hết cỡ|tối đa)"),
+    ("auto", r"(?:trả|đưa)?(?: lại)? ?(?:độ )?sáng(?: màn hình)?(?: về| lại| như)* (?:bình thường|tự động|như cũ|ban đầu)|(?:mở|bật) (?:lại )?màn hình"),
+    ("dim", r"(?:giảm|hạ|bớt|vặn)(?: nhỏ| bớt)? (?:độ |ánh )?sáng(?: (?:của )?màn hình| điện thoại)?|(?:độ sáng )?màn hình (?:tối|dịu|sáng)(?: bớt| lại| đi| xuống| hơn| quá)*(?<! tối quá)|(?:để |làm )?tối (?:bớt|đi|xuống)|(?:sáng|chói)(?: màn hình| mắt)? quá|chói mắt"),
+    ("lit", r"tăng (?:độ |ánh )?sáng(?: (?:của )?màn hình| điện thoại)?|(?:cho )?(?:màn hình )?sáng (?:lên|hơn)|màn hình tối quá"),
+]]
+_LEVEL = _pair(W + r"độ sáng(?: \w+){0,4} (\d{1,3}) ?(?:%|phần trăm)?" + E)
 _VOL = _pair(W + r"(?:âm lượng|tiếng|loa)(?: \w+){0,3} (\d{1,3}) ?(?:%|phần trăm)?")
 _TIMER = _pair(W + r"(?:hẹn giờ|hẹn|tự tắt|tắt nhạc sau|tắt sau|nghe thêm|cho nghe thêm|thêm)" + E)
 
@@ -188,6 +199,28 @@ def command(raw, playing):
         if _hit(pat, raw):
             return {"cmd": c}
     return None
+
+
+def light(raw, scr):
+    """Chỉnh độ sáng. scr: 2 = app Android chỉnh được độ sáng thật, 1 = trình duyệt (chỉ làm tối được khung của Mai), 0 = trang hoặc app bản cũ."""
+    if len(raw) > 70:
+        return None
+    m = _hit(_LEVEL, raw)
+    c = "level" if m else next((k for k in ("lit", "dark", "auto", "dim") if _hit(dict(_LIGHT)[k], raw)), "")
+    if not c:
+        return None
+    if not scr:
+        return {"kind": "music", "by": "mau", "text": "Dạ, bản đang mở chưa chỉnh được độ sáng. Anh/chị đóng Xanh24 Go! rồi mở lại, có báo bản mới thì bấm Cập nhật giúp Mai ạ."}
+    v = max(1, min(100, int(m.group(1)))) if m else 0
+    if scr == 1:
+        t = "Dạ, Mai để khung này sáng lại bình thường rồi ạ." if c in ("lit", "auto") or v > 60 else "Dạ, trình duyệt không cho Mai chỉnh độ sáng của máy, nên Mai làm tối khung này thôi ạ. Mở bằng app Xanh24 Go! trên Android thì Mai giảm được độ sáng thật."
+    else:
+        t = {"dim": "Dạ, Mai giảm độ sáng màn hình rồi ạ. Muốn tối nữa anh/chị cứ bảo Mai.", "lit": "Dạ, Mai tăng độ sáng màn hình rồi ạ.", "auto": "Dạ, Mai trả độ sáng về như cũ rồi ạ.",
+             "dark": "Dạ, Mai để màn hình tối nhất rồi ạ. Nhạc vẫn chạy, chạm vào màn hình là sáng lại.", "level": f"Dạ, Mai để độ sáng màn hình {v} phần trăm ạ."}[c]
+    return {"kind": "music", "by": "mau", "text": t, "music": {"cmd": "bright", "to": c, "v": v}}
+
+
+_AGAIN = _pair(r"^(?:mai(?: ơi)?,? ?)?(?:mở|bật|phát|nghe|chạy|xem)(?: nhạc| phim)? (?:tiếp|lại)" + r"(?: (?:đi|nào|nhé|nha|ạ|nhạc|phim|cho \w+|giúp \w+))*[.!? ]*$")
 
 
 def topic_of(raw):
@@ -402,8 +435,9 @@ def find(w):
 
 
 # ------------------------------------------------------------------ trả lời
-_SAY = {"stop": "Dạ, Mai tắt nhạc rồi ạ.", "pause": "Dạ, Mai tạm dừng. Muốn nghe tiếp anh/chị bảo Mai một tiếng ạ.", "play": "Dạ, mình nghe tiếp ạ.", "next": "Dạ, Mai đổi bài khác ạ.",
-        "prev": "Dạ, Mai mở lại bài trước ạ.", "up": "Dạ, Mai vặn to hơn một chút ạ.", "down": "Dạ, Mai vặn nhỏ bớt ạ."}
+_SAY = {"stop": "Dạ, Mai tắt rồi ạ.", "pause": "Dạ, Mai tạm dừng. Muốn nghe tiếp anh/chị bảo Mai: bật tiếp.", "play": "Dạ, mình nghe tiếp ạ.", "next": "Dạ, Mai đổi bài khác ạ.",
+        "prev": "Dạ, Mai mở lại bài trước ạ.", "up": "Dạ, Mai vặn to hơn một chút ạ.", "down": "Dạ, Mai vặn nhỏ bớt ạ.",
+        "full": "Dạ, Mai phóng toàn màn hình rồi ạ.", "small": "Dạ, Mai thu nhỏ lại rồi ạ."}
 _CH = [{"emoji": "🎙️", "label": "Bolero xưa", "ask": "Mở nhạc bolero xưa"}, {"emoji": "🎭", "label": "Cải lương", "ask": "Mở cải lương xưa"},
        {"emoji": "🪕", "label": "Dân ca, quan họ", "ask": "Mở quan họ Bắc Ninh"}, {"emoji": "⭐", "label": "Nhạc cách mạng", "ask": "Mở nhạc cách mạng"},
        {"emoji": "🎧", "label": "Nhạc trẻ", "ask": "Mở nhạc trẻ"}, {"emoji": "🔥", "label": "Remix sôi động", "ask": "Mở nhạc remix"}]
@@ -428,15 +462,22 @@ def _hour():
     return datetime.now(ICT).hour
 
 
-def handle(question, playing=False, pf=None, lang="vi", hist=None):
+def handle(question, playing=False, pf=None, lang="vi", hist=None, scr=0):
     """Câu trả lời khi khách nhờ mở nhạc / điều khiển nhạc, None khi không phải việc này."""
     if not enabled() or lang == "en":
         return None
     raw = _raw(question)
+    c = light(raw, scr)
+    if c:
+        return c
+    if not playing and _hit(_AGAIN, raw) and any("tắt rồi ạ" in (h.get("a") or "") for h in (hist or [])[-3:]):  # vừa tắt, giờ muốn nghe tiếp: trình phát còn nhớ bài
+        return {"kind": "music", "text": _SAY["play"], "music": {"cmd": "play"}, "by": "mau"}
     miss = lost(raw, playing, hist)
     if miss:
         return dict(miss, kind="music", by="mau")
     c = command(raw, playing)
+    if c and not playing and c["cmd"] in ("play", "full"):  # không có gì đang mở thì không hứa suông
+        return {"kind": "music", "text": "Dạ, hiện chưa có nhạc nào đang mở ạ. Anh/chị muốn nghe gì để Mai mở?", "choices": _CH, "by": "mau"}
     if c:
         t = _SAY.get(c["cmd"]) or (f"Dạ, Mai hẹn {c['v']} phút nữa thì nhạc tự nghỉ ạ." if c["cmd"] == "timer" else f"Dạ, Mai để âm lượng {c['v']} phần trăm ạ.")
         return {"kind": "music", "text": t, "music": c, "by": "mau"}
@@ -475,7 +516,7 @@ def ctx(elder=False):
     """Mai AI biết mình mở được nhạc."""
     if not enabled():
         return ""
-    return ("\nMỞ NHẠC: Mai mở được nhạc từ YouTube ngay trong ô chat (bolero, cải lương, vọng cổ, quan họ, chèo, nhạc cách mạng, nhạc trẻ, remix, lofi, rap Việt, tên bài, tên ca sĩ), đọc truyện đêm khuya, truyện ma Đình Soạn, hẹn giờ tự tắt, to nhỏ. Bạn KHÔNG tự nói là đã mở, nhạc đang phát hay đã chỉnh tiếng, vì bạn không nhìn thấy trình phát; muốn mời nghe thì thêm một nút vào "
+    return ("\nMỞ NHẠC: Mai mở được nhạc từ YouTube ngay trong ô chat (bolero, cải lương, vọng cổ, quan họ, chèo, nhạc cách mạng, nhạc trẻ, remix, lofi, rap Việt, tên bài, tên ca sĩ), đọc truyện đêm khuya, truyện ma Đình Soạn, hẹn giờ tự tắt, to nhỏ, dừng, bật tiếp, phóng toàn màn hình, giảm độ sáng màn hình (trong app Android). Bạn KHÔNG tự nói là đã mở, nhạc đang phát hay đã chỉnh tiếng, vì bạn không nhìn thấy trình phát; muốn mời nghe thì thêm một nút vào "
             '"choices" có "ask" đúng mẫu "Mở bài <tên bài>" hoặc "Mở cải lương xưa", "Mở truyện đêm khuya", chọn dòng nhạc hợp tuổi người nghe. Không chép lời bài hát.'
             + (" Khi trò chuyện về bài hát, gánh hát ngày xưa, hỏi một câu gợi kỷ niệm rồi mới mời nghe." if elder else ""))
 
@@ -488,6 +529,12 @@ def cron():
     if not enabled():
         return jsonify(ok=True, note="đang tắt")
     done, err = refresh()
+    import mai_films
+    if mai_films.enabled():
+        try:
+            done["phim"] = mai_films.refresh()
+        except Exception as e:
+            print(f"  (mai phim: {type(e).__name__}: {str(e)[:200]})")
     ex("DELETE FROM x24_music WHERE at<?", (now() - KEEP,))
     ex("DELETE FROM x24_music_quota WHERE day<?", (datetime.fromtimestamp(now() - 5 * 86400, timezone.utc).strftime("%Y-%m-%d"),))
     return jsonify(ok=not err, done=done, error=err)

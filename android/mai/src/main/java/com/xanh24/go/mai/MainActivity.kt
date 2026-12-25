@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.AudioManager
@@ -43,6 +44,7 @@ import android.widget.TextView
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.xanh24.go.chung.Stage
 import org.json.JSONObject
 import java.util.Locale
 
@@ -67,6 +69,7 @@ class MainActivity : Activity() {
     private var ttsOk = false
     private var netCb: ConnectivityManager.NetworkCallback? = null
     private var wakePending = false
+    private val stage: Stage by lazy { Stage(this, { web?.evaluateJavascript(it, null) }) { keepOn(); bars() } }
     private val origin = BuildConfig.SERVER_URL.trimEnd('/')
     private val dpm by lazy { getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager }
     private val owner get() = dpm.isDeviceOwnerApp(packageName)
@@ -158,6 +161,10 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    override fun onUserLeaveHint() { super.onUserLeaveHint(); if (::root.isInitialized && !prefs.dedicated && !inCall) stage.leaving() }
+
+    override fun onPictureInPictureModeChanged(on: Boolean, c: Configuration) { super.onPictureInPictureModeChanged(on, c); if (::root.isInitialized) stage.pip(on) }
+
     override fun onStop() {
         if (::root.isInitialized) {
             stt?.stop(true); stt = null
@@ -181,10 +188,10 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() { if (sheet) { emit(JSONObject().put("t", "back")); return }; if (::prefs.isInitialized && !prefs.dedicated) moveTaskToBack(true) }
+    override fun onBackPressed() { if (sheet || (::prefs.isInitialized && stage.full)) { emit(JSONObject().put("t", "back")); return }; if (::prefs.isInitialized && !prefs.dedicated) moveTaskToBack(true) }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) dim(false)
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && ::prefs.isInitialized) { dim(false); stage.touched() }
         return super.dispatchTouchEvent(e)
     }
 
@@ -218,7 +225,7 @@ class MainActivity : Activity() {
                 if (s != "https" && s != "http") { if (r.hasGesture()) leave { Link.open(this@MainActivity, r.url.toString()) }; return true }
                 return r.isForMainFrame && !r.url.toString().startsWith("$origin/mai-oi")
             }
-            override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; reply = null; inCall = false; talking = false; sheet = false; keep = false; track(false); keepOn() }
+            override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; reply = null; stage.reset(); inCall = false; talking = false; sheet = false; keep = false; track(false); keepOn() }
             override fun onPageFinished(v: WebView, u: String) { if (!failed) { down?.let { root.removeView(it) }; down = null } }
             override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) offline() }
             override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) { if (r.isForMainFrame) offline() }
@@ -269,12 +276,13 @@ class MainActivity : Activity() {
             .put("canCall", Phone.can(this)).put("wakeOk", EarService.micOk(this) && Ear.available(this))
             .put("overlay", Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this)).put("owner", owner).put("pin", prefs.pin)
             .put("always", prefs.always).put("batt", (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName))
-            .put("voiceCan", Voice.available(this)).put("voice", voice.on)
+            .put("pip", true).put("voiceCan", Voice.available(this)).put("voice", voice.on)
             .put("geoCan", true).put("trk", true).put("geoOk", Place.allowed(this)).put("gps", Place.on(this)).put("vc", BuildConfig.VERSION_CODE)
             .put("srcOk", Build.VERSION.SDK_INT < 26 || owner || packageManager.canRequestPackageInstalls())
     }
 
     private fun onPage(m: JSONObject) {
+        if (stage.take(m)) return
         when (m.optString("k")) {
             "init" -> {
                 emit(info("init").put("key", prefs.key).put("v", BuildConfig.VERSION_NAME).put("model", Build.MODEL ?: "")
@@ -446,7 +454,7 @@ class MainActivity : Activity() {
     }
 
     private fun keepOn() {
-        if (prefs.dedicated || inCall || talking || keep) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (prefs.dedicated || inCall || talking || keep || stage.music) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     private fun lock() {
@@ -465,12 +473,14 @@ class MainActivity : Activity() {
     private fun chooseHome() { leave { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } }
 
     private fun dim(on: Boolean) {
-        val v = if (on && prefs.dedicated) 0.02f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        if (!on || !prefs.dedicated) return stage.show()
+        val v = 0.02f
         if (window.attributes.screenBrightness != v) window.attributes = window.attributes.apply { screenBrightness = v }
     }
 
     @Suppress("DEPRECATION")
     private fun bars() {
+        if (stage.full) return
         window.decorView.systemUiVisibility = if (!prefs.dedicated) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN
             or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
         if (!prefs.dedicated) window.statusBarColor = Color.rgb(246, 248, 244)

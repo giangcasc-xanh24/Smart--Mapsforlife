@@ -51,6 +51,7 @@ android {
         }
     }
 
+    sourceSets["main"].java.srcDir("../chung/kotlin") // phần dùng chung giữa các app
     buildFeatures { buildConfig = true }
 
     lint {

@@ -66,7 +66,10 @@ CATALOG = [
      "App chưa báo cuộc gọi, tin nhắn khi đang đóng. Chưa có app cho iPhone: iPhone thêm xanh24.com vào Màn hình chính bằng nút Tải app ở trang chủ."),
     ("K15", "Nghe nhạc theo yêu cầu cùng Mai", "/guest/", _on("mai_music"),
      "Trong ô chat, nói hoặc gõ \"Mở bài Tình anh bán chiếu\", \"Mở nhạc bolero xưa\", \"Mở nhạc trẻ\", \"Mở nhạc remix\", \"Mở truyện đêm khuya\", \"Mở truyện ma Đình Soạn\", tên bài hoặc tên ca sĩ: Mai tìm trên YouTube và phát ngay trong trang. Hẹn giờ 15, 30, 60 phút tự nghỉ, nút to nhỏ, đổi bài; "
-     "nói \"to lên\", \"nhỏ lại\", \"tắt nhạc\" cũng được. Khoá màn hình hoặc sang ứng dụng khác thì nhạc tạm dừng."),
+     "nói \"to lên\", \"nhỏ lại\", \"tắt nhạc\" cũng được. nói \"dừng nhạc\", \"bật tiếp\", \"phóng toàn màn hình\", \"thu nhỏ\", \"giảm độ sáng màn hình\" (chỉnh độ sáng thật cần app Android). Trong app Android, sang ứng dụng khác thì nhạc chạy tiếp trong khung nhỏ. Khoá màn hình thì nhạc tạm dừng, vì YouTube không cho phát khi khuất hình."),
+    ("K21", "Mai gợi ý phim mỗi ngày", "/giai-tri", _on("mai_films"),
+     "Hỏi \"Gợi ý phim hay hôm nay\", \"Phim cổ trang nào hay\", \"Mở phim số 1\": mỗi ngày Mai xem các kênh YouTube chính thức (VTV, VFC, THVL, iQIYI, WeTV, YOUKU, MangoTV, Muse) để chọn phim nhiều người xem theo thể loại, xem ngay trong trang. "
+     "Đăng nhập thì Mai nhớ thể loại hay xem; nói \"Đừng nhớ sở thích phim\" là xoá. Phim đang chiếu rạp thì xem ở Lịch chiếu phim."),
     ("K16", "Mai kể tin thời sự", "/guest/", _on("mai_news"),
      "Hỏi \"Hôm nay có tin gì mới\", \"Có tin sức khoẻ nào mới\": Mai kể lại bằng lời dễ hiểu tin từ các báo chính thức (Nhân Dân, VietnamPlus, Thanh Niên, Tiền Phong, Dân trí), luôn nói rõ tên báo, cập nhật mỗi giờ, có link bài gốc."),
     ("K6", "Túi Xu Go!", "/dashboard/user#xu", _on("tui_xu"),

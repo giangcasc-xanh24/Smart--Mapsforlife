@@ -24,6 +24,21 @@
       b.hidden = !j.more; b.disabled = false; $('#allS').hidden = false;
     }).catch(function () { b.disabled = false; });
   }
+  // Phim hay hôm nay: Mai chọn (server/mai_films.py), bấm là Mai mở ngay trong trình phát của mình
+  function movies(g) {
+    var t = window.X24Auth && X24Auth.token && X24Auth.token();
+    fetch('/api/public/movies/today' + (g ? '?genre=' + g : ''), t ? { headers: { Authorization: 'Bearer ' + t } } : {}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
+      if (!j.items.length) return;
+      $('#phim-hay').hidden = $('#phC').hidden = false;
+      $('#phG').innerHTML = [{ id: '', name: j.mine ? 'Hợp với bạn' : 'Nhiều người xem' }].concat(j.genres).map(function (x) { return '<button data-g="' + x.id + '" aria-pressed="' + (x.id === (g || '')) + '">' + esc(x.name.charAt(0).toUpperCase() + x.name.slice(1)) + '</button>'; }).join('');
+      $('#phL').innerHTML = j.items.map(function (f) {
+        return '<a class="p" href="/guest/?q=' + encodeURIComponent('Mở phim ' + f.title) + '"><span class="im">' + PLAY + '<img src="https://i.ytimg.com/vi/' + esc(f.id) + '/mqdefault.jpg" alt="" loading="lazy"></span><b>' + esc(f.title) + '</b><small>' + esc([f.views, f.ch].filter(Boolean).join(' · ')) + '</small></a>';
+      }).join('');
+      $('#phL').scrollLeft = 0;
+    }).catch(function () {});
+  }
+  $('#phG').onclick = function (e) { var b = e.target.closest('[data-g]'); if (b) movies(b.dataset.g); };
+  movies('');
   $('#mo').onclick = more;
   get('limit=10').then(function (j) {
     var it = j.items || [], top = it[0];

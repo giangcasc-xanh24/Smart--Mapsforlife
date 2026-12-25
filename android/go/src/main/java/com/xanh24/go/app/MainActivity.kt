@@ -6,6 +6,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.ConnectivityManager
@@ -19,6 +20,7 @@ import android.os.Message
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.GeolocationPermissions
@@ -37,6 +39,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.xanh24.go.chung.Stage
 import org.json.JSONObject
 
 /**
@@ -60,6 +63,7 @@ class MainActivity : Activity() {
     private var full: View? = null              // video toàn màn hình
     private var fullCb: WebChromeClient.CustomViewCallback? = null
     private var update: Updater.Release? = null // đang chờ người dùng bật "Cho phép từ nguồn này"
+    private val stage: Stage by lazy { Stage(this, { web?.evaluateJavascript(it, null) }, ::keepOn) }
     private val origin = BuildConfig.SERVER_URL.trimEnd('/')
     private val host = Uri.parse(origin).host.orEmpty().removePrefix("www.")
 
@@ -88,12 +92,25 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        web?.onResume()
         val r = update ?: return
         if (canInstall()) { update = null; runUpdate(r) }
     }
 
-    override fun onPause() { web?.onPause(); super.onPause() }
+    override fun onStart() { super.onStart(); web?.onResume() }
+
+    /** Khung nổi (nhạc, phim của Mai) vẫn hiện hình nên trang chạy tiếp; tắt màn hình hoặc đóng khung nổi mới tới đây. */
+    override fun onStop() { web?.onPause(); super.onStop() }
+
+    override fun onUserLeaveHint() { super.onUserLeaveHint(); stage.leaving() }
+
+    override fun onPictureInPictureModeChanged(on: Boolean, c: Configuration) { super.onPictureInPictureModeChanged(on, c); stage.pip(on) }
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) stage.touched()
+        return super.dispatchTouchEvent(e)
+    }
+
+    private fun keepOn() { stage.keepOn(stage.music || full != null) }
 
     override fun onDestroy() {
         netCb?.let { cb -> runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) } }
@@ -138,7 +155,7 @@ class MainActivity : Activity() {
             WebViewCompat.addWebMessageListener(w, "X24GoPort", setOf(origin)) { _, m, _, mainFrame, _ ->
                 if (mainFrame) runCatching { JSONObject(m.data ?: "{}") }.getOrNull()?.let { onPage(it) }
             }
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, SHARE_JS, setOf(origin))
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1};$SHARE_JS", setOf(origin))
         }
         root.addView(w, 0, FrameLayout.LayoutParams(-1, -1))
         web = w
@@ -154,12 +171,12 @@ class MainActivity : Activity() {
             if (r.isForMainFrame || r.hasGesture()) leave(r.url.toString())
             return true
         }
-        override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; if (u.startsWith("http")) last = u }
+        override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; stage.reset(); if (u.startsWith("http")) last = u }
         override fun doUpdateVisitedHistory(v: WebView, u: String, again: Boolean) { if (u.startsWith("http")) last = u }
         override fun onPageFinished(v: WebView, u: String) { if (!failed) { down?.let { root.removeView(it) }; down = null; welcomed() } }
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) offline() }
         override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
-            root.removeView(v); v.destroy(); web = null
+            root.removeView(v); v.destroy(); web = null; stage.reset()
             ui.postDelayed({ if (!isDestroyed) openWeb() }, 500)
             return true
         }
@@ -208,11 +225,11 @@ class MainActivity : Activity() {
             if (full != null) return cb.onCustomViewHidden()
             full = v; fullCb = cb
             root.addView(v.apply { setBackgroundColor(Color.BLACK) }, FrameLayout.LayoutParams(-1, -1))
-            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN); keepOn()
         }
         override fun onHideCustomView() {
             root.removeView(full ?: return); full = null; fullCb = null
-            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN); keepOn()
         }
     }
 
@@ -257,6 +274,7 @@ class MainActivity : Activity() {
     private fun saved(ok: Boolean) = toast(if (ok) "Đã lưu vào Thư viện ảnh" else "Chưa lưu được, bạn chụp màn hình giúp nhé")
 
     private fun onPage(m: JSONObject) {
+        if (stage.take(m)) return
         when (m.optString("k")) {
             "save" -> saved(Link.save(this, "xanh24-${System.currentTimeMillis()}.png", m.optString("data")))
             "share" -> {

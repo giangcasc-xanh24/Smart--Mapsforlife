@@ -166,8 +166,8 @@
   }
   function ask(text) {
     if (POS && Date.now() - POS.at > 30000 && /(đây|này|đang đứng|hiện tại)( chính)? là(m)? nhà/i.test(text)) POS = null; // "đây là nhà tôi": phải là vị trí mới
-    return chat().then(function (c) { return api("/api/public/guest/" + c + "/ask", {q: text.slice(0, 3000), mv: 1, mus: W.MaiMusic && MaiMusic.playing() ? 1 : 0, app: 1, geo: here()}); })
-      .catch(function (e) { if (e.status !== 403) throw e; CHAT = null; ls("x24_mai_chat", null); return chat().then(function (c) { return api("/api/public/guest/" + c + "/ask", {q: text.slice(0, 3000), mv: 1, app: 1, geo: here()}); }); });
+    return chat().then(function (c) { return api("/api/public/guest/" + c + "/ask", {q: text.slice(0, 3000), mv: 1, mus: W.MaiMusic && MaiMusic.playing() ? 1 : 0, app: 1, scr: W.X24Host ? 2 : 0, geo: here()}); })
+      .catch(function (e) { if (e.status !== 403) throw e; CHAT = null; ls("x24_mai_chat", null); return chat().then(function (c) { return api("/api/public/guest/" + c + "/ask", {q: text.slice(0, 3000), mv: 1, app: 1, scr: W.X24Host ? 2 : 0, geo: here()}); }); });
   }
   /** Việc máy tự làm, không hỏi máy chủ: gọi điện, chỉnh tiếng, hỏi giờ. */
   async function local(t, me) {
@@ -597,13 +597,13 @@
 
   // ---------------------------------------------------------------- tin từ app
   function native(m) {
-    if (m.t === "init") { var had = !!N.t; N = m; if (!had) begin(m.key || ""); return; }
+    if (m.t === "init") { var had = !!N.t; N = m; if (m.pip) W.X24Host = send; if (!had) begin(m.key || ""); return; }
     if (m.t === "wake") { if (CALL) return; hangBox(); if (SH) { if (NAV) SH.hidden = true; else unsheet(); } if (!TOKEN) { PEND = true; return; } if ($("#mod").innerHTML) close(); LAST = Date.now(); return talk(pick(ME.pron ? ["Dạ, " + I() + " nghe đây ạ", "Dạ, Mai đây ạ", "Dạ, " + P() + " gọi " + I() + " ạ"] : ["Mai nghe đây", "Mai đây"])); }
     if (m.t === "info") { var was = N.geoOk && N.gps, src = N.srcOk; Object.assign(N, m); if (N.geoOk && N.gps && !was && SH && Object.keys(WT).length) { if ($("#mod [data-gx]")) close(); track(); } if (N.geoOk && N.gps && !was && AGAIN && TOKEN && !CALL && (ST === "idle" || ST === "speak")) return retry(); if (N.srcOk && src === false && UPD && UPD.go) { UPD.go = false; return setting("update"); } if (ST === "idle" && TOKEN) { hello(); notes(); } return; }
     if (m.t === "pos") return push(m);
     if (m.t === "saved") { if (saved) saved(!!m.ok); return; }
     if (m.t === "batt") { BAT = m.level; BATSAY = !!(m.level && m.say); if (TOKEN && !CALL) { if (BATSAY && /^(idle|play)$/.test(ST)) low(); else notes(); } return; }
-    if (m.t === "back") return unsheet();
+    if (m.t === "back") { if (W.x24MusBack && x24MusBack()) return; return unsheet(); }
     if (m.t === "geo") { if (geoWait) geoWait(m); return; }
     if (m.t === "nav") { modal("<h2>Máy chưa có ứng dụng bản đồ. Nhờ con cháu cài Google Maps giúp nhé.</h2><button data-x=1>Đóng</button>"); return; }
     if (m.t === "code") { if (codeOk) codeOk.res(m.r); return; }

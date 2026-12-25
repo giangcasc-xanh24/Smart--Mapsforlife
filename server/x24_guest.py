@@ -370,7 +370,7 @@ def ask(token):
         if not geo and _campus(r):
             import sb_campus
             geo = sb_campus.default_geo(r)
-        out = _ask_general(question, lang, hist, geo, uid, bool(d.get("mus")), bool(d.get("app")))
+        out = _ask_general(question, lang, hist, geo, uid, bool(d.get("mus")), bool(d.get("app")), d.get("scr") if d.get("scr") in (1, 2) else 0)
     elif sb_mai.chat_on():
         out, code = sb_mai.ask_core(r["building"], question, lang, hist, (r["screen"] or None))
         if code != 200:
@@ -419,7 +419,7 @@ IN_APP = ("\nNGƯỜI DÙNG ĐANG Ở TRONG APP \"Xanh24 Go! Cho ông bà\", đ�
           "Muốn lưu địa chỉ nhà thì họ chỉ cần nói: Nhập địa chỉ nhà. Muốn về nhà thì nói: Chỉ đường về nhà.")
 
 
-def _ask_general(question, lang, hist, geo=None, uid=None, playing=False, in_app=False):
+def _ask_general(question, lang, hist, geo=None, uid=None, playing=False, in_app=False, scr=0):
     """Trợ lý riêng trên web: đọc hồ sơ chủ tài khoản MỖI câu (tên, giới tính, tuổi) để xưng hô và tư vấn hợp người."""
     import mai_person
     try:
@@ -462,7 +462,7 @@ def _ask_general(question, lang, hist, geo=None, uid=None, playing=False, in_app
         except Exception as e:
             print(f"  (mai home: {type(e).__name__}: {e})")
     if not out:
-        out = _listen(question, lang, hist, pf, playing)
+        out = _listen(question, lang, hist, pf, playing, uid, scr)
     out = dict(out, ok=True) if out else _ask_general0(question, lang, hist, geo, uid, person, pf, care)
     said = out.pop("home_say", "") if out else ""
     if said and uid:
@@ -487,15 +487,16 @@ def _ask_general(question, lang, hist, geo=None, uid=None, playing=False, in_app
     return out
 
 
-def _listen(question, lang, hist, pf, playing=False):
-    """Mở nhạc theo yêu cầu, điều khiển nhạc đang mở, kể tin thời sự: Mai làm ngay, không gọi AI."""
+def _listen(question, lang, hist, pf, playing=False, uid=None, scr=0):
+    """Mở nhạc theo yêu cầu, điều khiển nhạc đang mở, gợi ý phim, kể tin thời sự: Mai làm ngay, không gọi AI."""
     import mai_general
     try:
         if mai_general.is_task(question, hist):
             return None
+        import mai_films
         import mai_music
         import mai_news
-        return mai_music.handle(question, playing, pf, lang, hist) or mai_news.handle(question, hist, lang)
+        return mai_music.handle(question, playing, pf, lang, hist, scr) or mai_films.handle(question, uid, hist, lang) or mai_news.handle(question, hist, lang)
     except Exception as e:
         print(f"  (mai listen: {type(e).__name__}: {e})")
         return None
