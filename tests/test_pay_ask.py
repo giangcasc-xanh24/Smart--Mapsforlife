@@ -58,7 +58,7 @@ st, p = call(nam, f"/pay/{m['id']}", {})
 check(st == 200 and p["owner"] == "Nguyễn Lan" and p["bank"]["account_no"] == "1234567890" and p["qr"]["m"] == t["qr"]["m"] and p["dl"]["tn"] == t["code"], "Nam mở ra đúng QR của đơn đó")
 check(call(la, f"/pay/{m['id']}", {})[0] == 404, "người ngoài cuộc trò chuyện không mở được")
 check("qr" not in call(nam, f"/pay/{m['id']}")[1], "hỏi trạng thái không kèm QR")
-X.settle_topup(t["code"], 50000, "T1", "test")
+check(X.settle_topup(t["code"], 50000, "T" + t["code"], "test") == "ok", "tiền về, đơn được cộng Xu")
 p = call(nam, f"/pay/{m['id']}", {})[1]
 check(p["status"] == "paid" and "qr" not in p and "bank" not in p, "đã nhận tiền thì không hiện QR nữa, tránh trả hai lần")
 check(call(lan, f"/rooms/{s['room']}?after={m['id']}")[1]["pays"][str(m["id"])] == "paid", "thẻ bên Lan tự đổi trạng thái")
