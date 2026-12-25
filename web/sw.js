@@ -6,7 +6,7 @@
  * - Ảnh tải lên (/uploads): lưu lâu dài.
  * Không lưu: trang & API quản trị, các lệnh POST.
  */
-const VERSION = 'x24-react-1.0.9';  // 1.0.2: "/" là trang chủ mới, bản đồ ở /ban-do
+const VERSION = 'x24-react-1.0.10';  // 1.0.2: "/" là trang chủ mới, bản đồ ở /ban-do
 const SHELL = `${VERSION}-shell`, DATA = `${VERSION}-data`, TILES = 'x24-tiles-v1', MEDIA = 'x24-media-v1';
 const SHELL_FILES = ['/ban-do', '/vendor/maplibre-gl.js', '/vendor/maplibre-gl.css',
   '/assets/logo.png', '/assets/favicon.png', '/manifest.webmanifest'];
@@ -106,15 +106,19 @@ self.addEventListener('push', (e) => {
     const pages = await topPages(), seen = pages.some(c => c.visibilityState === 'visible');
     await self.registration.showNotification(d.t || 'Xanh24 Go!', {
       body: d.b || 'Bạn có tin mới.', icon: '/assets/icon-192.png', badge: '/assets/icon-badge.png', lang: 'vi', tag: d.g || 'x24', renotify: !seen,
-      silent: seen, vibrate: seen ? undefined : d.hot ? [300, 120, 300, 120, 300] : [160, 80, 160], requireInteraction: !!d.hot, data: { u: d.u || '/guest/?tab=kn', room: d.room || 0 },
+      silent: seen, vibrate: seen ? undefined : d.hot ? [300, 120, 300, 120, 300] : [160, 80, 160], requireInteraction: !!d.hot, data: { u: d.u || '/guest/?tab=kn', room: d.room || 0, call: d.call || 0, dk: d.dk || '' },
+      ...(d.call ? { vibrate: seen ? undefined : [600, 250, 600, 250, 600, 250, 600], actions: [{ action: 'answer', title: 'Nghe' }, { action: 'decline', title: 'Từ chối' }] } : {}), ...(d.stop ? { silent: true, renotify: false, vibrate: undefined } : {}),
     });
-    if (!seen && self.navigator.setAppBadge) self.navigator.setAppBadge().catch(() => { });
+    if (d.stop) (await self.registration.getNotifications({ tag: d.g })).forEach(n => n.close());  // đã nghe hoặc đã từ chối: gỡ chuông trên các máy khác
+    if (!seen && !d.call && !d.stop && self.navigator.setAppBadge) self.navigator.setAppBadge().catch(() => { });
     pages.forEach(c => c.postMessage({ x24: 'push', d }));
   })());
 });
 self.addEventListener('notificationclick', (e) => {
-  const d = e.notification.data || {}, url = new URL(d.u || '/guest/?tab=kn', self.location.origin);
+  const d = { ...e.notification.data }, url = new URL(d.u || '/guest/?tab=kn', self.location.origin);
   e.notification.close();
+  if (d.call && e.action === 'decline') { e.waitUntil(fetch(`/api/public/care/call/${+d.call}/end`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dk: d.dk }) }).catch(() => { })); return; }
+  if (d.call && e.action === 'answer') { d.ans = 1; url.searchParams.set('ans', '1'); }
   if (url.origin !== self.location.origin) return;
   e.waitUntil((async () => {
     const pages = await topPages(), c = pages.find(x => x.focused) || pages.find(x => x.visibilityState === 'visible') || pages[0];

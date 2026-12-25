@@ -57,6 +57,7 @@ from x24_events import init_events, xev  # noqa: E402
 from x24_events_auto import init_auto, xea  # noqa: E402
 from x24_cinema import init_cinema, xcin  # noqa: E402
 from x24_guest import init_guest, xg  # noqa: E402
+from mai_call import call_bp  # noqa: E402
 from mai_care import care_bp, init_care  # noqa: E402
 from mai_app import init_mai_app, ma as mai_app_bp  # noqa: E402
 from mai_music import init_music, music_bp  # noqa: E402
@@ -145,6 +146,7 @@ app.register_blueprint(xcin)
 app.register_blueprint(xg)
 app.register_blueprint(care_bp)
 app.register_blueprint(mai_app_bp)
+app.register_blueprint(call_bp)
 app.register_blueprint(music_bp)
 app.register_blueprint(news_bp)
 app.register_blueprint(xc)

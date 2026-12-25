@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, jsonify, request
 
+import mai_call
 import x24_push
 from db import connect, ex, now, q
 
@@ -100,11 +101,11 @@ def init_care(log=print):
         return False
     conn = connect()
     try:
-        for stmt in (SCHEMA + ";" + x24_push.SCHEMA).split(";"):
+        for stmt in (SCHEMA + ";" + x24_push.SCHEMA + ";" + mai_call.SCHEMA).split(";"):
             if stmt.strip():
                 conn.execute(stmt.strip())
         from film_comments import secure
-        secure(conn, TABLES + ("x24_push",))
+        secure(conn, TABLES + ("x24_push",) + mai_call.TABLES)
         conn.commit()
     finally:
         conn.close()
@@ -437,6 +438,14 @@ def handle(question, uid, hist=None):
                 _note(c["carer_id"], "msg", f"{_nm(uid)} nhắn qua Mai: “{body[:500]}”", c["id"], uid, [(_acc(c["carer_id"]) or {"email": ""})["email"]])
                 return dict(ans(f"Dạ, cháu đã nhắn {_short(c['carer_id'])} rồi ạ: “{body[:200]}”. Nếu cần gấp thì gọi điện cho chắc nhé."), care_flush=True)
     import mai_elder
+    c = None if mai_elder.danger(question) else mai_call.ask(question, uid)
+    if c:  # "Mai ơi gọi video cho Lan": trang mở cuộc gọi ngay khi chỉ có một người khớp
+        if not uid:
+            return ans("Anh/chị đăng nhập trước giúp Mai nhé, rồi Mai nối máy với người thân, bạn bè trên Xanh24 cho mình.", "connect")
+        if not c["to"]:
+            return ans(f"Mai chưa thấy “{c['who']}” trong danh sách người thân, bạn bè của anh/chị trên Xanh24. Hai bên kết bạn xong là gọi thoại, gọi video được, không mất tiền cước điện thoại.", "connect")
+        kind = "gọi video" if c["video"] else "gọi thoại"
+        return dict(ans(f"Dạ, Mai nối máy {kind} cho anh/chị với {c['to'][0]['name']} ngay đây ạ." if len(c["to"]) == 1 else f"Anh/chị muốn {kind} cho ai ạ? Chạm vào tên để gọi.", "call"), call={"video": c["video"], "to": c["to"]})
     if rows and _ASKST.search(raw) and not _SYMS.search(raw):
         r = _which(raw, rows)
         # chỉ khi cả câu là lời hỏi thăm ("mẹ tôi hôm nay thế nào"); "mẹ tiểu đường ăn uống thế nào" là câu nhờ tư vấn → để AI trả lời
@@ -569,13 +578,14 @@ def cron():
     ex("DELETE FROM x24_care_days WHERE day<?", (_day(now() - KEEP_DAYS * 86400),))
     ex("DELETE FROM x24_care_notes WHERE created_at<? AND mail_status<>'pending'", (now() - KEEP_DAYS * 86400,))
     ex("DELETE FROM x24_links WHERE expires_at<?", (now() - 86400,))
+    mai_call.sweep()
     return jsonify(ok=True, alerts=a, mails=m)
 
 
 # ------------------------------------------------------------------ trạng thái cho trang
 def _pub_care(r, side):
     e = _acc(r["elder_id"]) or {"phone": ""}
-    out = {"id": r["id"], "status": r["status"], "share": bool(r["share"]), "rel": r["rel"], "pron": r["pron"]}
+    out = {"id": r["id"], "uid": r["elder_id"] if side == "carer" else r["carer_id"], "status": r["status"], "share": bool(r["share"]), "rel": r["rel"], "pron": r["pron"]}
     if side == "carer":
         out.update(name=_nm(r["elder_id"]), phone=e["phone"], note=r["note"], contacts=_js(r["contacts"], []), silent_hours=r["silent_hours"], made=bool(r["made"]),
                    status_text=say_status(r), sum=summary(r))
@@ -611,7 +621,7 @@ def state():
                     for r in q("SELECT * FROM x24_care WHERE elder_id=? AND status='invited' AND made=0", (uid,))],
            "notes": [{"id": n["id"], "kind": n["kind"], "text": n["text"], "from": _short(n["from_uid"]) if n["from_uid"] else "", "at": n["created_at"]}
                      for n in q("SELECT * FROM x24_care_notes WHERE to_uid=? AND seen_at IS NULL ORDER BY id DESC LIMIT 20", (uid,))],
-           "friends": friends(uid), "rooms": _rooms(uid)}
+           "friends": friends(uid), "rooms": _rooms(uid), "call": mai_call.enabled()}
     try:  # máy chạy app Mai cho ông bà đang gắn
         import mai_app
         out["app"] = mai_app.enabled()
@@ -955,6 +965,24 @@ def _room_name(r, uid):
     return ", ".join(names[:4]) or "Trò chuyện"
 
 
+def _new_room(uids, mai, duo, name=""):
+    t = now()
+    rid = ex("INSERT INTO x24_rooms(name,mai,duo,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?)", (name, mai, duo, uids[0], t, t))
+    for u in uids:
+        ex("INSERT INTO x24_room_members(room_id,uid,joined_at) VALUES(?,?,?)", (rid, u, t))
+    return rid
+
+
+def duo_room(a, b, mai=0):
+    """Cuộc trò chuyện của đúng hai người (mở lại nếu có người đã rời, lập mới nếu chưa có)."""
+    duo = "{}-{}-{}".format(*_pair(a, b), mai)
+    r = q("SELECT id FROM x24_rooms WHERE duo=? ORDER BY id LIMIT 1", (duo,), one=True)
+    if r:
+        ex("UPDATE x24_room_members SET left_at=NULL WHERE room_id=? AND left_at IS NOT NULL", (r["id"],))
+        return r["id"]
+    return _new_room([a, b], mai, duo)
+
+
 @care_bp.route("/api/public/care/rooms", methods=["POST"])
 def room_new():
     uid = _uid()
@@ -968,14 +996,10 @@ def room_new():
         raise Bad("Chỉ mở trò chuyện với người đã kết bạn", 403)
     mai = 1 if d.get("mai") else 0
     duo = f"{_pair(uid, ids[0])[0]}-{_pair(uid, ids[0])[1]}-{mai}" if len(ids) == 1 else ""
+    if duo and q("SELECT 1 FROM x24_rooms WHERE duo=?", (duo,), one=True):
+        return jsonify(ok=True, id=duo_room(uid, ids[0], mai))
     t = now()
-    r = q("SELECT * FROM x24_rooms WHERE duo=?", (duo,), one=True) if duo else None
-    if r:
-        ex("UPDATE x24_room_members SET left_at=NULL WHERE room_id=?", (r["id"],))
-        return jsonify(ok=True, id=r["id"])
-    rid = ex("INSERT INTO x24_rooms(name,mai,duo,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?)", ("" if duo else _line(d.get("name"), 60), mai, duo, uid, t, t))
-    for u in [uid] + ids:
-        ex("INSERT INTO x24_room_members(room_id,uid,joined_at) VALUES(?,?,?)", (rid, u, t))
+    rid = _new_room([uid] + ids, mai, duo, "" if duo else _line(d.get("name"), 60))
     if mai:
         ex("INSERT INTO x24_room_msgs(room_id,uid,text,created_at) VALUES(?,0,?,?)",
            (rid, "Xin chào cả nhà, Mai có mặt trong cuộc trò chuyện này. Cần Mai thì gọi “Mai ơi” rồi hỏi, còn lại Mai để mọi người nói chuyện.", t))
@@ -997,9 +1021,15 @@ def room_get(rid):
         ex("UPDATE x24_room_members SET last_read=? WHERE room_id=? AND uid=?", (rows[-1]["id"], rid, uid))
     if after == 0:
         seen(uid)
-    return jsonify(ok=True, id=rid, name=_room_name(r, uid), mai=bool(r["mai"]), members=[{"uid": u, "name": names[u]} for u in _members(rid)],
+    return jsonify(ok=True, id=rid, name=_room_name(r, uid), mai=bool(r["mai"]), peer=_peer(r, uid), members=[{"uid": u, "name": names[u]} for u in _members(rid)],
                    msgs=[{"id": m["id"], "me": m["uid"] == uid, "mai": not m["uid"], "name": "Mai" if not m["uid"] else names.get(m["uid"], ""), "text": m["text"], "at": m["created_at"],
                           "tel": m["uid"] == 0 and " 115" in m["text"], "warn": bool(m["uid"] and m["uid"] != uid and _SCAM.search(m["text"]))} for m in rows])
+
+
+def _peer(r, uid):
+    """Người gọi được trong cuộc trò chuyện hai người; 0: nhóm, hoặc không còn là bạn."""
+    two = [int(x) for x in r["duo"].split("-")[:2]] if r["duo"] and mai_call.enabled() else []
+    return next((u for u in two if u != uid and mai_call.can_call(uid, u)), 0)
 
 
 def _room_note(r, uid, n, sender):
@@ -1044,7 +1074,7 @@ def unread():
         top.append({"t": _nm(asks[0]["carer_id"]), "b": "Muốn nhờ Mai chăm sóc bạn. Chạm để xem lời mời.", "u": TAB_URL, "g": "ask", "key": "a", "v": asks[0]["id"]})
     if fr:
         top.append({"t": _nm(fr[0]["by_id"]), "b": "Muốn kết bạn với bạn trên Xanh24.", "u": TAB_URL, "g": "friend", "key": "f", "v": fr[0]["updated_at"] or 0})
-    return jsonify(ok=True, on=True, login=True, uid=uid, n=sum(m["n"] for m in rooms) + len(notes) + len(asks) + len(fr), top=top)
+    return jsonify(ok=True, on=True, login=True, uid=uid, n=sum(m["n"] for m in rooms) + len(notes) + len(asks) + len(fr), top=top, call=mai_call.incoming(uid))
 
 
 # ------------------------------------------------------------------ bật / tắt thông báo đẩy trên từng máy

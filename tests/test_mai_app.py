@@ -107,6 +107,6 @@ check(u["version_code"] == 1200 and u["url"] and "update" not in call("/hello", 
 print("7. Tắt tính năng")
 os.environ["XANH24_MAI_APP"] = "0"
 check(call("/pair", {})[0] == 404 and care("/state", tok=lan)[1]["app"] is False, "chưa bật thì không có gì thay đổi")
-sql = open(os.path.join(ROOT, "server/migrations_main/0024_mai_app.sql"), encoding="utf-8").read()
+sql = open(os.path.join(ROOT, "server/migrations_main/0025_mai_app.sql"), encoding="utf-8").read()
 check("FORCE ROW LEVEL SECURITY" in sql, "tệp SQL khoá bảng")
 print(f"OK {ok} kiểm tra")

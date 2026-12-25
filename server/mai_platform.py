@@ -38,10 +38,11 @@ CATALOG = [
     ("K4", "Lịch chiếu phim", "/events/phim", _on("x24_cinema"), "Phim đang chiếu và giờ chiếu ở các rạp Hà Nội (khác với Films Xanh24 là phim hài ngắn của Xanh24)."),
     ("K5", "Trò chuyện với Mai", "/guest/", _on("x24_guest"),
      "Hỏi Mai miễn phí, không cần đăng nhập; gõ hoặc nói, nghe Mai đọc. Mai chỉ đường, tìm quán quanh đây, thời tiết, tư vấn du lịch, tìm và so sánh hàng để mua, soạn văn bản, dạy học."),
-    ("K14", "Mai chăm sóc người thân, kết bạn và trò chuyện", "/guest/?tab=kn", _on("mai_care"),
+    ("K14", "Mai chăm sóc người thân, kết bạn, trò chuyện, gọi thoại và gọi video", "/guest/?tab=kn", _on("mai_care"),
      "Mục Người thân & bạn bè ở trang Mai (cần đăng nhập). Lập tài khoản cho bố mẹ, ông bà; họ quét QR một lần và bấm đồng ý, Mai bầu bạn, để ý sức khoẻ; người thân hỏi Mai để biết ý chính, "
      "lưu số liên lạc khẩn cấp, được báo trong ứng dụng và qua email khi có dấu hiệu nguy cấp hoặc lâu không thấy phản hồi (Mai không tự gọi điện, nhắn SMS). "
      "Kết bạn bằng QR hoặc số điện thoại, trò chuyện riêng (Mai không đọc) hoặc chung có Mai tham dự. "
+     "Gọi thoại, gọi video miễn phí giữa hai người đã kết bạn (cần mạng Internet, tính dung lượng 3G/4G): bấm nút gọi trong cuộc trò chuyện riêng, hoặc bảo Mai 'gọi video cho' kèm tên; chưa gọi được theo nhóm và không gọi ra số điện thoại thường. "
      "Có tin nhắn mới thì hiện số đỏ và thẻ báo khi đang mở Xanh24; bấm Bật thông báo trong mục này thì điện thoại báo cả khi không mở trang (iPhone cần thêm Xanh24 Go! vào Màn hình chính trước)."),
     ("K17", "App Mai cho ông bà", "/guest/?tab=kn", _on("mai_app"),
      "App Android riêng cho người cao tuổi, cài lên điện thoại, máy tính bảng hoặc đồng hồ Wear OS: con cháu quét mã một lần là máy nhớ, ông bà không phải đăng nhập. Gọi \"Mai ơi\" rồi nói chuyện, "

@@ -19,6 +19,7 @@
 .knm ul{margin:8px 0;padding-left:20px;line-height:1.55}.knm .ck{display:flex;gap:10px;align-items:center;color:var(--tx);font-size:1rem;padding:9px 0;min-height:26px}.knm .ck input{width:22px;height:22px;flex:none}.knm .w100{width:100%;margin-top:8px}.knm .lnk{word-break:break-all;font-size:.84rem;background:#F6F8F4;border-radius:10px;padding:9px 11px}
 .knm.big .box{font-size:1.12rem;max-width:520px}.knm.big .btn{font-size:1.12rem;min-height:54px}.knm .cc{border:1px solid var(--li);border-radius:12px;padding:4px 10px 10px;margin-top:8px}
 .rm{display:flex;flex-direction:column;flex:1;min-height:0}.rm .rmt{display:flex;align-items:center;gap:8px;padding:8px 0}.rm .rmt b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rm .rmt small{display:block;font-weight:400;color:var(--mu);overflow:hidden;text-overflow:ellipsis}.rm .rmt button{border:0;background:none;color:var(--cy);font:inherit;font-weight:600;min-height:44px;padding:0 8px;cursor:pointer}
+.rm .rmt .cb,.kn .btn svg,.kno .btn svg,.knm .btn svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.kn .btn svg,.kno .btn svg,.knm .btn svg{width:20px;height:20px;flex:none;margin-right:8px}.rm .rmt .cb{flex:none;width:48px;height:48px;padding:0;display:grid;place-items:center;border-radius:50%;background:#EAF6EE;color:#00692F}.rm .rmt .cb svg{width:25px;height:25px}.kno.cl{display:flex;flex-wrap:wrap;gap:8px}.knm .cl2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .rm .lg{flex:1;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0}.rm .m{max-width:82%;background:#fff;border:1px solid var(--li);border-radius:16px;padding:9px 13px;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}.rm .m.me{align-self:flex-end;background:#E4F4EA;border-color:#CDE9D7}.rm .m.bot{background:#F0FAF4;border-color:#BFE3CC}.rm .m small{display:block;font-weight:700;color:var(--cy);font-size:.8rem}.rm .wr{display:block;margin-top:6px;color:#B23B00;font-size:.86rem;font-weight:600}
 .rm .cm{border:1px solid #BFE3CC;background:#F0FAF4;color:#00692F;border-radius:999px;padding:0 14px;font:inherit;font-weight:600;min-height:44px;white-space:nowrap;cursor:pointer}`;
   /* trang này đang bị che: khách sang ứng dụng khác, khoá máy, hoặc đã đóng cửa sổ Mai (khung vẫn chạy ngầm). Khi đó không đọc tin hộ khách, để tin còn là "chưa đọc" */
@@ -79,6 +80,13 @@
   const ntSlot = room => { const n = NT(); if (n) n.ready().then(nt); setTimeout(nt); return `<div id="ntS"${room ? ` data-room="1"` : ""}></div>`; };
   window.addEventListener("x24notify", () => { const n = NT(); if (n) n.ready().then(nt); });
 
+  /* ---------- gọi thoại, gọi video (js/x24-call.js ở trang ngoài cùng, để đóng cửa sổ Mai vẫn nói chuyện tiếp) ---------- */
+  const PH = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>`, VD = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/></svg>`;
+  const canCall = () => !!(S && S.call && NT() && NT().call && window.RTCPeerConnection && navigator.mediaDevices);
+  const dial = (uid, video, name) => { const n = NT(); if (!n || !n.call) return toast("Trình duyệt này chưa gọi được. Bạn mở xanh24.com bằng Chrome hoặc Safari nhé."); n.call(uid, video, name).catch(fail); };
+  const callBtns = (uid, name) => canCall() ? `<button class="btn" data-cl="${uid}|0|${esc(name)}">${PH}Gọi thoại</button><button class="btn" data-cl="${uid}|1|${esc(name)}">${VD}Gọi video</button>` : "";
+  const dialOf = b => { const [u, v, ...n] = b.dataset.cl.split("|"); dial(+u, v === "1", n.join("|")); };
+
   /* ---------- trang chính ---------- */
   function view() {
     if (ROOM) return roomView();
@@ -87,9 +95,9 @@
     const you = c => c.status_text.replace(/anh\/chị/g, "bạn").replace(/Anh\/chị/g, "Bạn");
     const caring = S.caring.map(c => `<div class="card"><div class="hd"><h3>${esc(c.name)}${c.rel !== "người thân" ? ` <small style="font-weight:400;color:var(--mu)">(${esc(c.rel)})</small>` : ""}</h3>${badge(c)}</div><p class="st">${esc(you(c))}</p>
       ${c.contacts.length ? "" : `<p>Chưa có số liên lạc khẩn cấp. Thêm một người ở gần để Mai đưa vào tin báo.</p>`}
-      <div class="row">${c.status === "invited" && c.made ? `<button class="btn" data-lk="${c.id}">Lấy mã QR</button>` : ""}${c.phone ? `<a class="btn" href="tel:${esc(tel(c.phone))}">Gọi điện</a>` : ""}${c.status === "active" ? `<button class="btn sec" data-ms="${c.id}">Nhắn qua Mai</button>` : ""}<button class="btn sec" data-ed="${c.id}">Cài đặt</button></div>${c.devices && c.devices.length ? `<div style="margin-top:10px">${devs(c.devices)}</div>` : ""}</div>`).join("");
+      <div class="row">${c.status === "invited" && c.made ? `<button class="btn" data-lk="${c.id}">Lấy mã QR</button>` : ""}${c.status === "active" ? callBtns(c.uid, c.name) : ""}${c.phone ? `<a class="btn${c.status === "active" && canCall() ? " sec" : ""}" href="tel:${esc(tel(c.phone))}">Gọi điện</a>` : ""}${c.status === "active" ? `<button class="btn sec" data-ms="${c.id}">Nhắn qua Mai</button>` : ""}<button class="btn sec" data-ed="${c.id}">Cài đặt</button></div>${c.devices && c.devices.length ? `<div style="margin-top:10px">${devs(c.devices)}</div>` : ""}</div>`).join("");
     const cared = S.cared.map(c => `<div class="card"><h3>${esc(c.name)} nhờ Mai bầu bạn với mình</h3><p>${c.share ? `Mai báo cho ${esc(c.name)} ý chính về sức khoẻ, tâm trạng, chuyện nguy cấp, và khi hơn ${c.silent_hours} giờ không thấy mình trả lời. Mai không kể nguyên văn.` : "Mình đang tắt phần báo tin. Mai không báo gì cả, kể cả khi có chuyện gấp."}</p>
-      <div class="row">${c.phone ? `<a class="btn" href="tel:${esc(tel(c.phone))}">Gọi ${esc(c.name)}</a>` : ""}<button class="btn sec" data-sh="${c.id}|${c.share ? 0 : 1}">${c.share ? "Tắt báo tin" : "Bật lại báo tin"}</button><button class="btn sec" data-en="${c.id}">Dừng hẳn</button></div></div>`).join("");
+      <div class="row">${callBtns(c.uid, c.name)}${c.phone ? `<a class="btn${canCall() ? " sec" : ""}" href="tel:${esc(tel(c.phone))}">${canCall() ? "Gọi điện" : `Gọi ${esc(c.name)}`}</a>` : ""}<button class="btn sec" data-sh="${c.id}|${c.share ? 0 : 1}">${c.share ? "Tắt báo tin" : "Bật lại báo tin"}</button><button class="btn sec" data-en="${c.id}">Dừng hẳn</button></div></div>`).join("");
     const asks = S.asks.map(a => `<div class="card"><h3>${esc(a.name)} muốn nhờ Mai chăm sóc bạn</h3><p>Bạn xem Mai sẽ báo những gì rồi quyết định nhé.</p><div class="row"><button class="btn" data-ca="${a.id}">Xem lời mời</button></div></div>`).join("");
     const rooms = S.rooms.map(r => `<button class="li" data-rm="${r.id}"><span><b>${esc(r.name)}${r.mai ? ` · có Mai` : ""}</b><small>${esc(r.last || "Chưa có tin nhắn")}</small></span>${r.unread ? `<span class="bd">${r.unread}</span>` : ""}</button>`).join("");
     const fr = S.friends.map(f => f.ask ? `<div class="li"><span><b>${esc(f.name)}</b><small>muốn kết bạn</small></span><button class="btn" data-fa="${f.uid}|accept">Đồng ý</button><button class="btn sec" data-fa="${f.uid}|remove">Bỏ qua</button></div>`
@@ -105,6 +113,7 @@
     const by = id => S.caring.find(c => c.id === +id);
     $("#view .kn").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; const d = b.dataset;
       if (d.gm) return claimForm(); if (d.dv) return sure("Gỡ máy này? Máy thoát khỏi tài khoản ngay, muốn dùng lại thì quét mã như lúc đầu.", "Gỡ máy", () => api(`${APP}/devices/${d.dv}`, {method: "DELETE"}));
+      if (d.cl) return dialOf(b);
       if (d.nw) return setup(); if (d.ed) return setup(by(d.ed)); if (d.lk) return link(by(d.lk)); if (d.ms) return msgTo(by(d.ms));
       if (d.sh) { const [i, v] = d.sh.split("|"); return sure(+v ? "Bật lại để người thân nhận tin về mình?" : "Tắt rồi thì người thân không nhận tin gì nữa, kể cả khi có chuyện gấp hoặc lâu không thấy mình trả lời. Mình chắc chưa?", +v ? "Bật lại" : "Tắt báo tin", () => post(`/${i}/share`, {on: !!+v})); }
       if (d.en) return sure("Dừng hẳn việc Mai báo tin cho người này?", "Dừng hẳn", () => post("/" + d.en, {}, "DELETE"));
@@ -195,8 +204,9 @@
     $("#knF").onsubmit = ev => { ev.preventDefault(); post("/friends/ask", {phone: ev.target.phone.value}).then(j => { load(); toast(j.text); }).catch(fail); }; }
   function friend(f) {
     const cared = S.caring.some(c => c.name === f.name) || S.cared.some(c => c.name === f.name);
-    modal(`<h3>${esc(f.name)}</h3><button class="btn w100" data-k="r0">Trò chuyện riêng</button><p class="sub" style="margin:4px 0 0">Chỉ hai người. Mai không đọc.</p><button class="btn w100" data-k="r1">Trò chuyện có Mai</button><p class="sub" style="margin:4px 0 0">Gọi “Mai ơi” thì Mai trả lời cho cả hai.</p>
+    modal(`<h3>${esc(f.name)}</h3>${canCall() ? `<div class="cl2">${callBtns(f.uid, f.name)}</div>` : ""}<button class="btn w100" data-k="r0">Trò chuyện riêng</button><p class="sub" style="margin:4px 0 0">Chỉ hai người. Mai không đọc.</p><button class="btn w100" data-k="r1">Trò chuyện có Mai</button><p class="sub" style="margin:4px 0 0">Gọi “Mai ơi” thì Mai trả lời cho cả hai.</p>
       ${cared ? "" : `<button class="btn sec w100" data-k="care">Nhờ Mai chăm sóc người này</button>`}<button class="btn sec w100" data-k="remove">Bỏ kết bạn</button><button class="btn sec w100" data-k="block">Chặn</button>`).onclick = ev => {
+      const cl = ev.target.closest("[data-cl]"); if (cl) { close(); return dialOf(cl); }
       const k = (ev.target.closest("[data-k]") || {dataset: {}}).dataset.k; if (!k) return;
       if (k[0] === "r" && k.length === 2) return post("/rooms", {uids: [f.uid], mai: k === "r1"}).then(j => { close(); room(j.id); }).catch(fail);
       if (k === "care") return setup(null, f);
@@ -225,9 +235,10 @@
   }
   function roomView() {
     const i = ROOM.info; if (!i) { $("#view").innerHTML = `<div class="kn"><p>Đang mở…</p></div>`; if (!timer) pull(true); return; }
-    $("#view").innerHTML = `<div class="rm"><div class="rmt"><button id="rmB">Quay lại</button><b>${esc(i.name)}<small>${i.mai ? "Có Mai tham dự" : "Riêng tư, Mai không đọc"} · ${i.members.length} người</small></b><button id="rmO">Rời đi</button></div>${ntSlot(1)}<div class="lg" id="rmL" aria-live="polite"></div>
+    $("#view").innerHTML = `<div class="rm"><div class="rmt"><button id="rmB">Quay lại</button><b>${esc(i.name)}<small>${i.mai ? "Có Mai tham dự" : "Riêng tư, Mai không đọc"} · ${i.members.length} người</small></b>${i.peer && canCall() ? `<button class="cb" data-cl="${i.peer}|0|${esc(i.name)}" aria-label="Gọi thoại cho ${esc(i.name)}" title="Gọi thoại">${PH}</button><button class="cb" data-cl="${i.peer}|1|${esc(i.name)}" aria-label="Gọi video cho ${esc(i.name)}" title="Gọi video">${VD}</button>` : ""}<button id="rmO">Rời đi</button></div>${ntSlot(1)}<div class="lg" id="rmL" aria-live="polite"></div>
       <form class="inp" id="rmF"><textarea id="rmI" rows="1" maxlength="2000" placeholder="Nhắn tin…" aria-label="Nhắn tin" enterkeyhint="send"></textarea>${i.mai ? `<button type="button" class="cm" id="rmM">Hỏi Mai</button>` : ""}<button class="send" aria-label="Gửi">${IC.send}</button></form><div class="err" id="rmE" role="alert" style="margin:4px 0 0"></div></div>`;
     paint(); $("#rmL").scrollTop = 1e9;
+    document.querySelectorAll(".rmt .cb").forEach(b => { b.onclick = () => dialOf(b); });
     $("#rmB").onclick = leaveRoom; $("#rmO").onclick = () => { const id = ROOM.id; sure("Rời cuộc trò chuyện này?", "Rời đi", () => post(`/rooms/${id}/leave`).then(() => { ROOM = null; clearTimeout(timer); render(); })); };
     const inp = $("#rmI"), send = () => { const t = inp.value.trim(); if (!t) return; const R = ROOM; inp.value = ""; $("#rmE").textContent = "";
       post(`/rooms/${R.id}/msg`, {text: t}).then(j => { if (j.mai) { R.wait = true; post(`/rooms/${R.id}/mai`, {id: j.id}).catch(e => { if ($("#rmE")) $("#rmE").textContent = e.message; }).finally(() => { R.wait = false; if (ROOM === R) { paint(); pull(); } if (S.cared.length) post("/flush").catch(() => {}); }); } return pull(); }).then(() => { if (ROOM === R) paint(); })
@@ -244,9 +255,10 @@
     sug: a => on() && !(S.caring || []).length && !(S.cared || []).length ? a : a.filter(x => !/^Nhờ Mai chăm sóc/.test(x)),
     chip: "Nhờ Mai chăm sóc bố mẹ, ông bà",
     /* thẻ dưới câu trả lời của Mai */
-    card: (m, first) => !on() || !m.care || (m.care === "offer" && !first) ? "" : `<div class="kno"><button class="btn${m.care === "offer" ? " sec" : ""}" data-care="${esc(m.care)}">${{setup: "Bắt đầu nhờ Mai chăm sóc", offer: "Nhờ Mai bầu bạn, để ý giúp người thân", connect: "Mở mã QR và bạn bè", tab: "Xem mục Người thân"}[m.care] || "Mở"}</button></div>`,
-    click: k => { if (k === "setup" || k === "offer") return setup(); if (!USER) { WANT = true; return login("Đăng nhập để kết nối với người thân, bạn bè.", "in"); } TAB = "kn"; ROOM = null; render(); load(); },
-    asked: j => { if (j.care_flush) post("/flush").catch(() => {}); if (S && S.login && (S.cared.length || j.kind === "care")) load(); },
+    card: (m, first) => m.care === "call" && m.call ? on() && canCall() ? `<div class="kno cl">${m.call.to.map(p => `<button class="btn" data-care="call|${p.uid}|${m.call.video ? 1 : 0}|${esc(p.name)}">${m.call.video ? VD : PH}${m.call.video ? "Gọi video" : "Gọi"} ${esc(p.name)}</button>`).join("")}</div>` : "" : !on() || !m.care || (m.care === "offer" && !first) ? "" : `<div class="kno"><button class="btn${m.care === "offer" ? " sec" : ""}" data-care="${esc(m.care)}">${{setup: "Bắt đầu nhờ Mai chăm sóc", offer: "Nhờ Mai bầu bạn, để ý giúp người thân", connect: "Mở mã QR và bạn bè", tab: "Xem mục Người thân"}[m.care] || "Mở"}</button></div>`,
+    click: k => { if (k.startsWith("call|")) { const [, u, v, ...n] = k.split("|"); return dial(+u, v === "1", n.join("|")); } if (k === "setup" || k === "offer") return setup(); if (!USER) { WANT = true; return login("Đăng nhập để kết nối với người thân, bạn bè.", "in"); } TAB = "kn"; ROOM = null; render(); load(); },
+    asked: j => { if (j.call && j.call.to.length === 1 && on() && canCall()) { const p = j.call.to[0]; setTimeout(() => { if (!away()) dial(p.uid, j.call.video, p.name); }, 1800); }  /* chờ một nhịp để người gọi thấy và nghe Mai nói gọi cho ai */
+      if (j.care_flush) post("/flush").catch(() => {}); if (S && S.login && (S.cared.length || j.kind === "care")) load(); },
     login: () => { const n = NT(); if (n) { n.resync().then(nt); n.tick(); } return load().then(fromLink); },
     /* js/x24-notify.js gọi: khách đang đọc cuộc trò chuyện nào, mở cuộc trò chuyện từ thông báo, có tin mới */
     seeing, wake: () => { if (ROOM) pull(); }, sync: () => { if (!seeing()) load(); },

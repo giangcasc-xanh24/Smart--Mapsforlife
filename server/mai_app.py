@@ -14,7 +14,7 @@ Máy giữ một khoá riêng (key) và đổi khoá lấy mã đăng nhập 14 
   POST   /api/public/mai-app/sos             {key}                  nút báo khẩn: báo ngay cho người thân (Mai không tự gọi điện)
 
 Điện thoại, máy tính bảng và đồng hồ dùng chung một app (go-mai) và chung các đường này. Kiến thức và trí nhớ của Mai vẫn là một kho chung: trang /mai-oi/ hỏi đúng
-API /api/public/guest/*. Bảng x24_mai_devices chỉ tạo khi XANH24_MAI_APP=1 (SQL: server/migrations_main/0024_mai_app.sql).
+API /api/public/guest/*. Bảng x24_mai_devices chỉ tạo khi XANH24_MAI_APP=1 (SQL: server/migrations_main/0025_mai_app.sql).
 """
 import hashlib
 import os
