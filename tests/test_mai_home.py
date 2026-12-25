@@ -94,6 +94,28 @@ j = c.get("/api/public/home", headers=V).get_json()["home"]
 check("<" not in j["address"] and j["lat"] == 21.03, "API: toạ độ sai thì tìm theo chữ, bỏ ký tự HTML")
 check(c.delete("/api/public/home", headers=V).get_json()["home"] is None, "API: xoá")
 
+# câu nói tự nhiên không khớp mẫu: AI nghe ra, máy chủ lưu thật (ảnh Giang gửi 21:38: Mai bảo "chưa lưu thẳng vào tài khoản được")
+geocode.search = lambda s, t, **k: [{"name": "Ngõ Lí Thường Kiệt", "address": "Ngõ Lí Thường Kiệt, Yên Thế, Hà Nội", "lat": 21.0240, "lng": 105.8460}]
+with app.app_context():
+    for s in ("Lưu địa chỉ nhà tôi số 5 ngõ Lý Thường Kiệt phường Cửa Nam", "địa chỉ nhà số 5 ngõ Lý Thường Kiệt", "Nhà bác ở số 5 ngõ Lý Thường Kiệt, Cửa Nam"):
+        H.act("xoá địa chỉ nhà", None, vid)
+        r = H.act(s, None, vid)
+        h = H.get(vid)
+        check(r and h and h["lat"] == 21.0240 and not h["exact"] and "5 ngõ" in h["address"], f"'{s}': lưu ngay, Lý hay Lí đều tìm ra")
+    H.act("xoá địa chỉ nhà", None, vid)
+    H.act("số 5 ngõ Lý Thường Kiệt", [{"q": "lưu nhà cho tôi", "a": "Bác cho cháu xin số nhà với tên phố ạ"}], vid)
+    check(H.get(vid), "AI hỏi số nhà, người dùng đọc số nhà: lưu")
+    H.act("xoá địa chỉ nhà", None, vid)
+    r = H.heard(vid, "số 5 ngõ Lý Thường Kiệt, phường Cửa Nam, Hà Nội", "nhớ giúp tôi nhé, số 5 ngõ Lý Thường Kiệt, Cửa Nam ấy, chỗ tôi ở")
+    check("đã lưu" in r["text"] and H.get(vid)["address"].startswith("số 5 ngõ Lý Thường Kiệt"), "AI nghe ra địa chỉ: máy chủ lưu và báo đã lưu")
+    H.act("xoá địa chỉ nhà", None, vid)
+    r = H.heard(vid, "số 12 phố Huế, Hà Nội", "lưu nhà tôi đi")
+    check(H.get(vid) is None and "chưa lưu" in r["text"] and r["home"], "AI tự bịa địa chỉ: không lưu, nói thật là chưa lưu")
+    H.save(vid, "", (21.0243, 105.8462)); H.save(vid, "số 5 ngõ Lý Thường Kiệt")
+    h = H.get(vid)
+    check(h["lat"] == 21.0243 and h["exact"] == 1 and h["address"] == "số 5 ngõ Lý Thường Kiệt", "đã ghim đúng chỗ rồi nói lại địa chỉ: giữ chỗ ghim")
+geocode.search = fake
+
 # qua ô chat thật + ngữ cảnh "đang ở trong app"
 seen = []
 sb_mai.chat_on = lambda: True
@@ -111,6 +133,9 @@ ask("Làm sao để đổi ảnh đại diện của tôi thế nhỉ", app=1)
 check(seen and "ĐANG Ở TRONG APP" in seen[-1] and "KHÔNG bảo họ mở xanh24.com" in seen[-1], "trong app: AI được dặn không đẩy sang xanh24.com")
 n = len(seen); ask("Làm sao để đổi tên hiển thị của tôi thế nhỉ")
 check(len(seen) > n and "ĐANG Ở TRONG APP" not in seen[-1], "trên web: không thêm lời dặn của app")
+sb_mai._claude = lambda body, timeout=30: {"stop_reason": "end_turn", "content": [{"type": "text", "text": '{"text":"Cháu chưa lưu được ạ.","kind":"answer","home":"số 40 phố Bà Triệu"}'}], "usage": {}}
+j = ask("nhớ giúp bác nhé, bác sống tại số 40 phố Bà Triệu đấy", app=1).get_json()
+check("đã lưu" in j["text"] and "home_say" not in j and "40 phố Bà Triệu" in c.get("/api/public/home", headers=U).get_json()["home"]["address"], "ô chat: AI nghe ra địa chỉ thì lưu vào tài khoản, web thấy ngay")
 sql = open(os.path.join(ROOT, "server/migrations_main/0026_home.sql"), encoding="utf-8").read()
 check("ENABLE ROW LEVEL SECURITY" in sql and all(x in sql for x in ("uid", "address", "lat", "lng", "exact", "updated_at")), "tệp SQL khớp bảng, bật RLS")
 rd = lambda p: open(os.path.join(ROOT, p), encoding="utf-8").read()

@@ -44,6 +44,7 @@
       if (k === "d") { busy(true); return api("DELETE").then(function () { home = null; edit(); }, function (e) { busy(false); err(e.message); }); }
       if (k === "g") {
         if (o.ask) return o.ask("Chỉ đường về nhà");
+        if (W.X24App) return W.X24App.ask("Chỉ đường về nhà"); // trong app: về màn Mai, đường đi hiện ngay ở đó
         location.href = home.lat == null ? "/?mode=web&dir=driving&locate=1&find=" + encodeURIComponent(home.address) : "/?mode=web&pt=" + home.lat + "," + home.lng + "&name=" + encodeURIComponent("Nhà mình") + "&dir=driving&locate=1";
       }
     });

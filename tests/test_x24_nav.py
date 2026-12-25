@@ -48,5 +48,18 @@ class Nav(unittest.TestCase):
     def test_doc_khoang_cach(self):
         self.assertEqual(self.r["near"], ["10 mét", "280 mét", "1 cây số", "2,4 cây số"])
 
+class BanDoThat(unittest.TestCase):
+    """Bản đồ chạy trên xanh24.com là bản React (frontend/), không phải web/js/app.js: tính năng bản đồ phải có ở đó."""
+    def test_ban_react_co_du(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        rd = lambda *p: open(os.path.join(root, *p), encoding="utf-8").read()
+        js, css, srv = rd("frontend", "src", "features", "map", "controller", "app.js"), rd("frontend", "src", "styles", "map.css"), rd("server", "app.py")
+        for k in ("/js/x24-nav.js", "navGo", "openFind", "geoHelp", "mini=1", "data-act=\"nav\""):
+            self.assertIn(k, js)
+        self.assertIn(".nav-top", css)
+        self.assertIn(".in-mai", css)
+        self.assertIn('<script src="/js/x24-app.js"></script>', srv)
+
+
 if __name__ == "__main__":
     unittest.main()

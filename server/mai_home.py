@@ -34,6 +34,10 @@ def _norm(s):
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", mai_actions._norm(s))).strip()
 
 
+def _key(s):
+    return _norm(s).replace("y", "i")  # Lý / Lí, Mỹ / Mĩ
+
+
 def enabled():
     return os.environ.get("XANH24_GUEST", "").strip() == "1" and os.environ.get("XANH24_HOME", "1").strip() != "0"
 
@@ -76,11 +80,11 @@ def _settings():
 def find(address):
     """(lat, lng, đúng số nhà?) hoặc None. Máy tìm hay đoán bừa một chỗ tên na ná, nên tên phố / tên chỗ tìm ra phải có trong địa chỉ người dùng nói."""
     import geocode
-    nq = " " + _norm(address) + " "
+    nq = " " + _key(address) + " "
     for text in dict.fromkeys((address, ", ".join(x.strip() for x in address.split(",")[:2]))):
         for it in geocode.search(_settings(), text):
             # mỗi chỗ có tên và phần đầu địa chỉ ("38 Phố Bà Triệu"): tách số nhà với tên phố
-            parts = [re.match(r"(?:so )?(\d+[a-z]?)?\b ?(?:(?:pho|duong) )?(.*)", _norm(x)).groups() for x in [it.get("name") or ""] + str(it.get("address") or "").split(",")[:1]]
+            parts = [re.match(r"(?:so )?(\d+[a-z]?)?\b ?(?:(?:pho|duong) )?(.*)", _key(x)).groups() for x in [it.get("name") or ""] + str(it.get("address") or "").split(",")[:1]]
             hit = [n for n, street in parts if len(street) >= 4 and f" {street} " in nq]
             if not hit:
                 continue
@@ -102,8 +106,24 @@ def save(uid, address, geo=None):
             r = geocode.reverse(_settings(), geo[0], geo[1]) or {}
             address = r.get("address") or "Vị trí đã ghim"
         return _put(uid, address, round(geo[0], 6), round(geo[1], 6), True)
-    f = find(address)
+    f, old = find(address), get(uid)
+    if old and old["exact"] and old["lat"] is not None and f and not f[2]:
+        from geoutil import haversine_m
+        if haversine_m(old["lat"], old["lng"], f[0], f[1]) < 800:  # đã ghim đúng chỗ, giờ nói lại địa chỉ ấy: giữ chỗ ghim, chỉ sửa chữ
+            return _put(uid, address, old["lat"], old["lng"], True)
     return _put(uid, address, *(f or (None, None, False)))
+
+
+def heard(uid, address, question, hist=None, geo=None):
+    """AI nghe ra địa chỉ nhà trong câu nói tự nhiên. Chỉ lưu khi các từ có thật trong lời người dùng (AI không được tự điền)."""
+    address = _clean(address)
+    said = set(_key(" ".join([str(question or "")] + [str(h.get("q") or "") for h in (hist or [])[-4:]])).split())
+    words = [w for w in _key(address).split() if w not in ("ha", "noi", "viet", "nam", "so", "phuong", "pho", "duong")]
+    if not enabled():
+        return None
+    if len(address) < 5 or not words or not PLACE_RE.search(address) or sum(w in said for w in words) < .7 * len(words) or any(w[0].isdigit() and w not in said for w in words):
+        return _out(f"Mai chưa nghe rõ địa chỉ nhà nên chưa lưu. Anh/chị nói lại {ASK}, hoặc gõ vào ô bên dưới nhé.", home=True)
+    return _saved(save(uid, address), False, geo)
 
 
 def _geo(lat, lng):
@@ -167,7 +187,7 @@ def act(question, hist=None, uid=None, geo=None):
     if not text or len(text) > 220:
         return None
     nq, last = _norm(text), (hist or [{}])[-1]
-    asked = ASK in str(last.get("a") or "")
+    asked = ASK in str(last.get("a") or "") or bool(re.search(r"địa chỉ nhà|số nhà", str(last.get("a") or "")) and re.match(r"(dạ |vâng |ừ )?(nhà |ở )*(số |ngõ )?\d", text, re.I))
     geo = _geo(*geo) if geo and len(geo) == 2 else None
     want = f"Mai chưa biết nhà mình ở đâu. Anh/chị nói {ASK}, Mai lưu lại để lần sau chỉ đường luôn."
     if HERE_RE.search(nq):
@@ -182,7 +202,7 @@ def act(question, hist=None, uid=None, geo=None):
         if uid:
             ex("DELETE FROM x24_homes WHERE uid=?", (uid,))
         return _out("Mai đã xoá địa chỉ nhà rồi ạ.")
-    m = SAY_RE.search(text)
+    m = SAY_RE.search(text) or re.search(r"địa chỉ(?: của)?(?: nhà)?(?: riêng)?(?: (?:cho|của))?(?: (?:tôi|mình|bác|ông|bà|em|anh|chị|cụ|cô|chú))?(?: vào [\w ]{0,20})?[\s,:]+((?:số (?:nhà )?)?\d.+)$", text, re.I)
     said = _clean(m.group(1)) if m and not WHAT_RE.search(nq) else ""
     if said and (not PLACE_RE.search(said) or VAGUE_RE.search(said)):
         said = ""  # "nhà tôi ở quê", "nhà tôi ở gần đây"

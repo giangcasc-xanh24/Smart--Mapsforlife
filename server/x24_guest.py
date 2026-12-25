@@ -464,6 +464,13 @@ def _ask_general(question, lang, hist, geo=None, uid=None, playing=False, in_app
     if not out:
         out = _listen(question, lang, hist, pf, playing)
     out = dict(out, ok=True) if out else _ask_general0(question, lang, hist, geo, uid, person, pf, care)
+    said = out.pop("home_say", "") if out else ""
+    if said and uid:
+        try:  # AI nghe ra địa chỉ nhà trong câu nói tự nhiên: lưu thật rồi mới nói là đã lưu
+            import mai_home
+            out = dict(mai_home.heard(uid, said, question, hist, geo) or out, ok=True)
+        except Exception as e:
+            print(f"  (mai home: {type(e).__name__}: {e})")
     try:
         if mai_care.observe(uid, question, care, out):
             out["care_flush"] = True  # trang gọi gửi thư báo ngay
@@ -560,7 +567,7 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
         res = mai_tone.say(question, res, lang, hist, person)
         by = "mau+ai" if res.get("toned") else "mau"
     out = {"ok": True, "kind": res["kind"], "text": res["text"], "units": [], "links": res.get("links") or [], "intent": res.get("intent") or ""}
-    for k in ("spots", "cards", "tour", "choices", "shop_spec", "learn", "go_ad", "weather", "travel", "travel_need", "stay", "quiet"):  # thẻ quán Mai gợi ý / foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
+    for k in ("spots", "cards", "tour", "choices", "shop_spec", "learn", "home_say", "go_ad", "weather", "travel", "travel_need", "stay", "quiet"):  # thẻ quán Mai gợi ý / foodtour / hành trình / nút chọn tiếp / phiếu tìm hàng / điều Mai ghi nhớ
         if res.get(k):
             out[k] = res[k]
     if by:

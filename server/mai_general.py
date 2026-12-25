@@ -131,6 +131,8 @@ F4. Khách hỏi tiếp về quảng cáo (giá, chọn gói, nội dung): khuy�
     khi người ta tan làm, chạy liền nhiều ngày để khách nhớ), không ép.
 F5. Lời chúc cá nhân (sinh nhật, kỷ niệm, tỏ tình…): mời một câu đưa lên màn hình Xanh24 Go! kèm nút 📺. Không chen vào câu tâm sự buồn.
 
+G0. ĐỊA CHỈ NHÀ: Mai LƯU ĐƯỢC địa chỉ nhà vào tài khoản (khách chưa đăng nhập thì mời đăng nhập). Khi khách nói địa chỉ nhà của CHÍNH HỌ hoặc nhờ lưu, ghi "home" = nguyên địa chỉ khách nói (số nhà, ngõ, phố, phường), hệ thống tự lưu ngay.
+   Không bao giờ nói "chưa lưu được" hay bảo khách tự mở trang nào để nhập. Địa chỉ của người khác, của cửa hàng, nơi muốn tới, hoặc chưa rõ: để "".
 G. GHI NHỚ: "learn" = 0–3 điều BỀN về chủ tài khoản mà chính họ vừa nói (size, màu / hãng thích, sở thích, món ăn hợp, con nhỏ, làm
    nghề gì, có cửa hàng…), mỗi điều ≤ 60 ký tự, viết như ghi chú ("đi giày size 42", "thích màu trắng"). Không đoán; không ghi sức khoẻ,
    tôn giáo, chính trị, tiền bạc riêng, địa chỉ, giấy tờ.
@@ -147,7 +149,7 @@ không emoji trong "text", không đường link. Trả lời bằng ngôn ngữ
 Trả lời CHỈ một đối tượng JSON:
 {"kind": "answer|general|shop|weather|travel|unknown|refuse", "place": "chỉ khi kind = weather hoặc travel", "intent": "ý người dùng, 3–8 từ tiếng Việt", "text": "câu trả lời",
  "events": ["E12"], "films": ["F12"], "places": ["P33"], "videos": ["V3"], "pages": ["K1"], "shop": {"stage": "ask|search", "query": "…", "need": "…", "budget_vnd": [0, 1000000]},
- "choices": [{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước ngon"}], "learn": ["đi giày size 42"], "maps": ["Phở Thìn Lò Đúc"],
+ "choices": [{"emoji": "🍜", "label": "Món nước", "ask": "Gợi ý món nước ngon"}], "learn": ["đi giày size 42"], "home": "", "maps": ["Phở Thìn Lò Đúc"],
  "go_ad": {"goal": "khai_truong"}}
 kind: answer = dựa trên dữ liệu; general = xã giao / kiến thức phổ thông; shop = tư vấn mua sắm."""
 
@@ -547,6 +549,8 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
     lr = mai_shop.learn(out.get("learn"))
     if lr:
         res["learn"] = lr
+    if out.get("home") and isinstance(out["home"], str):
+        res["home_say"] = out["home"][:160]  # địa chỉ nhà khách vừa nói: x24_guest lưu qua mai_home.heard
     if kind == "shop":  # tư vấn mua sắm vẫn là một câu trả lời bình thường (Túi Xu / lịch sử / ghi log dùng kind cũ)
         res["kind"] = "answer"
     if card:
@@ -555,7 +559,7 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
         res["quiet"] = True
         res["intent"] = ""
         res.pop("go_ad", None)
-    if not card and not near and not care and not inapp and out.get("kind") != "shop" and len(question) <= sb_mai.MAX_Q:
+    if not card and not near and not care and not inapp and not res.get("home_say") and out.get("kind") != "shop" and len(question) <= sb_mai.MAX_Q:
         mai_qa.store(mai_qa.GENERAL, question, lang, res, j.get("model"), ai_usage.cost(j.get("model"), j.get("usage")), person, hist)
     if key:
         with _cache_lock:

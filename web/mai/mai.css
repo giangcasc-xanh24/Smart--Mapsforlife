@@ -53,3 +53,6 @@ body.night{--bg:#0C120E;--card:#18211B;--tx:#E8EFEA;--mu:#A9B5AD;--li:#2E3A32;--
 @media (orientation:landscape){footer .r3{grid-column:1/-1}}
 body.rich .r3{display:none}body.rich #say{font-size:.86em}
 @media (orientation:portrait){body.rich .who{flex-basis:12vh}}
+#mapf{border:2px solid var(--li);border-radius:var(--r);width:100%;height:max(9em,25vh);flex:none;display:block;margin:.5em 0;background:#eef2ee}
+@media (orientation:portrait){body.way:has(#mapf) .who{flex-basis:9vh}}.go2{flex-wrap:nowrap}.go2 button{flex:1 1 0;min-width:0;padding-left:.3em;padding-right:.3em}
+#shw .hd button{white-space:nowrap;flex:none}
