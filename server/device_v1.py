@@ -32,7 +32,8 @@ device_v1 = Blueprint("device_v1", __name__)
 PROFILES = ("lcd", "led", "sb")
 # Hai ứng dụng riêng, cùng khoá ký: LCD cảm ứng (bản đồ + quảng cáo) và LED/Android box (chỉ phát quảng cáo)
 # + Xanh24 Go! SB: kiosk cảm ứng cho toà nhà văn phòng (Smart Building, server/sb.py)
-APPS = {"go-kiosk": "Xanh24 Go! Kiosk", "go-kiosk-led": "Xanh24 Go! Kiosk LED", "go-sb": "Xanh24 Go! SB"}
+APPS = {"go-kiosk": "Xanh24 Go! Kiosk", "go-kiosk-led": "Xanh24 Go! Kiosk LED", "go-sb": "Xanh24 Go! SB", "go-mai": "Mai cho ông bà"}
+# go-mai (server/mai_app.py) chỉ dùng chung kho bản phát hành; gắn máy bằng QR của con cháu, không nằm trong Đội màn hình
 APP_PROFILE = {"go-kiosk": "lcd", "go-kiosk-led": "led", "go-sb": "sb"}
 PAIR_TTL = 600          # mã ghép nối sống 10 phút
 CLOCK_SKEW = 300        # lệch giờ tối đa giữa máy và máy chủ

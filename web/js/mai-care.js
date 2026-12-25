@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const P = new URLSearchParams(location.search);
-  let CS = (P.get("cs") || "").slice(0, 60), KN = (P.get("kn") || "").slice(0, 60), WANT = P.get("tab") === "kn", WR = +P.get("room") || 0;
+  let CS = (P.get("cs") || "").slice(0, 60), KN = (P.get("kn") || "").slice(0, 60), MAY = (P.get("may") || "").slice(0, 60), WANT = P.get("tab") === "kn", WR = +P.get("room") || 0;
   let S = null, ROOM = null, timer = 0, ntimer = 0;
   const A = "/api/public/care", post = (p, b, m) => api(A + p, {method: m || "POST", body: b || {}});
   const css = `.kn{padding:10px 0 24px;display:flex;flex-direction:column;gap:12px}.kn h3{margin:0;font-size:1.08rem}.kn .hd{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -87,7 +87,7 @@
     const you = c => c.status_text.replace(/anh\/chị/g, "bạn").replace(/Anh\/chị/g, "Bạn");
     const caring = S.caring.map(c => `<div class="card"><div class="hd"><h3>${esc(c.name)}${c.rel !== "người thân" ? ` <small style="font-weight:400;color:var(--mu)">(${esc(c.rel)})</small>` : ""}</h3>${badge(c)}</div><p class="st">${esc(you(c))}</p>
       ${c.contacts.length ? "" : `<p>Chưa có số liên lạc khẩn cấp. Thêm một người ở gần để Mai đưa vào tin báo.</p>`}
-      <div class="row">${c.status === "invited" && c.made ? `<button class="btn" data-lk="${c.id}">Lấy mã QR</button>` : ""}${c.phone ? `<a class="btn" href="tel:${esc(tel(c.phone))}">Gọi điện</a>` : ""}${c.status === "active" ? `<button class="btn sec" data-ms="${c.id}">Nhắn qua Mai</button>` : ""}<button class="btn sec" data-ed="${c.id}">Cài đặt</button></div></div>`).join("");
+      <div class="row">${c.status === "invited" && c.made ? `<button class="btn" data-lk="${c.id}">Lấy mã QR</button>` : ""}${c.phone ? `<a class="btn" href="tel:${esc(tel(c.phone))}">Gọi điện</a>` : ""}${c.status === "active" ? `<button class="btn sec" data-ms="${c.id}">Nhắn qua Mai</button>` : ""}<button class="btn sec" data-ed="${c.id}">Cài đặt</button></div>${c.devices && c.devices.length ? `<div style="margin-top:10px">${devs(c.devices)}</div>` : ""}</div>`).join("");
     const cared = S.cared.map(c => `<div class="card"><h3>${esc(c.name)} nhờ Mai bầu bạn với mình</h3><p>${c.share ? `Mai báo cho ${esc(c.name)} ý chính về sức khoẻ, tâm trạng, chuyện nguy cấp, và khi hơn ${c.silent_hours} giờ không thấy mình trả lời. Mai không kể nguyên văn.` : "Mình đang tắt phần báo tin. Mai không báo gì cả, kể cả khi có chuyện gấp."}</p>
       <div class="row">${c.phone ? `<a class="btn" href="tel:${esc(tel(c.phone))}">Gọi ${esc(c.name)}</a>` : ""}<button class="btn sec" data-sh="${c.id}|${c.share ? 0 : 1}">${c.share ? "Tắt báo tin" : "Bật lại báo tin"}</button><button class="btn sec" data-en="${c.id}">Dừng hẳn</button></div></div>`).join("");
     const asks = S.asks.map(a => `<div class="card"><h3>${esc(a.name)} muốn nhờ Mai chăm sóc bạn</h3><p>Bạn xem Mai sẽ báo những gì rồi quyết định nhé.</p><div class="row"><button class="btn" data-ca="${a.id}">Xem lời mời</button></div></div>`).join("");
@@ -97,12 +97,14 @@
     $("#view").innerHTML = `<div class="kn">${ntSlot()}${asks}${cared}
       <div class="hd"><h3>Mai chăm sóc người thân</h3>${S.caring.length ? `<button class="btn sec" data-nw="1">Thêm người thân</button>` : ""}</div>
       ${caring || `<div class="card"><p style="margin:0">Mai bầu bạn, nhắc và để ý sức khoẻ cho bố mẹ, ông bà. Bạn hỏi Mai là biết hôm nay các cụ thế nào, và được báo khi có dấu hiệu nguy cấp hoặc lâu không thấy phản hồi.</p><div class="row"><button class="btn" data-nw="1">Nhờ Mai chăm sóc người thân</button></div></div>`}
+      ${S.app ? `<div class="card"><h3>Máy riêng cho ông bà</h3><p>Cài app “Mai cho ông bà” lên điện thoại, máy tính bảng Android hoặc đồng hồ Wear OS: không phải đăng nhập, gọi “Mai ơi” là nói chuyện được.</p>${devs(S.devices)}<div class="row"><button class="btn" data-gm="1">Gắn máy</button></div></div>` : ""}
       <div class="hd" style="margin-top:6px"><h3>Trò chuyện</h3>${S.friends.some(f => !f.ask) ? `<button class="btn sec" data-gr="1">Tạo nhóm</button>` : ""}</div>
       <div class="card" style="padding:4px 14px">${rooms || `<p style="margin:12px 0">Kết bạn xong, chạm vào tên để trò chuyện riêng hoặc trò chuyện có Mai.</p>`}</div>
       <div class="hd" style="margin-top:6px"><h3>Bạn bè</h3></div>
       <div class="card" style="padding:4px 14px 14px">${fr}<div class="row"><button class="btn" data-qr="1">Mã QR của tôi</button><button class="btn sec" data-ph="1">Thêm bằng số điện thoại</button></div></div></div>`;
     const by = id => S.caring.find(c => c.id === +id);
     $("#view .kn").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; const d = b.dataset;
+      if (d.gm) return claimForm(); if (d.dv) return sure("Gỡ máy này? Máy thoát khỏi tài khoản ngay, muốn dùng lại thì quét mã như lúc đầu.", "Gỡ máy", () => api(`${APP}/devices/${d.dv}`, {method: "DELETE"}));
       if (d.nw) return setup(); if (d.ed) return setup(by(d.ed)); if (d.lk) return link(by(d.lk)); if (d.ms) return msgTo(by(d.ms));
       if (d.sh) { const [i, v] = d.sh.split("|"); return sure(+v ? "Bật lại để người thân nhận tin về mình?" : "Tắt rồi thì người thân không nhận tin gì nữa, kể cả khi có chuyện gấp hoặc lâu không thấy mình trả lời. Mình chắc chưa?", +v ? "Bật lại" : "Tắt báo tin", () => post(`/${i}/share`, {on: !!+v})); }
       if (d.en) return sure("Dừng hẳn việc Mai báo tin cho người này?", "Dừng hẳn", () => post("/" + d.en, {}, "DELETE"));
@@ -131,6 +133,20 @@
       (n ? post(f ? "/friend" : "", d) : post("/" + c.id, d, "PUT")).then(j => { TAB = "kn"; load(); if (n && !f) showLink(j, d.name); else if (n) toast(`Đã gửi lời mời. ${f.name} mở mục Người thân & bạn bè để đồng ý.`); else close(); })
         .catch(e => { b.disabled = false; fail(e); }); };
   }
+  /* ---------- gắn máy chạy app "Mai cho ông bà" (server/mai_app.py) ---------- */
+  const APP = "/api/public/mai-app";
+  function claimForm() { modal(`<h3>Gắn máy cho ông bà</h3><p class="sub">Mở app “Mai cho ông bà” trên điện thoại, máy tính bảng hoặc đồng hồ của người thân, rồi nhập 6 số đang hiện trên máy.</p><form id="knF"><label>Mã 6 số</label><input name="c" inputmode="numeric" autocomplete="off" required pattern="[0-9 ]{6,7}" maxlength="7" title="6 chữ số"><button class="btn w100">Tiếp tục</button></form>`);
+    $("#knF").onsubmit = ev => { ev.preventDefault(); claim(ev.target.c.value.replace(/\s/g, "")); }; }
+  function claim(code) {
+    api(`${APP}/claim/${encodeURIComponent(code)}`).then(j => {
+      modal(`<h3>Ai dùng máy này?</h3><p class="sub">${esc(j.device)}, mã trên máy là <b>${esc(j.code.slice(0, 3))} ${esc(j.code.slice(3))}</b>. Chỉ tiếp tục khi máy đang ở trước mặt bạn và hiện đúng số này, vì máy sẽ dùng được tài khoản bạn chọn.</p>
+        ${j.people.map(p => `<button class="btn w100" data-w="${p.id}">${esc(p.name)}${p.rel !== "người thân" ? ` (${esc(p.rel)})` : ""}</button>`).join("")}
+        ${j.people.length ? "" : `<p class="sub">Bạn chưa lập tài khoản cho người thân. Lập trước, rồi quét lại mã trên máy.</p><button class="btn w100" data-w="new">Lập tài khoản cho người thân</button>`}
+        <button class="btn sec w100" data-w="0">Chính tôi (${esc(j.me)})</button>`).onclick = ev => { const b = ev.target.closest("[data-w]"); if (!b) return; if (b.dataset.w === "new") return setup(); b.disabled = true;
+        api(`${APP}/claim/${encodeURIComponent(code)}`, {method: "POST", body: {care: +b.dataset.w}}).then(r => { load(); toast(r.wait ? `Xong. Trên máy đang hiện lời mời, bạn đưa ${r.name} đọc và bấm đồng ý là Mai bắt đầu.` : `Đã gắn máy cho ${r.name}. Máy tự vào Mai sau vài giây.`); }).catch(e => { b.disabled = false; fail(e); }); };
+    }).catch(e => toast(e.message));
+  }
+  const devs = l => (l || []).map(d => `<div class="li"><span><b>${esc(d.name)}</b><small>Máy chạy app Mai · mở gần nhất ${at(d.seen)}</small></span><button class="btn sec" data-dv="${d.id}">Gỡ</button></div>`).join("");
   const link = c => post(`/${c.id}/link`).then(j => showLink(j, c.name)).catch(e => toast(e.message));
   function showLink(j, name) {
     modal(`<h3>Mở Mai trên máy của ${esc(name)}</h3><p class="sub">Dùng camera điện thoại hoặc máy tính bảng của ${esc(name)} quét mã này, hoặc gửi đường link qua Zalo. Mã dùng một lần, trong 7 ngày. Đừng gửi cho người khác vì ai mở trước sẽ vào được tài khoản này.</p>${j.qr ? `<div class="q">${qrSvg(j.qr)}</div>` : ""}<div class="lnk">${esc(j.url)}</div><button class="btn w100" id="knS">${navigator.share ? "Gửi link" : "Sao chép link"}</button>`);
@@ -168,6 +184,7 @@
       api(`${A}/friends/link/${encodeURIComponent(code)}`).then(j => { if (j.me) return toast("Đây là mã của chính bạn. Đưa mã cho người bạn muốn kết nối quét nhé.");
         modal(`<h3>Kết bạn với ${esc(j.name)}?</h3><p class="sub">Hai người nhắn tin được cho nhau. Bạn bỏ kết bạn hoặc chặn lúc nào cũng được.</p><button class="btn w100" id="knK">Kết bạn</button><button class="btn sec w100" id="knN">Để sau</button>`);
         $("#knN").onclick = close; $("#knK").onclick = () => post("/friends/link/" + encodeURIComponent(code)).then(() => { close(); TAB = "kn"; ROOM = null; return load(); }).catch(fail); }).catch(e => toast(e.message)); return; }
+    if (MAY) { if (!USER) return login("Đăng nhập để gắn máy của ông bà với Mai.", "in"); const code = MAY; MAY = ""; TAB = "kn"; render(); return claim(code); }
     if (WANT === "setup") { WANT = false; return setup(); }
     if (WANT) { WANT = false; const r = WR; WR = 0; if (r && USER) return room(r); TAB = "kn"; render(); }
   }

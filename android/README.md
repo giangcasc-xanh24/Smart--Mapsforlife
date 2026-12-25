@@ -45,6 +45,15 @@ Chỉ ghép được loại LED. Không dùng thư viện native nên chạy c�
   (bảng `sb_*`, SQL xem trước ở `server/migrations_main/0003_sb.sql`). Quản trị BQL: `/sb/admin/`. Sự kiện xanh24.com: `XANH24_SB_EVENTS_URL` (JSON).
 - Ghép nối: Đội màn hình → chọn loại **SB**. Device Owner: `adb shell dpm set-device-owner com.xanh24.go.sb/com.xanh24.go.kiosk.AdminReceiver`.
 
+## Mai cho ông bà (điện thoại, máy tính bảng, đồng hồ Wear OS)
+- Module riêng `android/mai`, gói `com.xanh24.go.mai`, mã trên kho phát hành `go-mai`, số phiên bản `android/VERSION_MAI`, chung khoá ký. Bật phía máy chủ bằng `XANH24_MAI_APP=1` (cần `XANH24_CARE=1`).
+- Điện thoại, máy tính bảng: trang `/mai-oi/` (`web/mai/`) trong WebView. Trang và app nói chuyện qua kênh `X24MaiPort`, chỉ mở cho khung chính của xanh24.com. Đồng hồ không có WebView nên màn hình viết thẳng trong `WatchActivity.kt`.
+- **"Mai ơi"** nghe ngay trên máy (Vosk + mô hình `vosk-model-small-vn-0.4`, tải lúc build bằng `android/tai-mo-hinh.sh`). Trước khi nghe câu gọi không có tiếng nào rời khỏi máy. Sau đó câu hỏi được đổi thành chữ bằng bộ nhận giọng nói của máy (thường là của Google), máy không có thì gửi đoạn ghi âm tới `/api/public/mai/stt`.
+  Thử ngày 25/12/2026 bằng giọng máy đọc (18 giọng), độ nhạy 3, phòng yên: gọi 85 lần thưa 82; 15 phút đọc văn bản tiếng Việt thưa nhầm 2 lần. Tiếng ồn lớn (10 dB): thưa 36 trên 85. "Máy ơi" gần như luôn bị nhầm. Chưa thử bằng giọng người thật.
+- Gắn máy: app hiện mã QR và 6 số, con cháu quét rồi chọn người dùng; máy giữ một khoá riêng thay cho đăng nhập. Gỡ máy ở mục Người thân & bạn bè là khoá hết tác dụng.
+- **Máy riêng cho Mai**: Mai là màn hình chính, màn luôn mở, ban đêm tự tối. Khoá hẳn ứng dụng khác: Device Owner `adb shell dpm set-device-owner com.xanh24.go.mai/.AdminReceiver`, hoặc trong Cài đặt của Mai chọn "Khoá các ứng dụng khác" (ghim màn hình, bật lại máy thì phải mở Mai lại).
+- Đồng hồ: bật gỡ lỗi qua Wi-Fi trên đồng hồ, `adb connect <IP>` rồi `adb install Xanh24-…apk`. Bản đầu chạm để nói, chưa phát hiện ngã.
+
 ## Lắp đặt một màn hình
 1. Gỡ app kiosk cũ (nếu có).
 2. **Khuyến nghị — Device Owner** (cập nhật im lặng, khoá chặt): reset máy về cài đặt gốc, không thêm tài khoản Google,
