@@ -2,7 +2,7 @@
  *  - Ô chat dưới Hero: hỏi là mở ngay khung /guest (đủ tính năng Mai: giọng nói, thẻ, mua sắm, Túi Xu, mời đăng ký sau 3 câu).
  *  - "Hôm nay Mai chọn cho bạn": /api/public/x24-events/recommend
  *  - "Gặp Mai ở đâu?": /api/public/go/screens (gom theo toà nhà / công viên)
- *  - Khách đã đăng nhập: /api/cms/me + /api/xu/me → lời chào + số Xu
+ *  - Khách đã đăng nhập: /api/cms/me + /api/xu/me → nút tài khoản ở đầu trang, lời chào + số Xu
  *  - Nút "Tải app": cài ứng dụng web (PWA) Xanh24 Go! lên màn hình chính.
  */
 (function () {
@@ -11,7 +11,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var ls = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
-  var TOKEN = ls('x24_go_token') || ls('x24_cms_token');
+  var TOKEN = X24Auth.token();
   /* Máy chủ vừa thức dậy / sóng yếu: tự hỏi lại 2 lần rồi mới coi là lỗi (trước đây lỗi một lượt là ẩn cả mục) */
   function api(path, tries) {
     var h = {}; if (TOKEN) h.Authorization = 'Bearer ' + TOKEN;
@@ -89,7 +89,7 @@
   }
 
   /* ---------- Menu "Đăng nhập" theo vai trò + menu điện thoại ---------- */
-  [['.lgm .btn', '#lgmP', function (el, on) { el.hidden = !on; }], ['.menu-b', '.hd .nav', function (el, on) { el.classList.toggle('on', on); }]].forEach(function (m) {
+  [['#hdIn .btn', '#lgmP', function (el, on) { el.hidden = !on; }], ['#hdMe .btn', '#meP', function (el, on) { el.hidden = !on; }], ['.menu-b', '.hd .nav', function (el, on) { el.classList.toggle('on', on); }]].forEach(function (m) {
     var b = $(m[0]), p = $(m[1]); if (!b || !p) return;
     var set = function (on) { m[2](p, on); b.setAttribute('aria-expanded', on); };
     b.addEventListener('click', function () { set(b.getAttribute('aria-expanded') !== 'true'); });
@@ -97,21 +97,40 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && b.getAttribute('aria-expanded') === 'true') { set(false); b.focus(); } });
   });
 
-  /* ---------- Khách đã đăng nhập: chào tên + số Xu ---------- */
-  if (TOKEN) {
-    var out = function () { document.documentElement.classList.remove('logged'); };   // phiên hết hạn: hiện lại nút Đăng nhập
-    api('/api/cms/me').catch(function (e) { out(); throw e; }).then(function (j) {
-      var u = j.user || {}; if (!u.username) return out();
-      var nm = (u.full_name || u.username || '').trim().split(' ').slice(-1)[0];
-      $('#hiN').textContent = 'Chào ' + nm + ', hôm nay Mai giúp gì nhé?';
-      $('#hi').classList.add('on');
-      $$('[data-up]').forEach(function (a) { a.href = '/dashboard/user#xu'; });
+  /* ---------- Khách đã đăng nhập: tên ở đầu trang, lời chào + số Xu ----------
+     Chạy lại mỗi khi khách đăng nhập / đăng xuất, kể cả trong khung chat Mai hay thẻ khác (js/x24-auth.js). */
+  var UPS = $$('[data-up]').map(function (a) { return [a, a.getAttribute('href')]; }), seq = 0;
+  function account() {
+    var my = ++seq, on = !!X24Auth.token(), html = document.documentElement;
+    TOKEN = X24Auth.token();
+    var paint = function (u) {
+      html.classList.toggle('logged', on);
+      var full = u ? (u.full_name || u.username || '').trim() : '', nm = full.split(/\s+/).slice(-1)[0];
+      $('#meN').textContent = nm || 'Tài khoản'; $('#meF').textContent = full || 'Trang cá nhân';
+      $('#hiN').textContent = 'Chào ' + (nm || 'bạn') + ', hôm nay Mai giúp gì nhé?';
+      $('#hi').classList.toggle('on', !!u);
+      UPS.forEach(function (x) { x[0].href = on ? '/dashboard/user#xu' : x[1]; });
+    };
+    $('#hiX').hidden = true; $('#meX').textContent = 'Số dư và lịch sử';
+    paint(null);
+    if (!on) return;
+    X24Auth.me().then(function (r) {
+      if (my !== seq) return;
+      on = !!r; TOKEN = X24Auth.token(); paint(r && r.user);
+      if (!r) return;
       return api('/api/xu/me').then(function (w) {
-        var n = (w.xu_mua || 0) + (w.xu_thuong || 0) + (w.xu_qua || 0);
-        $('#hiX span').textContent = n.toLocaleString('vi-VN');
+        if (my !== seq) return;
+        var n = ((w.xu_mua || 0) + (w.xu_thuong || 0) + (w.xu_qua || 0)).toLocaleString('vi-VN');
+        $('#hiX span').textContent = n; $('#hiX').hidden = false; $('#meX').textContent = 'Đang có ' + n + ' Xu';
       });
-    }).catch(function () {});
+    }).catch(function () {});   // mạng lỗi: vẫn giữ nút Tài khoản, không hiện lại Đăng nhập
   }
+  account();
+  X24Auth.onChange(account);
+  $('#meO').addEventListener('click', function () {
+    var off = window.X24Notify ? window.X24Notify.logout() : Promise.resolve();   // gọi trước khi xoá phiên
+    off.catch(function () {}).then(X24Auth.clear);
+  });
 
   /* ---------- Films Xanh24 (server/film_studio.py): chưa có phim thì cả mục ẩn ---------- */
   api('/api/public/films?limit=10').then(function (j) {

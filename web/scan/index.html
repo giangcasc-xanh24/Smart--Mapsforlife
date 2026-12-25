@@ -73,6 +73,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 <div class="mine" id="mine" role="dialog" aria-modal="true" aria-labelledby="mineT"><h2 id="mineT">Mã của tôi</h2><p id="mineP">Đưa mã này vào máy quét trên màn hình Xanh24. Mai sẽ chào bạn bằng tên.</p>
   <div class="mqr" id="mineQ"></div><p class="t" id="mineS" aria-live="polite"></p><a class="btn" id="mineL" href="/guest/" hidden>Đăng nhập</a><button class="btn sec" id="mineX">Đóng</button></div>
 <canvas id="cv" hidden></canvas>
+<script src="/js/x24-auth.js"></script>
 <script>
 "use strict";
 /* Nút "Quét QR" trong xanh24.com: khách đang đăng nhập quét mã QR cạnh Mai trên kiosk toà nhà → mở /guest/<mã>?hi=1,
@@ -81,7 +82,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const ls = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-const TOKEN = ls("x24_go_token") || ls("x24_cms_token") || "";
+let TOKEN = X24Auth.token();
 let STREAM = null, DET = null, DONE = false, BUSY = false;
 
 function who(u) {
@@ -89,7 +90,9 @@ function who(u) {
   $("#who").innerHTML = u ? `${ic}<span>Đang đăng nhập <b>${esc(u.full_name || u.username)}</b>. Quét mã cạnh Mai để màn hình chào bạn và check-in.</span>`
     : `${ic}<span>Chưa đăng nhập: quét vẫn mở được cuộc trò chuyện. Đăng nhập để Mai nhận ra bạn.</span><a class="lnk" href="/guest/">Đăng nhập</a>`;
 }
-if (TOKEN) fetch("/api/cms/me", {headers: {Authorization: "Bearer " + TOKEN}}).then(r => r.ok ? r.json() : null).then(j => who(j && j.user)).catch(() => who(null)); else who(null);
+const whoami = () => X24Auth.me().then(r => { TOKEN = X24Auth.token(); who(r && r.user); if (mineOn()) mineLoad(); }).catch(() => { if (!TOKEN) who(null); });
+X24Auth.onChange(t => { if (t !== TOKEN) { TOKEN = t; whoami(); } });
+addEventListener("DOMContentLoaded", whoami);
 
 function loadJsQR() {
   if (window.jsQR) return Promise.resolve(window.jsQR);

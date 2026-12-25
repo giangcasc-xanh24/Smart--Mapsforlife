@@ -983,7 +983,7 @@ function sourcesHTML(p) {
   if (!list.length && !photo) return '';
   return `<div class="srcs">${photo}${list.length ? `<p>${LANG === 'vi' ? 'Nguồn' : 'Sources'}: ${list.map(s => KIOSK ? esc(s.title || s.url) : `<a href="${esc(s.url)}" target="_blank" rel="noopener nofollow">${esc(s.title || s.url)}</a>`).join(' · ')}</p>` : ''}</div>`;
 }
-const userToken = () => store.get('x24_go_token') || store.get('x24_cms_token') || '';
+const userToken = () => window.X24Auth ? window.X24Auth.token() : store.get('x24_go_token') || store.get('x24_cms_token') || '';
 const fmtRate = (n) => Number(n || 0).toFixed(1).replace('.', LANG === 'vi' ? ',' : '.');
 const starsHTML = (n) => [1, 2, 3, 4, 5].map(i => `<span class="${i <= Math.round(n) ? 'on' : ''}">★</span>`).join('');
 S.reviews = {}; S.rvDrafts = {};

@@ -41,7 +41,7 @@
   /* ---------- trạng thái + tin báo ---------- */
   function load() {
     return api(A + "/state").then(j => { S = j;
-      if (j.token) { TOKEN = j.token; ls(TK, TOKEN); }
+      if (j.token) { const old = TOKEN; TOKEN = j.token; X24Auth.renew(old, TOKEN); }
       strip(); if (TAB === "kn" && !ROOM) render(); else tabs(); return j; }).catch(() => S);
   }
   function strip() {  /* tin báo + "Hôm nay bác khoẻ không" phía trên ô chat; khách chưa đăng nhập giữ lời mời đăng ký cũ */
@@ -154,7 +154,7 @@
     $("#knN").onclick = () => no ? no().then(() => { close(); load(); }).catch(fail) : close();
   }
   function enter(t) {  /* máy của người thân vào tài khoản mới: bỏ cuộc trò chuyện cũ của khách trên máy */
-    TOKEN = t; ls(TK, t); ls(LAST, null); CS = ""; CHAT = null; TAB = "chat"; fzSet(1.15, true); history.replaceState(null, "", "/guest/");
+    TOKEN = t; X24Auth.set(t, true); ls(LAST, null); CS = ""; CHAT = null; TAB = "chat"; fzSet(1.15, true); history.replaceState(null, "", "/guest/");
     return loadUser().then(() => { acct(); return open(""); }).then(load);
   }
   function fromLink() {
