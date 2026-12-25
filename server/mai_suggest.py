@@ -17,16 +17,17 @@ _mem = {}  # uid → (lúc đọc, [câu]) nhớ tạm 10 phút
 SLOTS = [(5, "sang"), (9, "ngay"), (11, "trua"), (14, "chieu"), (17, "toi"), (22, "khuya")]
 NEWS, WEATHER = "Đọc tin thời sự hôm nay cho tôi nghe", "Hôm nay thời tiết thế nào?"
 FILM, EVENT, COMEDY = "Tối nay xem phim gì, rạp nào chiếu?", "Cuối tuần này Hà Nội có sự kiện gì?", "Cho mình xem phim hài X24 Comedy"
+MOVIE = "Gợi ý phim hay hôm nay cho mình"
 NIGHT, GHOST, CALM = "Mở truyện đêm khuya", "Mở truyện ma Đình Soạn", "Mở nhạc êm dễ ngủ"
 BY_SLOT = {"sang": [NEWS, WEATHER, "Gợi ý quán ăn sáng ngon gần đây", "Mở nhạc trẻ"], "ngay": ["Gợi ý chỗ cà phê yên tĩnh", "Mở nhạc lofi chill", NEWS],
            "trua": ["Trưa nay ăn gì ngon gần đây?", CALM, NEWS], "chieu": ["Gợi ý chỗ cà phê yên tĩnh", "Mở nhạc trẻ", EVENT],
-           "toi": [FILM, "Tối nay ăn gì ngon gần đây?", COMEDY, "Mở nhạc bolero xưa cho tôi nghe", "Mở nhạc remix"], "khuya": [NIGHT, GHOST, CALM, "Mở nhạc lofi chill"]}
+           "toi": [MOVIE, FILM, "Tối nay ăn gì ngon gần đây?", COMEDY, "Mở nhạc bolero xưa cho tôi nghe", "Mở nhạc remix"], "khuya": [NIGHT, MOVIE, GHOST, CALM, "Mở nhạc lofi chill"]}
 ELDER = {"sang": [NEWS, WEATHER, "Mở nhạc dưỡng sinh"], "ngay": ["Mở cải lương xưa", "Mở dân ca ba miền", NEWS], "trua": [CALM, "Mở nhạc sáo trúc", NEWS],
-         "chieu": ["Mở cải lương xưa", "Mở nhạc bolero xưa cho tôi nghe", "Mở quan họ Bắc Ninh"], "toi": [NEWS, "Mở cải lương xưa", "Mở nhạc bolero xưa cho tôi nghe"], "khuya": [NIGHT, CALM, "Mở ngâm thơ"]}
+         "chieu": ["Mở cải lương xưa", "Mở nhạc bolero xưa cho tôi nghe", "Mở quan họ Bắc Ninh"], "toi": [NEWS, MOVIE, "Mở cải lương xưa", "Mở nhạc bolero xưa cho tôi nghe"], "khuya": [NIGHT, CALM, "Mở ngâm thơ"]}
 HELLO = {"sang": "Chào buổi sáng, bạn muốn nghe tin mới hay xem thời tiết hôm nay không?", "ngay": "Bạn cần Mai tìm chỗ nào, hay mở chút nhạc nhẹ để làm việc?", "trua": "Đến giờ trưa rồi, để Mai gợi ý chỗ ăn ngon hay mở nhạc êm cho bạn nghỉ nhé.",
          "chieu": "Buổi chiều rồi, bạn muốn tìm quán cà phê hay nghe nhạc một lát không?", "toi": "Buổi tối rồi, bạn muốn xem phim, nghe nhạc hay tìm chỗ ăn ngon?", "khuya": "Khuya rồi, bạn muốn nghe truyện đêm khuya hay nhạc êm dễ ngủ không?"}
 _KINDS = [(re.compile(p, re.I), s, n) for p, s, n in [
-    (r"phim hài|x24 comedy", COMEDY, "xem phim hài"), (r"\bphim\b|rạp", FILM, "tìm phim"), (r"thời tiết|có mưa|nhiệt độ", WEATHER, "xem thời tiết"), (r"sự kiện|lễ hội|hoà nhạc|triển lãm", EVENT, "tìm sự kiện"),
+    (r"x24 comedy", COMEDY, "xem phim hài"), (r"gợi ý phim|phim .*(?:hay|hot)\b(?!.*rạp)|mở phim", MOVIE, "xem phim"), (r"\bphim\b|rạp", FILM, "tìm phim"), (r"thời tiết|có mưa|nhiệt độ", WEATHER, "xem thời tiết"), (r"sự kiện|lễ hội|hoà nhạc|triển lãm", EVENT, "tìm sự kiện"),
     (r"cà phê|cafe", "Gợi ý chỗ cà phê yên tĩnh", "tìm quán cà phê"), (r"ăn (?:gì|sáng|trưa|tối)|quán ăn|món|phở|bún|foodtour", "Gợi ý món ngon gần đây", "tìm món ngon")]]
 
 
@@ -112,6 +113,13 @@ def build(base, uid=None, msgs=None, tz=None, t=None, person=None):
     out = mine + now_
     out = out[:1] + (mai_care.SUGGEST if mai_care.enabled() else []) + out[1:] + base  # điện thoại chỉ thấy câu đầu: dành cho giờ này, thói quen này
     music, news = mai_music.enabled(), mai_news.enabled()
+    import mai_films
+    if not mai_films.enabled():
+        out = [s for s in out if s != MOVIE]
+    elif uid and MOVIE in out:  # thể loại đã nhớ → mời đúng thể loại
+        fav = mai_films.favourite(uid)
+        if fav:
+            out[out.index(MOVIE)] = f"Gợi ý phim {mai_films._NAME[fav]} hay hôm nay"
     out = [s for s in dict.fromkeys(out) if (music or not s.startswith("Mở ")) and (news or s != NEWS)]
     hello = HELLO[here]
     if hb and hb[0][3]:

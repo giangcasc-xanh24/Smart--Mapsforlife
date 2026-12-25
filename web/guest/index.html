@@ -1149,7 +1149,7 @@ function ask(text) {
   if (!(CHAT && CHAT.msgs && CHAT.msgs.length)) lg.innerHTML = "";
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang nghĩ...</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qI").style.height = "41px"; $("#qB").disabled = true;
-  ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text, ...(GEO ? {geo: GEO} : {}), ...(window.MaiMusic && MaiMusic.playing() ? {mus: 1} : {}), ...(window.MaiMusic ? {mv: 1} : {})}}))
+  ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text, ...(GEO ? {geo: GEO} : {}), ...(window.MaiMusic && MaiMusic.playing() ? {mus: 1} : {}), ...(window.MaiMusic ? {mv: 1, scr: MaiMusic.scr()} : {})}}))
     .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, home: j.home || null, weather: j.weather || null, go_ad: j.go_ad || null, tel: j.tel || null, quiet: !!j.quiet, eld: j.eld || "", care: j.care || "", call: j.call || null, music: j.music || null, news: j.news || null, products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
       if (j.eld) { let z = null; try { z = localStorage.getItem("mai_fz"); } catch (e) {} if (!z) fzSet(1.15); }  /* người cao tuổi chưa chọn cỡ chữ: mặc định chữ lớn */
       if (j.suggested) TIPS.list = j.suggested;

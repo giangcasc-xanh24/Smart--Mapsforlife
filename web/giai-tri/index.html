@@ -34,6 +34,7 @@ h2{font-size:clamp(1.18rem,2.4vw,1.5rem);line-height:1.25;margin:0;font-weight:8
 .p{display:block;min-width:0;scroll-snap-align:start}
 .p .im{position:relative;display:grid;place-items:center;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:linear-gradient(160deg,#006B30,#07130D)}
 .p .im>svg{width:46px;height:46px;fill:#fff;opacity:.35}.p img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .3s}.p:hover img{transform:scale(1.03)}
+.po.wide{grid-auto-columns:264px;margin-top:12px}.wide .im{aspect-ratio:16/9}.src{color:var(--mu);font-size:.84rem;margin:8px 0 0}
 .p .d{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.66);color:#fff;font-weight:700;font-size:.8rem;border-radius:8px;padding:3px 8px}
 .p .n{position:absolute;left:8px;top:8px;background:var(--or);color:#fff;font-weight:800;font-size:.76rem;border-radius:8px;padding:4px 9px}
 .p b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:700;font-size:.95rem;line-height:1.35;margin-top:9px}
@@ -57,11 +58,13 @@ h2{font-size:clamp(1.18rem,2.4vw,1.5rem);line-height:1.25;margin:0;font-weight:8
 </div></header>
 <main><div class="wrap">
   <h1>Giải trí</h1>
-  <div class="cats" aria-label="Chuyên mục"><span class="on">X24 Comedy</span><a href="#tro-choi">Trò chơi</a></div>
+  <div class="cats" aria-label="Chuyên mục"><span class="on">X24 Comedy</span><a href="#phim-hay" id="phC" hidden>Phim hay hôm nay</a><a href="#tro-choi">Trò chơi</a></div>
   <a class="big" id="big" hidden></a>
   <div id="rows"></div>
   <section id="allS" hidden><div class="hs"><h2>Tất cả tập phim</h2></div><div class="po all" id="all"></div><button class="btn sec" id="mo" hidden>Xem thêm</button></section>
   <p class="no" id="no" hidden></p>
+  <section id="phim-hay" hidden><div class="hs"><h2>Phim hay hôm nay</h2><a href="/guest/?q=G%E1%BB%A3i%20%C3%BD%20phim%20hay%20h%C3%B4m%20nay%20cho%20m%C3%ACnh">Nhờ Mai chọn</a></div>
+    <div class="cats" id="phG" role="group" aria-label="Thể loại phim"></div><div class="po wide" id="phL"></div><p class="src">Phim trên các kênh YouTube chính thức, Mai chọn mỗi ngày theo số lượt xem.</p></section>
   <section class="soon" id="tro-choi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 4.9 6l-.6 3a2.4 2.4 0 0 1-4.3.9L15.5 16h-7L7 17.9a2.4 2.4 0 0 1-4.3-.9l-.6-3A5 5 0 0 1 7 8zM8 10.5v3M6.5 12h3M15.5 11.2v.1M17.5 13v.1"/></svg><div><b>Trò chơi sắp có</b><span>Trò chơi và chương trình mới của Xanh24 sẽ xuất hiện ở đây.</span></div></section>
 </div></main>
 <footer class="ft"><div class="wrap"><div class="cp">© 2026 Xanh24 Go! · <a href="/chinh-sach-bao-mat">Chính sách bảo mật</a></div></div></footer>

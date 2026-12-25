@@ -5,7 +5,7 @@ from email.utils import formatdate
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tmp = tempfile.mkdtemp()
 os.environ.update({"XANH24_DATA_DIR": tmp, "XANH24_DB": os.path.join(tmp, "t.db"), "XANH24_ADMIN_PASSWORD": "Admin@2026x", "XANH24_SB": "1", "XANH24_MAI": "1",
-                   "XANH24_GUEST": "1", "XANH24_CARE": "1", "ANTHROPIC_API_KEY": "test", "CRON_SECRET": "s" * 32, "MAI_TONE": "0", "YOUTUBE_API_KEY": "yt"})
+                   "XANH24_GUEST": "1", "XANH24_CARE": "1", "ANTHROPIC_API_KEY": "test", "CRON_SECRET": "s" * 32, "MAI_TONE": "0", "XANH24_MOVIES": "0", "YOUTUBE_API_KEY": "yt"})
 for k in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY", "MAI_CHAT", "XANH24_MUSIC", "XANH24_NEWS"):
     os.environ.pop(k, None)
 sys.path.insert(0, os.path.join(ROOT, "server"))

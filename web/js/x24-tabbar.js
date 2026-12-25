@@ -46,6 +46,16 @@
   var css = '' +
     ':root{--x24tab:0px}' +
     '#x24tab,#x24mai{display:none}' +
+    // cửa sổ Mai nằm ngoài mức 760px: xoay ngang điện thoại là rộng hơn mức đó, nhạc và phim đang mở vẫn phải hiện
+    '#x24mai{position:fixed;inset:0;z-index:2000;background:rgba(11,32,58,.55);align-items:flex-end;justify-content:center}' +
+    '#x24mai.open{display:flex}' +
+    '#x24mai .sheet{position:relative;width:100%;height:calc(100% - 46px - env(safe-area-inset-top));background:#f7f9fb;border-radius:20px 20px 0 0;overflow:hidden;box-shadow:0 -12px 40px rgba(0,0,0,.25);animation:x24up .22s ease-out}' +
+    '#x24mai iframe{border:0;width:100%;height:100%;display:block;background:#f7f9fb}' +
+    '#x24mai .close{all:unset;position:absolute;top:calc(env(safe-area-inset-top) + 5px);right:12px;z-index:2;width:36px;height:36px;border-radius:12px;background:#fff;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.12);cursor:pointer;color:#172b46}' +
+    '#x24mai .close svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}' +
+    /* đang nghe nhạc mà đóng Mai: trình phát thu vào khung nhỏ ở góc, hình vẫn hiện nên nhạc không ngắt */
+    '#x24mai.mini{inset:auto;right:10px;bottom:calc(' + (H + 34) + 'px + env(safe-area-inset-bottom));width:220px;height:260px;z-index:89;background:none}#x24mai.mini .sheet{height:100%;border-radius:16px;animation:none;background:#000}#x24mai.mini .close{display:none}' +
+    '#x24mai.full .sheet,#x24mai.pip .sheet{height:100%;border-radius:0;animation:none}#x24mai.full .close,#x24mai.pip .close{display:none}#x24mai.full{z-index:2147483000}#x24mai.pip{inset:0;width:auto;height:auto;z-index:2147483000}' +
     '@media(max-width:760px){' +
     ':root{--x24tab:' + H + 'px;--x24tabb:calc(' + H + 'px + env(safe-area-inset-bottom))}' +
     'body{padding-bottom:calc(' + H + 'px + env(safe-area-inset-bottom))!important}' +
@@ -63,12 +73,6 @@
     '#x24tab .mai b{font-weight:800}#x24tab .mai.on{color:#008B3E}' +
     '@keyframes x24spin{to{transform:rotate(360deg)}}' +
     '@media(prefers-reduced-motion:reduce){#x24tab .mai .ring::before{animation:none}}' +
-    '#x24mai{position:fixed;inset:0;z-index:2000;background:rgba(11,32,58,.55);align-items:flex-end;justify-content:center}' +
-    '#x24mai.open{display:flex}' +
-    '#x24mai .sheet{position:relative;width:100%;height:calc(100% - 46px - env(safe-area-inset-top));background:#f7f9fb;border-radius:20px 20px 0 0;overflow:hidden;box-shadow:0 -12px 40px rgba(0,0,0,.25);animation:x24up .22s ease-out}' +
-    '#x24mai iframe{border:0;width:100%;height:100%;display:block;background:#f7f9fb}' +
-    '#x24mai .close{all:unset;position:absolute;top:calc(env(safe-area-inset-top) + 5px);right:12px;z-index:2;width:36px;height:36px;border-radius:12px;background:#fff;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.12);cursor:pointer;color:#172b46}' +
-    '#x24mai .close svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}' +
     '@keyframes x24up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}' +
     '}';
 
@@ -129,7 +133,8 @@
       sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('.close')) closeMai(); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMai(); });
     }
-    sheet.classList.add('open'); ears(true);
+    var small = sheet.classList.contains('mini'); sheet.classList.remove('mini'); sheet.classList.add('open'); ears(true);
+    if (small) try { sheet.querySelector('iframe').contentWindow.MaiMusic.mini(false); } catch (e) {}
     if (had) try { var m = sheet.querySelector('iframe').contentWindow.MaiCare; if (m) { if (want) m.go(room); else m.wake(); } } catch (e) {}
     document.documentElement.style.overflow = 'hidden';
   }
@@ -138,16 +143,20 @@
     try { if (window.MaiWake) window.MaiWake.pause('sheet', open); var w = sheet.querySelector('iframe').contentWindow; if (w.MaiWake) w.MaiWake.pause('sheet', !open); } catch (e) {}
   }
   function closeMai() {
-    if (!sheet) return;
-    sheet.classList.remove('open'); ears(false);
+    if (!sheet || sheet.classList.contains('mini')) return;
+    var mu = null; try { mu = sheet.querySelector('iframe').contentWindow.MaiMusic; } catch (e) {}
+    if (mu && mu.active()) { sheet.classList.add('mini'); mu.mini(true); } else sheet.classList.remove('open');
+    ears(false);
     // Khung chỉ bị ẩn chứ không tắt: phải bảo Mai ngừng nói, ngừng nghe
     try { var w = sheet.querySelector('iframe').contentWindow; if (w.MaiSpeak) w.MaiSpeak.stop(); if (w.MaiVoice && w.MaiVoice.cancel) w.MaiVoice.cancel(); } catch (e) {}
     document.documentElement.style.overflow = '';
   }
   window.x24OpenMai = openMai;
+  window.x24MaiGone = function () { if (sheet) { sheet.classList.remove('open', 'mini'); try { sheet.querySelector('iframe').contentWindow.MaiMusic.mini(false); } catch (e) {} } };
   /** Nút Quay lại của app Android (android/go): có cửa sổ đang mở thì đóng nó và trả true, app không lùi trang nữa. */
   window.x24Back = function () {
-    if (sheet && sheet.classList.contains('open')) { closeMai(); return true; }
+    if (window.x24MusBack && window.x24MusBack()) return true;
+    if (sheet && sheet.classList.contains('open') && !sheet.classList.contains('mini')) { closeMai(); return true; }
     return !!(window.X24Top && X24Top.close && X24Top.close());
   };
 
