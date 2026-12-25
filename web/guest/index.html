@@ -23,6 +23,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 @media(max-width:600px){.top b img{height:17px}.top .lnk{white-space:nowrap}}
 @media(max-width:430px){.top a.lnk[href="/events/"]{display:none}.top .in{gap:8px}}.top b a{display:flex}
 .top .sp{flex:1}
+#acct{min-width:0}#acct svg{flex:none}#acct span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lnk{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--li);background:#fff;font-size:.88rem;text-decoration:none;color:var(--tx)}
 @media(max-width:400px){.lnk[href="/scan/"] span{display:none}}
 main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display:flex;flex-direction:column;min-height:0}
@@ -1117,7 +1118,7 @@ function ask(text) {
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang nghĩ...</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qI").style.height = "41px"; $("#qB").disabled = true;
   ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text, ...(GEO ? {geo: GEO} : {}), ...(window.MaiMusic && MaiMusic.playing() ? {mus: 1} : {}), ...(window.MaiMusic ? {mv: 1} : {})}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, weather: j.weather || null, go_ad: j.go_ad || null, tel: j.tel || null, quiet: !!j.quiet, eld: j.eld || "", care: j.care || "", music: j.music || null, news: j.news || null, products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, weather: j.weather || null, go_ad: j.go_ad || null, tel: j.tel || null, quiet: !!j.quiet, eld: j.eld || "", care: j.care || "", call: j.call || null, music: j.music || null, news: j.news || null, products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
       if (j.eld) { let z = null; try { z = localStorage.getItem("mai_fz"); } catch (e) {} if (!z) fzSet(1.15); }  /* người cao tuổi chưa chọn cỡ chữ: mặc định chữ lớn */
       if (j.suggested) TIPS.list = j.suggested;
       if (window.MaiMusic) MaiMusic.asked(j);

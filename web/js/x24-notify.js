@@ -10,7 +10,7 @@
   var get = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   var put = function (k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
   var token = function () { return window.X24Auth ? window.X24Auth.token() : get('x24_go_token') || get('x24_cms_token'); };
-  var N = 0, TIMER = 0, OFFED = false, TITLE = '', UID = 0, SUBBED = false, BUSY = false;
+  var N = 0, TIMER = 0, OFFED = false, TITLE = '', UID = 0, SUBBED = false, BUSY = false, USED = Date.now();
 
   function call(path, body) {
     var h = { 'Content-Type': 'application/json' }, t = token(); if (t) h.Authorization = 'Bearer ' + t;
@@ -23,7 +23,18 @@
     if (window.MaiCare) return window.MaiCare;
     try { return document.querySelector('#x24mai iframe').contentWindow.MaiCare || null; } catch (e) { return null; }
   }
+  /* gọi thoại, gọi video: màn hình gọi (x24-call.js) chỉ tải khi cần */
+  var CALLJS = null;
+  function caller() {
+    return CALLJS || (CALLJS = new Promise(function (ok, no) {
+      if (window.X24Call) return ok(window.X24Call);
+      var s = document.createElement('script'); s.src = '/js/x24-call.js'; s.onload = function () { ok(window.X24Call); }; s.onerror = function () { CALLJS = null; s.remove(); no(new Error('Mạng yếu, chưa mở được cuộc gọi. Bạn thử lại nhé.')); }; document.head.appendChild(s);
+    }));
+  }
+  function dial(uid, video, name) { hide(); return caller().then(function (c) { c.start(uid, video, name); }); }
+  function ringing(id, o) { if (id && token()) caller().then(function (c) { c.ring(+id, o); }).catch(function () {}); }
   function open(d) {
+    if (d.call) return ringing(d.call, { tell: true, answer: !!d.ans });
     var room = d.room || 0, m = window.MaiCare;
     hide();
     if (m) return m.go(room);
@@ -55,6 +66,7 @@
       if (!j.on) { OFFED = true; return; }
       if (!j.login) { if (N) paint(0); return; }
       UID = j.uid;
+      if (j.call) ringing(j.call.id);
       var m = mai(), at = m && m.seeing ? m.seeing() : 0, seen = {}, fresh = null;
       try { seen = JSON.parse(get(SEEN) || '{}'); } catch (e) {}
       if (seen.uid !== UID) seen = { uid: UID };
@@ -67,7 +79,7 @@
       if (fresh) show(fresh);
     }).catch(function () {}).then(function () { BUSY = false; plan(); });
   }
-  function plan() { clearTimeout(TIMER); if (!OFFED) TIMER = setTimeout(tick, SUBBED ? 60000 : 25000); }
+  function plan() { clearTimeout(TIMER); if (!OFFED) TIMER = setTimeout(tick, SUBBED ? 60000 : Date.now() - USED < 180000 ? 12000 : 25000); }  // máy chưa bật thông báo mà đang dùng: hỏi mau hơn để kịp cuộc gọi đến
 
   /* ---------- thẻ báo ở đầu trang ---------- */
   var card = null, htimer = 0, AC = null;
@@ -161,6 +173,7 @@
     if (m.x24 === 'open') { if (e.ports[0]) e.ports[0].postMessage(1); return open(m.d || {}); }
     if (m.x24 !== 'push') return;
     var c = mai(), at = c && c.seeing ? c.seeing() : 0, d = m.d || {};
+    if (d.call && !document.hidden) ringing(d.call);
     if (d.room && d.room === at) { c.wake(); clear(d.room); }
     BUSY = false; tick();
   });
@@ -168,15 +181,21 @@
   function clear(room) {
     if (!can) return;
     navigator.serviceWorker.getRegistration('/').then(function (r) { return r ? r.getNotifications() : []; }).then(function (l) {
-      l.forEach(function (n) { if (room ? n.tag === 'room-' + room : !/^room-/.test(n.tag)) n.close(); });
+      l.forEach(function (n) { if (room ? n.data && n.data.room === room : !/^(room|call)-/.test(n.tag)) n.close(); });
     }).catch(function () {});
   }
 
-  window.X24Notify = { state: state, enable: enable, disable: disable, logout: logout, clear: clear, resync: resync, ready: function () { return READY; }, tick: function () { BUSY = false; tick(); } };
+  window.X24Notify = { state: state, enable: enable, disable: disable, logout: logout, clear: clear, resync: resync, call: dial, ready: function () { return READY; }, tick: function () { BUSY = false; tick(); } };
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   ['pointerdown', 'keydown'].forEach(function (k) { document.addEventListener(k, wakeAudio, { once: true, passive: true }); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+  document.addEventListener('pointerdown', function () { USED = Date.now(); }, { passive: true });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { USED = Date.now(); tick(); } });
   resync(); tick();
+  var Q = new URLSearchParams(location.search);
+  if (Q.get('call')) {  /* mở từ thông báo có cuộc gọi đến */
+    ringing(Q.get('call'), { tell: true, answer: Q.get('ans') === '1' });
+    Q.delete('call'); Q.delete('ans'); try { history.replaceState(history.state, '', location.pathname + (Q.toString() ? '?' + Q : '') + location.hash); } catch (e) {}
+  }
   if (window.X24Auth) window.X24Auth.onChange(function () { BUSY = false; hide(); resync(); tick(); });
   window.dispatchEvent(new Event('x24notify'));
 })();

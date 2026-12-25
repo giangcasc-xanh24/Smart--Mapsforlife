@@ -174,8 +174,8 @@ def _send(items, only):
             except ValueError:
                 ex("DELETE FROM x24_push WHERE k=?", (r["k"],))
                 continue
-            h = {"Content-Type": "application/octet-stream", "Content-Encoding": "aes128gcm", "TTL": str(86400), "Urgency": "high", "Authorization": _auth(r["endpoint"])}
-            if d.get("g"):  # máy đang tắt: chỉ giữ tin mới nhất của mỗi cuộc trò chuyện
+            h = {"Content-Type": "application/octet-stream", "Content-Encoding": "aes128gcm", "TTL": str(int(d.get("ttl") or 86400)), "Urgency": "high", "Authorization": _auth(r["endpoint"])}
+            if d.get("g") and not d.get("call"):  # chuông gọi đến phải kêu nhiều lần nên không gộp; máy đang tắt: chỉ giữ tin mới nhất của mỗi cuộc trò chuyện
                 h["Topic"] = b64(hashlib.sha256(f"{uid}|{d['g']}".encode()).digest())[:32]
             jobs[_POOL.submit(_post, r["endpoint"], body, h)] = r
     n = 0
