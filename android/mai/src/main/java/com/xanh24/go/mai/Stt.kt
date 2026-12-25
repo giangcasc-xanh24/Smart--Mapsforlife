@@ -20,19 +20,25 @@ import kotlin.math.sqrt
 
 /**
  * Đổi câu hỏi thành chữ. Thử bộ nhận giọng nói có sẵn của máy (có chữ hiện dần); máy không có hoặc hỏng thì ghi âm rồi nhờ máy chủ Xanh24.
+ * Đang bật nhận giọng chủ nhân (voice) thì luôn ghi âm, vì bộ nhận có sẵn của máy không đưa tiếng cho app để so giọng; kết quả so nằm ở who.
  * Người lớn tuổi hay ngừng giữa câu nên chờ im lặng lâu hơn bình thường. Gọi từ luồng giao diện, kết quả cũng về luồng giao diện.
  */
-class Stt(private val ctx: Context, private val partial: (String) -> Unit, private val done: (text: String, err: String) -> Unit) {
+class Stt(private val ctx: Context, private val voice: Voice? = null, private val partial: (String) -> Unit, private val done: (text: String, err: String) -> Unit) {
     private val ui = Handler(Looper.getMainLooper())
     private var sr: SpeechRecognizer? = null
     private var last = ""
     @Volatile private var recording = false
     @Volatile private var dropped = false
     private var over = false
+    /** Người vừa nói: me / other / short; rỗng khi không bật nhận giọng. */
+    @Volatile var who = ""
+        private set
+    /** Chỉ ghi tiếng (lúc đọc câu mẫu): không gửi lên máy chủ. */
+    var onPcm: ((ShortArray) -> Unit)? = null
 
     fun start() {
         if (!EarService.micOk(ctx)) return finish("", "mic")
-        if (!badLocal && SpeechRecognizer.isRecognitionAvailable(ctx)) local() else record()
+        if (voice == null && onPcm == null && !badLocal && SpeechRecognizer.isRecognitionAvailable(ctx)) local() else record()
     }
 
     /** Người dùng bấm "nói xong": trả về những gì đã nghe. drop: bỏ hẳn câu này. */
@@ -105,10 +111,13 @@ class Stt(private val ctx: Context, private val partial: (String) -> Unit, priva
             when {
                 dropped -> Unit
                 pcm == null -> ui.post { finish("", "fail") }
+                onPcm != null -> { onPcm?.invoke(shorts(pcm)); ui.post { finish("", "") } }
                 pcm.isEmpty() -> ui.post { finish("", "") }
                 else -> {
                     val sec = pcm.size / 2.0 / Ear.RATE
+                    val check = voice?.let { v -> Thread { who = v.who(shorts(pcm)) }.apply { start() } } // so giọng song song với đổi ra chữ
                     val t = runCatching { JSONObject(String(Net.raw("/api/public/mai/stt?lang=vi&sec=%.1f".format(java.util.Locale.US, sec), wav(pcm), "audio/wav", readMs = 25_000))).optString("text") }
+                    check?.join(8000)
                     ui.post { finish(t.getOrDefault(""), if (t.isSuccess) "" else "fail") }
                 }
             }
@@ -143,6 +152,8 @@ class Stt(private val ctx: Context, private val partial: (String) -> Unit, priva
 
     companion object {
         private var badLocal = false
+
+        fun shorts(pcm: ByteArray) = ShortArray(pcm.size / 2).also { ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
 
         fun wav(pcm: ByteArray): ByteArray {
             val h = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)

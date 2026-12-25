@@ -31,9 +31,10 @@
     show((N.wakeOk === false ? "<b class=big>Chạm nút xanh để nói chuyện</b>" : "<b class=big>Gọi “Mai ơi” để nói chuyện</b>") + (ME.pron ? "Cháu chào " + esc(P()) + " " + g + " ạ" : "Mai chào bạn " + g));
   }
 
-  function api(path, body, method) {
+  /** anon: hỏi như khách lạ, không kèm mã đăng nhập, nên máy chủ không có gì riêng của ông bà để lộ. */
+  function api(path, body, method, anon) {
     var o = {method: method || (body ? "POST" : "GET"), headers: {}, cache: "no-store"};
-    if (TOKEN) o.headers.Authorization = "Bearer " + TOKEN;
+    if (TOKEN && !anon) o.headers.Authorization = "Bearer " + TOKEN;
     if (body) { o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(body); }
     if (W.AbortSignal && AbortSignal.timeout) o.signal = AbortSignal.timeout(75000);
     return fetch(path, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
@@ -52,7 +53,7 @@
   function listen() {
     return new Promise(function (ok) {
       var t = setTimeout(function () { fin({err: "timeout"}); }, 32000), fin = function (r) { clearTimeout(t); sub = null; ok(r); };
-      sub = function (m) { if (m.t === "partial" && m.text) show('<span class="q">Mai đang nghe</span>' + esc(m.text)); else if (m.t === "final") fin({text: String(m.text || "").trim()}); else if (m.t === "err") fin({err: m.code || "fail"}); else if (m.t === "cancel") fin({err: "cancel"}); };
+      sub = function (m) { if (m.t === "partial" && m.text) show('<span class="q">Mai đang nghe</span>' + esc(m.text)); else if (m.t === "final") fin({text: String(m.text || "").trim(), who: m.who || ""}); else if (m.t === "err") fin({err: m.code || "fail"}); else if (m.t === "cancel") fin({err: "cancel"}); };
       send({k: "listen"});
     });
   }
@@ -62,10 +63,10 @@
   var norm = function (s) { return String(s).toLowerCase().normalize("NFC").replace(/[.,!?…;:]+/g, " ").replace(/\s+/g, " ").trim(); };
 
   /** Một cuộc nói chuyện. hi: câu Mai thưa khi được gọi; first: câu hỏi có sẵn (bấm nút Nghe nhạc, Nghe tin). */
-  function talk(hi, first) {
+  function talk(hi, first, safe) {
     var g = ++GEN, live = function () { return g === GEN; };
     send({k: "wake", on: false}); send({k: "dim", on: false}); mic(true); if (W.MaiSpeak) MaiSpeak.stop();
-    var miss = 0, turn = 0, text = first || "";
+    var miss = 0, turn = 0, text = first || "", me = !locked() || !!safe || (!!first && fresh()), anon = null; // safe: nút Nghe nhạc, Nghe tin không lộ gì riêng nên khỏi so giọng
     (async function () {
       if (hi) { st("speak"); show("<b class=big>" + esc(hi) + "</b>"); await speak(hi); if (!live()) return; }
       for (;;) {
@@ -75,6 +76,8 @@
           if (r.err === "cancel") break;
           if (r.err === "mic") { await answer(a("Máy chưa cho Mai dùng micro. Nhờ con cháu mở phần cài đặt, cho phép micro giúp " + I())); break; }
           text = r.text || "";
+          if (!locked()) me = true; else if (r.who === "me") { me = true; SEEN = Date.now(); } else if (r.who === "other") { me = false; SEEN = 0; } else if (first) me = false; // câu quá ngắn: giữ kết luận của câu trước
+          first = "";
           if (!text) {
             if (turn || miss++) { if (!turn && live()) hello(); break; } // hỏi tiếp mà im lặng: Mai lặng lẽ nghỉ
             await answer(a(cap(I()) + " chưa nghe rõ, " + P() + " nói lại giúp " + I() + " nhé")); if (!live()) return; continue;
@@ -83,12 +86,19 @@
         var qn = norm(text).replace(/^mai ơi /, "");
         if (qn === "mai ơi") { text = ""; continue; }
         if (BYE.test(qn)) { await answer(a("Vâng, khi nào cần " + P() + " cứ gọi Mai ơi nhé")); break; }
-        if (await local(qn)) { if (!live()) return; break; }
+        if (await local(qn, me)) { if (!live()) return; break; }
+        if (!me && PRIV.test(qn)) { await answer(stranger(true)); $("#more").innerHTML = codeBtn(); break; }
+        if (me && locked() && SENS.test(qn)) { // việc quan trọng: đúng giọng rồi vẫn hỏi thêm mã số, vì giọng có thể bị phát lại từ máy ghi âm
+          speak(a(cap(P()) + " bấm mã số bốn chữ số giúp " + I() + " nhé")); st("busy"); if (!await askCode("Việc này cần mã số")) { if (!live()) return; await answer(a("Vâng, " + I() + " để lại việc này")); break; }
+          if (!live()) return; if (W.MaiSpeak) MaiSpeak.stop();
+        }
         st("think"); show('<span class="q">' + esc(cap(P())) + " vừa nói</span>" + esc(text));
-        var j; try { j = await ask(text); } catch (e) { if (!live()) return; await answer(e.status ? e.message : a("Máy đang mất mạng nên " + I() + " chưa trả lời được. Nhờ con cháu xem lại Wi-Fi giúp " + I() + " nhé")); break; }
+        var j; try { if (me) j = await ask(text); else { anon = anon || (await api("/api/public/guest/start", {}, 0, true)).token; j = await api("/api/public/guest/" + anon + "/ask", {q: text.slice(0, 3000), mv: 1}, 0, true); if (j.tel && j.tel.length) j = await ask(text); /* dấu hiệu nguy cấp: giọng ai cũng báo cho người nhà */ } } catch (e) { if (!live()) return; await answer(e.status ? e.message : a("Máy đang mất mạng nên " + I() + " chưa trả lời được. Nhờ con cháu xem lại Wi-Fi giúp " + I() + " nhé")); break; }
         if (!live()) return;
         $("#more").innerHTML = extra(j); if (W.MaiMusic) MaiMusic.asked(j); if (j.care_flush) api("/api/public/care/flush", {}).catch(function () {});
+        if (!me) { $("#more").insertAdjacentHTML("beforeend", codeBtn()); if (!turn && !(j.tel && j.tel.length)) await answer(stranger()); if (!live()) return; }
         await answer(j.text || a(cap(I()) + " nghe rồi")); if (!live()) return;
+        if (!me) j.shop_job = j.call = null;
         if (j.shop_job) { st("think"); try { var s = await api("/api/public/guest/" + CHAT + "/shop", {job: j.shop_job, mid: j.mid}); if (!live()) return; $("#more").innerHTML = goods(s.shop); await answer((s.shop && s.shop.text) || s.text); } catch (e) { if (live()) await answer(e.message); } if (!live()) return; }
         if (j.call) { if (j.call.to.length === 1) return dial(j.call.to[0], j.call.video); if (j.call.to.length) calls(0, j.call.to); break; }
         if (j.music || (j.tel && j.tel.length)) break;
@@ -144,12 +154,16 @@
       .catch(function (e) { if (e.status !== 403) throw e; CHAT = null; ls("x24_mai_chat", null); return chat().then(function (c) { return api("/api/public/guest/" + c + "/ask", {q: text.slice(0, 3000), mv: 1}); }); });
   }
   /** Việc máy tự làm, không hỏi máy chủ: gọi điện, chỉnh tiếng, hỏi giờ. */
-  async function local(t) {
+  async function local(t, me) {
+    if (me && /^(mai )?(đọc|xem|mở|nghe|có)( giúp .{1,6}| cho .{1,6}| lại)? ?(các |những )?(tin nhắn|lời nhắn|tin mới|ai nhắn)/.test(t)) {
+      var nt = CARE && CARE.on && (CARE.notes || [])[0]; if (nt) { var gg = GEN; for (var ni = 0; ni < Math.min(3, CARE.notes.length); ni++) { if (gg !== GEN) return true; await answer(said(CARE.notes[ni])); } } else await answer(a("Chưa có tin nhắn nào mới")); return true;
+    }
     var m = t.match(/^(?:hãy |giúp .{1,6} |nhờ mai )?(?:gọi|bấm máy|nối máy)(?: (?:điện thoại|điện|thoại|video|hình))*(?: (?:cho|tới|với))* (.+)$/);
     if (m && !/mai ơi|taxi|xe |đồ ăn|món/.test(t)) {
       var w = m[1].replace(/( (nhé|đi|giúp.*|ngay|với|hộ.*|bằng video|qua video|có hình|thấy mặt))+$/, ""), hit = ME.people.filter(function (p) { var n = norm(p.name), last = n.split(" ").pop(); return n === w || w.split(" ").pop() === last; })[0];
       if (hit || /^(con|cháu|người nhà|người thân|gia đình|các con|con trai|con gái|115|cấp cứu|xe cứu thương)( |$)/.test(w)) {
         var em = /115|cấp cứu|cứu thương/.test(w), net = ME.people.filter(function (p) { return p.uid; }), to = hit || (net.length === 1 && ME.people.length === 1 ? net[0] : null);
+        if (!em && !me) { await answer(stranger(true)); $("#more").innerHTML = codeBtn(); return true; }
         if (!em && to && to.uid) { var g = GEN; await answer(a(cap(I()) + " nối máy cho " + to.name + " ngay đây")); if (g === GEN) dial(to, /video|hình|thấy mặt/.test(t)); return true; }
         calls(em ? null : hit);
         await answer(em ? a("Chạm nút đỏ để gọi 115 ngay") : hit ? a("Chạm nút xanh để gọi cho " + hit.name) : ME.people.length ? a(cap(P()) + " chạm vào tên người muốn gọi nhé") : a("Máy chưa có số người nhà. Nhờ con cháu thêm giúp nhé"));
@@ -178,22 +192,26 @@
   function notes() {
     var e = $("#note"); if (!CARE || !CARE.on) { e.innerHTML = ""; return; }
     var hot = {emergency: 0, silent: 1, msg: 2}, l = (CARE.notes || []).slice().sort(function (x, y) { return (hot[x.kind] == null ? 9 : hot[x.kind]) - (hot[y.kind] == null ? 9 : hot[y.kind]); }), n = l[0], h = new Date().getHours();
-    if (n) {
+    if (n && n.kind === "msg" && locked() && !fresh()) { // chưa nhận ra giọng chủ nhân: chỉ báo có tin, không hiện, không đọc nội dung
+      e.innerHTML = '<div class="nt"><p>' + esc(cap(P())) + " có " + l.length + ' tin nhắn mới</p><div class="btns"><button class="pri" data-mine="1">Mở tin nhắn</button></div></div>';
+      if (!told[n.id] && h >= 7 && h < 21 && ST === "idle") { l.forEach(function (x) { told[x.id] = 1; }); hear({kind: "", text: a(cap(P()) + " ơi, " + P() + " có tin nhắn mới. " + cap(P()) + " gọi Mai ơi, rồi nói: đọc tin nhắn")}); }
+    } else if (n) {
       e.innerHTML = '<div class="nt' + (n.kind === "emergency" ? " e" : "") + '"><p>' + (n.kind === "msg" && n.from ? "<b>" + esc(n.from) + " nhắn:</b> " : "") + esc(n.text) + '</p><div class="btns"><button data-hear="' + n.id + '">Nghe lại</button><button class="pri" data-seen="' + n.id + '">Đã xem' + (l.length > 1 ? " (còn " + (l.length - 1) + ")" : "") + "</button></div></div>";
       if (n.kind === "msg" && !told[n.id] && h >= 7 && h < 21 && ST === "idle") { told[n.id] = 1; hear(n); }
     } else if ((CARE.cared || []).some(function (c) { return c.share; }) && !CARE.feel && h >= 6 && h < 21) {
       e.innerHTML = '<div class="nt"><p>Hôm nay ' + esc(P()) + ' thấy trong người thế nào' + (ME.pron ? " ạ" : "") + '?</p><div class="btns"><button class="pri" data-feel="ok">Tôi khoẻ</button><button data-feel="tired">Hơi mệt</button></div></div>';
     } else e.innerHTML = "";
   }
+  function said(n) { return n.kind === "msg" && n.from ? cap(P()) + " ơi, " + n.from + " nhắn" + (ME.pron ? " ạ" : "") + ". " + n.text : n.text; }
   async function hear(n) {
     var g = ++GEN; send({k: "wake", on: false}); send({k: "dim", on: false}); mic(true); st("speak");
-    await speak(n.kind === "msg" && n.from ? cap(P()) + " ơi, " + n.from + " nhắn" + (ME.pron ? " ạ" : "") + ". " + n.text : n.text);
+    await speak(said(n));
     if (g === GEN) rest();
   }
 
   // ---------------------------------------------------------------- gọi người nhà, báo khẩn
   function modal(h) { $("#mod").innerHTML = '<div class="box" role="dialog" aria-modal="true">' + h + "</div>"; }
-  function close() { clearInterval(sosT); sosOn = false; $("#mod").innerHTML = ""; }
+  function close() { clearInterval(sosT); sosOn = false; $("#mod").innerHTML = ""; if (codeOk) codeOk.off(); }
   /* Gọi qua mạng (có uid) không cần SIM; số điện thoại thì cần SIM trong máy */
   function net(p, v) { return 'data-net="' + p.uid + '" data-name="' + esc(p.name) + '"' + (v ? ' data-v="1"' : ""); }
   function who(p) {
@@ -232,6 +250,7 @@
 
   // ---------------------------------------------------------------- cài đặt (dành cho con cháu)
   function gate() {
+    if (locked()) return askCode("Mã số để vào cài đặt", true).then(function (ok) { if (ok) setup2(); });
     var x = 12 + Math.floor(Math.random() * 27), y = 13 + Math.floor(Math.random() * 28);
     modal("<h2>Phần này dành cho người cài máy</h2><label>" + x + " + " + y + ' bằng mấy?<input type="tel" id="gA" maxlength="3" autocomplete="off"></label><button class="pri" id="gO">Mở cài đặt</button><button data-x="1">Đóng</button>');
     $("#gO").onclick = function () { if (+$("#gA").value === x + y) setup2(); else close(); };
@@ -241,6 +260,7 @@
       '<label>Độ nhạy khi gọi “Mai ơi”<input type="range" id="sR" min="1" max="5" value="' + (N.sens || 3) + '"></label>' +
       '<button data-set="dedicated">' + (N.dedicated ? "Đang là máy riêng cho Mai. Đổi thành điện thoại thường" : "Biến thành máy riêng cho Mai") + '</button>' +
       '' + (N.dedicated && !N.owner ? '<button data-set="pin">' + (N.pin ? "Thôi khoá ứng dụng khác" : "Khoá các ứng dụng khác") + "</button>" : "") + '<button data-set="wifi">Wi-Fi</button><button data-set="mic">Quyền micro và gọi điện</button>' + (N.overlay === false ? '<button data-set="overlay">Cho Mai hiện lên khi đang dùng ứng dụng khác</button>' : "") +
+      (N.voiceCan ? '<button data-set="voice">' + (N.voice ? "Ghi lại giọng chủ nhân" : "Cho Mai nhận giọng chủ nhân") + "</button>" + (N.voice ? '<button data-set="vwipe">Tắt nhận giọng, xoá dấu giọng</button>' : "") : "") +
       '<button data-set="update">Kiểm tra bản mới</button><button data-set="android">Cài đặt của máy</button><button data-set="unpair">Gỡ máy khỏi tài khoản này</button><button data-x="1">Đóng</button>');
     $("#vR").onchange = function () { N.vol = +this.value; send({k: "vol", v: N.vol}); speak("Tiếng của Mai như thế này"); };
     $("#sR").onchange = function () { N.sens = +this.value; send({k: "sens", v: N.sens}); };
@@ -250,6 +270,8 @@
     if (k === "update") { modal("<h2>Đang tìm bản mới…</h2><button data-x=1>Đóng</button>"); return send({k: "update"}); }
     if (k === "unpair") { modal("<h2>Gỡ máy khỏi tài khoản của " + esc(ME.name) + '?</h2><p>Muốn dùng lại thì quét mã như lúc đầu.</p><button class="red" id="uY">Gỡ máy</button><button data-x="1">Thôi</button>');
       $("#uY").onclick = function () { api("/api/public/mai-app/devices/" + ME.id, null, "DELETE").catch(function () {}).then(function () { close(); pairAgain(); }); }; return; }
+    if (k === "voice") { close(); return consent(); }
+    if (k === "vwipe") return askCode("Mã số để xoá dấu giọng", true).then(function (ok) { if (ok) { send({k: "vwipe", code: ok}); N.voice = false; modal("<h2>Đã xoá dấu giọng khỏi máy. Từ giờ Mai trò chuyện với mọi người như nhau.</h2><button data-x=1>Đóng</button>"); } });
     if (k === "pin") close();
     send({k: "open", what: k});
   }
@@ -291,9 +313,66 @@
   }
   function how(j) {
     full("<h1>Máy này dùng thế nào?</h1><p><b>Máy riêng cho Mai:</b> bật máy là thấy Mai, màn hình luôn mở, nên cắm sạc và đặt ở phòng khách hay đầu giường.</p><p><b>Điện thoại đang dùng:</b> máy dùng như cũ, mở Mai khi cần.</p><button class=\"pri\" id=\"h1\">Máy riêng cho Mai</button><button id=\"h0\">Điện thoại đang dùng</button>", true);
-    var go = function (d) { ls("x24_mai_ready", String(j.id)); N.dedicated = d; send({k: "mic"}); setTimeout(function () { send({k: "dedicated", on: d}); }, 300); ready(true); };
+    var go = function (d) { ls("x24_mai_ready", String(j.id)); N.dedicated = d; send({k: "mic"}); setTimeout(function () { send({k: "dedicated", on: d}); }, 300); if (N.voiceCan && !N.voice) consent(true); else ready(true); };
     $("#h1").onclick = function () { go(true); }; $("#h0").onclick = function () { go(false); };
   }
+  // ---------------------------------------------------------------- nhận giọng chủ nhân (phần máy: Voice.kt)
+  var SEEN = 0, OPEN = 0; // lần cuối nghe đúng giọng chủ nhân; mã số mở được tới lúc nào
+  function locked() { return !!N.voice && Date.now() > OPEN; }
+  function fresh() { return Date.now() - SEEN < 120000; }
+  /* Người lạ hỏi việc riêng: không chuyển câu hỏi đi, không để Mai hứa suông */
+  var PRIV = /(^| )(nhắn|nhắc)( tin| lời)? (cho|với|tới|con|cháu|bố|mẹ)|tin nhắn|lời nhắn|ai (nhắn|gọi)|mật khẩu|mã số|số (điện thoại|tài khoản)|địa chỉ|chuyển tiền|đặt mua|mua giúp|mua cho|thanh toán|(bệnh|thuốc|sức khoẻ|sức khỏe) (của|gì|đang)|hôm (nay|qua) .{0,20}(nói|kể|hỏi) gì|chủ (nhà|máy|nhân)/;
+  /* Chủ nhân hỏi việc tiền bạc, hồ sơ sức khoẻ: hỏi thêm mã số. Than đau, hỏi cách chữa thì không, để khỏi chậm lúc cần */
+  var SENS = /mật khẩu|số tài khoản|số dư|chuyển tiền|rút tiền|thanh toán|đặt mua|mua (giúp|cho|hộ)|(đọc|xem|kể|nhắc|cho).{0,16} (bệnh án|đơn thuốc|kết quả (khám|xét nghiệm)|hồ sơ)|(tôi|bà|ông|bác|cụ) (đang )?(bị|có|mắc) (những )?bệnh gì|(tôi|bà|ông|bác|cụ) đang uống (những )?thuốc gì/;
+  function stranger(priv) { return priv ? a("Việc này " + I() + " chỉ làm khi nghe đúng giọng " + (ME.pron ? P() : "chủ nhân") + ". Nếu đúng là " + P() + " thì chạm nút nhập mã số nhé") : "Mai nghe giọng lạ nên chỉ nói chuyện chung thôi ạ."; }
+  function codeBtn() { return '<div class="btns"><button data-code="1">Nhập mã số</button></div>'; }
+  var codeOk = null;
+  /** Bàn phím số. Đúng mã thì trả về mã và mở việc riêng 10 phút (keep: chỉ kiểm tra, không mở). */
+  function askCode(title, keep) {
+    return new Promise(function (ok) {
+      var v = "", fin = function (r) { codeOk = null; close(); if (r && !keep) { OPEN = Date.now() + 600000; SEEN = Date.now(); } ok(r); };
+      modal("<h2>" + esc(title) + '</h2><div class="cd6" id="cV" aria-live="polite"></div><p id="cM"></p><div class="keys">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, "Xoá", 0, "Đóng"].map(function (n) { return '<button data-key="' + n + '">' + n + "</button>"; }).join("") + "</div><small>Quên mã: con cháu gỡ máy này trên xanh24.com, mục Người thân &amp; bạn bè, rồi gắn lại.</small>");
+      var draw = function () { $("#cV").textContent = "●●●●".slice(0, v.length) + "○○○○".slice(v.length); }; draw();
+      codeOk = {key: function (n) { if (n === "Đóng") return fin(""); if (n === "Xoá") v = v.slice(0, -1); else if (v.length < 4) v += n; draw(); if (v.length === 4) send({k: "code", code: v}); },
+        res: function (r) { if (r === 0) return fin(v); v = ""; draw(); $("#cM").textContent = r < 0 ? "Mã chưa đúng, thử lại nhé" : "Sai nhiều lần. Đợi " + (r > 90 ? Math.ceil(r / 60) + " phút" : r + " giây") + " rồi thử lại"; }, off: function () { codeOk = null; ok(""); }};
+    });
+  }
+  /** Giọng bị khàn, ốm: bấm mã số thay cho giọng. */
+  function byCode() { return askCode("Mã số bốn chữ số").then(function (r) { if (r) { $("#more").innerHTML = ""; hear({text: a("Đúng rồi. " + cap(I()) + " nghe " + P() + " đây, " + P() + " gọi Mai ơi nhé")}); } else if (ST !== "speak") rest(); }); }
+  /** Mở tin nhắn bằng nút: nói một câu để so giọng, không được thì mã số. */
+  async function mine() {
+    var g = ++GEN; send({k: "wake", on: false}); mic(true); st("speak"); var s = a(cap(P()) + " nói giúp " + I() + ": Mai ơi, đọc tin nhắn cho " + P()); show("<b class=big>" + esc(s) + "</b>"); await speak(s); if (g !== GEN) return;
+    st("listen"); var r = await listen(); if (g !== GEN) return;
+    if (r.who === "me") { SEEN = Date.now(); hello(); await local("đọc tin nhắn", true); if (g === GEN) rest(); return; }
+    st("busy"); if (await askCode("Mai chưa nhận ra giọng. Nhập mã số") && g === GEN) { await local("đọc tin nhắn", true); } if (g === GEN) { hello(); rest(); }
+  }
+
+  var LINES = ["Mai ơi, hôm nay trời có mưa không, có cần mang ô không?", "Sáng nay tôi dậy sớm, pha ấm trà rồi ra sân ngồi hóng mát.", "Mai ơi, mở cho tôi nghe mấy bài hát ngày xưa nhé.", "Cuối tuần này các con cháu về ăn cơm, nhà đông vui lắm.", "Tôi thích đi bộ quanh hồ vào buổi chiều, khi trời đã dịu nắng.", "Mai ơi, đọc tin tức hôm nay cho tôi nghe với."];
+  function consent(first) {
+    GEN++; send({k: "wake", on: false}); if (W.MaiSpeak) MaiSpeak.stop();
+    var done = function () { unfull(); if (first) ready(true); else { hello(); rest(); } };
+    full("<h1>Cho Mai nhận ra giọng " + esc(P()) + "?</h1><p>" + esc(cap(P())) + " đọc 6 câu ngắn, chừng một phút. Sau đó người lạ gọi Mai thì Mai chỉ nói chuyện chung, không kể chuyện riêng, không đọc tin nhắn, không gọi điện hay mua hàng thay " + esc(P()) + ".</p><ul><li>Dấu giọng là dữ liệu sinh trắc. Nó chỉ nằm trong máy này, không gửi lên mạng.</li><li>Khi bật, câu hỏi được gửi qua máy chủ Xanh24 tới dịch vụ đổi giọng nói thành chữ. Xanh24 không lưu đoạn tiếng.</li><li>Xoá lúc nào cũng được, trong Cài đặt.</li><li>Giọng khàn hay ốm thì nhập mã số bốn chữ số. Báo khẩn và gọi 115 luôn dùng được, giọng ai cũng được.</li><li>Nhận giọng có lúc nhầm, nhất là người nhà giọng giống nhau.</li></ul>" +
+      '<button class="pri" id="vY">' + esc(cap(P())) + ' đồng ý, ghi giọng</button><button id="vH">Nghe Mai đọc</button><button id="vN">Để sau</button>', true);
+    $("#vY").onclick = function () { if (W.MaiSpeak) MaiSpeak.stop(); send({k: "vbegin"}); enrol(0, done); }; $("#vN").onclick = function () { if (W.MaiSpeak) MaiSpeak.stop(); done(); };
+    $("#vH").onclick = function () { speak([].map.call(D.querySelectorAll("#full h1,#full p,#full li"), function (x) { return x.textContent; }).join(". ")); };
+  }
+  function enrol(i, done, note) {
+    if (i >= LINES.length) return newCode(done);
+    full("<h1>Câu " + (i + 1) + " trên " + LINES.length + "</h1><p>" + esc(note || "Chỉ mình " + P() + " đọc, giọng như ngày thường. Không đọc được chữ thì con cháu đọc trước, " + P() + " nói theo.") + '</p><p class="line">' + esc(LINES[i]) + '</p><button class="pri" id="vR">Bắt đầu đọc</button><button id="vN">Thôi, để sau</button>', true);
+    $("#vN").onclick = function () { send({k: "stop", drop: true}); vtake = null; done(); };
+    $("#vR").onclick = function () { var b = this; b.disabled = true; b.textContent = "Đang nghe…"; vtake = function (y) { vtake = null;
+      if (y === "mic") return enrol(i, done, "Máy chưa cho Mai dùng micro. Bấm cho phép rồi thử lại nhé.");
+      enrol(y ? i : i + 1, done, y === "differs" ? "Câu này nghe khác giọng các câu trước. Đọc lại ở chỗ yên, chỉ một người nói nhé." : y === "short" ? "Mai nghe chưa đủ. Đọc lại cả câu, to hơn một chút nhé." : y ? "Mai chưa ghi được. Thử lại nhé." : "Tốt rồi, câu tiếp theo nhé."); }; send({k: "vtake"}); };
+  }
+  var vtake = null, vsave = null;
+  function newCode(done) {
+    full("<h1>Đặt mã số bốn chữ số</h1><p>Dùng khi giọng khàn, khi hỏi việc tiền bạc, hồ sơ sức khoẻ, và để vào Cài đặt. Đừng chọn 1234 hay năm sinh.</p><label>Mã số<input type='tel' id='nC' maxlength='4' autocomplete='off'></label><p id='nM'></p><button class='pri' id='nO'>Lưu</button>", true);
+    $("#nO").onclick = function () { var c = $("#nC").value; if (!/^[0-9]{4}$/.test(c) || /^(\d)\1{3}$/.test(c) || c === "1234") { $("#nM").textContent = "Cần đủ bốn chữ số, khó đoán hơn một chút nhé"; return; }
+      vsave = function (ok) { vsave = null; if (!ok) { send({k: "vbegin"}); return enrol(0, done, "Mai chưa ghi đủ giọng. Mình đọc lại từ đầu nhé."); }
+        SEEN = Date.now(); full("<h1>Xong rồi</h1><p>Mai đã nhớ giọng " + esc(P()) + '. Con cháu ghi lại mã số vào chỗ an toàn nhé.</p><button class="pri" id="vD">Bắt đầu dùng</button>', true); $("#vD").onclick = done; };
+      send({k: "vsave", code: c}); };
+  }
+
   function ready(first) {
     unfull(); hello(); st("idle"); care();
     if (PEND) { PEND = false; native({t: "wake"}); return; }
@@ -306,6 +385,9 @@
     if (m.t === "init") { var had = !!N.t; N = m; if (!had) begin(m.key || ""); return; }
     if (m.t === "wake") { if (CALL) return; hangBox(); if (!TOKEN) { PEND = true; return; } if ($("#mod").innerHTML) close(); LAST = Date.now(); return talk(pick(ME.pron ? ["Dạ, " + I() + " nghe đây ạ", "Dạ, Mai đây ạ", "Dạ, " + P() + " gọi " + I() + " ạ"] : ["Mai nghe đây", "Mai đây"])); }
     if (m.t === "info") { Object.assign(N, m); if (ST === "idle" && TOKEN) hello(); return; }
+    if (m.t === "code") { if (codeOk) codeOk.res(m.r); return; }
+    if (m.t === "vtake") { if (vtake) vtake(m.why || ""); return; }
+    if (m.t === "vsave") { if (vsave) vsave(m.ok); return; }
     if (m.t === "updated") { modal("<h2>" + esc(m.text) + "</h2><button data-x=1>Đóng</button>"); return; }
     if (sub) sub(m);
   }
@@ -315,6 +397,9 @@
   // ---------------------------------------------------------------- chạm
   D.addEventListener("click", function (ev) {
     var b = ev.target.closest("button"); if (!b) return; var d = b.dataset; LAST = Date.now();
+    if (d.key) return codeOk && codeOk.key(d.key);
+    if (d.code) return byCode();
+    if (d.mine) return mine();
     if (d.x) { close(); if (ST !== "speak" && TOKEN) rest(); return; }
     if (d.set) return setting(d.set);
     if (d.net) return dial({uid: +d.net, name: d.name}, !!d.v);
@@ -327,8 +412,8 @@
       notes(); hear({text: d.feel === "ok" ? a("Nghe " + P() + " khoẻ là " + I() + " vui rồi") : a(cap(P()) + " nghỉ ngơi nhé, " + I() + " đã nhắn cho người nhà. Mệt nhiều thì gọi " + I() + " hoặc bấm Báo khẩn")}); }).catch(function () { b.disabled = false; }); }
   });
   $("#go").onclick = function () { if (ST === "listen") return send({k: "stop"}); if (ST === "speak") return halt(); talk(""); };
-  $("#bN").onclick = function () { talk("", "Mở nhạc bolero xưa cho tôi nghe"); };
-  $("#bT").onclick = function () { talk("", "Đọc tin thời sự hôm nay cho tôi nghe"); };
+  $("#bN").onclick = function () { talk("", "Mở nhạc bolero xưa cho tôi nghe", true); };
+  $("#bT").onclick = function () { talk("", "Đọc tin thời sự hôm nay cho tôi nghe", true); };
   $("#bC").onclick = function () { calls(); }; $("#bS").onclick = sos; $("#cog").onclick = gate;
 
   // ---------------------------------------------------------------- đồng hồ, ban đêm, giữ trang luôn mới

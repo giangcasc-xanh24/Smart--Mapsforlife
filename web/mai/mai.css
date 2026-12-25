@@ -29,12 +29,15 @@ footer{padding:.4em .8em .7em;display:grid;gap:.45em}
 #mod .box{background:var(--card);border-radius:calc(var(--r) + 4px);padding:1em;width:min(100%,26em);max-height:100%;overflow-y:auto;display:grid;gap:.6em}
 #mod h2{font-size:1.2em;margin:0;line-height:1.3}#mod p,#mod ul{margin:0}#mod ul{padding-left:1.1em}#mod .pp{display:grid;gap:.4em;border:2px solid var(--li);border-radius:var(--r);padding:.6em}#mod .pp .btns button{flex-basis:6em}#mod .cd{font-size:3.4em;font-weight:800;text-align:center;line-height:1;color:var(--red)}#mod label{display:grid;gap:.3em}#mod input[type=range]{width:100%;height:44px;accent-color:var(--g)}
 #mod input[type=tel]{font:inherit;padding:.4em;border:2px solid var(--li);border-radius:14px;width:100%}
-.pair{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;padding:1em;text-align:center;overflow-y:auto}
+.pair{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;align-items:center;gap:.6em;padding:1em;text-align:center;overflow-y:auto}.pair>*{flex:none}
+.pair::before,.pair::after{content:"";margin:auto} /* canh giữa mà màn thấp vẫn cuộn được lên đầu */
 .pair h1{font-size:1.5em;margin:0;line-height:1.25}.pair p{margin:0;max-width:27em}.pair .qr{width:min(52vmin,300px);flex:none}.pair .qr svg{display:block;width:100%;height:auto;border-radius:16px}.pair .cd6{font-size:2.2em;font-weight:800;letter-spacing:.06em;font-variant-numeric:tabular-nums;line-height:1.1}
+#mod .cd6{font-size:2em;letter-spacing:.3em;text-align:center;line-height:1.1}#mod .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em}#mod small{color:var(--mu);font-size:.72em}
+.pair .line{font-size:1.3em;font-weight:700;background:var(--card);border:2px solid var(--li);border-radius:var(--r);padding:.6em .8em}.pair input{font:inherit;font-size:1.6em;width:6em;text-align:center;letter-spacing:.2em;padding:.2em;border:2px solid var(--li);border-radius:14px;display:block;margin:.3em auto 0}
 .pair ul{text-align:left;margin:0;padding-left:1.1em;max-width:27em}.pair button{width:min(100%,20em)}
 body.setup>header,body.setup>main,body.setup>footer{display:none}
 @media (orientation:landscape){main{flex-direction:row;align-items:stretch}.who{flex:0 0 32%;align-items:center}.av{height:auto;width:min(100%,52vh)}footer{grid-template-columns:1.1fr 2fr}.row{grid-template-columns:repeat(4,1fr)}.row button{font-size:.86em}
-.pair{display:grid;grid-template-columns:auto minmax(0,24em);justify-content:center;align-content:center;column-gap:1.4em;text-align:left}.pair .qr{grid-row:1/9}.pair.one{grid-template-columns:minmax(0,28em)}}
+.pair{display:grid;grid-template-columns:auto minmax(0,24em);justify-content:center;align-content:center;column-gap:1.4em;text-align:left}.pair .qr{grid-row:1/9}.pair::before,.pair::after{display:none}.pair.one{grid-template-columns:minmax(0,28em)}}
 /* Ban đêm: nền tối để không chói, vẫn đọc được giờ và gọi được Mai */
 body.night{--bg:#0C120E;--card:#18211B;--tx:#E8EFEA;--mu:#A9B5AD;--li:#2E3A32;--g:#5CCB88;--or:#FFA36B;--red:#D9443A}body.night .pri,body.night #go{color:#08130C}body.night[data-st=listen] #go,body.night[data-st=speak] #go{background:var(--card);color:var(--tx)}body.night .nt{background:#2A2118;border-color:#6B4A2B}body.night .av{opacity:.6}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

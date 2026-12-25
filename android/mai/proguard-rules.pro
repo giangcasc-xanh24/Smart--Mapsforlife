@@ -2,3 +2,5 @@
 -keep class com.sun.jna.** { *; }
 -keep class org.vosk.** { *; }
 -dontwarn java.awt.**
+# ONNX Runtime gọi ngược từ C vào lớp Java
+-keep class ai.onnxruntime.** { *; }

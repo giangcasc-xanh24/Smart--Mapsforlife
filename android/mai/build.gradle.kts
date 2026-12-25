@@ -71,5 +71,6 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")          // kênh tin nhắn chỉ mở cho xanh24.com
     implementation("com.alphacephei:vosk-android:0.3.75@aar") // nghe "Mai ơi" ngay trên máy, không gửi tiếng đi đâu
     implementation("net.java.dev.jna:jna:5.18.1@aar")
+    implementation("com.microsoft.onnxruntime:onnxruntime-mobile:1.18.0@aar") // nhận giọng chủ nhân ngay trên máy (Voice.kt); bản mobile nhỏ, không có phần đo lường từ xa
     testImplementation("junit:junit:4.13.2")
 }
