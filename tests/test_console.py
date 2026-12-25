@@ -143,4 +143,7 @@ check(r.status_code == 201 and r.json["mail"] == "failed" and login("loi@example
 # --- khoá tài khoản, dò mật khẩu
 u = next(u for u in c.get(A + "users", headers=B).json["items"] if u["email"] == "letan@example.com"); c.post(A + f"users/{u['id']}", headers=B, json={"action": "lock"}); check(c.get(A + "live", headers=L).status_code == 401, "khoá tài khoản là mất quyền ngay")
 codes = [login("t1@example.com", "sai" + str(i)).status_code for i in range(12)]; check(429 in codes, "nhập sai nhiều lần bị tạm khoá")
+# --- trang đăng nhập không tràn ngang trên điện thoại
+css = open(os.path.join(ROOT, "web/console/console.css"), encoding="utf-8").read()
+check(".lg{grid-template-columns:minmax(0,1fr)" in css and re.search(r"\.lg \.btn\{[^}]*white-space:normal", css), "trang đăng nhập co vừa màn hình điện thoại, chữ trên nút tự xuống dòng")
 print(f"OK {n_ok} kiểm tra · PDF {tmp}/r.pdf")
