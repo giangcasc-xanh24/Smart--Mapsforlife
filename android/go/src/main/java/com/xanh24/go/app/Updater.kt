@@ -1,22 +1,33 @@
 package com.xanh24.go.app
 
 import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.net.ConnectivityManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.Calendar
 import javax.net.ssl.HttpsURLConnection
 
-/** Bản mới trên xanh24.com/tien-ich: hỏi máy chủ, người dùng bấm Cập nhật thì tải, kiểm SHA-256 và chứng chỉ ký rồi mới cài. */
+/** Bản mới trên xanh24.com/tien-ich: tải, kiểm SHA-256 và chứng chỉ ký rồi mới cài. Android 12 trở lên tự cài lúc 3 giờ sáng (UpdateJob); máy cũ hơn thì người dùng bấm Cập nhật. */
 class Updater(private val ctx: Context) {
     class Release(val name: String, val sha: String, val url: String)
 
@@ -111,6 +122,7 @@ class Updater(private val ctx: Context) {
 
     private fun install(apk: File) {
         val installer = ctx.packageManager.packageInstaller
+        installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } } // lần trước dở dang thì bỏ, khỏi chiếm chỗ
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(ctx.packageName)
         if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
@@ -129,12 +141,72 @@ class Updater(private val ctx: Context) {
     }
 }
 
-/** Android cần người xác nhận: mở hộp thoại cài (app đang ở trước mặt vì người dùng vừa bấm Cập nhật). */
+/** Android vẫn đòi người xác nhận: app đang ở trước mặt thì mở hộp thoại cài, đang chạy ngầm thì để lại một thông báo, không bật gì lên giữa đêm. */
 class UpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE) != PackageInstaller.STATUS_PENDING_USER_ACTION) return
         @Suppress("DEPRECATION")
         val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-        runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (MainActivity.front) { runCatching { context.startActivity(confirm) }; return }
+        Charge.note(context, 8, "Có bản Xanh24 Go! mới", "Máy này cần bạn chạm vào đây để cài.",
+            PendingIntent.getActivity(context, 8, confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+    }
+}
+
+/**
+ * Tự cập nhật mỗi ngày lúc 3 giờ sáng, không hỏi (Giang 26/12/2026). Android hẹn giờ không chính xác từng phút: máy ngủ sâu thì trễ, máy tắt nguồn thì làm
+ * sau khi bật lại, lúc màn hình tắt. Cần Android 12 trở lên và người dùng đã bật "Cho phép từ nguồn này" một lần (MainActivity.checkUpdate).
+ */
+class UpdateJob : JobService() {
+    override fun onStartJob(p: JobParameters): Boolean {
+        Thread {
+            val again = runCatching { run() }.getOrDefault(true)
+            Handler(Looper.getMainLooper()).post { jobFinished(p, false); schedule(this, if (again) 3600_000L else tillThree()) }
+        }.start()
+        return true
+    }
+
+    override fun onStopJob(p: JobParameters) = true
+
+    /** Trả về true nếu cần thử lại sau một giờ. */
+    private fun run(): Boolean {
+        if (!silent(this)) return false
+        val calling = (getSystemService(AUDIO_SERVICE) as AudioManager).mode != AudioManager.MODE_NORMAL
+        val night = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 3..4
+        if (MainActivity.front || EarService.busy || calling || (!night && (getSystemService(POWER_SERVICE) as PowerManager).isInteractive)) return true
+        val prefs = getSharedPreferences("go", MODE_PRIVATE)
+        // Đang dùng dữ liệu di động: chờ Wi-Fi, quá 3 ngày mới tải
+        val since = prefs.getLong("upAt", 0).let { if (it == 0L) System.currentTimeMillis().also { t -> prefs.edit().putLong("upAt", t).apply() } else it }
+        if ((getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered && System.currentTimeMillis() - since < 3 * 86_400_000L) return false
+        val u = Updater(applicationContext)
+        val r = u.find()
+        prefs.edit().putLong("upAt", System.currentTimeMillis()).apply()
+        if (r != null) u.install(r)
+        return false
+    }
+
+    companion object {
+        private const val JOB = 25
+
+        fun silent(c: Context) = Build.VERSION.SDK_INT >= 31 && c.packageManager.canRequestPackageInstalls()
+
+        fun plan(c: Context) {
+            if ((c.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).allPendingJobs.none { it.id == JOB }) schedule(c, tillThree())
+        }
+
+        private fun schedule(c: Context, wait: Long) {
+            runCatching {
+                (c.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).schedule(JobInfo.Builder(JOB, ComponentName(c, UpdateJob::class.java))
+                    .setMinimumLatency(wait).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
+            }
+        }
+
+        private fun tillThree(): Long {
+            val now = Calendar.getInstance()
+            val at = (now.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 3); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+            if (at.timeInMillis - now.timeInMillis < 60_000L) at.add(Calendar.DAY_OF_MONTH, 1)
+            return at.timeInMillis - now.timeInMillis
+        }
     }
 }

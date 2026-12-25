@@ -90,9 +90,9 @@ jobs:
             [ -n "${X24_KEY_PASSWORD:-}" ] || export X24_KEY_PASSWORD="$X24_KEYSTORE_PASSWORD_FIXED"
           fi
           if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
-            gradle --no-daemon assembleRelease :mai:testReleaseUnitTest
+            gradle --no-daemon assembleRelease :mai:testReleaseUnitTest :go:testReleaseUnitTest
           else
-            gradle --no-daemon assembleDebug :mai:testDebugUnitTest
+            gradle --no-daemon assembleDebug :mai:testDebugUnitTest :go:testDebugUnitTest
           fi
           find app/build/outputs/apk mai/build/outputs/apk go/build/outputs/apk -name '*.apk' -exec ls -la {} \;
           # Kho bản phát hành (Supabase gói miễn phí) từ chối tệp trên 50 MB: báo ngay ở PR, đừng đợi tới lúc đăng

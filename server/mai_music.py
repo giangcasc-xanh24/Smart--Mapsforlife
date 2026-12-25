@@ -127,9 +127,10 @@ _HEAD, _END = r"^(?:(?:mai|cháu|con|em)(?: ơi| à)?,? ?)?(?:(?:hãy|làm ơn|g
 _LIGHT = [(c, _pair(_HEAD + "(?:" + p + ")" + _END)) for c, p in [
     ("dark", r"(?:tắt|tối|làm tối)(?: hẳn| đen)? (?:cái )?màn hình|màn hình (?:tối (?:hẳn|đen|nhất)|tắt)|(?:độ )?sáng (?:thấp|nhỏ|tối) nhất|giảm (?:độ )?sáng (?:hết cỡ|tối đa)"),
     ("auto", r"(?:trả|đưa)?(?: lại)? ?(?:độ )?sáng(?: màn hình)?(?: về| lại| như)* (?:bình thường|tự động|như cũ|ban đầu)|(?:mở|bật) (?:lại )?màn hình"),
-    ("dim", r"(?:giảm|hạ|bớt|vặn)(?: nhỏ| bớt)? (?:độ |ánh )?sáng(?: (?:của )?màn hình| điện thoại)?|(?:độ sáng )?màn hình (?:tối|dịu|sáng)(?: bớt| lại| đi| xuống| hơn| quá)*(?<! tối quá)|(?:để |làm )?tối (?:bớt|đi|xuống)|(?:sáng|chói)(?: màn hình| mắt)? quá|chói mắt"),
+    ("dim", r"(?:giảm|hạ|bớt|vặn)(?: nhỏ| bớt)? (?:độ |ánh )?sáng(?: (?:của )?màn hình| điện thoại)?|(?:độ sáng )?màn hình (?:tối|dịu|sáng)(?: bớt| lại| đi| xuống| hơn| quá)*(?<! tối quá)|(?:để |làm )?tối (?:bớt|đi|xuống)(?: màn hình)?|(?:để |làm )?(?:màn hình )?dịu (?:bớt|đi|xuống)(?: màn hình)?|(?:sáng|chói)(?: màn hình| mắt)? quá|chói mắt"),
     ("lit", r"tăng (?:độ |ánh )?sáng(?: (?:của )?màn hình| điện thoại)?|(?:cho )?(?:màn hình )?sáng (?:lên|hơn)|màn hình tối quá"),
 ]]
+_SCREEN = re.compile(r"\b(?:mặt|mắt|mặc|mạng|màng|mành|mang|man|bàn|màn) (?:hình|hìn|hỉnh|mình)\b", re.I)  # máy hay nghe "màn hình" thành "mặt hình"
 _LEVEL = _pair(W + r"độ sáng(?: \w+){0,4} (\d{1,3}) ?(?:%|phần trăm)?" + E)
 _VOL = _pair(W + r"(?:âm lượng|tiếng|loa)(?: \w+){0,3} (\d{1,3}) ?(?:%|phần trăm)?")
 _TIMER = _pair(W + r"(?:hẹn giờ|hẹn|tự tắt|tắt nhạc sau|tắt sau|nghe thêm|cho nghe thêm|thêm)" + E)
@@ -205,6 +206,7 @@ def light(raw, scr):
     """Chỉnh độ sáng. scr: 2 = app Android chỉnh được độ sáng thật, 1 = trình duyệt (chỉ làm tối được khung của Mai), 0 = trang hoặc app bản cũ."""
     if len(raw) > 70:
         return None
+    raw = _SCREEN.sub("màn hình", raw)
     m = _hit(_LEVEL, raw)
     c = "level" if m else next((k for k in ("lit", "dark", "auto", "dim") if _hit(dict(_LIGHT)[k], raw)), "")
     if not c:

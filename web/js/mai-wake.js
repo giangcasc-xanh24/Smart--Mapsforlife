@@ -6,6 +6,9 @@
  *  - Chỉ câu nói sau tiếng gọi mới gửi /api/public/mai/stt để đổi thành chữ (máy chủ không lưu đoạn tiếng).
  *  - Trang bị ẩn, khoá máy, đang gọi thoại: tắt micro ngay; quay lại thì nghe tiếp.
  *
+ * Trong app Android Xanh24 Go! từ bản 0.4 (X24GoCan.ear): app chờ "Mai ơi" thay cho bộ nghe trên trang, nghe được cả khi app đã đóng hoặc tắt màn hình
+ * (android/go/.../EarService.kt). Trang chỉ nghe câu hỏi: app gọi window.x24Wake() (x24-tabbar.js) → MaiWake.woke().
+ *
  * MaiWake.attach({btn, onText(text), onState(s, note), say(text)→Promise}) gắn vào nút bật tắt [btn]. Quy tắc nhận tiếng gọi giống app (WakeMatch.kt).
  */
 (function () {
@@ -18,8 +21,13 @@
   var LEAD = ["này", "nay", "ngày", "mẹ", "ơi", "ờ", "à"], STEADY = 4, SURE = 0.7;
   var o = null, on = false, st = "off", note = "", worker = null, loading = null, mic = null, gen = 0, rid = "", hold = {}, sayId = 0;
 
+  var top_ = W; try { if (W.top.location.origin === location.origin) top_ = W.top; } catch (e) {}
+  var NAT = !!(top_.X24GoCan && top_.X24GoCan.ear && top_.X24GoPort), natWake = null, wokeAt = 0, natBusy = false;
+  function nat(m) { m.k = "ear"; try { top_.X24GoPort.postMessage(JSON.stringify(m)); } catch (e) {} }
+  function talking() { return st === "hear" || st === "open" || st === "busy"; }
+
   function ls(v) { try { if (v === undefined) return localStorage.getItem(KEY) === "1"; if (v) localStorage.setItem(KEY, "1"); else localStorage.removeItem(KEY); } catch (e) {} return false; }
-  function can() { return !!(W.WebAssembly && W.Worker && N.mediaDevices && N.mediaDevices.getUserMedia && (W.AudioContext || W.webkitAudioContext)) && !(W.X24Go); }
+  function can() { return NAT || !!(W.WebAssembly && W.Worker && N.mediaDevices && N.mediaDevices.getUserMedia && (W.AudioContext || W.webkitAudioContext)) && !(W.X24Go); }
   function server() { return fetch("/api/public/mai/stt", {cache: "no-store"}).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { return !!j.server; }).catch(function () { return false; }); }
 
   function called(t) {
@@ -41,8 +49,8 @@
     var b = o && o.btn; if (!b) return;
     b.dataset.st = on ? st : "off"; b.setAttribute("aria-pressed", on ? "true" : "false");
     b.innerHTML = "<i></i><span></span>";
-    b.lastChild.textContent = !on ? "Bật gọi “Mai ơi”" : st === "load" ? "Đang tải bộ nghe " + (note || "0%") : st === "hear" ? "Mai đang nghe, bạn nói đi" : st === "busy" ? "Mai đang chép lại…" : st === "tap" ? "Chạm để Mai nghe tiếp" : st === "rest" ? "Mai đang trả lời" : "Gọi “Mai ơi” rồi hỏi";
-    b.title = on ? "Chạm để tắt" : "Hỏi Mai bằng giọng, không phải bấm nút";
+    b.lastChild.textContent = !on ? "Bật gọi “Mai ơi”" : st === "load" ? "Đang tải bộ nghe " + (note || "0%") : st === "hear" ? "Mai đang nghe, bạn nói đi" : st === "busy" ? "Mai đang chép lại…" : st === "tap" ? "Chạm để Mai nghe tiếp" : st === "rest" ? (hold.ans || hold.say || hold.ask ? "Mai đang trả lời, chạm để hỏi tiếp" : "Mai đang nghỉ") : "Gọi “Mai ơi” rồi hỏi";
+    b.title = on ? (st === "rest" ? "Chạm để ngắt lời Mai và hỏi" : "Chạm để tắt") : "Hỏi Mai bằng giọng, không phải bấm nút";
   }
 
   // ---------------------------------------------------------------- bộ nghe
@@ -109,7 +117,7 @@
       });
     }).catch(function (e) { close(); throw e; });
   }
-  function shut() { gen++; if (mic) { mic.close(); mic = null; } if (worker && rid) worker.postMessage({action: "remove", recognizerId: rid}); rid = ""; }
+  function shut() { gen++; natWake = null; if (mic) { mic.close(); mic = null; } if (worker && rid) worker.postMessage({action: "remove", recognizerId: rid}); rid = ""; }
   function blocked() { return D.hidden || Object.keys(hold).some(function (k) { return hold[k]; }) || (W.X24Call && X24Call.busy()); }
 
   function beep(up) {
@@ -147,6 +155,11 @@
         if (now - rec.t0 > 18000) return end(rec.loud >= 2);
         if (rec.loud < 2 && now - rec.t0 > rec.wait) end(false);
       };
+      if (NAT && want === "wait") { // app chờ tiếng gọi, trang chưa mở micro
+        set("wait");
+        natWake = function () { natWake = null; st = "open"; openMic(frame).then(function (m) { if (!live()) return m.close(); mic = m; beep(true); hear([]); rec.woke = true; }).catch(function (e) { if (live()) bad(e); }); };
+        return;
+      }
       openMic(frame).then(function (m) {
         if (!live()) return m.close();
         mic = m;
@@ -189,7 +202,7 @@
     off(); if (o.onState) o.onState("off", "Chưa bật được phần nghe “Mai ơi” trên máy này. Bạn bấm micro để hỏi nhé");
   }
   function wait(n) {
-    if (!on) return;
+    if (!on || (NAT && Date.now() - wokeAt < 2500 && talking())) return;
     if (blocked()) { shut(); return set("rest", n); }
     var p = session("wait"); if (n && o.onState) o.onState("wait", n);
     p.then(function (t) { return take(t, true); }).catch(fail);
@@ -209,12 +222,23 @@
 
   function start() {
     on = true; ls(true); set("load", "");
+    if (NAT) { nat({on: true}); return Promise.resolve(); } // app trả lời qua ear()
     return load().then(function () { if (on) wait(); }).catch(function (e) { fail(e); });
   }
-  function off() { on = false; hold.ans = false; ls(false); sayId++; shut(); set("off"); }
+  /** App báo: new chưa chọn, on, off, load NN, mic chưa có quyền, err chưa tải được. */
+  function ear(s) {
+    if (!NAT || !o) return;
+    if (s.indexOf("load") === 0) { on = true; return set("load", s.slice(5) + "%"); }
+    if (s === "on") { var was = on && st !== "load"; on = true; ls(true); return was ? undefined : wait(); }
+    if (s === "new") { if (ls()) start(); return; } // đã bật ở bản app trước
+    var had = on; on = false; ls(false); if (had) { hold.ans = false; sayId++; shut(); } set("off");
+    if (o.onState && s === "mic") o.onState("off", "Bạn cho phép Xanh24 Go! dùng micro trong Cài đặt của máy rồi bật lại nhé");
+    if (o.onState && s === "err") o.onState("off", "Chưa tải được phần nghe “Mai ơi”, bạn kiểm tra mạng rồi bật lại nhé");
+  }
+  function off() { if (NAT) nat({on: false}); on = false; hold.ans = false; ls(false); sayId++; shut(); set("off"); }
   function consent() {
     var d = D.createElement("div"); d.className = "x24wk"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-labelledby", "x24wkT");
-    d.innerHTML = '<div><h3 id="x24wkT">Hỏi Mai không cần bấm nút</h3><p>Bạn nói “Mai ơi, trời hôm nay thế nào?”, nói xong Mai tự gửi và trả lời. Muốn hỏi thêm thì nói tiếp luôn.</p><ul><li>Micro mở trong lúc bạn đang xem trang này, tắt khi bạn chuyển trang hay khoá máy.</li><li>Tiếng gọi “Mai ơi” được nhận ra ngay trên máy bạn, không gửi đi đâu.</li><li>Câu hỏi sau tiếng gọi được gửi để đổi thành chữ, Xanh24 không lưu đoạn tiếng.</li><li>Lần đầu tải khoảng 20 MB, nên dùng Wi-Fi.</li></ul><button type="button" class="y">Bật</button><button type="button" class="n">Để sau</button></div>';
+    d.innerHTML = '<div><h3 id="x24wkT">Hỏi Mai không cần bấm nút</h3><p>Bạn nói “Mai ơi, trời hôm nay thế nào?”, nói xong Mai tự gửi và trả lời. Muốn hỏi thêm thì nói tiếp luôn.</p><ul>' + (NAT ? '<li>Gọi được cả khi app đã đóng hoặc màn hình đã tắt. Micro mở suốt để chờ, máy tốn pin hơn một chút. Tắt lúc nào cũng được, ngay trên thông báo “Mai đang chờ gọi”.</li>' : '<li>Micro mở trong lúc bạn đang xem trang này, tắt khi bạn chuyển trang hay khoá máy.</li>') + '<li>Tiếng gọi “Mai ơi” được nhận ra ngay trên máy bạn, không gửi đi đâu.</li><li>Câu hỏi sau tiếng gọi được gửi để đổi thành chữ, Xanh24 không lưu đoạn tiếng.</li><li>Lần đầu tải khoảng 20 MB, nên dùng Wi-Fi.</li></ul><button type="button" class="y">Bật</button><button type="button" class="n">Để sau</button></div>';
     var close = function () { d.remove(); D.removeEventListener("keydown", esc); }, esc = function (e) { if (e.key === "Escape") close(); };
     d.onclick = function (e) { if (e.target === d || e.target.className === "n") close(); else if (e.target.className === "y") { close(); if (W.MaiSpeak) MaiSpeak.prime(); start(); } };
     D.addEventListener("keydown", esc); D.body.appendChild(d); d.querySelector(".y").focus();
@@ -228,26 +252,51 @@
     D.head.appendChild(s);
   }
 
+  /** Chạm lúc Mai đang nói: im ngay và nghe câu mới. Đang chờ máy chủ trả lời thì để nguyên. */
+  function cut() {
+    if (hold.ask) return;
+    wokeAt = Date.now(); hold.ans = hold.say = false; if (W.MaiSpeak) { MaiSpeak.stop(); MaiSpeak.prime(); }
+    sayId++; session("hear", 7000).then(function (t) { return take(t, false); }).catch(fail);
+  }
+
+  /** App vừa nghe "Mai ơi": nghe câu hỏi ngay. Trả về false khi trang chưa sẵn sàng (app thử lại). */
+  function woke() {
+    if (!NAT || !o) return false;
+    if (st === "hear" || st === "open") return true;
+    if (hold.ask) return true; // đang trả lời câu trước
+    on = true; wokeAt = 0; hold = {}; sayId++; if (W.MaiSpeak) MaiSpeak.stop();
+    session("wait").then(function (t) { return take(t, true); }).catch(fail);
+    natWake(); wokeAt = Date.now();
+    return true;
+  }
+
   /** Trang Mai vẽ lại ô chat sau mỗi câu: gọi lại attach với nút mới, phiên nghe vẫn giữ nguyên. */
   function attach(x) {
     if (!x.btn) return; style(); var first = !o; o = x; x.btn.type = "button"; x.btn.classList.add("wkb");
     if (!can()) { x.btn.hidden = true; return; }
-    x.btn.onclick = function () { if (!on) return ls() ? start() : consent(); if (st === "tap") { if (W.MaiSpeak) MaiSpeak.prime(); return worker ? wait() : start(); } off(); if (o.onState) o.onState("off", "Đã tắt nghe “Mai ơi”"); };
+    x.btn.onclick = function () { if (!on) return ls() ? start() : consent(); if (st === "tap") { if (W.MaiSpeak) MaiSpeak.prime(); return worker || NAT ? wait() : start(); } if (st === "rest") return cut(); off(); if (o.onState) o.onState("off", "Đã tắt nghe “Mai ơi”"); };
     paint();
     if (!first) return;
     x.btn.hidden = true;
-    server().then(function (ok) { avail = ok; if (o.btn) o.btn.hidden = !ok; if (ok && ls()) start(); });
+    server().then(function (ok) { avail = ok; if (o.btn) o.btn.hidden = !ok; if (!ok) return; if (NAT) nat({}); else if (ls()) start(); });
   }
-  var avail = false, ansAt = 0;
-  D.addEventListener("visibilitychange", function () { if (!on || st === "load" || st === "tap") return; if (D.hidden) { sayId++; shut(); set("rest"); } else if (!hold.ans) wait(); });
-  setInterval(function () { if (hold.ans && Date.now() - ansAt > 150000) hold.ans = false; if (on && mic && W.X24Call && X24Call.busy()) { shut(); set("rest"); } else if (on && st === "rest" && !mic && !blocked()) wait(); }, 1500);
+  var avail = false, ansAt = 0, idleAt = 0;
+  D.addEventListener("visibilitychange", function () { if (!on || st === "load" || st === "tap") return; if (D.hidden) { sayId++; shut(); set("rest"); } else if (!hold.ans && !(NAT && talking())) wait(); });
+  if (NAT) setInterval(function () { var b = on && !D.hidden && !!(hold.say || hold.ask || hold.ans || st === "busy"); if (b !== natBusy) { natBusy = b; nat({busy: b}); } }, 300);
+  setInterval(function () {
+    // Mai đã trả lời xong mà không ai báo (câu đọc bị ngắt, lỗi mạng): đừng đứng mãi ở "Mai đang trả lời"
+    if (!hold.ans || hold.say || hold.ask) idleAt = Date.now();
+    if (hold.ans && (Date.now() - idleAt > 5000 || Date.now() - ansAt > 150000)) hold.ans = false; if (on && mic && W.X24Call && X24Call.busy()) { shut(); set("rest"); } else if (on && st === "rest" && !mic && !blocked()) wait(); }, 1500);
 
-  W.MaiWake = {attach: function (x) { attach(x); if (o && o.btn && can() && avail) o.btn.hidden = false; }, on: function () { return on; },
+  W.MaiWake = {ear: ear, woke: woke,
+    /** Nghe đúng một câu, không chờ gọi (màn hỏi Mai lúc máy khoá, web/mai-nghe). */
+    once: function (x, ms) { if (!o) o = x; return session("hear", ms || 7000); },
+    attach: function (x) { attach(x); if (o && o.btn && can() && avail) o.btn.hidden = false; }, on: function () { return on; },
     /** Bấm nút micro lúc đang bật: nghe luôn, khỏi gọi. */
     listen: function () { sayId++; session("hear", 7000).then(function (t) { return take(t, false); }).catch(fail); },
     /** Mai trả lời xong (đã đọc xong): nghe tiếp vài giây để hỏi thêm; quiet: đang mở nhạc thì chỉ chờ tiếng gọi. */
-    done: function (quiet) { hold.ans = false; if (!on) return; if (quiet || blocked()) return wait(); session("hear", 6000).then(function (t) { return take(t, false); }).catch(fail); },
+    done: function (quiet) { hold.ans = false; if (!on || (NAT && Date.now() - wokeAt < 2500 && talking())) return; if (quiet || blocked()) return wait(); session("hear", 6000).then(function (t) { return take(t, false); }).catch(fail); },
     /** Tạm nghỉ (Mai đang đọc, micro đang dùng việc khác). */
-    pause: function (why, v) { if (!!hold[why] === !!v) return; hold[why] = !!v; if (!on || st === "load" || st === "tap") return; if (v) { sayId++; shut(); set("rest"); } else if (!blocked()) wait(); },
+    pause: function (why, v) { if (!!hold[why] === !!v) return; hold[why] = !!v; if (NAT && why === "sheet" && v) hold.ans = false; if (!on || st === "load" || st === "tap") return; if (v) { sayId++; shut(); set("rest"); } else if (!blocked() && !(NAT && talking())) wait(); },
     release: function () { on = false; sayId++; shut(); if (o) o.btn.hidden = true; avail = false; }, _t: {called: called, strip: strip, doubt: doubt, YES: YES, NO: NO, BYE: BYE}};
 })();

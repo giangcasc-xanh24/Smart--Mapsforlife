@@ -1,4 +1,4 @@
-package com.xanh24.go.mai
+package com.xanh24.go.chung
 
 /**
  * Quyết định "đã gọi Mai ơi chưa" từ chữ mà bộ nghe trên máy trả ra. Tách riêng, không dính Android, để kiểm tra được bằng máy tính.

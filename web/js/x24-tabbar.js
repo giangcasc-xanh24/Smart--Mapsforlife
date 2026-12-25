@@ -154,6 +154,15 @@
     document.documentElement.style.overflow = '';
   }
   window.x24OpenMai = openMai;
+  /** App Android vừa nghe "Mai ơi": mở ô chat và nghe câu hỏi ngay. Trả về false thì app thử lại (trang chưa tải xong). */
+  window.x24Wake = function () {
+    if (window.X24Call && window.X24Call.busy && window.X24Call.busy()) return true;
+    var open = sheet && sheet.classList.contains('open');
+    if (!open && window.MaiWake && window.MaiWake.woke()) return true;
+    if (!open && current() === 'mai') return false;
+    openMai();
+    try { var w = sheet.querySelector('iframe').contentWindow; return !!(w.MaiWake && w.MaiWake.woke()); } catch (e) { return false; }
+  };
   window.x24MaiGone = function () { if (sheet) { sheet.classList.remove('open', 'mini'); try { sheet.querySelector('iframe').contentWindow.MaiMusic.mini(false); } catch (e) {} } };
   /** Nút Quay lại của app Android (android/go): có cửa sổ đang mở thì đóng nó và trả true, app không lùi trang nữa. */
   window.x24Back = function () {

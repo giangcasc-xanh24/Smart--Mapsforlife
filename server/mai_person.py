@@ -37,12 +37,12 @@ def profile(uid):
 
 
 def ctx(p, lang="vi"):
-    """Dòng đưa vào câu lệnh của AI (phần thay đổi theo câu hỏi). p["note"]: đang dùng ở đâu (app cho ông bà)."""
-    return _who(p, lang) + str((p or {}).get("note") or "")
+    """Dòng đưa vào câu lệnh của AI (phần thay đổi theo câu hỏi). p["note"]: đang dùng ở đâu (app cho ông bà); p["go"]: đang ở trong app Xanh24 Go!."""
+    return _who(p, lang) + str((p or {}).get("note") or "") + str((p or {}).get("go") or "")
 
 
 def _who(p, lang):
-    if not p:
+    if not p or not p.get("call"):  # chưa đăng nhập
         return ("\nNGƯỜI DÙNG: khách chưa đăng nhập, gọi \"anh/chị\"." if lang == "vi" else "\nUSER: guest (not logged in).")
     g = {"male": "nam", "female": "nữ"}.get(p["gender"], "chưa cho biết")
     a = f", {p['age']} tuổi" if p["age"] is not None else ""
@@ -58,7 +58,7 @@ def _who(p, lang):
 
 def personalize(text, p):
     """Câu trả lời soạn sẵn (không qua AI) dùng "anh/chị": đổi sang cách gọi chủ tài khoản. Lần đầu có tên, sau đó chỉ đại từ."""
-    if not p or not text:
+    if not p or not p.get("call") or not text:
         return text
     first = [True]
 

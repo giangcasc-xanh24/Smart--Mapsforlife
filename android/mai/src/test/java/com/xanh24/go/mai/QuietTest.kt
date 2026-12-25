@@ -1,5 +1,6 @@
 package com.xanh24.go.mai
 
+import com.xanh24.go.chung.Quiet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

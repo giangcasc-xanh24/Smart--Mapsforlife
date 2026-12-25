@@ -17,10 +17,11 @@ android {
     defaultConfig {
         applicationId = "com.xanh24.go.app"
         minSdk = 24
-        targetSdk = 33
+        targetSdk = 34 // Android 16 chỉ cho tự cập nhật không hỏi khi app nhắm từ 34 trở lên; mức này tăng theo từng đời Android
         versionCode = 1000 + runNumber
         versionName = if (runNumber > 0) "$baseVersion.$runNumber" else baseVersion
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }
 
     signingConfigs {
@@ -42,7 +43,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
         debug {
@@ -53,6 +54,7 @@ android {
 
     sourceSets["main"].java.srcDir("../chung/kotlin") // phần dùng chung giữa các app
     buildFeatures { buildConfig = true }
+    packaging { jniLibs { useLegacyPackaging = true } } // nén thư viện nghe trong APK cho nhẹ lúc tải
 
     lint {
         abortOnError = false
@@ -68,4 +70,7 @@ android {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.12.1") // kênh tin nhắn chỉ mở cho xanh24.com
+    implementation("com.alphacephei:vosk-android:0.3.75@aar") // nghe "Mai ơi" ngay trên máy; mô hình tải sau, lúc người dùng bật
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+    testImplementation("junit:junit:4.13.2")
 }

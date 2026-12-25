@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
@@ -20,6 +21,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
@@ -67,6 +69,14 @@ class MainActivity : Activity() {
     private var full: View? = null              // video toàn màn hình
     private var fullCb: WebChromeClient.CustomViewCallback? = null
     private var update: Updater.Release? = null // đang chờ người dùng bật "Cho phép từ nguồn này"
+    private var allowing = false                // như trên, nhưng chỉ để từ nay tự cập nhật
+    private var pageMic = false                 // trang đang mở micro
+    private var pageBusy = false                // Mai đang nói hoặc đang trả lời
+    private var earLoad = -1                    // phần trăm bộ nghe đã tải
+    private var waking = 0                      // số lần còn thử gọi trang mở tai nghe
+    private var guide = false                   // đang dẫn người dùng bật các quyền để gọi được lúc tắt màn hình
+    private val guided = HashSet<String>()
+    private var guideBox: AlertDialog? = null
     private val stage: Stage by lazy { Stage(this, { web?.evaluateJavascript(it, null) }, ::keepOn) }
     private val battery = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -82,6 +92,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        live = this
         root = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
         setContentView(root)
         @Suppress("DEPRECATION")
@@ -101,13 +112,29 @@ class MainActivity : Activity() {
         ui.postDelayed({ checkUpdate() }, 6_000)
         registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         Charge.watch(this)
+        UpdateJob.plan(this)
         askNotes()
+        if (state == null) take(intent)
+    }
+
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); take(i) }
+
+    /** Mở từ tiếng gọi "Mai ơi", từ màn hỏi Mai lúc máy khoá (kèm câu vừa hỏi), hoặc tự mở sau khi bật máy để tai nghe chạy lại. */
+    private fun take(i: Intent) {
+        val wake = i.getBooleanExtra("wake", false); val q = i.getStringExtra("q").orEmpty(); val back = i.getBooleanExtra("back", false)
+        i.removeExtra("wake"); i.removeExtra("q"); i.removeExtra("back")
+        if (wake) { welcomed(true); wake() }
+        else if (q.isNotEmpty()) { welcomed(true); web?.loadUrl("$origin/guest/?q=${Uri.encode(q)}") }
+        else if (back) for (t in 1..12) ui.postDelayed({ if (front && EarService.running()) moveTaskToBack(true) }, t * 500L)
     }
 
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("url", last) }
 
     override fun onResume() {
         super.onResume()
+        EarService.start(this)
+        if (guide) guideSoon()
+        if (allowing) { allowing = false; if (canInstall()) toast("Xong rồi. Từ nay Xanh24 Go! tự cập nhật lúc 3 giờ sáng") }
         val r = update ?: return
         if (canInstall()) { update = null; runUpdate(r) }
     }
@@ -117,14 +144,20 @@ class MainActivity : Activity() {
         val p = getSharedPreferences("go", MODE_PRIVATE)
         val n = p.getInt("opens", 0)
         if (n < 3) p.edit().putInt("opens", n + 1).apply()
+        if (n >= 2) ui.postDelayed({ offerEar() }, 9_000)
         if (Build.VERSION.SDK_INT >= 33 && n == 1 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             ui.postDelayed({ if (front && media == null && geo == null) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTE_ASK) }, 4_000)
     }
 
-    override fun onStart() { super.onStart(); front = true; web?.onResume() }
+    override fun onStart() { super.onStart(); front = true; web?.onResume(); EarService.refresh() }
 
     /** Khung nổi (nhạc, phim của Mai) vẫn hiện hình nên trang chạy tiếp; tắt màn hình hoặc đóng khung nổi mới tới đây. */
-    override fun onStop() { front = false; web?.onPause(); super.onStop() }
+    override fun onStop() {
+        front = false; web?.onPause()
+        if ((getSystemService(AUDIO_SERVICE) as AudioManager).mode == AudioManager.MODE_NORMAL) { pageMic = false; pageBusy = false; EarService.busy = false } // trang bị ẩn đã tự nhả micro
+        EarService.refresh()
+        super.onStop()
+    }
 
     override fun onUserLeaveHint() { super.onUserLeaveHint(); stage.leaving() }
 
@@ -139,6 +172,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         front = false
+        if (live === this) live = null
         runCatching { unregisterReceiver(battery) }
         netCb?.let { cb -> runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) } }
         ui.removeCallbacksAndMessages(null)
@@ -182,7 +216,7 @@ class MainActivity : Activity() {
             WebViewCompat.addWebMessageListener(w, "X24GoPort", setOf(origin)) { _, m, _, mainFrame, _ ->
                 if (mainFrame) runCatching { JSONObject(m.data ?: "{}") }.getOrNull()?.let { onPage(it) }
             }
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1};$SHARE_JS", setOf(origin))
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1,ear:1};$SHARE_JS;$MIC_JS", setOf(origin))
         }
         root.addView(w, 0, FrameLayout.LayoutParams(-1, -1))
         web = w
@@ -198,7 +232,7 @@ class MainActivity : Activity() {
             if (r.isForMainFrame || r.hasGesture()) leave(r.url.toString())
             return true
         }
-        override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; stage.reset(); if (u.startsWith("http")) last = u }
+        override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; stage.reset(); pageMic = false; pageBusy = false; EarService.busy = false; if (u.startsWith("http")) last = u }
         override fun doUpdateVisitedHistory(v: WebView, u: String, again: Boolean) { if (u.startsWith("http")) last = u }
         override fun onPageFinished(v: WebView, u: String) { if (!failed) { down?.let { root.removeView(it) }; down = null; welcomed() } }
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) offline() }
@@ -278,6 +312,8 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {
         super.onRequestPermissionsResult(code, p, r)
         if (code == MEDIA_ASK) { media?.let { grant(it, false) }; media = null }
+        if (code == EAR_ASK) { if (EarService.micOk(this)) earOn() else { EarService.set(this, false); earSay("mic") } }
+        if (code == NOTE_ASK && guide) guideSoon()
         if (code == GEO_ASK) { geo?.let { (o, cb) -> cb.invoke(o, r.any { it == PackageManager.PERMISSION_GRANTED }, false) }; geo = null }
     }
 
@@ -303,12 +339,93 @@ class MainActivity : Activity() {
     private fun onPage(m: JSONObject) {
         if (stage.take(m)) return
         when (m.optString("k")) {
+            "mic" -> { pageMic = m.optBoolean("on"); EarService.busy = pageMic || pageBusy }
+            "ear" -> ear(m)
             "zing" -> Zing.open(this, m.optString("q"))
             "batt" -> Charge.voice(this, m.optBoolean("voice"))
             "save" -> saved(Link.save(this, "xanh24-${System.currentTimeMillis()}.png", m.optString("data")))
             "share" -> {
                 val text = listOf(m.optString("text").ifEmpty { m.optString("title") }, m.optString("url")).filter { it.isNotEmpty() }.joinToString("\n").take(4000)
                 if (text.isNotEmpty()) runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- gọi "Mai ơi" (EarService)
+    private fun ear(m: JSONObject) {
+        if (m.has("busy")) { pageBusy = m.optBoolean("busy"); EarService.busy = pageMic || pageBusy }
+        else if (!m.has("on")) earSay()
+        else if (m.optBoolean("on")) earOn()
+        else { guide = false; EarService.set(this, false) }
+    }
+
+    /** Báo trạng thái cho trang (cả khung trò chuyện nằm trong trang): new chưa chọn, on, off, load NN, mic chưa có quyền, err tải lỗi. */
+    fun earSay(s: String = if (earLoad >= 0) "load $earLoad" else if (EarService.on(this)) "on" else if (EarService.chosen(this)) "off" else "new") {
+        web?.evaluateJavascript("window.X24EarSay&&X24EarSay('$s')", null)
+    }
+
+    private fun earOn() {
+        if (earLoad >= 0) return earSay()
+        if (!EarService.micOk(this)) return requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), EAR_ASK)
+        if (EarPack.ready(this) != null) return earReady()
+        earLoad = 0; earSay()
+        Thread {
+            val ok = runCatching { EarPack.fetch(applicationContext) { n -> if (n > earLoad) { earLoad = n; ui.post { if (earLoad >= 0) earSay() } } } }.isSuccess
+            ui.post { earLoad = -1; if (!isDestroyed) { if (ok) earReady() else earSay("err") } }
+        }.start()
+    }
+
+    private fun earReady() {
+        val first = !EarService.on(this)
+        EarService.set(this, true)
+        earSay()
+        if (first) { guide = true; guided.clear(); guideSoon() }
+    }
+
+    private val guideStep = Runnable { guideNext() }
+    private fun guideSoon() { ui.removeCallbacks(guideStep); ui.postDelayed(guideStep, 700) }
+
+    /** Lần lượt: thông báo, tự hiện lên trên ứng dụng khác, không bị máy cho ngủ. Bỏ qua bước nào thì vẫn dùng được phần còn lại. */
+    private fun guideNext() {
+        if (!guide || !front || isDestroyed || guideBox?.isShowing == true) return
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && guided.add("note"))
+            return requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTE_ASK)
+        if (Build.VERSION.SDK_INT >= 29 && !Settings.canDrawOverlays(this) && guided.add("over")) {
+            guideBox = AlertDialog.Builder(this).setTitle("Để Mai tự hiện lên khi được gọi")
+                .setMessage("Ở màn hình sắp mở, bạn bật cho Xanh24 Go! quyền hiện trên ứng dụng khác. Nếu mục này bị mờ: vào Thông tin ứng dụng, chạm dấu ba chấm, chọn cho phép chế độ cài đặt bị hạn chế.")
+                .setPositiveButton("Mở cài đặt") { _, _ -> if (runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }.isFailure) guideSoon() }
+                .setNegativeButton("Bỏ qua") { _, _ -> guideSoon() }.setCancelable(false).show()
+            return
+        }
+        @SuppressLint("BatteryLife")
+        if (!(getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName) && guided.add("batt") &&
+            runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }.isSuccess) return
+        guide = false
+        toast("Xong rồi. Bạn tắt màn hình rồi gọi thử “Mai ơi” nhé")
+    }
+
+    /** Mời bật một lần, từ lần mở app thứ ba; sau đó người dùng tự bật tắt bằng nút trong ô chat Mai. */
+    private fun offerEar() {
+        val p = getSharedPreferences("go", MODE_PRIVATE)
+        if (!front || EarService.chosen(this) || p.getBoolean("earAsk", false) || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        p.edit().putBoolean("earAsk", true).apply()
+        AlertDialog.Builder(this).setTitle("Gọi “Mai ơi” cả khi tắt màn hình?")
+            .setMessage("Bạn chỉ cần gọi “Mai ơi” là Mai thưa, kể cả lúc app đã đóng. Micro mở suốt để chờ câu gọi này, nhận ra ngay trên máy, không ghi lại và không gửi đi. Máy sẽ tốn pin hơn một chút, lần đầu tải khoảng 18 MB.")
+            .setPositiveButton("Bật") { _, _ -> earOn() }.setNegativeButton("Để sau", null).show()
+    }
+
+    /** Vừa nghe "Mai ơi": bảo trang mở ô chat và nghe câu hỏi. Trang chưa tải xong thì thử lại; trang không có ô chat thì sang trang Mai. */
+    fun wake() { waking = 40; ui.removeCallbacks(knock); knock.run() }
+    private val knock: Runnable = object : Runnable {
+        override fun run() {
+            val w = web
+            if (waking-- <= 0 || isDestroyed) return
+            if (failed || w == null) { ui.postDelayed(this, 500); return }
+            val left = waking
+            w.evaluateJavascript("!!(window.x24Wake&&x24Wake())") { ok ->
+                if (ok == "true") { waking = 0; return@evaluateJavascript }
+                if (left == 24) w.loadUrl("$origin/guest/")
+                ui.postDelayed(this, 500)
             }
         }
     }
@@ -347,8 +464,12 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- cập nhật
     private fun canInstall() = Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()
 
-    /** Mỗi ngày hỏi máy chủ nhiều nhất một lần; người dùng bấm Để sau thì hôm sau mới nhắc lại. */
+    /**
+     * Máy tự cập nhật được (Android 12 trở lên, đã cho phép) thì không hỏi gì, UpdateJob lo lúc 3 giờ sáng. Chưa cho phép thì khi có bản mới xin bật một lần.
+     * Android 11 trở xuống luôn đòi người xác nhận: mỗi ngày nhắc nhiều nhất một lần.
+     */
     private fun checkUpdate() {
+        if (UpdateJob.silent(this)) return
         val p = getSharedPreferences("go", MODE_PRIVATE)
         if (System.currentTimeMillis() - p.getLong("asked", 0) < 20 * 3600_000L) return
         Thread {
@@ -356,6 +477,12 @@ class MainActivity : Activity() {
             ui.post {
                 if (isFinishing || isDestroyed) return@post
                 p.edit().putLong("asked", System.currentTimeMillis()).apply()
+                if (Build.VERSION.SDK_INT >= 31) {
+                    AlertDialog.Builder(this).setTitle("Cho Xanh24 Go! tự cập nhật").setMessage("Bạn bật “Cho phép từ nguồn này” một lần. Từ đó app tự cập nhật lúc 3 giờ sáng, không hỏi lại nữa.")
+                        .setPositiveButton("Bật") { _, _ -> allowing = true; runCatching { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) } }
+                        .setNegativeButton("Để sau", null).show()
+                    return@post
+                }
                 AlertDialog.Builder(this).setTitle("Có bản Xanh24 Go! mới").setMessage("Bản ${r.name} đã sẵn sàng. Cập nhật chỉ mất khoảng một phút.")
                     .setPositiveButton("Cập nhật") { _, _ -> startUpdate(r) }.setNegativeButton("Để sau", null).show()
             }
@@ -382,6 +509,8 @@ class MainActivity : Activity() {
         private const val MEDIA_ASK = 2
         private const val GEO_ASK = 3
         private const val NOTE_ASK = 4
+        private const val EAR_ASK = 5
+        var live: MainActivity? = null; private set
         /** App đang ở trước mặt người dùng. */
         @Volatile var front = false
         private val GEO = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -391,5 +520,13 @@ class MainActivity : Activity() {
             "if(d.files&&d.files.length)return Promise.reject(new TypeError('files'));" +
             "X24GoPort.postMessage(JSON.stringify({k:'share',title:d.title||'',text:d.text||'',url:d.url?new URL(d.url,location.href).href:''}));return Promise.resolve()};" +
             "navigator.canShare=function(d){return !(d&&d.files&&d.files.length)}}"
+        /** Báo cho app lúc trang (hoặc khung trò chuyện trong trang) mở micro, để tai nghe "Mai ơi" nhường; và chuyển lời của app tới MaiWake (web/js/mai-wake.js). */
+        private const val MIC_JS = "(function(){var T=window.top,M=navigator.mediaDevices;if(!M||window.X24MicOn)return;window.X24MicOn=1;" +
+            "if(T===window){window.X24Mics=[];window.X24MicN=0;var on=false;window.X24MicTick=function(){X24Mics=X24Mics.filter(function(t){return t.readyState==='live'});" +
+            "var v=X24MicN>0||X24Mics.length>0;if(v!==on){on=v;X24GoPort.postMessage(JSON.stringify({k:'mic',on:v}))}};setInterval(X24MicTick,400);" +
+            "window.X24EarSay=function(s){var w=[window];for(var i=0;i<frames.length;i++)w.push(frames[i]);w.forEach(function(x){try{if(x.MaiWake&&x.MaiWake.ear)x.MaiWake.ear(s)}catch(e){}})}}" +
+            "var g=M.getUserMedia.bind(M);M.getUserMedia=function(c){if(!c||!c.audio)return g(c);T.X24MicN++;T.X24MicTick();" +
+            "return new Promise(function(k){setTimeout(k,150)}).then(function(){return g(c)}).then(function(s){s.getAudioTracks().forEach(function(t){T.X24Mics.push(t)});return s})" +
+            ".finally(function(){T.X24MicN--;T.X24MicTick()})}})()"
     }
 }
