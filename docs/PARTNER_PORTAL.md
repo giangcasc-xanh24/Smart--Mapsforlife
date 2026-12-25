@@ -77,7 +77,7 @@ chỉ lỗi CSDL mới trả 500 để SePay thử lại. Tiền vào có mã n�
 ### Cài SePay (một lần)
 1. my.sepay.vn → Ngân hàng: tài khoản BIDV doanh nghiệp 8603081688 đã liên kết, có mục VA theo đơn hàng (BIDV khai báo: mã dịch vụ 05K00F, đầu VA V5A0008, nền tảng SEPAY; chỉ VA động khớp tiền, không VA tĩnh).
 2. API Access → tạo API Token → Vercel `SEPAY_API_TOKEN`; thêm `SEPAY_ACCOUNT_NUMBER=8603081688`.
-3. Webhooks → thêm: URL `https://xanh24.com/api/public/partner/webhook/bank`, chọn tài khoản BIDV, xác thực API Key (→ `BANK_WEBHOOK_KEY`) hoặc HMAC-SHA256 (→ `SEPAY_WEBHOOK_SECRET`).
+3. Webhooks → thêm: URL `https://www.xanh24.com/api/public/partner/webhook/bank` (phải có www: xanh24.com chuyển hướng 308, SePay có thể không gửi tiếp), chọn tài khoản BIDV, xác thực API Key (→ `BANK_WEBHOOK_KEY`) hoặc HMAC-SHA256 (→ `SEPAY_WEBHOOK_SECRET`).
 4. Redeploy, tạo một đơn nhỏ, chuyển thử, xem đơn tự sang “chờ duyệt”. Kiểm thử Postgres: `TEST_PARTNER_PG_URL=… python3 tests/test_sepay_va_pg.py`.
 
 Thêm cổng mới: tạo lớp `Gateway` và thêm vào `gateways()`.
