@@ -66,6 +66,21 @@
     DIM = !(c.to === "lit" || c.to === "auto" || (c.to === "level" && c.v > 60)); D.body.classList.toggle("mdim", DIM);
   }
 
+  function canLock() { return GO ? !!T.X24GoCan.lock : !!(W.X24Host && W.X24CanLock); }
+  /** Tắt màn hình (khoá máy): đợi Mai nói xong câu trả lời rồi mới tắt, nhạc dừng hẳn để lúc mở máy không tự kêu. Chưa có quyền thì app hỏi ngay. */
+  var LK = 0;
+  function lockPhone() {
+    if (!canLock()) return;
+    clearTimeout(LK);
+    if (!T.X24LockOk) { LK = setTimeout(function () { host({k: "lock"}); }, 600); return; }
+    var t0 = Date.now(), n0 = speakId, go = function () {
+      var t = Date.now() - t0, spoke = speakId !== n0;
+      if (t < 15000 && (busy.say || (!spoke && W.MaiSpeak && t < 3000))) { LK = setTimeout(go, 250); return; }
+      LK = setTimeout(function () { if (S) { S.want = false; sync(); paint(); } host({k: "lock"}); }, 500);
+    };
+    go();
+  }
+
   function load() {
     if (W.YT && W.YT.Player) return Promise.resolve();
     if (!api) api = new Promise(function (ok, no) {
@@ -171,6 +186,7 @@
   function run(c, tap) {
     var k = c.cmd;
     if (k === "bright") return bright(c);
+    if (k === "lock") return lockPhone();
     if (k === "play" && !S && LAST) { var l = LAST; return start(l.m, l.i); } // vừa tắt, giờ muốn nghe tiếp: mở lại đúng bài
     if (!S) return;
     if (k === "big") return T.x24OpenMai && T.x24OpenMai();
@@ -218,11 +234,11 @@
     playing: function () { return !!S; },
     active: function () { return !!(S && S.want && !S.over); },
     mini: function (on) { if (on) full(false); D.body.classList.toggle("mmini", !!on && !!S); if (S) paint(); sync(); },
-    /** Mức chỉnh được độ sáng gửi kèm câu hỏi: 2 = app Android, 1 = trình duyệt. */
-    scr: function () { return app() ? 2 : 1; },
+    /** Máy làm được gì với màn hình, gửi kèm câu hỏi: 1 = trình duyệt, 2 = app chỉ chỉnh được độ sáng, 3 = app tắt được màn hình, 4 = tắt được nhưng còn phải xin phép lần đầu. */
+    scr: function () { return !app() ? 1 : !canLock() ? 2 : T.X24LockOk ? 3 : 4; },
     mic: function (on) { if (busy.mic !== !!on) { busy.mic = !!on; sync(); } },
     /** Vừa nhận câu trả lời của Mai: mở bài mới hoặc làm theo lệnh. Chờ một nhịp để Mai kịp cất tiếng trước. */
-    asked: function (j) { if (!j.music) return; if (j.music.zing) { if (canZing()) setTimeout(function () { zing(j.music.q); }, W.MaiSpeak ? 3500 : 800); return; } if (j.music.cmd) run(j.music); else if (!j.music.wait) start(j.music, 0, 350); },
+    asked: function (j) { clearTimeout(LK); if (!j.music) return; if (j.music.zing) { if (canZing()) setTimeout(function () { zing(j.music.q); }, W.MaiSpeak ? 3500 : 800); return; } if (j.music.cmd) run(j.music); else if (!j.music.wait) start(j.music, 0, 350); },
     click: function (v) { var a = v.split("|"), m = SRC[a[0]]; if (!m) return; if (W.MaiSpeak) W.MaiSpeak.stop(); if (m.film) seen(m.items[+a[1]]); if (S && S.items === m.items) { S.want = true; if (S.over) more(15); return open(+a[1]); } start(m, +a[1]); },
     card: function (m, key) {
       var x = m.music; if (!x || x.cmd) return "";

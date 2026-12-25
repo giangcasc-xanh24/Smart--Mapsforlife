@@ -66,6 +66,7 @@ CATALOG = [
      "App Android cho mọi người, tải miễn phí ở tab Tiện ích (xanh24.com/tien-ich), không có trên CH Play. Có đủ Khám phá, Giải trí, Hỏi Mai, Quảng cáo, Tiện ích như trên web, dùng chung tài khoản. "
      "Mai nhắc sạc pin khi máy còn 20%, 10%, 5% (buổi tối từ 30%): giọng nói, thông báo, và tin trong ô chat nếu đang trò chuyện; từ 22 giờ tới 6 giờ Mai không nhắc. App đã đóng thì lời nhắc có thể tới trễ chừng 15 phút hoặc hơn. "
      "Gọi \"Mai ơi\" được cả khi app đã đóng hoặc tắt màn hình (từ bản 0.4, bật bằng nút Bật gọi Mai ơi dưới ô chat); máy đang khoá thì Mai chỉ trả lời chuyện chung, chuyện riêng phải mở khoá. "
+     "Nói \"Tắt màn hình\" hoặc \"Khoá máy\" thì Mai khoá máy thật (từ bản 0.5; lần đầu bật quyền một lần, sau đó lần mở khoá kế tiếp máy hỏi mã PIN hoặc hình vẽ thay cho vân tay). "
      "App tự cập nhật khoảng 3 giờ sáng, không hỏi (Android 12 trở lên, bật Cho phép từ nguồn này một lần). "
      "App chưa báo cuộc gọi, tin nhắn khi đang đóng. Chưa có app cho iPhone: iPhone thêm xanh24.com vào Màn hình chính bằng nút Tải app ở trang chủ."),
     ("K15", "Nghe nhạc theo yêu cầu cùng Mai", "/guest/", _on("mai_music"),

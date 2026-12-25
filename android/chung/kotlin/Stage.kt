@@ -2,6 +2,7 @@ package com.xanh24.go.chung
 
 import android.app.Activity
 import android.app.PictureInPictureParams
+import android.app.admin.DeviceAdminReceiver
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
@@ -12,10 +13,11 @@ import android.view.WindowManager
 import org.json.JSONObject
 
 /**
- * Sân khấu cho trình phát nhạc, phim của Mai (web/js/mai-music.js), chung cho "Xanh24 Go!" và "Cho ông bà": toàn màn hình, độ sáng, và khung nổi của máy
+ * Sân khấu cho trình phát nhạc, phim của Mai (web/js/mai-music.js), chung cho "Xanh24 Go!" và "Cho ông bà": toàn màn hình, độ sáng, tắt màn hình, và khung nổi của máy
  * để sang ứng dụng khác nhạc không ngắt. YouTube chỉ cho phát khi hình còn hiện, nên app không phát tiếng lúc tắt màn hình hay khi khung nổi bị đóng.
  */
-class Stage(private val a: Activity, private val js: (String) -> Unit, private val changed: () -> Unit = {}) {
+class Stage(private val a: Activity, private val js: (String) -> Unit, admin: Class<out DeviceAdminReceiver>, private val changed: () -> Unit = {}) {
+    private val lock = Lock(a, admin)
     /** Đang phát: giữ màn hình sáng, rời app thì thu vào khung nổi. */
     var music = false; private set
     var full = false; private set
@@ -32,10 +34,17 @@ class Stage(private val a: Activity, private val js: (String) -> Unit, private v
             "music" -> music(m.optBoolean("on"))
             "full" -> full(m.optBoolean("on"))
             "bright" -> bright(m.optString("to"), m.optInt("v"))
+            "lock" -> lock.now()
             else -> return false
         }
         return true
     }
+
+    /** Cho trang biết đã có quyền tắt màn hình chưa, để Mai nói đúng: tắt ngay, hay xin phép lần đầu. */
+    fun say() = js("window.X24LockOk=${lock.ok()}")
+
+    /** Kết quả màn hình xin quyền khoá máy. */
+    fun answered(code: Int) = lock.answered(code).also { if (it) say() }
 
     private fun music(on: Boolean) {
         if (music == on) return

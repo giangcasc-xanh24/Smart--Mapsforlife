@@ -85,6 +85,11 @@
         </receiver>
         <service android:name=".ChargeJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- "Mai ơi, tắt màn hình": quyền khoá máy, người dùng bật một lần (chung/kotlin/Lock.kt) -->
+        <receiver android:name=".AdminReceiver" android:exported="true" android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin" />
+            <intent-filter><action android:name="android.app.action.DEVICE_ADMIN_ENABLED" /></intent-filter>
+        </receiver>
         <!-- Tin nhắn, cuộc gọi lúc app đã đóng (Push.kt) -->
         <receiver android:name=".PushReceiver" android:exported="true" android:permission="com.google.android.c2dm.permission.SEND">
             <intent-filter>
