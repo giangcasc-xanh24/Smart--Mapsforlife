@@ -100,6 +100,21 @@ def comments_state():
     return {"off": pick("off"), "kids": pick("kids"), "at": st.get("at", 0)}
 
 
+def comments_off(yid):
+    """YouTube vừa từ chối một bình luận: bỏ video khỏi danh sách đã chắc là đang bật, lượt đọc sau hỏi lại."""
+    import film_studio as F
+    st = F._jl(F.meta("yt_cm"), {})
+    if yid in (st.get("ok") or []):
+        st["ok"].remove(yid)
+        F.set_meta("yt_cm", json.dumps(st))
+
+
+def _comments_on(tok, yid):
+    """Video có đang bật bình luận không. YouTube trả 403 commentsDisabled khi tắt; lỗi khác thì chưa biết (None). Tốn 1 đơn vị hạn mức."""
+    code, _, body = _http(API + "commentThreads?part=id&maxResults=1&videoId=" + yid, headers={"Authorization": "Bearer " + tok})
+    return True if code == 200 else False if code == 403 and b"commentsDisabled" in body else None
+
+
 def slots(c):
     """Giờ công chiếu trong ngày: yt_per_day mốc rải đều từ yt_from tới yt_to (phút tính từ 0 giờ)."""
     n, a, b = c["yt_per_day"], c["yt_from"] * 60, c["yt_to"] * 60
@@ -265,7 +280,8 @@ def step():
     if now() - F._int(F.meta("yt_stats_at", "0"), 0, 1 << 40) > 2 * 3600 or not F.meta("yt_cm"):
         F.set_meta("yt_stats_at", now())
         rows = q("SELECT id, yt_id FROM film_videos WHERE yt_id<>'' ORDER BY published_at DESC LIMIT 200")
-        tok, n, off, kids = _token() if rows else "", 0, [], []
+        tok, n, off, kids, ok = _token() if rows else "", 0, [], [], []
+        sure = set(F._jl(F.meta("yt_cm"), {}).get("ok") or [])      # đã hỏi thẳng và chắc là đang bật: không hỏi lại
         for i in range(0, len(rows), 50):
             ids = {r["yt_id"]: r["id"] for r in rows[i:i + 50]}
             code, _, body = _http("https://www.googleapis.com/youtube/v3/videos?part=statistics,status&maxResults=50&id=" + ",".join(ids), headers={"Authorization": "Bearer " + tok})
@@ -277,11 +293,16 @@ def step():
                 n += 1
                 if (it.get("status") or {}).get("madeForKids"):
                     kids.append(it["id"])
-                if "commentCount" not in st:      # YouTube bỏ hẳn số bình luận khi video tắt bình luận
+                on = "commentCount" in st         # số bình luận chỉ là dấu hiệu, video mới thì hỏi thẳng cho chắc
+                if on and it["id"] not in sure:
+                    on = _comments_on(tok, it["id"])
+                if on:
+                    ok.append(it["id"])
+                if on is False:
                     off.append(it["id"])
-                else:                             # vừa được bật lại: các câu đang giữ được đăng bù ngay, không chờ 6 giờ
+                elif on:                          # vừa được bật lại: các câu đang giữ được đăng bù ngay, không chờ 6 giờ
                     ex("UPDATE film_site_comments SET note='' WHERE yt_state='wait' AND note<>'' AND video_id=?", (ids[it["id"]],))
-        F.set_meta("yt_cm", json.dumps({"off": off, "kids": kids, "at": now()}))
+        F.set_meta("yt_cm", json.dumps({"off": off, "kids": kids, "ok": ok, "at": now()}))
         try:
             _channel(tok or _token())
         except Exception as e:
