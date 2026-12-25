@@ -106,6 +106,8 @@ Cổng Partner chọn màn theo danh sách Đội màn hình thay cho mã cố �
 lệnh từ xa, chụp màn hình, lịch bật/tắt, cảnh báo (4), thí điểm rồi nhân rộng (5).
 
 ## Xanh24 Go! (app cho mọi người, điện thoại và máy tính bảng)
+- Nhắc sạc pin (`Charge.kt`, mức nhắc chung với app Cho ông bà ở `chung/kotlin/LowBattery.kt`): app đang mở thì trang tự nói và nhắn (`web/js/x24-batt.js`); app cất hoặc đóng thì thông báo + giọng tiếng Việt của máy (máy để rung, im lặng thì chỉ thông báo). Đã đóng thì dựa vào JobScheduler, 15 phút một lần hoặc thưa hơn khi máy ngủ; một số hãng chặn hẳn app chạy nền. Chưa thử trên máy thật.
+- Zing MP3 (`chung/kotlin/Zing.kt`): gửi lệnh chuẩn `MEDIA_PLAY_FROM_SEARCH` cho `com.zing.mp3`; app đó không nhận thì mở app và chép sẵn tên bài; chưa cài thì ra trang tìm của Zing. Zing không có cổng kết nối công khai, không dùng các API dò ngược.
 - Module riêng `android/go`, gói `com.xanh24.go.app`, mã trên kho phát hành `go-app`, số phiên bản `android/VERSION_GO`, chung khoá ký. Tải ở tab Tiện ích (`/tien-ich`, `/tien-ich/tai/xanh24-go.apk`), tệp nằm ở GitHub Releases (tag `go-<phiên bản>`).
 - App mở xanh24.com (bắt đầu ở `/kham-pha`) trong WebView, nên sửa web là app đổi theo, không cần phát hành lại. Trang nhận ra app qua `Xanh24GoApp/<phiên bản>` trong user agent; **không** đặt `X24Android`, `X24Go` (hai tên đó nghĩa là kiosk).
 - App lo phần máy: quyền micro, camera, vị trí (chỉ cho xanh24.com, chỉ hỏi lúc dùng tới), chọn tệp, lưu ảnh QR, chia sẻ, mở Grab, gọi điện, trình duyệt; nút Quay lại (gọi `window.x24Back()` của `web/js/x24-tabbar.js` trước khi lùi trang); màn Chưa có mạng.

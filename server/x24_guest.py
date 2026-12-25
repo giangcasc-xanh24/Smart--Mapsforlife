@@ -366,11 +366,13 @@ def ask(token):
     hist = [{"q": m["q"], "a": m["a"]} for m in msgs[-mai_general.HIST_N:] if isinstance(m, dict) and m.get("q")]
     lang = r["lang"] or "vi"
     if general(r) or len(question) > sb_mai.MAX_Q:  # dán văn bản dài ở phiên toà nhà: việc soạn / tóm tắt, không phải câu hỏi về toà nhà
+        if d.get("str"):  # máy của chủ nghe ra giọng người lạ: trả lời như với khách, không đọc hồ sơ và chuyện cũ
+            hist = []
         geo = d.get("geo") if isinstance(d.get("geo"), (list, tuple)) and len(d.get("geo")) == 2 else None
         if not geo and _campus(r):
             import sb_campus
             geo = sb_campus.default_geo(r)
-        out = _ask_general(question, lang, hist, geo, uid, bool(d.get("mus")), bool(d.get("app")), d.get("scr") if d.get("scr") in (1, 2) else 0)
+        out = _ask_general(question, lang, hist, geo, None if d.get("str") else uid, bool(d.get("mus")), bool(d.get("app")), d.get("scr") if d.get("scr") in (1, 2) else 0)
     elif sb_mai.chat_on():
         out, code = sb_mai.ask_core(r["building"], question, lang, hist, (r["screen"] or None))
         if code != 200:

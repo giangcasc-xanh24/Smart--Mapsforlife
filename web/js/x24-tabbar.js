@@ -14,6 +14,8 @@
 
   // Báo có tin nhắn của người thân, bạn bè: số đỏ trên nút Mai, thẻ báo đầu trang, thông báo đẩy (js/x24-notify.js)
   var nt = document.createElement('script'); nt.src = '/js/x24-notify.js'; nt.async = true; document.head.appendChild(nt);
+  // Mai nhắc sạc pin (js/x24-batt.js)
+  var bt = document.createElement('script'); bt.src = '/js/x24-batt.js'; bt.async = true; document.head.appendChild(bt);
 
   var H = 62; // chiều cao thanh (px), chưa gồm env(safe-area-inset-bottom)
   var ls = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };

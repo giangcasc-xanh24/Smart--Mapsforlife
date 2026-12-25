@@ -206,6 +206,12 @@
   /** Đã đăng nhập và chạm mở phim: Mai nhớ thể loại để hôm sau gợi ý hợp hơn. */
   function seen(v) { var t = W.X24Auth && X24Auth.token && X24Auth.token(); if (!v || !t) return; fetch("/api/public/movies/opened", {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + t}, body: JSON.stringify({id: v.id})}).catch(function () {}); }
 
+  /** Nhờ app Zing MP3 trên máy phát (tắt màn hình vẫn nghe): app Xanh24 mở thẳng đúng bài, trình duyệt thì ra trang tìm của Zing. */
+  function canZing() { return GO ? !!T.X24GoCan.zing : !!(W.X24Host && W.X24Zing); }
+  function zing(q) { if (S) { S.want = false; try { P && P.pauseVideo && P.pauseVideo(); } catch (e) {} tell(); paint(); } if (canZing()) { host({k: "zing", q: q || ""}); return true; } return false; }
+  function zbtn(q) { return '<a class="yt" data-zing="' + esc(q || "") + '" href="https://zingmp3.vn/' + (q ? "tim-kiem/tat-ca?q=" + encodeURIComponent(q) : "") + '" target="_blank" rel="noopener">' + (q ? "Nghe khi tắt màn hình bằng Zing MP3" : "Mở Zing MP3") + "</a>"; }
+  D.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("[data-zing]"); if (a && zing(a.getAttribute("data-zing"))) { e.preventDefault(); e.stopPropagation(); } }, true);
+
   var SRC = {};
   W.MaiMusic = {
     chips: ["Mở nhạc bolero xưa cho tôi nghe", "Đọc tin thời sự hôm nay cho tôi nghe"],  // cùng câu với SUGGEST ở máy chủ
@@ -216,14 +222,15 @@
     scr: function () { return app() ? 2 : 1; },
     mic: function (on) { if (busy.mic !== !!on) { busy.mic = !!on; sync(); } },
     /** Vừa nhận câu trả lời của Mai: mở bài mới hoặc làm theo lệnh. Chờ một nhịp để Mai kịp cất tiếng trước. */
-    asked: function (j) { if (!j.music) return; if (j.music.cmd) run(j.music); else if (!j.music.wait) start(j.music, 0, 350); },
+    asked: function (j) { if (!j.music) return; if (j.music.zing) { if (canZing()) setTimeout(function () { zing(j.music.q); }, W.MaiSpeak ? 3500 : 800); return; } if (j.music.cmd) run(j.music); else if (!j.music.wait) start(j.music, 0, 350); },
     click: function (v) { var a = v.split("|"), m = SRC[a[0]]; if (!m) return; if (W.MaiSpeak) W.MaiSpeak.stop(); if (m.film) seen(m.items[+a[1]]); if (S && S.items === m.items) { S.want = true; if (S.over) more(15); return open(+a[1]); } start(m, +a[1]); },
     card: function (m, key) {
       var x = m.music; if (!x || x.cmd) return "";
+      if (x.zing) return '<div class="mcd">' + zbtn(x.q) + "</div>";
       SRC[key] = x;
       return '<div class="mcd">' + (x.items || []).map(function (v, i) {
         return '<button class="r' + (S && S.items[S.i].id === v.id ? " on" : "") + '" data-music="' + esc(key) + "|" + i + '" data-vid="' + esc(v.id) + '"><img src="https://i.ytimg.com/vi/' + encodeURIComponent(v.id) + '/mqdefault.jpg" alt="" loading="lazy"><span><b>' + esc(v.t) + "</b><small>" + esc(v.ch) + " · " + mmss(v.s) + "</small></span></button>";
-      }).join("") + (/^https:\/\/www\.youtube\.com\//.test(x.url || "") ? '<a class="yt" href="' + esc(x.url) + '" target="_blank" rel="noopener">Tìm thêm trên YouTube</a>' : "") + "</div>";
+      }).join("") + (/^https:\/\/www\.youtube\.com\//.test(x.url || "") ? '<a class="yt" href="' + esc(x.url) + '" target="_blank" rel="noopener">Tìm thêm trên YouTube</a>' : "") + (x.zq ? zbtn(x.zq) : "") + "</div>";
     },
     news: function (m) {
       return '<div class="mcd">' + (m.news || []).filter(function (n) { return /^https:\/\/(www\.)?(nhandan|vietnamplus)\.vn\//.test(n.u || ""); }).map(function (n) {

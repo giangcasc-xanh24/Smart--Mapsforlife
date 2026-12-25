@@ -63,10 +63,14 @@ CATALOG = [
      "nghe nhạc, nghe tin, nút gọi người nhà và nút Báo khẩn. Trên đồng hồ thì chạm để nói. Chưa có cho iPhone, iPad, Apple Watch. Ai cũng tải được, miễn phí, ở tab Tiện ích (xanh24.com/tien-ich). Gắn và gỡ máy trong mục Người thân & bạn bè."),
     ("K20", "App Android Xanh24 Go!", "/tien-ich", _go_app,
      "App Android cho mọi người, tải miễn phí ở tab Tiện ích (xanh24.com/tien-ich), không có trên CH Play. Có đủ Khám phá, Giải trí, Hỏi Mai, Quảng cáo, Tiện ích như trên web, dùng chung tài khoản. "
+     "Mai nhắc sạc pin khi máy còn 20%, 10%, 5% (buổi tối từ 30%): giọng nói, thông báo, và tin trong ô chat nếu đang trò chuyện; từ 22 giờ tới 6 giờ Mai không nhắc. App đã đóng thì lời nhắc có thể tới trễ chừng 15 phút hoặc hơn. "
      "App chưa báo cuộc gọi, tin nhắn khi đang đóng. Chưa có app cho iPhone: iPhone thêm xanh24.com vào Màn hình chính bằng nút Tải app ở trang chủ."),
     ("K15", "Nghe nhạc theo yêu cầu cùng Mai", "/guest/", _on("mai_music"),
-     "Trong ô chat, nói hoặc gõ \"Mở bài Tình anh bán chiếu\", \"Mở nhạc bolero xưa\", \"Mở nhạc trẻ\", \"Mở nhạc remix\", \"Mở truyện đêm khuya\", \"Mở truyện ma Đình Soạn\", tên bài hoặc tên ca sĩ: Mai tìm trên YouTube và phát ngay trong trang. Hẹn giờ 15, 30, 60 phút tự nghỉ, nút to nhỏ, đổi bài; "
+     "Trong ô chat, nói hoặc gõ \"Mở bài Tình anh bán chiếu\", \"Mở nhạc bolero xưa\", \"Mở nhạc trẻ\", \"Mở nhạc remix\", \"Mở truyện đêm khuya\", \"Mở truyện ma Đình Soạn\", tên bài hoặc tên ca sĩ: Mai tìm trên YouTube và phát ngay trong trang. Muốn nghe khi tắt màn hình thì nói \"Mở nhạc bolero trên Zing MP3\": Mai mở app Zing MP3 trên máy, nhạc do Zing phát, Mai không dừng hay đổi bài giúp được khi đó. Hẹn giờ 15, 30, 60 phút tự nghỉ, nút to nhỏ, đổi bài; "
      "nói \"to lên\", \"nhỏ lại\", \"tắt nhạc\" cũng được. nói \"dừng nhạc\", \"bật tiếp\", \"phóng toàn màn hình\", \"thu nhỏ\", \"giảm độ sáng màn hình\" (chỉnh độ sáng thật cần app Android). Trong app Android, sang ứng dụng khác thì nhạc chạy tiếp trong khung nhỏ. Khoá màn hình thì nhạc tạm dừng, vì YouTube không cho phát khi khuất hình."),
+    ("K22", "Xác thực tài khoản", "/xac-thuc", None,
+     "Mở từ menu tài khoản ở đầu trang. Xác nhận giọng nói: đọc 6 câu, dấu giọng chỉ nằm trên máy đó; giọng khác hỏi thì Mai không kể chuyện riêng của chủ tài khoản. "
+     "Xác thực chân dung (khi Xanh24 mở): chụp trực tiếp, quản trị viên duyệt. Không bắt buộc, xoá được bất cứ lúc nào, không thay cho xác thực căn cước của ngân hàng."),
     ("K21", "Mai gợi ý phim mỗi ngày", "/giai-tri", _on("mai_films"),
      "Hỏi \"Gợi ý phim hay hôm nay\", \"Phim cổ trang nào hay\", \"Mở phim số 1\": mỗi ngày Mai xem các kênh YouTube chính thức (VTV, VFC, THVL, iQIYI, WeTV, YOUKU, MangoTV, Muse) để chọn phim nhiều người xem theo thể loại, xem ngay trong trang. "
      "Đăng nhập thì Mai nhớ thể loại hay xem; nói \"Đừng nhớ sở thích phim\" là xoá. Phim đang chiếu rạp thì xem ở Lịch chiếu phim."),

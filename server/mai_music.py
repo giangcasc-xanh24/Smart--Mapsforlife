@@ -458,6 +458,25 @@ def lost(raw, playing, hist):
     return None
 
 
+_ZING = re.compile(r"(?:^|\s+)(?:(?:ở |trên |bằng |qua |từ |trong |với |sang |vào |tren |bang |tu |vao )?(?:(?:cái )?(?:app|ứng dụng|ung dung|phần mềm) )?)(?:zing|[zd]inh?(?= ?(?:mp|m p|em)))(?: ?(?:mp ?3|mp ba|m p 3|em ?p[iêe]+ ?(?:3|ba)))?(?![\wà-ỹ])")
+
+
+def zing(question, raw):
+    """"Mở bolero trên Zing MP3": nhờ app Zing MP3 trên máy tìm và phát. Zing không có cổng kết nối công khai nên Mai không tự lấy nhạc của Zing."""
+    m = _ZING.search(raw)
+    if not m or len(raw) > 120:
+        return None
+    rest = re.sub(r"\s+", " ", raw[:m.start()] + " " + raw[m.end():]).strip()
+    rest = re.sub(r" lên$", "", rest)
+    if not re.search(r"(?:^| )(?:mở|bật|phát|nghe|tìm|kiếm|mo|bat|phat|tim)(?: |$)", rest) or _NOT.search(rest) or len(rest.split()) > 1 and rest.isascii() and _NOT_A.search(rest):
+        return None
+    q = re.sub(r"^(?:(?:bài hát|bài|nhạc|bai|nhac) )+", "", clean(rest)[1])
+    q = "" if strip(q) in ("", "nhac", "bai", "bai hat", "tim", "ca nhac", "mp3") else _cased(question, q)
+    name = q if topic_of(q.lower()) or artist_of(q.lower()) or not q else f"bài {q}"
+    return {"kind": "music", "intent": "nghe nhạc", "by": "mau", "music": {"zing": 1, "q": q, "items": []},
+            "text": f"Dạ, Mai mở {name + ' trên ' if q else ''}Zing MP3 cho anh/chị ạ. Zing chưa hiện ra thì anh/chị chạm nút bên dưới. Nhạc phát bằng app Zing MP3 nên tắt màn hình vẫn nghe được."}
+
+
 def _hour():
     return datetime.now(ICT).hour
 
@@ -481,6 +500,9 @@ def handle(question, playing=False, pf=None, lang="vi", hist=None, scr=0):
     if c:
         t = _SAY.get(c["cmd"]) or (f"Dạ, Mai hẹn {c['v']} phút nữa thì nhạc tự nghỉ ạ." if c["cmd"] == "timer" else f"Dạ, Mai để âm lượng {c['v']} phần trăm ạ.")
         return {"kind": "music", "text": t, "music": c, "by": "mau"}
+    z = zing(question, raw)
+    if z:
+        return z
     w = wants(question)
     if not w:
         return None
@@ -509,14 +531,14 @@ def handle(question, playing=False, pf=None, lang="vi", hist=None, scr=0):
     what = "truyện" if w["tale"] else "nhạc"
     text = f"Dạ, Mai mở {name} cho anh/chị nghe đây ạ. " + (f"Khuya rồi nên Mai để tiếng nhỏ, {mins} phút nữa {what} tự nghỉ." if late else f"Nghe {mins} phút thì {what} tự nghỉ cho tai được thư thả.")
     return {"kind": "music", "text": text, "intent": "nghe nhạc", "by": "mau",
-            "music": {"name": name, "url": url, "mins": mins, "vol": 50 if not late else 40 if w["tale"] else 30, "items": [{k: x[k] for k in ("id", "t", "ch", "s")} for x in items]}}
+            "music": {"name": name, "zq": "" if w["tale"] else w["q"] or name, "url": url, "mins": mins, "vol": 50 if not late else 40 if w["tale"] else 30, "items": [{k: x[k] for k in ("id", "t", "ch", "s")} for x in items]}}
 
 
 def ctx(elder=False):
     """Mai AI biết mình mở được nhạc."""
     if not enabled():
         return ""
-    return ("\nMỞ NHẠC: Mai mở được nhạc từ YouTube ngay trong ô chat (bolero, cải lương, vọng cổ, quan họ, chèo, nhạc cách mạng, nhạc trẻ, remix, lofi, rap Việt, tên bài, tên ca sĩ), đọc truyện đêm khuya, truyện ma Đình Soạn, hẹn giờ tự tắt, to nhỏ, dừng, bật tiếp, phóng toàn màn hình, giảm độ sáng màn hình (trong app Android). Bạn KHÔNG tự nói là đã mở, nhạc đang phát hay đã chỉnh tiếng, vì bạn không nhìn thấy trình phát; muốn mời nghe thì thêm một nút vào "
+    return ("\nMỞ NHẠC: Mai mở được nhạc từ YouTube ngay trong ô chat (bolero, cải lương, vọng cổ, quan họ, chèo, nhạc cách mạng, nhạc trẻ, remix, lofi, rap Việt, tên bài, tên ca sĩ), đọc truyện đêm khuya, truyện ma Đình Soạn, hẹn giờ tự tắt, to nhỏ, dừng, bật tiếp, phóng toàn màn hình, giảm độ sáng màn hình (trong app Android). Muốn nghe khi tắt màn hình thì mời khách nói: Mở <tên bài> trên Zing MP3. Khi đó Mai mở app Zing MP3 trên máy để app đó phát; Mai không tự phát nhạc của Zing trong Xanh24. Bạn KHÔNG tự nói là đã mở, nhạc đang phát hay đã chỉnh tiếng, vì bạn không nhìn thấy trình phát; muốn mời nghe thì thêm một nút vào "
             '"choices" có "ask" đúng mẫu "Mở bài <tên bài>" hoặc "Mở cải lương xưa", "Mở truyện đêm khuya", chọn dòng nhạc hợp tuổi người nghe. Không chép lời bài hát.'
             + (" Khi trò chuyện về bài hát, gánh hát ngày xưa, hỏi một câu gợi kỷ niệm rồi mới mời nghe." if elder else ""))
 

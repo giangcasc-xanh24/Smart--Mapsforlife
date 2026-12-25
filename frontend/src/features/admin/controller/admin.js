@@ -87,7 +87,7 @@ const NAV = [
   ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['live', 'Xem trực tiếp', 'eye', 'stats.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['maikpi', 'KPI & báo cáo Mai', 'chart', 'users.manage'], ['events', 'Sự kiện', 'calendar', 'events'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
   ['X24 Comedy', [['film', 'Xưởng phim AI', 'play', 'users.manage']]],
   ['Tài chính', [['xu', 'Quản lý tài chính', 'star', 'users.manage']]],
-  ['Hệ thống', [['members', 'Người dùng đăng ký', 'user', 'members.read'], ['users', 'Tài khoản nhân viên', 'shield', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['aicost', 'Chi phí AI', 'chart', 'users.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
+  ['Hệ thống', [['members', 'Người dùng đăng ký', 'user', 'members.read'], ['kyc', 'Xác thực chân dung', 'shield', 'users.manage'], ['users', 'Tài khoản nhân viên', 'shield', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['aicost', 'Chi phí AI', 'chart', 'users.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
 ];
 async function start() {
   try {
@@ -1787,6 +1787,29 @@ PAGES.members = async () => {
   };
   let t; $('#mbQ').oninput = () => { clearTimeout(t); t = setTimeout(() => { page = 1; load().catch(fail); }, 300); };
   $('#mbKind').onchange = () => { page = 1; load().catch(fail); };
+  await load();
+};
+
+// ---- Xác thực chân dung (server/x24_kyc.py), chỉ S0
+PAGES.kyc = async () => {
+  setHead('Xác thực chân dung', 'Chỉ Admin S0 · mỗi lần mở ảnh đều ghi nhật ký');
+  $('#page').innerHTML = `<div class="toolbar"><select class="in" id="kyS" aria-label="Trạng thái">${opt('wait', 'Chờ duyệt')}${opt('ok', 'Đã duyệt')}${opt('no', 'Đã trả lại')}</select><span class="muted" id="kyN"></span></div><div class="card" id="kyL"></div>`;
+  const photo = async (id, w) => { const r = await fetch(`/api/admin/kyc/${id}/${w}`, { headers: { Authorization: 'Bearer ' + A.token } }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Không mở được ảnh'); return URL.createObjectURL(await r.blob()); };
+  const load = async () => {
+    const st = $('#kyS').value, d = await api('/api/admin/kyc?status=' + st); if (!$('#kyL') || $('#kyS').value !== st) return;
+    if (!d.on) { $('#kyL').innerHTML = '<div class="empty">Chưa bật. Đặt XANH24_KYC_KEY (chuỗi ngẫu nhiên từ 32 ký tự) trên Vercel rồi triển khai lại.</div>'; return; }
+    $('#kyN').textContent = `${d.waiting} hồ sơ chờ duyệt`;
+    $('#kyL').innerHTML = d.items.length ? `<table class="tbl"><thead><tr><th>Người dùng</th><th>Điện thoại</th><th>Ngày sinh</th><th>Gửi lúc</th><th>Kết quả</th><th></th></tr></thead><tbody>${d.items.map(u => `<tr><td><div class="name">${esc(u.full_name || u.username)}</div><div class="sub">${esc(u.username)}</div></td><td>${esc(u.phone || '—')}</td><td>${esc(u.birth_date || '—')}</td><td class="sub">${fmtTime(u.at)}</td><td class="sub">${u.status === 'wait' ? '—' : `${esc(u.reviewer)} · ${fmtTime(u.reviewed_at)}${u.reason ? `<br>${esc(u.reason)}` : ''}`}</td><td style="text-align:right">${u.status === 'no' ? '' : `<button class="btn sec sm" data-ky="${u.id}">Xem ảnh</button>`}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Không có hồ sơ nào</div>';
+    $$('[data-ky]').forEach(b => b.onclick = () => view(d.items.find(u => u.id === +b.dataset.ky), d.reasons).catch(fail));
+  };
+  const view = async (u, why) => {
+    const wait = u.status === 'wait', urls = [await photo(u.id, 'front')]; if (wait) urls.push(await photo(u.id, 'side'));
+    modal(`<div class="mh"><h3>${esc(u.full_name || u.username)}</h3><button class="btn sec icon" data-close>${icon('close', 18)}</button></div><div class="mb"><div style="display:flex;gap:12px">${urls.map((x, i) => `<figure style="margin:0;flex:1"><img src="${x}" alt="" style="width:100%;border-radius:12px"><figcaption class="sub">${i ? 'Quay đầu sang ' + (u.turn === 'left' ? 'trái' : 'phải') + ' (của người chụp)' : 'Nhìn thẳng'}</figcaption></figure>`).join('')}</div>
+      ${wait ? `<p class="muted">Kiểm tra: hai ảnh cùng một người, chụp trực tiếp (không phải chụp lại màn hình hay ảnh in), hợp với giới tính và tuổi trong hồ sơ${u.gender || u.birth_date ? '' : ' (hồ sơ chưa khai)'}.</p><div class="field"><label for="kyW">Lý do nếu trả lại</label><select class="in" id="kyW">${opt('', 'Chọn lý do')}${Object.entries(why).map(([k, t]) => opt(k, t)).join('')}</select></div></div><div class="mf"><button class="btn sec" id="kyNo">Trả lại</button><button class="btn pri" id="kyOk">Duyệt</button>` : ''}</div>`, { onClose: () => urls.forEach(x => URL.revokeObjectURL(x)) });
+    const send = async (ok) => { try { await api('/api/admin/kyc/' + u.id, { method: 'POST', body: { ok, why: ok ? '' : $('#kyW').value, at: u.at } }); closeModal(); toast(ok ? 'Đã duyệt' : 'Đã trả lại', 'ok'); await load(); } catch (e) { fail(e); } };
+    if (wait) { $('#kyOk').onclick = () => send(true); $('#kyNo').onclick = () => send(false); }
+  };
+  $('#kyS').onchange = () => load().catch(fail);
   await load();
 };
 

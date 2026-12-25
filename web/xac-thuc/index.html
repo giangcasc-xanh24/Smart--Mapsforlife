@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#008B3E"><meta name="robots" content="noindex">
+<title>Xác thực tài khoản · Xanh24 Go!</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/x24-ui.css">
+<style>
+main{padding:26px 0 60px}.wrap.nr{max-width:760px}
+h1{font-size:clamp(1.55rem,4vw,2.2rem);line-height:1.2;margin:0 0 6px;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--mu);margin:0 0 20px}
+.c{border:1px solid var(--li);border-radius:22px;padding:20px;margin:0 0 16px;background:#fff}
+.c h2{font-size:1.15rem;margin:0 0 6px;font-weight:800;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.c p{margin:0 0 12px}
+.tg{font-size:.82rem;font-weight:700;border-radius:999px;padding:5px 12px;background:var(--soft);color:#3B4652}.tg.ok{background:var(--gs);color:#006B30}.tg.no{background:#FDECE7;color:#A32A0C}.tg.wa{background:#FFF4DB;color:#7A4B00}
+.c ul{margin:0 0 14px;padding-left:20px;color:#3B4652;font-size:.95rem}.c li{margin:4px 0}
+.ag{display:flex;gap:12px;align-items:flex-start;margin:0 0 14px;cursor:pointer}.ag input{width:24px;height:24px;flex:none;accent-color:var(--g);margin:1px 0 0}
+.bs{display:flex;gap:10px;flex-wrap:wrap}.bs .btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.ln{font-size:1.3rem;line-height:1.45;font-weight:700;background:var(--gs);border-radius:18px;padding:18px;margin:0 0 12px}
+.st{min-height:26px;font-weight:600;color:#3B4652}
+.cam{position:fixed;inset:0;z-index:2200;background:#0B1510;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+.cam .v{position:relative;width:min(78vw,340px,48vh);aspect-ratio:3/4;border-radius:50%;overflow:hidden;outline:6px solid #ffffff55;transition:outline-color .2s}.cam .v.on{outline-color:#22C55E}
+.cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.cam h2{font-size:1.4rem;line-height:1.3;margin:0;text-align:center;min-height:2.6em;display:grid;place-items:center}
+.cam .dt{display:flex;gap:8px}.cam .dt i{width:34px;height:6px;border-radius:9px;background:#ffffff40}.cam .dt i.on{background:#22C55E}
+.cam .btn{background:#ffffff1f;color:#fff}
+.pv{display:flex;gap:12px;margin:0 0 12px}.pv img{width:112px;aspect-ratio:3/4;object-fit:cover;border-radius:16px;background:var(--soft)}
+[hidden]{display:none!important}
+@media(max-width:760px){main{padding:18px 0 34px}.bs .btn{flex:1 1 100%}}
+</style>
+<script src="/js/x24-auth.js"></script>
+</head>
+<body>
+<script src="/js/x24-topbar.js" data-hide=".hd"></script>
+<header class="hd"><div class="wrap">
+  <a class="logo" href="/" aria-label="Xanh24 Go! trang chủ"><img src="/assets/brand/logo-doc.png" alt="Xanh24 Go!"></a>
+  <nav class="nav" aria-label="Menu chính"><a href="/">Trang chủ</a><a href="/kham-pha">Khám phá</a><a href="/giai-tri">Giải trí</a><a href="/partner">Quảng cáo</a><a href="/tien-ich">Tiện ích</a></nav>
+  <div class="sp"></div><span data-x24me></span>
+</div></header>
+<main><div class="wrap nr">
+  <h1>Xác thực tài khoản</h1>
+  <p class="sub">Hai bước tách riêng, bạn làm bước nào cũng được và xoá lúc nào cũng được.</p>
+  <section class="c" id="lg" hidden><h2>Bạn đăng nhập trước nhé</h2><p>Mỗi tài khoản xác thực riêng.</p><a class="btn pri" href="/cms/login">Đăng nhập</a></section>
+  <section class="c" id="vo" hidden aria-live="polite"></section>
+  <section class="c" id="fa" hidden aria-live="polite"></section>
+</div></main>
+<footer class="ft"><div class="wrap"><div class="cp">© 2026 Xanh24 Go! · <a href="/chinh-sach-bao-mat">Chính sách bảo mật</a></div></div></footer>
+<script src="/js/x24-voiceid.js"></script>
+<script src="/js/x24-verify.js"></script>
+<script src="/js/x24-tabbar.js" defer></script>
+</body>
+</html>

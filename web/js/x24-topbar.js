@@ -95,7 +95,7 @@
     var sub = user ? (user.phone || user.email || user.username || '') : known ? '' : 'Đang tải thông tin…', more = API.more || [];
     pop.innerHTML = '<div class="wh"><span class="av">' + esc(letter()) + '</span><div><b>' + esc(full() || 'Tài khoản của bạn') + '</b><small>' + esc(sub) + '</small></div></div>' +
       '<div class="wal"><div><small>Túi Xu</small><b>' + (xu == null ? '…' : xu.toLocaleString('vi-VN') + ' Xu') + '</b></div><a href="/tui-xu">Mở ví</a></div>' +
-      row(['/dashboard/user#profile', 'user', 'Thông tin cá nhân']) + row(['/dashboard/user#saved', 'save', 'Địa điểm đã lưu']) + row(['/scan/#ma-cua-toi', 'qr', 'Mã của tôi']) +
+      row(['/dashboard/user#profile', 'user', 'Thông tin cá nhân']) + row(['/xac-thuc', 'lock', 'Xác thực giọng nói, chân dung']) + row(['/dashboard/user#saved', 'save', 'Địa điểm đã lưu']) + row(['/scan/#ma-cua-toi', 'qr', 'Mã của tôi']) +
       row(['/guest/?tab=kn', 'chat', 'Người thân và bạn bè']) + row(['/campaigns', 'ad', 'Quảng cáo của tôi']) +
       more.map(function (m, i) { return '<button type="button" data-m="' + i + '">' + IC.save + '<span>' + esc(m[0]) + '</span></button>'; }).join('') +
       '<hr><button type="button" class="off" data-out>' + IC.out + '<span>Đăng xuất</span></button>';

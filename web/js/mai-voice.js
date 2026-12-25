@@ -29,9 +29,10 @@
     // App kiosk bản cũ (chưa có cầu nối nghe, WebView chưa cho micro): ẩn nút
     if (W.X24Go && typeof W.X24Go.sttAvailable !== "function") return Promise.resolve("");
     if (bridge() && !broken.native) return Promise.resolve("native");
-    if (SR && !IN_APP && !broken.browser) return Promise.resolve("browser");
+    var id = W.X24Voice && X24Voice.on(); // đang nhận giọng chủ: phải tự ghi âm mới so được giọng
+    if (SR && !IN_APP && !broken.browser && !(id && canRecord())) return Promise.resolve("browser");
     if (!canRecord()) return Promise.resolve("");
-    return server().then(function (ok) { return ok ? "record" : ""; });
+    return server().then(function (ok) { return ok ? "record" : id && SR && !IN_APP ? "browser" : ""; });
   }
   function locale(l) { return /^en/i.test(l || "") ? "en-US" : "vi-VN"; }
 
@@ -86,7 +87,7 @@
     var upload = function () {
       var type = (rec && rec.mimeType) || "audio/webm", blob = new Blob(chunks, {type: type});
       if (!spoke || blob.size < 800) return cb.final("");
-      cb.busy();
+      cb.busy(); if (W.X24Voice) X24Voice.hearBlob(blob);
       var fd = new FormData();
       fd.append("audio", blob, "q." + (/mp4|aac/.test(type) ? "mp4" : /ogg/.test(type) ? "ogg" : "webm"));
       fd.append("lang", /^en/i.test(o.lang()) ? "en" : "vi");

@@ -379,7 +379,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 <div id="mod"></div>
 <script src="/js/x24-app.js"></script>
 <script>if (window.X24Top) X24Top.more = [["Lịch sử trò chuyện", () => { TAB = "hist"; render(); }]];</script>
-<script src="/js/mai-voice.js"></script>
+<script src="/js/x24-voiceid.js"></script><script src="/js/mai-voice.js"></script>
 <script src="/js/mai-wake.js"></script>
 <script src="/js/x24-pay.js"></script>
 <script src="/js/x24-address.js"></script>
@@ -552,7 +552,7 @@ function render() {
 function bubble(m, prevSrc, idx) {
   const h = [];
   if (m.src !== prevSrc && (CHAT && CHAT.source === "kiosk")) h.push(`<div class="src">${m.src === "kiosk" ? CHAT.campus ? "Tại màn hình ở trường" : "Tại màn hình trong toà nhà" : "Tiếp tục trên điện thoại"}</div>`);
-  h.push(`<div class="msg q">${esc(m.q)}</div>`);
+  if (m.q) h.push(`<div class="msg q">${esc(m.q)}</div>`);
   const local = (m.links || []).filter(l => /^\/(?!\/)/.test(l.url || "") && !(m.wallet && /#xu$/.test(l.url))), rich = local.filter(l => l.title && RC[l.kind]);
   const chips = (m.units || []).map(u => `<span>${esc(u)}</span>`).concat(local.filter(l => rich.indexOf(l) < 0)
     .map(l => `<a href="${esc(l.url)}">${esc(l.label)}</a>`)).join("");
@@ -1114,6 +1114,16 @@ function ensureChat() {
 }
 const READ = "x24_mai_read";
 function readOn() { return ls(READ) !== "0"; }
+/* Mai tự nhắn vào ô chat đang mở (nhắc sạc pin, js/x24-batt.js). Không vẽ lại cả khung để khỏi mất chữ khách đang gõ. */
+window.maiTell = (text, voice) => {
+  const lg = $("#log"); if (!lg || THE || TAB !== "chat" || document.hidden) return false;
+  const m = {q: "", a: text, units: [], src: "web", t: Date.now() / 1000 | 0}; let i = "x";
+  if (CHAT) { CHAT.msgs = (CHAT.msgs || []).concat([m]); i = CHAT.msgs.length - 1; }
+  const ty = $("#ty"), h = bubble(m, "web", i); if (ty) ty.insertAdjacentHTML("beforebegin", h); else lg.insertAdjacentHTML("beforeend", h);
+  lg.scrollTop = lg.scrollHeight;
+  if (voice && window.MaiSpeak && !BUSY) MaiSpeak.say(text, "vi", {});
+  return true;
+};
 function speakStop() { if (window.MaiSpeak) MaiSpeak.stop(); document.querySelectorAll(".say.on").forEach(b => b.classList.remove("on")); }
 /* Gọi "Mai ơi" rồi hỏi, không bấm nút (xem /js/mai-wake.js). VOICE: câu đang hỏi là câu nói → Mai trả lời xong thì nghe tiếp để hỏi thêm. */
 let VOICE = false;
@@ -1149,7 +1159,8 @@ function ask(text) {
   if (!(CHAT && CHAT.msgs && CHAT.msgs.length)) lg.innerHTML = "";
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang nghĩ...</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qI").style.height = "41px"; $("#qB").disabled = true;
-  ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text, ...(GEO ? {geo: GEO} : {}), ...(window.MaiMusic && MaiMusic.playing() ? {mus: 1} : {}), ...(window.MaiMusic ? {mv: 1, scr: MaiMusic.scr()} : {})}}))
+  let odd = false; // nghe ra giọng khác chủ tài khoản
+  Promise.all([ensureChat(), window.X24Voice ? X24Voice.take() : true]).then(([c, me]) => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text, ...((odd = !me) ? {str: 1} : {}), ...(GEO ? {geo: GEO} : {}), ...(window.MaiMusic && MaiMusic.playing() ? {mus: 1} : {}), ...(window.MaiMusic ? {mv: 1, scr: MaiMusic.scr()} : {})}}))
     .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, home: j.home || null, weather: j.weather || null, go_ad: j.go_ad || null, tel: j.tel || null, quiet: !!j.quiet, eld: j.eld || "", care: j.care || "", call: j.call || null, music: j.music || null, news: j.news || null, products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
       if (j.eld) { let z = null; try { z = localStorage.getItem("mai_fz"); } catch (e) {} if (!z) fzSet(1.15); }  /* người cao tuổi chưa chọn cỡ chữ: mặc định chữ lớn */
       if (j.suggested) TIPS.list = j.suggested;
@@ -1160,6 +1171,7 @@ function ask(text) {
       if (j.drinks) return drinkMenu(j.mid, j.drink); thirstCheck(); })
     .catch(e => { CHAT && (CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: e.message || "Mai chưa trả lời được, bạn thử lại nhé.", units: [], src: "web"}])); })
     .finally(() => { BUSY = false; chatView();
+      if (odd && $("#vH")) { $("#vH").innerHTML = 'Mai nghe giọng lạ nên chỉ nói chuyện chung. <button type="button" id="vMe" style="border:0;background:none;color:#008B3E;font:inherit;font-weight:700;text-decoration:underline;padding:8px;cursor:pointer">Đúng là tôi</button>'; $("#vMe").onclick = () => X24Voice.ask("Nhập mã số để Mai nhận ra bạn").then(y => { if (y && $("#vH")) $("#vH").textContent = "Mai nhận ra bạn rồi, bạn hỏi lại nhé."; }); }
       const last = (CHAT && CHAT.msgs || []).slice(-1)[0];
       const next = byVoice && window.MaiWake ? () => MaiWake.done(!!(window.MaiMusic && MaiMusic.playing())) : null;
       if (readOn() && last && last.a && last.q === text) speakMsg(last.a, [...document.querySelectorAll("[data-say]")].pop(), next); else if (next) setTimeout(next, 0);

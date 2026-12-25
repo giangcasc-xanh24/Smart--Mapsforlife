@@ -265,7 +265,7 @@
   function extra(j) {
     var h = "";
     if (j.tel && j.tel.length) h += '<div class="btns">' + j.tel.map(function (x) { return '<button class="red" data-call="' + esc(x.num) + '">' + esc(x.label) + "</button>"; }).join("") + "</div>";
-    if (j.music && W.MaiMusic) h += MaiMusic.card(j, j.mid || "m").replace(/<a class="yt".*?<\/a>/, "");
+    if (j.music && W.MaiMusic) h += MaiMusic.card(j, j.mid || "m").replace(/<a class="yt" href="https:\/\/www\.youtube.*?<\/a>/, "");
     if (spots(j).length) h += cards(spots(j));
     if (j.news) h += j.news.map(function (n) { return '<div class="it">' + esc(n.t) + "<small>" + esc(n.s) + "</small></div>"; }).join("");
     if (j.choices && j.choices.length) h += '<div class="btns">' + j.choices.slice(0, 4).map(function (c) { return '<button data-ask="' + esc(c.ask) + '">' + esc(c.label) + "</button>"; }).join("") + "</div>";
@@ -597,7 +597,7 @@
 
   // ---------------------------------------------------------------- tin từ app
   function native(m) {
-    if (m.t === "init") { var had = !!N.t; N = m; if (m.pip) W.X24Host = send; if (!had) begin(m.key || ""); return; }
+    if (m.t === "init") { var had = !!N.t; N = m; if (m.pip) W.X24Host = send; W.X24Zing = !!m.zing; if (!had) begin(m.key || ""); return; }
     if (m.t === "wake") { if (CALL) return; hangBox(); if (SH) { if (NAV) SH.hidden = true; else unsheet(); } if (!TOKEN) { PEND = true; return; } if ($("#mod").innerHTML) close(); LAST = Date.now(); return talk(pick(ME.pron ? ["Dạ, " + I() + " nghe đây ạ", "Dạ, Mai đây ạ", "Dạ, " + P() + " gọi " + I() + " ạ"] : ["Mai nghe đây", "Mai đây"])); }
     if (m.t === "info") { var was = N.geoOk && N.gps, src = N.srcOk; Object.assign(N, m); if (N.geoOk && N.gps && !was && SH && Object.keys(WT).length) { if ($("#mod [data-gx]")) close(); track(); } if (N.geoOk && N.gps && !was && AGAIN && TOKEN && !CALL && (ST === "idle" || ST === "speak")) return retry(); if (N.srcOk && src === false && UPD && UPD.go) { UPD.go = false; return setting("update"); } if (ST === "idle" && TOKEN) { hello(); notes(); } return; }
     if (m.t === "pos") return push(m);
