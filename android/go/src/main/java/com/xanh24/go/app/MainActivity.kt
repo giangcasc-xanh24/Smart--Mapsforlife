@@ -222,7 +222,7 @@ class MainActivity : Activity() {
             WebViewCompat.addWebMessageListener(w, "X24GoPort", setOf(origin)) { _, m, _, mainFrame, _ ->
                 if (mainFrame) runCatching { JSONObject(m.data ?: "{}") }.getOrNull()?.let { onPage(it) }
             }
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1,ear:1,upd:1,push:1,lock:1${if (Build.VERSION.SDK_INT >= 29) ",img:1" else ""}};$SHARE_JS;$MIC_JS", setOf(origin))
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1,ear:1,upd:2,push:1,lock:1${if (Build.VERSION.SDK_INT >= 29) ",img:1" else ""}};$SHARE_JS;$MIC_JS", setOf(origin))
         }
         root.addView(w, 0, FrameLayout.LayoutParams(-1, -1))
         web = w
@@ -505,10 +505,10 @@ class MainActivity : Activity() {
 
     /**
      * Máy tự cập nhật được (Android 12 trở lên, đã cho phép) thì không hỏi gì, UpdateJob lo lúc 3 giờ sáng. Chưa cho phép thì khi có bản mới xin bật một lần.
-     * Android 11 trở xuống luôn đòi người xác nhận: mỗi ngày nhắc nhiều nhất một lần.
+     * Android 11 trở xuống luôn đòi người xác nhận, và có máy không cho tự cài: mỗi ngày nhắc nhiều nhất một lần.
      */
     private fun checkUpdate() {
-        if (UpdateJob.silent(this)) return
+        if (UpdateJob.silent(this) && Updater.lastError(this) == null) return
         val p = getSharedPreferences("go", MODE_PRIVATE)
         if (System.currentTimeMillis() - p.getLong("asked", 0) < 20 * 3600_000L) return
         Thread {
@@ -516,7 +516,7 @@ class MainActivity : Activity() {
             ui.post {
                 if (isFinishing || isDestroyed) return@post
                 p.edit().putLong("asked", System.currentTimeMillis()).apply()
-                if (Build.VERSION.SDK_INT >= 31) {
+                if (Build.VERSION.SDK_INT >= 31 && !canInstall()) {
                     AlertDialog.Builder(this).setTitle("Cho Xanh24 Go! tự cập nhật").setMessage("Bạn bật “Cho phép từ nguồn này” một lần. Từ đó app tự cập nhật lúc 3 giờ sáng, không hỏi lại nữa.")
                         .setPositiveButton("Bật") { _, _ -> allowing = true; runCatching { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) } }
                         .setNegativeButton("Để sau", null).show()
@@ -538,7 +538,7 @@ class MainActivity : Activity() {
                 updating = false
                 if (isFinishing || isDestroyed) return@post
                 val n = r.getOrNull()
-                if (n != null) startUpdate(n) else toast(if (r.isSuccess) "Bạn đang dùng bản mới nhất" else "Chưa kiểm tra được bản mới, bạn xem lại mạng nhé")
+                if (n != null) startUpdate(n) else upSay("loi", if (r.isSuccess) "Bạn đang dùng bản mới nhất" else "Chưa kiểm tra được bản mới, bạn xem lại mạng nhé")
             }
         }.start()
     }
@@ -546,16 +546,36 @@ class MainActivity : Activity() {
     private fun startUpdate(r: Updater.Release) {
         if (canInstall()) return runUpdate(r)
         update = r
+        upSay("quyen")
         toast("Bật “Cho phép từ nguồn này” rồi quay lại app nhé")
         runCatching { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
     }
 
     private fun runUpdate(r: Updater.Release) {
+        if (updating) return
+        updating = true
         toast("Đang tải bản mới…")
         Thread {
-            val e = runCatching { Updater(applicationContext).install(r) }.exceptionOrNull() ?: return@Thread
-            ui.post { if (!isDestroyed) toast(e.message?.takeIf { e is java.io.IOException && it.startsWith("Tệp") } ?: "Chưa cập nhật được, bạn thử lại sau nhé") }
+            val f = runCatching { Updater(applicationContext).fetch(r) { p -> ui.post { upSay("tai", "$p") } } }
+            ui.post {
+                updating = false
+                if (isDestroyed) return@post
+                val apk = f.getOrNull()
+                val e = f.exceptionOrNull()
+                when {
+                    apk == null -> upSay("loi", e?.message?.takeIf { e is java.io.IOException && it.startsWith("Tệp") } ?: "Chưa tải được bản mới, bạn xem lại mạng rồi thử lại nhé")
+                    runCatching { startActivity(Updater(this).screen(apk)) }.isSuccess -> upSay("mo")
+                    else -> { upSay("loi", "Máy không mở được trình cài đặt, app chuyển sang tải bằng trình duyệt"); leave("$origin/tien-ich/tai/xanh24-go.apk") }
+                }
+            }
         }.start()
+    }
+
+    /** Báo cho nút Cập nhật ở trang Tiện ích: tai (kèm phần trăm), quyen, mo, loi (kèm câu báo). */
+    private fun upSay(s: String, t: String = "") {
+        if (isDestroyed) return
+        if (s == "loi") toast(t)
+        web?.evaluateJavascript("window.X24UpSay&&X24UpSay(${JSONObject.quote(s)},${JSONObject.quote(t)})", null)
     }
 
     companion object {

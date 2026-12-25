@@ -18,22 +18,27 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import androidx.core.content.FileProvider
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.Calendar
 import javax.net.ssl.HttpsURLConnection
 
-/** Bản mới trên xanh24.com/tien-ich: tải, kiểm SHA-256 và chứng chỉ ký rồi mới cài. Android 12 trở lên tự cài lúc 3 giờ sáng (UpdateJob); máy cũ hơn thì người dùng bấm Cập nhật. */
+/** Bản mới trên xanh24.com/tien-ich: tải, kiểm SHA-256 và chứng chỉ ký rồi mới cài.
+ * Android 12 trở lên tự cài lúc 3 giờ sáng (UpdateJob, qua PackageInstaller). Người dùng bấm Cập nhật thì mở thẳng trình cài của máy bằng tệp đã tải (open): máy của
+ * một số hãng bỏ qua PackageInstaller mà không hiện gì, còn trình cài thì máy nào cũng có.
+ */
 class Updater(private val ctx: Context) {
     class Release(val name: String, val sha: String, val url: String)
 
     /** Bản mới hơn bản đang chạy, không có thì null. Gọi ở luồng phụ. */
     fun find(): Release? {
-        val c = URL("${BuildConfig.SERVER_URL}/api/public/tien-ich/ban-moi?app=xanh24-go&vc=${BuildConfig.VERSION_CODE}").openConnection() as HttpURLConnection
+        val c = URL("${BuildConfig.SERVER_URL}/api/public/tien-ich/ban-moi?app=xanh24-go&vc=${BuildConfig.VERSION_CODE}${lastError(ctx)?.let { "&loi=" + URLEncoder.encode("$it ${Build.MANUFACTURER} ${Build.VERSION.SDK_INT}", "UTF-8") }.orEmpty()}").openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 10000
             c.readTimeout = 15000
@@ -48,20 +53,35 @@ class Updater(private val ctx: Context) {
         }
     }
 
-    /** Tải và mở hộp thoại cài của Android. Lỗi thì ném IOException kèm câu báo cho người dùng. */
+    /** Tự cài qua PackageInstaller, kết quả về UpdateReceiver. */
     fun install(r: Release) {
-        val file = File(ctx.cacheDir, "update.apk")
-        try {
-            download(r.url, file)
-            if (sha256(file) != r.sha) throw IOException("Tệp tải về bị lỗi, bạn thử lại nhé")
-            if (!sameSigner(file)) throw IOException("Tệp tải về không đúng của Xanh24, đã huỷ")
-            install(file)
-        } finally {
-            file.delete()
-        }
+        val file = fetch(r) {}
+        install(file)
+        file.delete()
     }
 
-    private fun download(u: String, out: File) {
+    /** Tải về và kiểm tra, đã có sẵn đúng tệp thì dùng lại. Lỗi thì ném IOException kèm câu báo cho người dùng. */
+    @Synchronized
+    fun fetch(r: Release, tell: (Int) -> Unit): File {
+        val file = File(File(ctx.cacheDir, "up").apply { mkdirs() }, "xanh24-go.apk")
+        if (file.exists() && sha256(file) == r.sha && sameSigner(file)) return file
+        try {
+            download(r.url, file, tell)
+            if (sha256(file) != r.sha) throw IOException("Tệp tải về bị lỗi, bạn thử lại nhé")
+            if (!sameSigner(file)) throw IOException("Tệp tải về không đúng của Xanh24, đã huỷ")
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+        return file
+    }
+
+    /** Màn hình cài của Android cho tệp đã kiểm tra. */
+    fun screen(f: File): Intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(FileProvider.getUriForFile(ctx, ctx.packageName + ".tep", f), "application/vnd.android.package-archive")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+    private fun download(u: String, out: File, tell: (Int) -> Unit) {
         val url = URL(u)
         if (url.protocol != "https") throw IOException("Chỉ tải qua HTTPS")
         val c = url.openConnection() as HttpURLConnection
@@ -71,7 +91,9 @@ class Updater(private val ctx: Context) {
             c.readTimeout = 60000
             c.instanceFollowRedirects = true
             if (c.responseCode != 200) throw IOException("Tải thất bại: ${c.responseCode}")
+            val size = c.contentLength.toLong()
             var total = 0L
+            var said = -1
             c.inputStream.use { input ->
                 out.outputStream().use { o ->
                     val buf = ByteArray(64 * 1024)
@@ -81,6 +103,8 @@ class Updater(private val ctx: Context) {
                         total += n
                         if (total > 200L * 1024 * 1024) throw IOException("Tệp quá lớn")
                         o.write(buf, 0, n)
+                        val p = if (size > 0) (total * 100 / size).toInt() else 0
+                        if (p != said) { said = p; tell(p) }
                     }
                 }
             }
@@ -139,12 +163,23 @@ class Updater(private val ctx: Context) {
             s.commit(pi.intentSender)
         }
     }
+
+    companion object {
+        /** Lần tự cài gần nhất của chính bản đang chạy bị lỗi gì; null là không lỗi. Gửi kèm lúc hỏi bản mới để biết máy nào không tự cài được. */
+        fun lastError(c: Context): String? = c.getSharedPreferences("go", Context.MODE_PRIVATE).getString("upErr", null)
+            ?.takeIf { it.startsWith("${BuildConfig.VERSION_CODE}:") }?.substringAfter(':')
+
+        fun failed(c: Context, s: String) = c.getSharedPreferences("go", Context.MODE_PRIVATE).edit().putString("upErr", "${BuildConfig.VERSION_CODE}:${s.take(120)}").apply()
+    }
 }
 
 /** Android vẫn đòi người xác nhận: app đang ở trước mặt thì mở hộp thoại cài, đang chạy ngầm thì để lại một thông báo, không bật gì lên giữa đêm. */
 class UpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE) != PackageInstaller.STATUS_PENDING_USER_ACTION) return
+        val st = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        if (st == PackageInstaller.STATUS_SUCCESS) return
+        if (st != PackageInstaller.STATUS_PENDING_USER_ACTION) return Updater.failed(context, "$st ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()}") // lần mở app tới sẽ mời cập nhật bằng tay
+        Updater.failed(context, "hoi")
         @Suppress("DEPRECATION")
         val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
