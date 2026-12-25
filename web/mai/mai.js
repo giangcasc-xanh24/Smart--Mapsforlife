@@ -582,7 +582,7 @@
     if (m.t === "info") { var was = N.geoOk && N.gps, src = N.srcOk; Object.assign(N, m); if (N.geoOk && N.gps && !was && AGAIN && TOKEN && !CALL && (ST === "idle" || ST === "speak")) return retry(); if (N.srcOk && src === false && UPD && UPD.go) { UPD.go = false; return setting("update"); } if (ST === "idle" && TOKEN) { hello(); notes(); } return; }
     if (m.t === "pos") return push(m);
     if (m.t === "saved") { if (saved) saved(!!m.ok); return; }
-    if (m.t === "batt") { BAT = m.level; BATSAY = !!(m.level && m.say); if (TOKEN && !CALL && /^(idle|play)$/.test(ST)) { if (BATSAY) low(); else notes(); } return; }
+    if (m.t === "batt") { BAT = m.level; BATSAY = !!(m.level && m.say); if (TOKEN && !CALL) { if (BATSAY && /^(idle|play)$/.test(ST)) low(); else notes(); } return; }
     if (m.t === "back") return unsheet();
     if (m.t === "geo") { if (geoWait) geoWait(m); return; }
     if (m.t === "nav") { modal("<h2>Máy chưa có ứng dụng bản đồ. Nhờ con cháu cài Google Maps giúp nhé.</h2><button data-x=1>Đóng</button>"); return; }
