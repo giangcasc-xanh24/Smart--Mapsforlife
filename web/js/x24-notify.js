@@ -116,8 +116,41 @@
   /* ---------- thông báo đẩy ---------- */
   var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
-  /* ios: iPhone chưa thêm vào Màn hình chính · no: trình duyệt không hỗ trợ · ask: chưa hỏi · denied: đã chặn · off: đang tắt · on: đang bật */
+  /* trong app Android Xanh24 Go!: WebView không có thông báo đẩy, app tự nhận tin rồi báo lại (android/go/.../Push.kt). Bản app cũ chưa có thì mời cập nhật. */
+  var INAPP = /Xanh24GoApp\//.test(navigator.userAgent), APP = INAPP && window.X24GoCan && window.X24GoCan.push && window.X24GoPort ? { perm: '', sub: null } : null, WAITS = [];
+  if (INAPP) can = false;
+  function native(m) { m.k = 'push'; window.X24GoPort.postMessage(JSON.stringify(m)); }
+  function ask(m) {  /* app trả lời qua X24PushSay; hỏi quyền thì chờ người dùng bấm nên để lâu */
+    return new Promise(function (ok, no) {
+      var w = function (s) { clearTimeout(t); s.err ? no(new Error(s.err)) : ok(s); }, t = setTimeout(function () { WAITS = WAITS.filter(function (x) { return x !== w; }); no(new Error('Máy chưa trả lời. Bạn thử lại nhé.')); }, m.on ? 60000 : 4000);
+      WAITS.push(w); native(m);
+    });
+  }
+  if (APP) {
+    window.X24PushSay = function (s) { var was = APP.perm; APP.perm = s.perm; APP.sub = s.sub; var l = WAITS; WAITS = []; l.forEach(function (w) { w(s); }); if (was && was !== s.perm) { if (s.perm === 'ok') resync(); window.dispatchEvent(new Event('x24notify')); } };
+    window.X24PushGot = function (d) {
+      if (d.test) { if (GOT) GOT(); return true; }
+      if (OFFED || !token()) return false;
+      if (d.call) ringing(d.call);
+      var c = mai(), at = c && c.seeing ? c.seeing() : 0;
+      if (d.room && d.room === at) c.wake();
+      BUSY = false; tick(); return true;
+    };
+  }
+  function appSub() {
+    return call('/push').then(function (r) {
+      if (!r.on) throw new Error('Thông báo đang tạm tắt.');
+      return ask({ on: true, key: r.key });
+    }).then(function (s) {
+      if (s.perm !== 'ok' || !s.sub) throw new Error('Bạn chưa cho phép thông báo.');
+      var b = { endpoint: s.sub.endpoint, keys: s.sub.keys };
+      return call('/push', b).then(function () { SUBBED = true; put(OFF, ''); put(SYNC, mark(b) + Date.now()); return b; });
+    });
+  }
+  /* app: bản app cũ, chưa nhận được thông báo · ios: iPhone chưa thêm vào Màn hình chính · no: trình duyệt không hỗ trợ · ask: chưa hỏi · denied: đã chặn · off: đang tắt · on: đang bật */
   function state() {
+    if (APP) return APP.perm === 'denied' ? 'denied' : APP.perm === 'ok' && SUBBED ? 'on' : APP.perm === 'ok' ? 'off' : 'ask';
+    if (INAPP) return 'app';
     if (!can) return ios ? 'ios' : 'no';
     if (Notification.permission === 'denied') return 'denied';
     if (Notification.permission !== 'granted') return 'ask';
@@ -130,6 +163,7 @@
     k = new Uint8Array(k); return k.length === key.length && k.every(function (v, i) { return v === key[i]; });
   }
   function subscribe() {
+    if (APP) return appSub();
     return Promise.all([reg(), call('/push')]).then(function (r) {
       if (!r[1].on) throw new Error('Thông báo đang tạm tắt.');
       var key = bytes(r[1].key), pm = r[0].pushManager;
@@ -142,6 +176,7 @@
   var SYNC = 'x24_nt_sync', mark = function (s) { return token().slice(-12) + '|' + s.endpoint.slice(-16) + '|'; };
   /* gọi thẳng trong lúc khách bấm nút: iPhone chỉ hỏi quyền khi đó */
   function enable() {
+    if (APP) return appSub().then(function (s) { return call('/push/test', { endpoint: s.endpoint }).catch(function () {}).then(function () { return 'on'; }); });
     if (!can) return Promise.reject(new Error('Trình duyệt này chưa nhận được thông báo.'));
     return Promise.resolve(Notification.requestPermission()).then(function (p) {
       if (p !== 'granted') throw new Error(p === 'denied' ? 'Bạn đã chặn thông báo của Xanh24.' : 'Bạn chưa cho phép thông báo.');
@@ -160,6 +195,7 @@
     });
   }
   function current() {
+    if (APP) return Promise.resolve(APP.sub && { endpoint: APP.sub.endpoint, unsubscribe: function () { return ask({ on: false }); } });
     if (!can) return Promise.resolve(null);
     return navigator.serviceWorker.getRegistration('/').then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; });
   }
@@ -172,6 +208,14 @@
   /* đã cho phép từ trước: nối lại máy này với tài khoản đang đăng nhập (đổi tài khoản, trình duyệt đổi địa chỉ nhận tin) */
   var READY = Promise.resolve();
   function resync() {
+    if (APP) {  /* đã cho app hiện thông báo: tự nối, không bắt bấm thêm */
+      if (get(OFF) || !token()) return READY;
+      return (READY = (APP.perm ? Promise.resolve(APP) : ask({})).then(function (s) {
+        if (s.perm !== 'ok') return;
+        var k = get(SYNC); if (s.sub && k.indexOf(mark(s.sub)) === 0 && Date.now() - k.slice(mark(s.sub).length) < 864e5) { SUBBED = true; return; }
+        return appSub();
+      }).catch(function () {}));
+    }
     if (!can || Notification.permission !== 'granted' || get(OFF) || !token()) return READY;
     return (READY = current().then(function (s) {  /* cùng tài khoản, cùng máy: mỗi ngày báo máy chủ một lần là đủ */
       var k = get(SYNC); if (s && k.indexOf(mark(s)) === 0 && Date.now() - k.slice(mark(s).length) < 864e5) { SUBBED = true; return; }
@@ -192,13 +236,14 @@
   });
   /* đọc rồi thì gỡ thông báo của cuộc trò chuyện đó khỏi khay */
   function clear(room) {
+    if (APP) return native({ clear: +room || 0 });
     if (!can) return;
     navigator.serviceWorker.getRegistration('/').then(function (r) { return r ? r.getNotifications() : []; }).then(function (l) {
       l.forEach(function (n) { if (room ? n.data && n.data.room === room : !/^(room|call)-/.test(n.tag)) n.close(); });
     }).catch(function () {});
   }
 
-  window.X24Notify = { state: state, enable: enable, test: test, disable: disable, logout: logout, clear: clear, resync: resync, call: dial, ready: function () { return READY; }, tick: function () { BUSY = false; tick(); } };
+  window.X24Notify = { app: !!APP, settings: function () { native({ settings: true }); }, state: state, enable: enable, test: test, disable: disable, logout: logout, clear: clear, resync: resync, call: dial, ready: function () { return READY; }, tick: function () { BUSY = false; tick(); } };
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   ['pointerdown', 'keydown'].forEach(function (k) { document.addEventListener(k, wakeAudio, { once: true, passive: true }); });
   document.addEventListener('pointerdown', function () { USED = Date.now(); }, { passive: true });

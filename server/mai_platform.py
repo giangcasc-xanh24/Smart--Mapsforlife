@@ -88,6 +88,11 @@ CATALOG = [
     ("K10", "Trang cá nhân", "/dashboard/user", None, "Mở bằng nút tài khoản ở góc trên bên phải; đăng xuất cũng ở đó. Hồ sơ, địa chỉ nhà, địa điểm đã lưu, Túi Xu, đổi mật khẩu. Địa chỉ nhà lưu một lần trong tài khoản, dùng chung cho web và app: nói với Mai \"Nhập địa chỉ nhà\" hoặc \"Đây là nhà tôi\" lúc đang ở nhà, sau đó nói \"Chỉ đường về nhà\". Quên mật khẩu thì lấy lại qua email."),
     ("K11", "Quản trị toà nhà", "/console", _on("console"), "Dành cho ban quản lý, lễ tân và doanh nghiệp thuê: mời khách, duyệt khách, theo dõi ra vào."),
     ("K12", "Cài ứng dụng Xanh24 Go!", "/#app", None, "Cài từ trang chủ xanh24.com, nút \"Tải app\": điện thoại Android, iPhone và máy tính."),
+    ("K21", "Synera Group, liên hệ Xanh24", "/lien-he", None,
+     "Synera Group (Công ty Cổ phần Hợp tác Toàn Cầu Synera Group) là đơn vị được uỷ quyền phát triển và khai thác thương mại Xanh24. Bản quyền Xanh24 thuộc về Công ty TNHH Công nghệ và Truyền thông Xanh24. Triết lý \"Synergy\" (cộng hưởng), khẩu hiệu \"Sức mạnh cộng hưởng, Kiến tạo giá trị tử tế\", "
+     "giá trị cốt lõi: kinh doanh tử tế, sáng tạo đột phá, kết nối bền vững. Hệ sinh thái: Xanh24 (trạm số thông minh, quảng cáo ngoài trời kết hợp mua sắm trên điện thoại), Vyron (công nghệ, dữ liệu, AI và IoT), "
+     "Mizuyo (lọc nước, thiết bị gia dụng theo tiêu chuẩn Nhật Bản). Hotline 0941651688: mở xanh24.com/alo để nhắn ngay trên Xanh24 Go! hoặc Zalo. Email quantri2@synera.com.vn. Địa chỉ 38 Bà Triệu, phường Cửa Nam, Hà Nội. Website synera.com.vn. "
+     "Khách hỏi liên hệ, hợp tác, gặp người thật, khiếu nại, Xanh24 của ai thì dùng mục này."),
     ("K13", "Chính sách bảo mật", "/chinh-sach-bao-mat", None,
      "Cách Xanh24 xử lý dữ liệu cá nhân. Đơn vị được uỷ quyền khai thác thương mại: Công ty Cổ phần Hợp tác Toàn Cầu Synera Group, Tầng 5, 38 Bà Triệu, phường Cửa Nam, Hà Nội; "
      "điện thoại 0941651688, email quantri2@synera.com.vn."),
@@ -95,7 +100,7 @@ CATALOG = [
 # Trang có thật nhưng không giới thiệu cho khách: nội bộ, bản thử, hoặc đường dẫn ngắn / phụ của trang đã có trong danh mục
 NOT_LISTED = {"/admin", "/sb/admin", "/cms", "/hrm/login", "/dashboard/admin", "/dashboard/kiosk", "/demo", "/download", "/downloads", "/quen-mat-khau",
               "/", "/home", "/mai", "/shop", "/account", "/campaigns", "/campaigns/new", "/kiosk", "/tui-xu", "/phim-ngan",
-              "/films/mai", "/films/man-hinh", "/m4l", "/sb/kiosk", "/sb/quet-thu", "/mai-oi", "/mai-nghe"}
+              "/films/mai", "/films/man-hinh", "/m4l", "/sb/kiosk", "/sb/quet-thu", "/mai-oi", "/mai-nghe", "/alo"}
 
 ASK_FILM = re.compile(r" (x24|comedy|films?|clips?|videos?|youtube|linh|tieu pham|phim hai|phim ngan|kenh hai|hai huoc|hai kich|phim (cua )?xanh24|giai tri|cuoi|chan qua|buon qua|tap (moi|nao|phim)) ")
 

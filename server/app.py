@@ -59,6 +59,7 @@ from x24_cinema import init_cinema, xcin  # noqa: E402
 from x24_guest import init_guest, xg  # noqa: E402
 from mai_call import call_bp  # noqa: E402
 from mai_care import care_bp, init_care  # noqa: E402
+from x24_contact import contact_bp  # noqa: E402
 from mai_home import hm as mai_home_bp, init_home  # noqa: E402
 from mai_app import init_mai_app, ma as mai_app_bp  # noqa: E402
 from x24_kyc import init_kyc, kyc_bp  # noqa: E402
@@ -148,6 +149,7 @@ app.register_blueprint(xea)
 app.register_blueprint(xcin)
 app.register_blueprint(xg)
 app.register_blueprint(care_bp)
+app.register_blueprint(contact_bp)
 app.register_blueprint(mai_app_bp)
 app.register_blueprint(mai_home_bp)
 app.register_blueprint(call_bp)

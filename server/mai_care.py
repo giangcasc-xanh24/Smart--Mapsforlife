@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify, request
 
 import mai_call
+import x24_contact
 import x24_push
 from db import connect, ex, now, q
 
@@ -626,6 +627,8 @@ def _rooms(uid):
     for m in q("SELECT * FROM x24_room_members WHERE uid=? AND left_at IS NULL", (uid,)):
         r = q("SELECT * FROM x24_rooms WHERE id=?", (m["room_id"],), one=True)
         last = q("SELECT * FROM x24_room_msgs WHERE room_id=? ORDER BY id DESC LIMIT 1", (m["room_id"],), one=True)
+        if not last and r["created_by"] != uid and r["duo"] and uid in x24_contact.owners():
+            continue  # khách mới mở ô nhắn hotline, chưa viết gì
         un = q("SELECT COUNT(*) AS n FROM x24_room_msgs WHERE room_id=? AND id>? AND uid<>?", (m["room_id"], m["last_read"] or 0, uid), one=True)["n"]
         out.append({"id": r["id"], "name": _room_name(r, uid), "mai": bool(r["mai"]), "unread": un, "at": r["updated_at"],
                     "last": f"{'Mai' if not last['uid'] else 'Bạn' if last['uid'] == uid else _short(last['uid'])}: {last['text'][:80]}" if last else ""})
@@ -1051,6 +1054,11 @@ def _members(rid):
 def _room_name(r, uid):
     if r["name"]:
         return r["name"]
+    two = [int(x) for x in r["duo"].split("-")[:2]] if r["duo"] else []
+    if uid in two:  # khách nhắn hotline thấy tên đơn vị, không chỉ tên người
+        o = two[0] if two[1] == uid else two[1]
+        if o in x24_contact.owners() and not are_friends(uid, o):
+            return f"{x24_contact.ORG} · {_nm(o)}"
     names = [_short(u) if r["duo"] == "" else _nm(u) for u in _members(r["id"]) if u != uid]
     return ", ".join(names[:4]) or "Trò chuyện"
 
@@ -1096,6 +1104,14 @@ def room_new():
     return jsonify(ok=True, id=rid), 201
 
 
+@care_bp.route("/api/public/care/contact", methods=["POST"])
+def contact_room():
+    """Nhắn cho Synera Group (đường dẫn ngắn /alo): vào thẳng cuộc trò chuyện, không cần kết bạn."""
+    uid = _uid()
+    _limit(f"lh|{uid}", 20, 3600)
+    return jsonify(ok=True, id=x24_contact.room(uid))
+
+
 @care_bp.route("/api/public/care/rooms/<int:rid>")
 def room_get(rid):
     uid = _uid()
@@ -1126,7 +1142,7 @@ def _room_note(r, uid, n, sender):
     """Lời báo có tin nhắn mới: ai nhắn, ở đâu, mấy tin; không kèm nội dung."""
     who = _nm(sender) if sender else "Mai"
     one = "Gửi bạn một tin nhắn" if r["duo"] and sender else f"{who} vừa nhắn trong nhóm" if not r["duo"] else "Mai vừa nhắn"
-    return {"t": who if r["duo"] and sender else _room_name(r, uid), "b": (f"Có {n} tin nhắn mới" if n > 1 else one) + ". Chạm để đọc.",
+    return {"t": _room_name(r, uid), "b": (f"Có {n} tin nhắn mới" if n > 1 else one) + ". Chạm để đọc.",
             "u": f"{TAB_URL}&room={r['id']}", "g": f"room-{r['id']}", "room": r["id"]}
 
 
@@ -1228,7 +1244,9 @@ def room_msg(rid):
     if r["duo"]:
         a, b, _ = r["duo"].split("-")
         if not are_friends(int(a), int(b)):
-            raise Bad("Hai người không còn là bạn bè nên không nhắn được nữa", 403)
+            if not x24_contact.is_pair(int(a), int(b)):
+                raise Bad("Hai người không còn là bạn bè nên không nhắn được nữa", 403)
+            duo_room(int(a), int(b), r["mai"])  # người trực hotline đã rời thì tin mới vẫn tới
     t = now()
     mid = ex("INSERT INTO x24_room_msgs(room_id,uid,text,created_at) VALUES(?,?,?,?)", (rid, uid, text, t))
     ex("UPDATE x24_rooms SET updated_at=? WHERE id=?", (t, rid))
