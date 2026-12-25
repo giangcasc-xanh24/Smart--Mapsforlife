@@ -148,7 +148,7 @@
   }
   /* ---------- gắn máy chạy app "Mai cho ông bà" (server/mai_app.py) ---------- */
   const APP = "/api/public/mai-app";
-  function claimForm() { modal(`<h3>Gắn máy cho ông bà</h3><p class="sub">Mở app “Mai cho ông bà” trên điện thoại, máy tính bảng hoặc đồng hồ của người thân, rồi nhập 6 số đang hiện trên máy.</p><form id="knF"><label>Mã 6 số</label><input name="c" inputmode="numeric" autocomplete="off" required pattern="[0-9 ]{6,7}" maxlength="7" title="6 chữ số"><button class="btn w100">Tiếp tục</button></form>`);
+  function claimForm() { modal(`<h3>Gắn máy cho ông bà</h3><p class="sub">Mở app “Mai cho ông bà” trên điện thoại, máy tính bảng hoặc đồng hồ của người thân, rồi nhập 6 số đang hiện trên máy. Chưa có app thì <a href="/tien-ich" target="_blank">tải ở mục Tiện ích</a>.</p><form id="knF"><label>Mã 6 số</label><input name="c" inputmode="numeric" autocomplete="off" required pattern="[0-9 ]{6,7}" maxlength="7" title="6 chữ số"><button class="btn w100">Tiếp tục</button></form>`);
     $("#knF").onsubmit = ev => { ev.preventDefault(); claim(ev.target.c.value.replace(/\s/g, "")); }; }
   function claim(code) {
     api(`${APP}/claim/${encodeURIComponent(code)}`).then(j => {

@@ -1,6 +1,7 @@
 <resources>
+    <color name="chao">#2A3A33</color>
     <style name="MaiTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">@color/chao</item>
         <item name="android:windowSwipeToDismiss">false</item>
     </style>
     <style name="WatchTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">

@@ -33,8 +33,9 @@
     // Đoạn dài không để hết trên địa chỉ (máy chủ giới hạn độ dài): gửi kèm qua sessionStorage, /guest ghép lại
     if (q.length > 300) try { sessionStorage.setItem('x24_long_q', q); } catch (e) {}
     var src = '/guest/?embed=1&q=' + encodeURIComponent(q.slice(0, 300));
-    wrap.innerHTML = '<iframe title="Trò chuyện với Mai" allow="microphone; clipboard-write; web-share" src="' + esc(src) + '"></iframe>';
+    wrap.innerHTML = '<iframe title="Trò chuyện với Mai" allow="microphone; autoplay; clipboard-write; web-share" src="' + esc(src) + '"></iframe>';
     chat.classList.add('on');
+    if (window.MaiWake) MaiWake.release(); // từ đây khung trò chuyện nghe "Mai ơi", trang chủ nhả micro
     $('#askFull').href = '/guest/';
     chat.scrollIntoView({behavior: 'smooth', block: 'start'});
   }
@@ -52,6 +53,9 @@
   /* Mic: nghe ngay tại ô hỏi, nói xong tự gửi (/js/mai-voice.js). Máy không nghe được thì nút tự ẩn. */
   if (window.MaiVoice) MaiVoice.attach({btn: $('#askM'), input: input, lang: 'vi', onText: ask, onState: function (s, note) { $('#askN').textContent = note || ''; }});
   else $('#askM').hidden = true;
+  /* Gọi "Mai ơi" không cần bấm nút (/js/mai-wake.js) */
+  if (window.MaiWake) MaiWake.attach({btn: $('#askV'), onText: function (t) { try { sessionStorage.setItem('x24_by_voice', '1'); } catch (e) {} ask(t); }, onState: function (s, note) { $('#askN').textContent = s === 'load' ? '' : note || ''; }});
+  $('#askM').addEventListener('click', function (e) { if (window.MaiWake && MaiWake.on()) { e.stopImmediatePropagation(); e.preventDefault(); MaiWake.listen(); } }, true);
   document.addEventListener('visibilitychange', function () { if (document.hidden && window.MaiVoice) MaiVoice.cancel(); });
   $$('.opt').forEach(function (b) { b.addEventListener('click', function () { $$('.opt').forEach(function (x) { x.classList.toggle('on', x === b); }); }); });
 

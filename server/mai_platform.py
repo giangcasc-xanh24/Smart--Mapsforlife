@@ -37,7 +37,7 @@ CATALOG = [
     ("K3", "Sự kiện Hà Nội", "/events/", _on("x24_events"), "Sự kiện, lễ hội, trận bóng tâm điểm ở Hà Nội, cập nhật tự động; lưu, thích, thêm vào lịch."),
     ("K4", "Lịch chiếu phim", "/events/phim", _on("x24_cinema"), "Phim đang chiếu và giờ chiếu ở các rạp Hà Nội (khác với Films Xanh24 là phim hài ngắn của Xanh24)."),
     ("K5", "Trò chuyện với Mai", "/guest/", _on("x24_guest"),
-     "Hỏi Mai miễn phí, không cần đăng nhập; gõ hoặc nói, nghe Mai đọc. Mai chỉ đường, tìm quán quanh đây, thời tiết, tư vấn du lịch, tìm và so sánh hàng để mua, soạn văn bản, dạy học."),
+     "Hỏi Mai miễn phí, không cần đăng nhập; gõ hoặc nói, nghe Mai đọc. Bật \"Mai ơi\" dưới ô chat thì chỉ cần gọi \"Mai ơi\" rồi hỏi, nói xong Mai tự gửi và nghe tiếp câu hỏi thêm. Mai chỉ đường, tìm quán quanh đây, thời tiết, tư vấn du lịch, tìm và so sánh hàng để mua, soạn văn bản, dạy học."),
     ("K14", "Mai chăm sóc người thân, kết bạn, trò chuyện, gọi thoại và gọi video", "/guest/?tab=kn", _on("mai_care"),
      "Mục Người thân & bạn bè ở trang Mai (cần đăng nhập). Lập tài khoản cho bố mẹ, ông bà; họ quét QR một lần và bấm đồng ý, Mai bầu bạn, để ý sức khoẻ; người thân hỏi Mai để biết ý chính, "
      "lưu số liên lạc khẩn cấp, được báo trong ứng dụng và qua email khi có dấu hiệu nguy cấp hoặc lâu không thấy phản hồi (Mai không tự gọi điện, nhắn SMS). "
@@ -45,9 +45,9 @@ CATALOG = [
      "trò chuyện riêng (Mai không đọc) hoặc chung có Mai tham dự. "
      "Gọi thoại, gọi video miễn phí giữa hai người đã kết bạn (cần mạng Internet, tính dung lượng 3G/4G): bấm nút gọi trong cuộc trò chuyện riêng, hoặc bảo Mai 'gọi video cho' kèm tên; chưa gọi được theo nhóm và không gọi ra số điện thoại thường. "
      "Có tin nhắn mới thì hiện số đỏ và thẻ báo khi đang mở Xanh24; bấm Bật thông báo trong mục này thì điện thoại báo cả khi không mở trang (iPhone cần thêm Xanh24 Go! vào Màn hình chính trước)."),
-    ("K17", "App Mai cho ông bà", "/guest/?tab=kn", _on("mai_app"),
-     "App Android riêng cho người cao tuổi, cài lên điện thoại, máy tính bảng hoặc đồng hồ Wear OS: con cháu quét mã một lần là máy nhớ, ông bà không phải đăng nhập. Gọi \"Mai ơi\" rồi nói chuyện, "
-     "nghe nhạc, nghe tin, nút gọi người nhà và nút Báo khẩn. Trên đồng hồ thì chạm để nói. Chưa có cho iPhone, iPad, Apple Watch. Gắn và gỡ máy trong mục Người thân & bạn bè."),
+    ("K17", "Tiện ích: app Mai cho ông bà", "/tien-ich", _on("mai_app"),
+     "App Android riêng cho người cao tuổi, cài lên điện thoại, máy tính bảng hoặc đồng hồ Wear OS: đăng nhập ngay trong app (nút Đăng nhập trên máy này) hoặc con cháu quét mã một lần là máy nhớ; đăng nhập trên trang web không thay được bước này, ông bà không phải đăng nhập. Gọi \"Mai ơi\" rồi nói chuyện, "
+     "nghe nhạc, nghe tin, nút gọi người nhà và nút Báo khẩn. Trên đồng hồ thì chạm để nói. Chưa có cho iPhone, iPad, Apple Watch. Ai cũng tải được, miễn phí, ở mục Tiện ích trên menu (xanh24.com/tien-ich). Gắn và gỡ máy trong mục Người thân & bạn bè."),
     ("K15", "Nghe nhạc theo yêu cầu cùng Mai", "/guest/", _on("mai_music"),
      "Trong ô chat, nói hoặc gõ \"Mở bài Tình anh bán chiếu\", \"Mở nhạc bolero xưa\", \"Mở nhạc trẻ\", \"Mở nhạc remix\", \"Mở truyện đêm khuya\", \"Mở truyện ma Đình Soạn\", tên bài hoặc tên ca sĩ: Mai tìm trên YouTube và phát ngay trong trang. Hẹn giờ 15, 30, 60 phút tự nghỉ, nút to nhỏ, đổi bài; "
      "nói \"to lên\", \"nhỏ lại\", \"tắt nhạc\" cũng được. Khoá màn hình hoặc sang ứng dụng khác thì nhạc tạm dừng."),

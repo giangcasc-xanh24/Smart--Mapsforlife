@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#008B3E">
+<title>Tiện ích · Xanh24 Go!</title>
+<meta name="description" content="Tải app Mai cho ông bà: gọi “Mai ơi” là trò chuyện, nghe nhạc, nghe tin, gọi người nhà. Miễn phí, không cần đăng nhập.">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/x24-ui.css">
+<style>
+main{padding:34px 0 60px}
+h1{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.2;margin:0 0 6px;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--mu);margin:0 0 26px;max-width:62ch}
+.ut{display:grid;grid-template-columns:minmax(260px,400px) 1fr;border:1px solid var(--li);border-radius:26px;overflow:hidden;box-shadow:var(--sh)}
+.ut .pic{background:#2A3A33 center 30%/cover;min-height:340px}.ut .pic img{width:100%;height:100%;object-fit:cover;object-position:center 28%}
+.ut .tx{padding:28px 32px;min-width:0}
+.ttl{display:flex;gap:16px;align-items:center;margin-bottom:12px}.ttl img{width:76px;height:76px;border-radius:18px;flex:none}
+.ttl h2{margin:0;font-size:1.5rem;line-height:1.2;font-weight:800}.ttl small{color:var(--mu);display:block;margin-top:3px}
+.ut ul{margin:0 0 18px;padding-left:20px}.ut li{margin:.3em 0}
+.get{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.get .btn{min-height:56px;font-size:1.08rem}
+.get[hidden]{display:none}.qr{display:flex;gap:12px;align-items:center;color:var(--mu);font-size:.92rem;max-width:300px}.qr svg{width:104px;height:104px;flex:none;border:1px solid var(--li);border-radius:12px}
+.nt{color:var(--mu);font-size:.93rem;margin:12px 0 0}
+.st{margin-top:34px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:0;list-style:none;counter-reset:s}
+.st li{border:1px solid var(--li);border-radius:20px;padding:18px 20px;counter-increment:s}.st li::before{content:counter(s);display:flex;width:34px;height:34px;border-radius:50%;background:var(--gs);color:var(--g);font-weight:800;align-items:center;justify-content:center;margin-bottom:8px}
+.st b{display:block}.h2{margin:40px 0 0;font-size:1.3rem;font-weight:800}
+.pw{margin-top:34px;display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--li);border-radius:20px;padding:20px 24px}.pw div{flex:1;min-width:230px}.pw b{display:block;font-size:1.1rem}.pw span{color:var(--mu)}
+.st b+span{color:var(--mu)}.logo img{height:34px;width:auto}
+@media(max-width:860px){.st{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){main{padding-top:22px}.wrap{padding:0 16px}.ut{grid-template-columns:1fr}.ut .pic{height:225px;min-height:0}.ut .tx{padding:20px}.get .btn{width:100%}.qr{display:none}}
+@media(max-width:480px){.st{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="hd"><div class="wrap">
+  <a class="logo" href="/" aria-label="Xanh24 Go! trang chủ"><img src="/assets/brand/logo-doc.png" alt="Xanh24 Go!"></a>
+  <nav class="nav" aria-label="Menu chính">
+    <a href="/" style="display:block">Trang chủ</a><a href="/ban-do">Khám phá</a><a href="/events/">Sự kiện</a><a href="/films" data-films hidden>Films</a><a href="/tui-xu">Túi Xu</a><a class="on" href="/tien-ich">Tiện ích</a><a href="/campaigns">Đối tác</a>
+  </nav>
+  <div class="sp"></div>
+  <button class="menu-b" aria-label="Mở menu" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div></header>
+<main><div class="wrap">
+  <h1>Tiện ích</h1>
+  <p class="sub">Ứng dụng của Xanh24 cho bạn và người thân. Miễn phí, ai cũng tải được.</p>
+  <section class="ut" id="mai-cho-ong-ba">
+    <div class="pic"><img src="/assets/mai-app/chao.webp" alt="Mai đứng trên điện thoại, trò chuyện với bà bên ấm trà" width="720" height="900"></div>
+    <div class="tx">
+      <div class="ttl"><img src="/assets/mai-app/icon.webp" alt="" width="76" height="76"><div><h2>Mai cho ông bà</h2><small id="ver">Điện thoại, máy tính bảng Android và đồng hồ Wear OS</small></div></div>
+      <ul>
+        <li>Gọi “Mai ơi” rồi nói, không phải bấm nút, không phải đăng nhập</li>
+        <li>Trò chuyện, nghe nhạc xưa, nghe tin, hỏi giờ, hỏi thời tiết</li>
+        <li>Gọi thoại, gọi video cho con cháu; có nút Báo khẩn</li>
+        <li>Cài một lần: đăng nhập ngay trong app, hoặc con cháu quét mã giúp</li>
+      </ul>
+      <div class="get" id="get" hidden><a class="btn pri" id="dl" href="#"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Tải app cho Android</span></a>
+        <div class="qr"><span id="qr"></span><span>Đang xem trên máy tính? Dùng camera của máy cần cài quét mã này.</span></div></div>
+      <p class="nt" id="note">Đang tìm bản mới nhất…</p>
+    </div>
+  </section>
+  <h2 class="h2">Cài trong vài phút</h2>
+  <ol class="st">
+    <li><b>Bấm Tải app</b><span>Làm ngay trên máy của ông bà.</span></li>
+    <li><b>Mở tệp vừa tải</b><span>Vuốt từ mép trên màn hình xuống, chạm thông báo tải xong.</span></li>
+    <li><b>Cho phép cài</b><span>Máy hỏi nguồn không xác định thì bật “Cho phép từ nguồn này”, quay lại rồi bấm Cài đặt.</span></li>
+    <li><b>Đăng nhập trong app</b><span>Bấm “Đăng nhập trên máy này”, hoặc con cháu lấy điện thoại của mình quét mã trên màn.</span></li>
+  </ol>
+  <div class="pw"><div><b>Xanh24 Go! trên màn hình chính</b><span>Mở Xanh24 như một ứng dụng trên Android, iPhone và máy tính.</span></div><a class="btn sec" href="/#app">Xem cách cài</a></div>
+</div></main>
+<footer class="ft"><div class="wrap"><div class="cp">© 2026 Xanh24 Go! · <a href="/chinh-sach-bao-mat">Chính sách bảo mật</a></div></div></footer>
+<script src="/js/x24-auth.js"></script>
+<script type="module">
+import { qrSVG } from '/js/qr.js';
+const $ = s => document.querySelector(s), ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+const mb = $('.menu-b'); mb.onclick = () => mb.setAttribute('aria-expanded', $('.nav').classList.toggle('on'));
+$('#qr').innerHTML = qrSVG(location.origin + '/tien-ich', {size: 104, margin: 2, dark: '#111827'});
+fetch('/api/public/tien-ich', {cache: 'no-store'}).then(r => r.ok ? r.json() : Promise.reject()).then(j => {
+  const a = (j.items || []).find(x => x.id === 'mai-cho-ong-ba');
+  if (!a) { $('#note').textContent = 'App đang được chuẩn bị, bạn quay lại sau nhé.'; return; }
+  $('#dl').href = a.url; $('#get').hidden = false;
+  $('#ver').textContent = `Bản ${a.version}${a.trial ? ' (thử nghiệm)' : ''} · ${Math.round(a.size / 1048576)} MB · Android 7 trở lên`;
+  $('#note').textContent = ios ? 'App chưa có cho iPhone, iPad. Bạn tải trên máy Android của ông bà nhé.' : 'Nên tải bằng Wi-Fi. Chạy được trên điện thoại, máy tính bảng Android và đồng hồ Wear OS.';
+}).catch(() => { $('#note').textContent = 'Chưa tải được thông tin, bạn kiểm tra mạng rồi mở lại trang nhé.'; });
+</script>
+<script src="/js/x24-tabbar.js" defer></script>
+</body>
+</html>

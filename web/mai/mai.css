@@ -35,9 +35,10 @@ footer{padding:.4em .8em .7em;display:grid;gap:.45em}
 #mod .cd6{font-size:2em;letter-spacing:.3em;text-align:center;line-height:1.1}#mod .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em}#mod small{color:var(--mu);font-size:.72em}
 .pair .line{font-size:1.3em;font-weight:700;background:var(--card);border:2px solid var(--li);border-radius:var(--r);padding:.6em .8em}.pair input{font:inherit;font-size:1.6em;width:6em;text-align:center;letter-spacing:.2em;padding:.2em;border:2px solid var(--li);border-radius:14px;display:block;margin:.3em auto 0}
 .pair ul{text-align:left;margin:0;padding-left:1.1em;max-width:27em}.pair button{width:min(100%,20em)}
+.pair form{width:min(100%,20em);display:flex;flex-direction:column;gap:.6em;text-align:left}.pair form label{font-weight:700}.pair form input{width:100%;box-sizing:border-box;font-size:1.05em;text-align:left;letter-spacing:0;padding:.55em .6em}.pair form button{width:100%}.pair .er{color:#b3261e;font-weight:700}.pair .er:empty{display:none}
 body.setup>header,body.setup>main,body.setup>footer{display:none}
 @media (orientation:landscape){main{flex-direction:row;align-items:stretch}.who{flex:0 0 32%;align-items:center}.av{height:auto;width:min(100%,52vh)}footer{grid-template-columns:1.1fr 2fr}.row{grid-template-columns:repeat(4,1fr)}.row button{font-size:.86em}
-.pair{display:grid;grid-template-columns:auto minmax(0,24em);justify-content:center;align-content:center;column-gap:1.4em;text-align:left}.pair .qr{grid-row:1/9}.pair::before,.pair::after{display:none}.pair.one{grid-template-columns:minmax(0,28em)}}
+.pair{display:grid;grid-template-columns:auto minmax(0,24em);justify-content:center;align-content:center;column-gap:1.4em;text-align:left}.pair .qr{grid-row:1/9;grid-column:1}.pair::before,.pair::after{display:none}.pair.one{grid-template-columns:minmax(0,28em)}}
 /* Ban đêm: nền tối để không chói, vẫn đọc được giờ và gọi được Mai */
 body.night{--bg:#0C120E;--card:#18211B;--tx:#E8EFEA;--mu:#A9B5AD;--li:#2E3A32;--g:#5CCB88;--or:#FFA36B;--red:#D9443A}body.night .pri,body.night #go{color:#08130C}body.night[data-st=listen] #go,body.night[data-st=speak] #go{background:var(--card);color:var(--tx)}body.night .nt{background:#2A2118;border-color:#6B4A2B}body.night .av{opacity:.6}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

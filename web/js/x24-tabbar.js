@@ -131,18 +131,22 @@
     if (!sheet) {
       sheet = document.createElement('div');
       sheet.id = 'x24mai'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-label', 'Trò chuyện với Mai');
-      sheet.innerHTML = '<button type="button" class="close" aria-label="Đóng">' + IC.x + '</button><div class="sheet"><iframe title="Trò chuyện với Mai" src="/guest/?embed=1' + (want ? '&tab=kn' + (room ? '&room=' + room : '') : '') + '" allow="microphone; clipboard-write; web-share"></iframe></div>';
+      sheet.innerHTML = '<button type="button" class="close" aria-label="Đóng">' + IC.x + '</button><div class="sheet"><iframe title="Trò chuyện với Mai" src="/guest/?embed=1' + (want ? '&tab=kn' + (room ? '&room=' + room : '') : '') + '" allow="microphone; autoplay; clipboard-write; web-share"></iframe></div>';
       document.body.appendChild(sheet);
       sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('.close')) closeMai(); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMai(); });
     }
-    sheet.classList.add('open');
+    sheet.classList.add('open'); ears(true);
     if (had) try { var m = sheet.querySelector('iframe').contentWindow.MaiCare; if (m) { if (want) m.go(room); else m.wake(); } } catch (e) {}
     document.documentElement.style.overflow = 'hidden';
   }
+  /** Gọi "Mai ơi" (mai-wake.js): chỉ một nơi được mở micro, cửa sổ Mai hoặc trang phía sau. */
+  function ears(open) {
+    try { if (window.MaiWake) window.MaiWake.pause('sheet', open); var w = sheet.querySelector('iframe').contentWindow; if (w.MaiWake) w.MaiWake.pause('sheet', !open); } catch (e) {}
+  }
   function closeMai() {
     if (!sheet) return;
-    sheet.classList.remove('open');
+    sheet.classList.remove('open'); ears(false);
     // Khung chỉ bị ẩn chứ không tắt: phải bảo Mai ngừng nói, ngừng nghe
     try { var w = sheet.querySelector('iframe').contentWindow; if (w.MaiSpeak) w.MaiSpeak.stop(); if (w.MaiVoice && w.MaiVoice.cancel) w.MaiVoice.cancel(); } catch (e) {}
     document.documentElement.style.overflow = '';

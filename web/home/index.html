@@ -37,6 +37,7 @@ window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();win
       <a href="/events/">Sự kiện</a>
       <a href="/films" data-films hidden>Films</a>
       <a href="/tui-xu">Túi Xu</a>
+      <a href="/tien-ich">Tiện ích</a>
       <a href="/campaigns">Đối tác</a>
     </nav>
     <div class="sp"></div>
@@ -97,6 +98,7 @@ window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();win
           <button class="btn pri" type="submit">Hỏi Mai thử <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </form>
         <div class="askn" id="askN" role="status"></div>
+        <button id="askV" hidden></button>
         <div class="chips">
           <button class="chip" data-q="Tối nay có gì chơi?">🌙 Tối nay có gì chơi?</button>
           <button class="chip" data-q="Quán phở ngon gần đây">🍜 Quán phở ngon gần đây</button>
@@ -298,7 +300,7 @@ window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();win
     <div class="cols">
       <div class="lg"><img src="/assets/brand/logo-ngang.png" alt="Xanh24 Go!" style="height:32px;width:auto"><div style="color:var(--mu)">Hỏi Mai, đi đâu cũng có người dẫn.</div></div>
       <div><h4>Khám phá</h4><a href="/mai">Hỏi Mai</a><a href="/ban-do">Bản đồ</a><a href="/events/">Sự kiện</a><a href="/events/phim">Lịch chiếu phim</a><a href="/films" data-films hidden>Films Xanh24</a></div>
-      <div><h4>Dịch vụ</h4><a href="/tui-xu">Túi Xu Go!</a><a href="/campaigns">Đối tác quảng cáo</a><a href="/kiosk">Màn hình kiosk</a><a href="#app" class="dl">Tải ứng dụng</a></div>
+      <div><h4>Dịch vụ</h4><a href="/tui-xu">Túi Xu Go!</a><a href="/campaigns">Đối tác quảng cáo</a><a href="/kiosk">Màn hình kiosk</a><a href="/tien-ich">Tiện ích</a><a href="#app" class="dl">Tải ứng dụng</a></div>
       <div><h4>Xanh24</h4><a href="#gioi-thieu">Giới thiệu</a><a href="mailto:quantri2@synera.com.vn">Email liên hệ</a><a href="tel:+84941651688">Gọi 0941 651 688</a><a href="/chinh-sach-bao-mat">Chính sách bảo mật</a><a href="https://www.youtube.com/@xanh24smart" target="_blank" rel="noopener">YouTube</a></div>
     </div>
     <div class="cp">© 2026 Xanh24 Go!</div>
@@ -318,6 +320,7 @@ window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();win
   </div>
 </div>
 <script src="/js/mai-voice.js" defer></script>
+<script src="/js/mai-wake.js" defer></script>
 <script src="/js/x24-home.js" defer></script>
 <script src="/js/x24-tabbar.js" defer></script>
 <script src="/js/x24-ads.js" defer></script>

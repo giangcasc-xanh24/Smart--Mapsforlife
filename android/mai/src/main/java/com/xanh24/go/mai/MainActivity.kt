@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
@@ -56,6 +57,8 @@ class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private var web: WebView? = null
     private var down: View? = null
+    private var hello: View? = null
+    private var helloAt = 0L
     private var failed = false
     private var reply: JavaScriptReplyProxy? = null
     private var stt: Stt? = null
@@ -75,6 +78,11 @@ class MainActivity : Activity() {
         prefs = Prefs(this)
         root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(246, 248, 244)) }
         setContentView(root)
+        if (!intent.getBooleanExtra("wake", false) && !intent.getBooleanExtra("ring", false)) {
+            hello = Welcome(this).also { root.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+            helloAt = SystemClock.uptimeMillis()
+            ui.postDelayed({ welcomed(true) }, 10_000)
+        }
         applyMode()
         UpdateJob.plan(this)
         tts = TextToSpeech(this) { ok -> ttsOk = ok == TextToSpeech.SUCCESS && (tts?.setLanguage(Locale("vi", "VN")) ?: -1) >= 0; if (ttsOk) tts?.setSpeechRate(0.92f) }
@@ -98,9 +106,19 @@ class MainActivity : Activity() {
         val ring = i.getBooleanExtra("ring", false)
         if (!ring && !i.getBooleanExtra("wake", false)) return
         i.removeExtra("wake"); i.removeExtra("ring")
+        welcomed(true)
         // được gọi lúc máy đang khoá: sáng màn và hiện Mai lên trên màn khoá cho lần này
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         if (!ring) onWake() // có người nhà gọi tới: trang vừa hiện lên là tự hỏi máy chủ và đổ chuông
+    }
+
+    /** Trang đã sẵn sàng: cất hình chào, nhưng để hình hiện đủ lâu cho người xem kịp nhìn (lần đầu cài lâu hơn). */
+    private fun welcomed(now: Boolean = false) {
+        val v = hello ?: return
+        val left = helloAt + (if (prefs.key.isEmpty()) 3500 else 1800) - SystemClock.uptimeMillis()
+        if (!now && left > 0) { ui.postDelayed({ welcomed(true) }, left); return }
+        hello = null
+        v.animate().alpha(0f).setDuration(350).withEndAction { root.removeView(v) }
     }
 
     fun onWake() { if (reply != null) emit(JSONObject().put("t", "wake")) else wakePending = true }
@@ -201,6 +219,7 @@ class MainActivity : Activity() {
     }
 
     private fun message(text: String, button: String, act: () -> Unit) {
+        welcomed(true)
         down?.let { root.removeView(it) }
         val d = resources.displayMetrics.density
         down = LinearLayout(this).apply {
@@ -228,6 +247,7 @@ class MainActivity : Activity() {
             "init" -> {
                 emit(info("init").put("key", prefs.key).put("v", BuildConfig.VERSION_NAME).put("model", Build.MODEL ?: "")
                     .put("kind", if (resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"))
+                welcomed()
                 if (wakePending) { wakePending = false; emit(JSONObject().put("t", "wake")) }
             }
             "key" -> { prefs.key = m.optString("key"); if (prefs.key.isEmpty()) { EarService.quit(this); voice.wipe() } }

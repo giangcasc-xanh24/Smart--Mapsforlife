@@ -261,8 +261,17 @@ section.tint+section.blk{padding-top:72px}
 @media (max-width:1560px){
   .ask{display:none}
 }
-@media (max-width:1180px){
+@media (max-width:1560px){
   .logo img{height:42px}
+  .nav a{padding:9px 10px}
+  .hd .wrap{gap:10px}
+  .hd .act .btn.sm{padding:0 13px}
+}
+@media (max-width:1500px){
+  .nav a:first-child{display:none}
+}
+@media (max-width:1300px){
+  .hd .act .btn.pri{display:none}
 }
 @media (max-width:1100px){
   .ask{display:none}

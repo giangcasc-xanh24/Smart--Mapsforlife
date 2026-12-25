@@ -6,7 +6,7 @@
  * - Ảnh tải lên (/uploads): lưu lâu dài.
  * Không lưu: trang & API quản trị, các lệnh POST.
  */
-const VERSION = 'x24-react-1.0.10';  // 1.0.2: "/" là trang chủ mới, bản đồ ở /ban-do
+const VERSION = 'x24-react-1.0.11';  // 1.0.2: "/" là trang chủ mới, bản đồ ở /ban-do
 const SHELL = `${VERSION}-shell`, DATA = `${VERSION}-data`, TILES = 'x24-tiles-v1', MEDIA = 'x24-media-v1';
 const SHELL_FILES = ['/ban-do', '/vendor/maplibre-gl.js', '/vendor/maplibre-gl.css',
   '/assets/logo.png', '/assets/favicon.png', '/manifest.webmanifest'];
@@ -79,6 +79,7 @@ self.addEventListener('fetch', (e) => {
       return;
     }
     if (p.startsWith('/api/') || p.startsWith('/media/')) return; // /media/ chuyển hướng sang link ký có hạn, không lưu
+    if (p.startsWith('/vendor/mai-nghe/')) return; // bộ nghe "Mai ơi" 22 MB: js/mai-wake.js tự giữ một bản
     if (/\.(mp4|webm)$/.test(p)) return; // video: để trình duyệt tự tải theo đoạn (Range), không giữ bản cũ
     if (p.startsWith('/uploads/')) { e.respondWith(cacheFirst(req, MEDIA, MAX_MEDIA)); return; }
     // JS/CSS không có mã băm trong tên: bản cũ đi với HTML mới là lỗi nút, lỗi trang sau mỗi lần cập nhật
