@@ -192,7 +192,29 @@ check(call(nam, "/state")[1]["asks"][0]["name"] == "Nguyễn Lan" and call(lan, 
 call(nam, f"/{fc}/consent", {"agree": False}); check(len(call(lan, "/state")[1]["caring"]) == 1, "từ chối → không theo dõi")
 call(hoa, f"/{cid}", {}, "DELETE"); check(not call(lan, "/state")[1]["caring"] and not K.cared(hoa_id), "mẹ dừng hẳn được")
 
-print("10. Tắt tính năng")
+print("10. Mời từ danh bạ")
+db.ex("DELETE FROM x24_friends"); db.ex("DELETE FROM x24_care")
+K._befriend(lan_id, hoa_id); db.ex("UPDATE cms_accounts SET phone='0912000009' WHERE id=?", (hoa_id,))
+s, j = call(lan, "/friends/invite", {"tels": [["+84 912 000 002"], ["0988 777 666", "0912.000.003"], ["12"], ["0912000009"], ["0912000001"], "0977000111"]})
+p = j["people"]
+check(s == 200 and j["name"] == "Nguyễn Lan" and [sorted(x) for x in p] == [["url"], ["url"], ["bad"], ["friend"], ["url"], ["url"]], "mỗi người một link; không lộ số nào đã có tài khoản")
+check(all(K._fr(lan_id, u)["status"] == "pending" for u in (nam_id, la_id)) and not K.are_friends(lan_id, nam_id) and [a["name"] for a in call(nam, "/state")[1]["friends"]] == ["Nguyễn Lan"], "người đã có tài khoản thấy lời mời, chưa đồng ý thì chưa là bạn")
+check(not any(t in json.dumps([dict(r) for r in db.q("SELECT * FROM x24_links")]) for t in ("988777666", "977000111")), "không lưu số trong danh bạ")
+moi, moi_id = reg("nguoimoi", "0977000111", "moi@example.com", "Lê Mới"); k = code(p[5]["url"])
+check(call(None, "/friends/link/" + k)[1]["name"] == "Nguyễn Lan" and call(None, "/friends/link/" + k, {})[0] == 401, "chưa đăng nhập vẫn biết ai mời, phải đăng nhập mới kết bạn")
+check(call(moi, "/friends/link/" + k, {})[1]["wait"] is False and K.are_friends(lan_id, moi_id), "người được mời đăng ký xong là thành bạn")
+db.ex("DELETE FROM x24_friends"); check(call(la, "/friends/link/" + k, {})[0] == 410, "link riêng chỉ dùng một lần")
+k = code(call(lan, "/friends/invite", {})[1]["url"])
+check(call(la, "/friends/link/" + k, {})[1]["wait"] and not K.are_friends(la_id, lan_id) and call(lan, "/state")[1]["friends"][0]["ask"], "link chung: người lạ mở thì chủ link phải đồng ý")
+check(call(nam, "/friends/link/" + k, {})[1]["wait"] and call(lan, f"/friends/{nam_id}", {"act": "accept"})[0] == 200 and K.are_friends(lan_id, nam_id), "link chung dùng được nhiều người, đồng ý là xong")
+K._befriend(lan_id, la_id, "block"); call(la, "/friends/invite", {"tels": [["0912000001"]]}); check(K._fr(la_id, lan_id)["status"] == "block" and call(la, "/friends/link/" + k, {})[0] == 403, "đã chặn thì không mời lại được")
+check(call(None, "/friends/invite", {})[0] == 401, "phải đăng nhập mới mời được")
+for t in ("Mời bạn bè trong danh bạ", "Mai ơi mở danh bạ của tôi", "gửi lời mời kết bạn cho mọi người trong danh bạ", "mời Lan tham gia Xanh24", "rủ mấy bà bạn dùng xanh24 với", "giới thiệu Xanh24 cho bạn bè", "truy cập danh bạ điện thoại rồi mời giúp tôi"):
+    check((K.handle(t, lan_id) or {}).get("care") == "invite", t)
+for t in ("mời bạn đi ăn thế nào cho lịch sự", "giới thiệu cho tôi cách dùng xanh24", "danh bạ là gì", "tìm công ty ABC trong danh bạ toà nhà", "viết thư mời đám cưới", "giới thiệu xanh24 cho tôi"):
+    check((K.handle(t, lan_id) or {}).get("care") != "invite", "không nhầm: " + t)
+
+print("11. Tắt tính năng")
 os.environ["XANH24_CARE"] = "0"
 check(call(lan, "/state")[1] == {"ok": True, "on": False} and call(lan, "/friends/qr", {})[0] == 404 and K.handle(K.SUGGEST[0], lan_id) is None, "chưa bật thì không có gì thay đổi")
 check("CHƯA có tính năng kết bạn" in E.ctx({"mode": "elder", "pron": "bác"}), "Mai không hứa tính năng chưa bật")
