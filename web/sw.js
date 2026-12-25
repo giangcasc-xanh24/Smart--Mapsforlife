@@ -6,7 +6,7 @@
  * - Ảnh tải lên (/uploads): lưu lâu dài.
  * Không lưu: trang & API quản trị, các lệnh POST.
  */
-const VERSION = 'x24-react-1.0.11';  // 1.0.2: "/" là trang chủ mới, bản đồ ở /ban-do
+const VERSION = 'x24-react-1.0.12';  // 1.0.2: "/" là trang chủ mới, bản đồ ở /ban-do
 const SHELL = `${VERSION}-shell`, DATA = `${VERSION}-data`, TILES = 'x24-tiles-v1', MEDIA = 'x24-media-v1';
 const SHELL_FILES = ['/ban-do', '/vendor/maplibre-gl.js', '/vendor/maplibre-gl.css',
   '/assets/logo.png', '/assets/favicon.png', '/manifest.webmanifest'];
@@ -101,10 +101,13 @@ self.addEventListener('message', (e) => {
 /* Thông báo đẩy (server/x24_push.py): có tin nhắn, lời mời, tin của người thân. Luôn hiện thông báo (Safari thu quyền nếu nhận mà không hiện);
    trang đang mở thì thông báo không kêu, trang tự báo (js/x24-notify.js) và tự gỡ nếu đang ở đúng cuộc trò chuyện đó. */
 const topPages = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => cs.filter(c => c.frameType !== 'nested'));
+/* Cuộc gọi đến mà trang đang mở: trang có tự đổ chuông được không? Trang vừa mở, khách chưa chạm vào thì trình duyệt không cho kêu, nên thông báo phải kêu thay. */
+const pageRings = (cs) => Promise.race([new Promise(res => setTimeout(() => res(false), 500)), ...cs.map(c => new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = (m) => { if (m.data === true) res(true); }; c.postMessage({ x24: 'loud?' }, [ch.port2]); }))]);
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data.json(); } catch (x) { }
   e.waitUntil((async () => {
-    const pages = await topPages(), seen = pages.some(c => c.visibilityState === 'visible');
+    const pages = await topPages(), open = pages.filter(c => c.visibilityState === 'visible');
+    const seen = !d.test && open.length > 0 && (!d.call || await pageRings(open));
     await self.registration.showNotification(d.t || 'Xanh24 Go!', {
       body: d.b || 'Bạn có tin mới.', icon: '/assets/icon-192.png', badge: '/assets/icon-badge.png', lang: 'vi', tag: d.g || 'x24', renotify: !seen,
       silent: seen, vibrate: seen ? undefined : d.hot ? [300, 120, 300, 120, 300] : [160, 80, 160], requireInteraction: !!d.hot, data: { u: d.u || '/guest/?tab=kn', room: d.room || 0, call: d.call || 0, dk: d.dk || '' },
@@ -113,6 +116,7 @@ self.addEventListener('push', (e) => {
     if (d.stop) (await self.registration.getNotifications({ tag: d.g })).forEach(n => n.close());  // đã nghe hoặc đã từ chối: gỡ chuông trên các máy khác
     if (!seen && !d.call && !d.stop && self.navigator.setAppBadge) self.navigator.setAppBadge().catch(() => { });
     pages.forEach(c => c.postMessage({ x24: 'push', d }));
+    if (d.call) await self.registration.pushManager.getSubscription().then(s => s && fetch('/api/public/care/push/got', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: s.endpoint, call: d.call, loud: !seen }) })).catch(() => { });
   })());
 });
 self.addEventListener('notificationclick', (e) => {

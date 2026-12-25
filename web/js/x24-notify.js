@@ -79,7 +79,7 @@
       if (fresh) show(fresh);
     }).catch(function () {}).then(function () { BUSY = false; plan(); });
   }
-  function plan() { clearTimeout(TIMER); if (!OFFED) TIMER = setTimeout(tick, SUBBED ? 60000 : Date.now() - USED < 180000 ? 12000 : 25000); }  // máy chưa bật thông báo mà đang dùng: hỏi mau hơn để kịp cuộc gọi đến
+  function plan() { clearTimeout(TIMER); if (!OFFED) TIMER = setTimeout(tick, Date.now() - USED < 180000 ? 10000 : 20000); }  // thông báo đẩy có thể tới trễ hoặc bị máy chặn: trang đang mở vẫn tự hỏi, kịp trong 45 giây đổ chuông
 
   /* ---------- thẻ báo ở đầu trang ---------- */
   var card = null, htimer = 0, AC = null;
@@ -148,6 +148,17 @@
       return subscribe();
     }).then(function (s) { return call('/push/test', { endpoint: s.endpoint }).catch(function () {}).then(function () { return 'on'; }); });
   }
+  /* thử chuông: gửi một thông báo thật từ máy chủ, xem máy này có nhận được trong 12 giây không */
+  var GOT = null;
+  function test() {
+    return subscribe().then(function (s) {
+      return new Promise(function (ok, no) {
+        var t = setTimeout(function () { GOT = null; ok(false); }, 12000);
+        GOT = function () { clearTimeout(t); GOT = null; ok(true); };
+        call('/push/test', { endpoint: s.endpoint, ring: true }).catch(function (e) { clearTimeout(t); GOT = null; no(e); });
+      });
+    });
+  }
   function current() {
     if (!can) return Promise.resolve(null);
     return navigator.serviceWorker.getRegistration('/').then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; });
@@ -171,7 +182,9 @@
   if (can) navigator.serviceWorker.addEventListener('message', function (e) {
     var m = e.data || {};
     if (m.x24 === 'open') { if (e.ports[0]) e.ports[0].postMessage(1); return open(m.d || {}); }
+    if (m.x24 === 'loud?') { if (e.ports[0]) e.ports[0].postMessage(!!(AC && AC.state === 'running') || !!(window.X24Call && window.X24Call.loud && window.X24Call.loud())); return; }
     if (m.x24 !== 'push') return;
+    if ((m.d || {}).test) { if (GOT) GOT(); return; }
     var c = mai(), at = c && c.seeing ? c.seeing() : 0, d = m.d || {};
     if (d.call && !document.hidden) ringing(d.call);
     if (d.room && d.room === at) { c.wake(); clear(d.room); }
@@ -185,7 +198,7 @@
     }).catch(function () {});
   }
 
-  window.X24Notify = { state: state, enable: enable, disable: disable, logout: logout, clear: clear, resync: resync, call: dial, ready: function () { return READY; }, tick: function () { BUSY = false; tick(); } };
+  window.X24Notify = { state: state, enable: enable, test: test, disable: disable, logout: logout, clear: clear, resync: resync, call: dial, ready: function () { return READY; }, tick: function () { BUSY = false; tick(); } };
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   ['pointerdown', 'keydown'].forEach(function (k) { document.addEventListener(k, wakeAudio, { once: true, passive: true }); });
   document.addEventListener('pointerdown', function () { USED = Date.now(); }, { passive: true });

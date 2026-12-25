@@ -1193,8 +1193,24 @@ def push_test():
     """Gửi thử tới chính máy vừa bật."""
     uid = _uid()
     _limit(f"ptest|{uid}", 5)
+    if _body().get("ring"):  # thử chuông: kêu và rung như cuộc gọi đến, kể cả khi trang đang mở
+        n = x24_push.send([(uid, {"t": "Thử chuông Xanh24", "b": "Có người thân gọi, máy sẽ báo như thế này.", "u": TAB_URL, "g": "test", "hot": True, "test": 1, "ttl": 60})], only=str(_body().get("endpoint") or "")[:1000] or "-")
+        return jsonify(ok=True, n=n)
     n = x24_push.send([(uid, {"t": "Đã bật thông báo", "b": "Có tin nhắn của người thân, bạn bè, Xanh24 Go! báo bạn ở đây.", "u": TAB_URL, "g": "test"})], only=str(_body().get("endpoint") or "")[:1000] or "-")
     return jsonify(ok=True, n=n)
+
+
+@care_bp.route("/api/public/care/push/got", methods=["POST"])
+def push_got():
+    """Máy báo đã hiện thông báo cuộc gọi. Chỉ ghi nhật ký, để biết cuộc gọi nhỡ do dịch vụ đẩy tin không tới máy hay do người dùng không để ý."""
+    import x24_guest
+    if enabled():
+        _limit(f"pgot|{x24_guest._ip()}", 60)
+        d = _body()
+        r = q("SELECT uid, ua FROM x24_push WHERE k=?", (x24_push._k(str(d.get("endpoint") or "")[:1000]),), one=True)
+        if r and isinstance(d.get("call"), int):
+            print(f"  (x24 push: cuộc gọi {d['call']} đã hiện trên máy của {r['uid']}, {'điện thoại' if 'Mobile' in (r['ua'] or '') else 'máy tính'}, kêu={bool(d.get('loud'))})")
+    return jsonify(ok=True)
 
 
 CALL_MAI = re.compile(r"(^|[\s,.!?@])(?:mai ơi|@mai|hỏi mai|nhờ mai)(?=$|[\s,.!?:])", re.I)
