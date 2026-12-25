@@ -5,6 +5,7 @@
 import { icon } from './icons.js';
 import { qrSVG } from './qr.js';
 import { VRViewer, embedUrl } from './vr.js';
+import { startNav } from './x24-nav.js';
 import { OSK } from './osk.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -140,19 +141,44 @@ async function boot() {
   }
   else if (params.get('pt')) {
     const [la, ln] = params.get('pt').split(',').map(Number);
-    if (la && ln) {
-      const id = pickAt({ lat: la, lng: ln }, { name: params.get('name') || '' });
-      const dir = params.get('dir');
-      if (dir && params.get('locate') === '1' && !fromP) {
-        pendingAutoRoute = { id, mode: dir };
-        toast(`${icon('locate', 18)} ${LANG === 'vi' ? 'Đang lấy vị trí hiện tại để vẽ đường…' : 'Getting your current location for directions…'}`, 0, 'auto-route-locate');
-      } else if (dir) startRoute(id, dir);
-    }
+    if (la && ln) openAt({ lat: la, lng: ln, name: params.get('name') || '' }, fromP);
   }
+  else if (params.get('find')) openFind(params.get('find').slice(0, 120), fromP);
+  else if (params.get('q')) { $('#q').value = params.get('q').slice(0, 120); $('#q').dispatchEvent(new Event('input', { bubbles: true })); }
   else if (params.get('ward')) openWard(params.get('ward'));
   if (KIOSK) initKiosk();
   registerSW();
   track('session_start', { kiosk: KIOSK });
+}
+
+function openAt(it, fromP) {
+  const id = pickAt({ lat: it.lat, lng: it.lng }, { name: it.name || '', address: it.address || '' }), dir = params.get('dir');
+  if (dir && params.get('locate') === '1' && !fromP && S.origin?.kind !== 'gps') {
+    pendingAutoRoute = { id, mode: dir };
+    toast(`${icon('locate', 18)} ${LANG === 'vi' ? 'Đang lấy vị trí hiện tại để vẽ đường…' : 'Getting your current location for directions…'}`, 0, 'auto-route-locate');
+  } else if (dir) startRoute(id, dir);
+}
+/* ?find=tên chỗ: Mai gợi ý theo tên, chưa có toạ độ → tự tìm trên bản đồ Xanh24 rồi chỉ đường như thường */
+async function openFind(q, fromP) {
+  const n = norm(q.split(',')[0]), own = S.pois.find(p => norm(p.name) === n) || (n.length > 7 && S.pois.find(p => norm(p.name).includes(n)));
+  if (own) return openAt(own, fromP);
+  let l = [];
+  for (const k of [q, q.split(',')[0]]) {
+    try { l = (await api(`/api/public/geocode?q=${encodeURIComponent(k)}&lat=${S.origin.lat.toFixed(4)}&lng=${S.origin.lng.toFixed(4)}&lang=${LANG}`)).items || []; } catch (e) { }
+    if (l.length || !q.includes(',')) break;
+  }
+  if (l.length) return openAt(l[0], fromP);
+  $('#q').value = q; $('#q').dispatchEvent(new Event('input', { bubbles: true }));
+  toast(`${LANG === 'vi' ? 'Bản đồ Xanh24 chưa có chỗ này.' : 'Not on the Xanh24 map yet.'} <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener" style="color:inherit;font-weight:700">${LANG === 'vi' ? 'Tìm trên Google Maps' : 'Search Google Maps'}</a>`, 12000);
+}
+const mapLoaded = () => S.mapReady ? Promise.resolve() : new Promise(ok => map.once('load', () => setTimeout(ok)));
+let stopNav = null;
+function navGo() {
+  const v = S.stack[S.stack.length - 1], p = v?.v === 'route' && (S.detail[v.id] || S.poiMap[v.id]), r = S.route; if (!p || !r?.geometry || stopNav) return;
+  track('nav_start', { poi_id: v.id, mode: v.mode });
+  const get = (from) => api(`/api/public/route?mode=${v.mode}&lang=${LANG}&from=${from.lng},${from.lat}&to=${p.lng},${p.lat}`);
+  const draw = (x) => map.getSource('route').setData({ type: 'FeatureCollection', features: [{ ...r.features[0], geometry: x.geometry }] });
+  stopNav = startNav({ map, route: r, mode: v.mode, name: p.name, reroute: get, draw, onExit: () => { stopNav = null; startRoute(v.id, v.mode); } });
 }
 
 function updateTitle() {
@@ -350,7 +376,7 @@ function resolveOrigin() {
     if (L && IN_AREA(L)) return { lat: L.lat, lng: L.lng, acc: L.acc, label: yh, kind: 'kiosk', src: L.src };
     return null;
   }
-  if (L && IN_AREA(L)) return { lat: L.lat, lng: L.lng, acc: L.acc, label: t('here'), kind: 'gps', src: L.src };
+  if (L && (IN_AREA(L) || params.get('locate') === '1')) return { lat: L.lat, lng: L.lng, acc: L.acc, label: t('here'), kind: 'gps', src: L.src };
   return null;
 }
 function applyOrigin() {
@@ -650,7 +676,7 @@ const VIEWS = {
 
         <small>
           ${LANG === 'vi'
-            ? 'Đặt chuyến tới bệnh viện'
+            ? 'Điểm đến điền sẵn'
             : 'Book a ride to this destination'}
         </small>
       </div>
@@ -778,6 +804,8 @@ const VIEWS = {
             </div>
           </div>
         </div>
+
+        ${r && r.mode === v.mode && r.source === 'osrm' && !KIOSK && (navigator.geolocation || window.X24App) ? `<button class="btn navgo" data-act="nav">${icon('locate', 22)} ${LANG === 'vi' ? 'Bắt đầu đi, Mai chỉ từng chỗ rẽ' : 'Start voice navigation'}</button>` : ''}
 
         <div class="route-top">
 
@@ -1055,6 +1083,7 @@ function clearRoute() {
 }
 async function startRoute(id, mode = 'foot') {
   const p = S.detail[id] || S.poiMap[id]; if (!p) return;
+  await mapLoaded();
   S.route = null;
   const cur = S.stack[S.stack.length - 1];
   if (cur?.v === 'route') { cur.mode = mode; render(); } else go({ v: 'route', id, mode });
@@ -1361,6 +1390,7 @@ function initUI() {
     else if (a === 'scope') { S.scope = b.dataset.s; applyWardSel(S.scope === 'ward'); render(); }
     else if (a === 'route') startRoute(id, 'foot');
     else if (a === 'mode') { const v = S.stack[S.stack.length - 1]; startRoute(v.id, b.dataset.m); }
+    else if (a === 'nav') navGo();
     else if (a === 'ride') rideModal(b.dataset.p, id);
     else if (a === 'share') shareModal(id);
     else if (a === 'rvstar') { const dr = rvDraft(id); dr.comment = $('#rvText')?.value ?? dr.comment; dr.stars = +b.dataset.n; paintReviews(id); }

@@ -27,7 +27,7 @@
   function show(html, long) { var e = $("#say"); e.classList.toggle("long", !!long); e.innerHTML = html; $(".talk").scrollTop = 0; }
   function hello() {
     var h = new Date().getHours(), g = h < 11 ? "buổi sáng" : h < 14 ? "buổi trưa" : h < 18 ? "buổi chiều" : "buổi tối";
-    $("#more").innerHTML = ""; D.body.classList.remove("ans", "way");
+    $("#more").innerHTML = ""; D.body.classList.remove("ans", "way", "rich");
     show((N.wakeOk === false ? "<b class=big>Chạm nút xanh để nói chuyện</b>" : "<b class=big>Gọi “Mai ơi” để nói chuyện</b>") + (ME.pron ? "Cháu chào " + esc(P()) + " " + g + " ạ" : "Mai chào bạn " + g));
   }
 
@@ -86,6 +86,7 @@
         var qn = norm(text).replace(/^mai ơi /, "");
         if (qn === "mai ơi") { text = ""; continue; }
         if (BYE.test(qn)) { await answer(a("Vâng, khi nào cần " + P() + " cứ gọi Mai ơi nhé")); break; }
+        if (N.voiceCan && /(xác nhận|nhận|đăng ký|đăng kí|ghi|xác thực|cài) (lại )?(diện )?(ra )?giọng/.test(qn)) { if (N.voice && locked()) { var okv = await askCode("Mã số để ghi lại giọng"); if (!live()) return; if (!okv) break; } return consent(); }
         if (await local(qn, me)) { if (!live()) return; break; }
         if (!me && PRIV.test(qn)) { await answer(stranger(true)); $("#more").innerHTML = codeBtn(); break; }
         if (me && locked() && SENS.test(qn)) { // việc quan trọng: đúng giọng rồi vẫn hỏi thêm mã số, vì giọng có thể bị phát lại từ máy ghi âm
@@ -96,11 +97,11 @@
         var j; try { if (me) j = await ask(text); else { anon = anon || (await api("/api/public/guest/start", {}, 0, true)).token; j = await api("/api/public/guest/" + anon + "/ask", {q: text.slice(0, 3000), mv: 1, geo: here()}, 0, true); if (j.tel && j.tel.length) j = await ask(text); /* dấu hiệu nguy cấp: giọng ai cũng báo cho người nhà */ } } catch (e) { if (!live()) return; await answer(e.status ? e.message : a("Máy đang mất mạng nên " + I() + " chưa trả lời được. Nhờ con cháu xem lại Wi-Fi giúp " + I() + " nhé")); break; }
         if (!live()) return;
         if (j.need_geo || (spots(j).length && WAY.test(qn))) { await way(j, text, live); break; }
-        D.body.classList.remove("way"); $("#more").innerHTML = extra(j); if (W.MaiMusic) MaiMusic.asked(j); if (j.care_flush) api("/api/public/care/flush", {}).catch(function () {});
+        D.body.classList.remove("way", "rich"); if (!me) RICH.forEach(function (k) { j[k] = null; }), j.cards = j.links = null; $("#more").innerHTML = extra(j); if (rich(j)) openRich(); if (W.MaiMusic) MaiMusic.asked(j); if (j.care_flush) api("/api/public/care/flush", {}).catch(function () {});
         if (!me) { $("#more").insertAdjacentHTML("beforeend", codeBtn()); if (!turn && !(j.tel && j.tel.length)) await answer(stranger()); if (!live()) return; }
         await answer(j.text || a(cap(I()) + " nghe rồi")); if (!live()) return;
         if (!me) j.shop_job = j.call = null;
-        if (j.shop_job) { st("think"); try { var s = await api("/api/public/guest/" + CHAT + "/shop", {job: j.shop_job, mid: j.mid}); if (!live()) return; $("#more").innerHTML = goods(s.shop); await answer((s.shop && s.shop.text) || s.text); } catch (e) { if (live()) await answer(e.message); } if (!live()) return; }
+        if (j.shop_job) { st("think"); try { var s = await api("/api/public/guest/" + CHAT + "/shop", {job: j.shop_job, mid: j.mid}); if (!live()) return; $("#more").innerHTML = frame({mid: j.mid}); openRich(); await answer((s.shop && s.shop.text) || s.text); } catch (e) { if (live()) await answer(e.message); } if (!live()) return; }
         if (j.call) { if (j.call.to.length === 1) return dial(j.call.to[0], j.call.video); if (j.call.to.length) calls(0, j.call.to); break; }
         if (j.music || (j.tel && j.tel.length)) break;
         text = ""; turn++; miss = 0;
@@ -109,7 +110,7 @@
     })();
   }
   async function answer(t) { st("speak"); D.body.classList.add("ans"); show(esc(t), t.length > 160); await speak(t); }
-  function rest() { if (CALL) return; mic(false); st(W.MaiMusic && MaiMusic.playing() ? "play" : "idle"); send({k: "wake", on: true}); notes(); }
+  function rest() { if (CALL) return; if (SH) SH.hidden = false; mic(false); st(W.MaiMusic && MaiMusic.playing() ? "play" : "idle"); send({k: "wake", on: true}); notes(); }
   function halt() { GEN++; if (W.MaiSpeak) MaiSpeak.stop(); send({k: "stop", drop: true}); rest(); }
 
   /* Cuộc gọi với người nhà (web/js/x24-call.js): từ lúc đổ chuông tới khi tắt máy thì nhả micro, tắt nhạc, Mai im; xong lại chờ "Mai ơi" */
@@ -178,6 +179,68 @@
     }
     return false;
   }
+  /* ---------- Phần dùng chung với web ----------
+     Mọi thẻ Mai có trên web (ví Xu, menu nước, sản phẩm, đặt chỗ, thời tiết, quảng cáo…) hiện bằng đúng trang /guest trong một khung nhỏ dưới câu
+     trả lời (?the=<mã câu>), còn bản đồ, Túi Xu, sự kiện… mở nguyên trang trong app. Nhờ vậy web thêm gì thì app có nấy, không viết lại lần hai.
+     Trang con gọi về đây qua window.X24MaiApp (web/js/x24-app.js). */
+  var RICH = ["drinks", "wallet", "products", "shop", "travel", "stay", "weather", "go_ad", "tour"], JOBS = {};
+  function rich(j) { return !!(j.mid && CHAT && (RICH.some(function (k) { return j[k]; }) || (j.cards || []).length || (j.links || []).some(function (l) { return /^\/(?!\/)/.test(l.url || ""); }))); }
+  function frame(j) { // j.travel_job: trang con tự chạy tiếp phần tìm tour
+    if (j.travel_job) JOBS[j.mid] = j.travel_job;
+    return '<iframe id="fr" title="Thẻ của Mai" src="/guest/' + esc(CHAT) + "?embed=1&the=" + esc(j.mid) + '" allow="autoplay; clipboard-write"></iframe>';
+  }
+  function openRich() { D.body.classList.add("way", "rich"); LAST = Date.now() + 600000; }
+  var SH = null, NAV = false;
+  function sheet(url, title) {
+    unsheet(); if (W.MaiSpeak && ST !== "speak") MaiSpeak.stop();
+    SH = D.createElement("div"); SH.id = "shw"; SH.innerHTML = '<div class="hd"><button data-shx="1">‹ Về với Mai</button><b>' + esc(title || "") + '</b></div><iframe id="sh" title="' + esc(title || "Xanh24") + '" src="' + esc(url) + '" allow="autoplay; clipboard-write; camera; microphone; fullscreen"></iframe>';
+    D.body.appendChild(SH); send({k: "sheet", on: true});
+  }
+  function unsheet() { NAV = false; if (!SH) return; SH.remove(); SH = null; send({k: "sheet", on: false}); send({k: "keep", on: false}); offAll(); }
+  /** Trang có chuyện riêng (ví, trò chuyện cũ): máy đang nhận giọng chủ nhân thì hỏi mã số trước. */
+  function mineSheet(url, title) { if (!locked()) return sheet(url, title); askCode("Mã số để mở " + title).then(function (r) { if (r) sheet(url, title); }); }
+  function moreMenu() {
+    modal("<h2>Tiện ích Xanh24</h2>" + [["/guest/", "Nhắn chữ với Mai"], ["/events/", "Sự kiện quanh đây"], ["/phim", "Phim hài X24"], ["/dashboard/user", "Trang cá nhân"]].map(function (x) { return '<button data-pg="' + x[0] + '">' + x[1] + "</button>"; }).join("") + '<button data-ask="Mời Mai cốc nước">Mời Mai cốc nước</button><button data-x="1">Đóng</button>');
+  }
+  /* Vị trí cho trang con: app mới theo dõi liên tục, app cũ thì hỏi lại từng lần */
+  var WT = {}, wn = 0, polling = false;
+  function push(m) { POS = {lat: +(+m.lat).toFixed(6), lng: +(+m.lng).toFixed(6), acc: m.acc, head: m.head, spd: m.spd, at: Date.now()}; Object.keys(WT).forEach(function (k) { try { WT[k].cb(POS); } catch (e) {} }); }
+  function offAll() { WT = {}; if (N.trk) send({k: "track", on: false}); }
+  function track() {
+    if (N.trk && N.geoOk && N.gps) return send({k: "track", on: true});
+    if (polling) return; polling = true; POS = null;
+    where().then(function (m) {
+      polling = false; var ks = Object.keys(WT); if (!ks.length) return;
+      if (m.err) ks.forEach(function (k) { if (WT[k].err) WT[k].err(m.err === "perm" ? 1 : 2); }); else push(m);
+      if (m.err !== "perm") setTimeout(function () { if (Object.keys(WT).length) track(); }, m.err ? 5000 : 2500);
+    });
+  }
+  function link(u) {
+    if (N.trk) return send({k: "link", url: u});
+    if (/^https:\/\/(www|maps)\.google\.com\/maps/.test(u)) return send({k: "nav", url: u});
+    modal('<h2>Cần bản app mới để mở ứng dụng khác</h2><button class="pri" data-set="update">Cập nhật</button><button data-x="1">Đóng</button>');
+  }
+  var GRAB = null;
+  function grab(s) {
+    (GRAB ? Promise.resolve(GRAB) : api("/api/public/bootstrap").then(function (b) { return GRAB = ((b.settings || {}).ride || {}).grab || {}; })).then(function (c) {
+      var f = String(c.app_url || "").split("{lat}").join(s.lat).split("{lng}").join(s.lng).split("{name}").join(encodeURIComponent(s.name)).split("{addr}").join(encodeURIComponent(s.address || s.name));
+      link(c.onelink ? c.onelink.split("{deeplink}").join(encodeURIComponent(f)) : c.web || "https://www.grab.com/vn/transport/");
+    }).catch(function () { hear({text: a("Mạng yếu, " + cap(P()) + " thử lại nhé")}); });
+  }
+  W.X24MaiApp = {
+    jobs: JOBS, link: link, ask: function (t) { if (SH) unsheet(); talk("", t); },
+    open: function (u) { mineSheet(u, /xu$/.test(u) ? "Túi Xu" : /[?&](pt|poi|find|q)=/.test(u) ? "Bản đồ" : "Xanh24"); },
+    say: function (t) { if (!String(t).trim() || CALL || (NAV && /^(listen|think|busy)$/.test(ST))) return; hear({text: String(t)}); if (!SH) LAST = Date.now() + 600000; },
+    size: function (h) { var f = $("#fr"); if (f) f.style.height = Math.ceil(h) + "px"; },
+    clip: function (src, poster) { var v = $("#av"), old = "/sb/media/mai-loop.mp4", back = function () { v.onended = v.onerror = null; v.loop = true; v.muted = true; v.src = old; v.play().catch(function () {}); };
+      v.loop = false; v.muted = false; v.poster = poster; v.src = src; v.onended = v.onerror = back; v.play().catch(function () { v.muted = true; v.play().catch(back); }); },
+    keep: function (on) { NAV = !!on; send({k: "keep", on: !!on}); },
+    save: function (name, data) { if (!N.trk) return Promise.resolve(false); return new Promise(function (ok) { var t = setTimeout(function () { saved = null; ok(false); }, 8000); saved = function (r) { clearTimeout(t); saved = null; ok(r); }; send({k: "save", name: name, data: data}); }); },
+    watch: function (cb, err) { var id = ++wn; WT[id] = {cb: cb, err: err}; if (here()) setTimeout(function () { if (WT[id] && POS) cb(POS); }); track(); return id; },
+    unwatch: function (id) { delete WT[id]; if (!Object.keys(WT).length && N.trk) send({k: "track", on: false}); }
+  };
+  var saved = null;
+
   function extra(j) {
     var h = "";
     if (j.tel && j.tel.length) h += '<div class="btns">' + j.tel.map(function (x) { return '<button class="red" data-call="' + esc(x.num) + '">' + esc(x.label) + "</button>"; }).join("") + "</div>";
@@ -185,6 +248,7 @@
     if (spots(j).length) h += cards(spots(j));
     if (j.news) h += j.news.map(function (n) { return '<div class="it">' + esc(n.t) + "<small>" + esc(n.s) + "</small></div>"; }).join("");
     if (j.choices && j.choices.length) h += '<div class="btns">' + j.choices.slice(0, 4).map(function (c) { return '<button data-ask="' + esc(c.ask) + '">' + esc(c.label) + "</button>"; }).join("") + "</div>";
+    if (rich(j)) h += frame(j);
     return h;
   }
 
@@ -196,7 +260,7 @@
   function far(d) { return d < 1000 ? Math.max(10, Math.round(d / 10) * 10) + " mét" : (d / 1000).toFixed(1).replace(".0", "").replace(".", ",") + " km"; }
   function cards(l) {
     SPOTS = l.slice(0, 4); D.body.classList.add("way"); // có thẻ địa điểm thì thu hình Mai lại, nhường chỗ
-    return SPOTS.map(function (s, i) { return '<div class="it">' + esc(s.name) + "<small>" + esc([s.dist != null ? "cách " + far(s.dist) : "", s.address].filter(Boolean).join(" · ")) + "</small>" + (N.geoCan ? '<div class="btns"><button data-way="' + i + '">Chỉ đường</button></div>' : "") + "</div>"; }).join("");
+    return SPOTS.map(function (s, i) { return '<div class="it">' + esc(s.name) + "<small>" + esc([s.dist != null ? "cách " + far(s.dist) : "", s.address].filter(Boolean).join(" · ")) + "</small>" + (N.geoCan ? '<div class="btns"><button data-way="' + i + '">' + (s.lat == null && s.x24 && s.x24.indexOf("dir=") < 0 ? "Tìm trên bản đồ" : "Chỉ đường") + "</button></div>" : "") + "</div>"; }).join("");
   }
   /** Hỏi máy đang ở đâu. Lần đầu Android hiện hộp thoại xin quyền, nên không đặt hạn chờ ngắn. */
   function where() {
@@ -244,11 +308,11 @@
   }
   async function path(s, live) {
     var i = SPOTS.indexOf(s), others = SPOTS.filter(function (x) { return x !== s; });
-    if (s.lat == null) { // Mai gợi ý theo tên, không có toạ độ: để Google Maps tìm
-      send({k: "nav", url: s.route || s.map || ""}); return answer(a(cap(I()) + " mở bản đồ tới " + s.name + " rồi")); }
+    if (s.lat == null) { // Mai gợi ý theo tên, không có toạ độ: bản đồ Xanh24 tự tìm theo tên
+      sheet(s.x24 || "/?mode=web&locate=1&dir=driving&find=" + encodeURIComponent(s.name + (s.address ? ", " + s.address : "")), "Bản đồ"); return answer(a(cap(I()) + " mở bản đồ tới " + s.name + " rồi")); }
     if (!N.geoOk && !here()) { await answer(a(cap(I()) + " tìm thấy " + s.name + ". Để chỉ đường, " + P() + " bấm Cho phép vị trí nhé")); if (!live()) return; N.geoAsked = true; }
     st("busy"); show("<b class=big>Đang tìm đường…</b>"); var w = await where(); if (!live()) return;
-    var nav = '<button class="pri" data-nav="' + i + '">Mở bản đồ dẫn đường</button>';
+    var nav = '<button class="pri" data-nav="' + i + '">Mở bản đồ dẫn đường</button><button data-ride="' + i + '">Gọi Grab</button>';
     if (w.err) { $("#more").innerHTML = cards(SPOTS); return noPlace(w.err, function (l2) { return path(s, l2); }); }
     var get = function (mode) { return api("/api/public/route?mode=" + mode + "&from=" + w.lng + "," + w.lat + "&to=" + s.lng + "," + s.lat); };
     var mode = "foot", r = await get(mode); if (!live()) return;
@@ -261,17 +325,19 @@
       (others.length ? '<p class="wn">Không phải chỗ này?</p>' + SPOTS.map(function (x, k) { return x === s ? "" : '<div class="btns"><button data-way="' + k + '">' + esc(x.name) + "</button></div>"; }).join("") : "");
     var first = st2.filter(function (x) { return x.text !== "Đến nơi"; }).slice(0, 3).map(function (x) { return x.text + (x.distance >= 10 ? ", đi " + far(x.distance) : ""); }).join(". ");
     LAST = Date.now(); st("speak"); D.body.classList.add("ans"); show("<b class=big>" + esc(s.name) + "</b>" + esc(sum)); // lời đọc dài hơn chữ trên màn, để nút bản đồ luôn nhìn thấy
-    await speak(a("Tới " + s.name + ". " + sum + ". " + (first ? first + ". " : "") + cap(P()) + " bấm Mở bản đồ dẫn đường để máy chỉ từng chỗ rẽ nhé"));
+    await speak(a("Tới " + s.name + ". " + sum + ". " + (first ? first + ". " : "") + cap(P()) + " bấm Mở bản đồ dẫn đường để " + I() + " chỉ từng chỗ rẽ, hoặc bấm Gọi Grab nhé"));
     if (live()) LAST = Date.now() + 600000; // để đường đi trên màn hình lâu hơn, ông bà còn xem lại
   }
-  function goods(s) { return ((s && s.items) || []).slice(0, 3).map(function (x) { return '<div class="it">' + esc(x.name) + "<small>" + esc([x.price_vnd ? "khoảng " + Number(x.price_vnd).toLocaleString("vi-VN") + " đồng" : "", x.shop].filter(Boolean).join(" · ")) + "</small></div>"; }).join(""); }
 
   // ---------------------------------------------------------------- lời nhắn của con cháu, hỏi thăm trong ngày
   function care() { return api("/api/public/care/state").then(function (j) { if (j.login === false) return pairAgain(); CARE = j; if (ST === "idle" || ST === "play") notes(); }).catch(function () {}); }
   /* Quyền còn thiếu để gọi "Mai ơi" ở đâu Mai cũng hiện lên: nhắc ngay trên màn chính, bấm Để sau thì ba hôm nữa nhắc lại */
   function need() {
-    if (!port || N.dedicated || N.wakeOk === false) return null;
     var off = function (k) { return Date.now() - (+ls("x24_mai_skip_" + k) || 0) < 3 * 86400e3; };
+    return perm(off) || (port && N.voiceCan && !N.voice && !off("voice") ? ["voice", "Xác nhận giọng nói: để Mai nhận ra giọng " + P() + ", người lạ không hỏi được chuyện riêng", "Ghi giọng"] : null);
+  }
+  function perm(off) {
+    if (!port || N.dedicated || N.wakeOk === false) return null;
     if (N.overlay === false && !off("overlay")) return ["overlay", "Bật thêm một quyền để gọi “Mai ơi” là Mai tự hiện ra, kể cả ở màn hình ngoài"];
     if (N.always && N.batt === false && !off("batt")) return ["batt", "Cho Mai chạy nền để tắt màn hình vẫn nghe được “Mai ơi”"];
     return null;
@@ -286,7 +352,7 @@
       e.innerHTML = '<div class="nt' + (n.kind === "emergency" ? " e" : "") + '"><p>' + (n.kind === "msg" && n.from ? "<b>" + esc(n.from) + " nhắn:</b> " : "") + esc(n.text) + '</p><div class="btns"><button data-hear="' + n.id + '">Nghe lại</button><button class="pri" data-seen="' + n.id + '">Đã xem' + (l.length > 1 ? " (còn " + (l.length - 1) + ")" : "") + "</button></div></div>";
       if (n.kind === "msg" && !told[n.id] && h >= 7 && h < 21 && ST === "idle") { told[n.id] = 1; hear(n); }
     } else if (need()) {
-      var q = need(); e.innerHTML = '<div class="nt"><p>' + q[1] + '</p><div class="btns"><button class="pri" data-set="' + q[0] + '">Bật ngay</button><button data-skip="' + q[0] + '">Để sau</button></div></div>';
+      var q = need(); e.innerHTML = '<div class="nt"><p>' + q[1] + '</p><div class="btns"><button class="pri" data-set="' + q[0] + '">' + (q[2] || "Bật ngay") + '</button><button data-skip="' + q[0] + '">Để sau</button></div></div>';
     } else if ((CARE.cared || []).some(function (c) { return c.share; }) && !CARE.feel && h >= 6 && h < 21) {
       e.innerHTML = '<div class="nt"><p>Hôm nay ' + esc(P()) + ' thấy trong người thế nào' + (ME.pron ? " ạ" : "") + '?</p><div class="btns"><button class="pri" data-feel="ok">Tôi khoẻ</button><button data-feel="tired">Hơi mệt</button></div></div>';
     } else if (UPD && Date.now() - (+ls("x24_mai_later") || 0) > 20 * 3600e3) { // máy chưa tự cài ngầm được thì mời bấm
@@ -347,12 +413,11 @@
     $("#gO").onclick = function () { if (+$("#gA").value === x + y) setup2(); else close(); };
   }
   function setup2() {
-    modal("<h2>Cài đặt</h2><p>Máy của " + esc(ME.name || "…") + " · bản " + esc(N.v || "") + '</p><label>Tiếng của Mai<input type="range" id="vR" min="1" max="10" value="' + (N.vol || 7) + '"></label>' +
+    modal("<h2>Cài đặt</h2><p>Máy của " + esc(ME.name || "…") + " · bản " + esc(N.v || "") + "</p>" + (N.voiceCan ? '<button class="' + (N.voice ? "" : "pri") + '" data-set="voice">' + (N.voice ? "Xác nhận giọng nói: đang bật. Ghi lại giọng" : "Xác nhận giọng nói chủ nhân") + "</button>" + (N.voice ? '<button data-set="vwipe">Tắt xác nhận giọng, xoá dấu giọng</button>' : "") : "") + '<label>Tiếng của Mai<input type="range" id="vR" min="1" max="10" value="' + (N.vol || 7) + '"></label>' +
       '<label>Độ nhạy khi gọi “Mai ơi”<input type="range" id="sR" min="1" max="5" value="' + (N.sens || 3) + '"></label>' +
       '<button data-set="dedicated">' + (N.dedicated ? "Đang là máy riêng cho Mai. Đổi thành điện thoại thường" : "Biến thành máy riêng cho Mai") + '</button>' +
       '' + (N.dedicated && !N.owner ? '<button data-set="pin">' + (N.pin ? "Thôi khoá ứng dụng khác" : "Khoá các ứng dụng khác") + "</button>" : "") + '<button data-set="wifi">Wi-Fi</button><button data-set="mic">Quyền micro và gọi điện</button>' + (N.overlay === false ? '<button data-set="overlay">Cho Mai tự hiện lên khi gọi “Mai ơi”</button>' : "") +
       (N.always != null && !N.dedicated ? '<button data-set="always">' + (N.always ? "Đang nghe cả khi tắt màn hình. Đổi thành chỉ nghe khi màn hình sáng" : "Nghe “Mai ơi” cả khi tắt màn hình") + "</button>" : "") + (N.batt === false && !N.dedicated ? '<button data-set="batt">Cho Mai chạy nền, không bị máy cho ngủ</button>' : "") +
-      (N.voiceCan ? '<button data-set="voice">' + (N.voice ? "Ghi lại giọng chủ nhân" : "Cho Mai nhận giọng chủ nhân") + "</button>" + (N.voice ? '<button data-set="vwipe">Tắt nhận giọng, xoá dấu giọng</button>' : "") : "") +
       '<button data-set="update">Kiểm tra bản mới</button><button data-set="android">Cài đặt của máy</button><button data-set="unpair">Gỡ máy khỏi tài khoản này</button><button data-x="1">Đóng</button>');
     $("#vR").onchange = function () { N.vol = +this.value; send({k: "vol", v: N.vol}); speak("Tiếng của Mai như thế này"); };
     $("#sR").onchange = function () { N.sens = +this.value; send({k: "sens", v: N.sens}); };
@@ -377,7 +442,7 @@
   function unfull() { var e = $("#full"); if (e) e.remove(); D.body.classList.remove("setup"); }
   var saveKey = function (k) { KEY = k; send({k: "key", key: k}); if (!port) ls("x24_mai_key", k || null); };
   var pollT = 0;
-  function pairAgain() { GEN++; W.X24_TOKEN = TOKEN = ""; CHAT = null; CARE = null; ls("x24_mai_chat", null); send({k: "wake", on: false}); if (W.MaiSpeak) MaiSpeak.stop(); saveKey(""); pair(); }
+  function pairAgain() { GEN++; W.X24_TOKEN = TOKEN = ""; unsheet(); if (port && W.X24Auth) X24Auth.clear(); CHAT = null; CARE = null; ls("x24_mai_chat", null); send({k: "wake", on: false}); if (W.MaiSpeak) MaiSpeak.stop(); saveKey(""); pair(); }
   var PAIR = "";
   function pairCode() {
     return api("/api/public/mai-app/pair", {kind: N.kind || (Math.min(screen.width, screen.height) >= 600 ? "tablet" : "phone"), model: N.model || "", v: N.v || ""}).then(function (j) { saveKey(j.key); PAIR = j.code; return j; });
@@ -425,13 +490,15 @@
     $("#yes").onclick = function () { go(true); }; $("#no").onclick = function () { go(false); };
     $("#hr").onclick = function () { speak([].map.call(D.querySelectorAll("#full h1,#full p,#full li"), function (x) { return x.textContent; }).join(". ")); };
   }
+  /** Trang con (ví, bản đồ, chat) dùng chung phiên của máy; chỉ trong app, không đè phiên đang có của trình duyệt. */
+  function sign(t) { W.X24_TOKEN = TOKEN = t; if (port && W.X24Auth) X24Auth.set(t, true); }
   function enter(j) {
     clearTimeout(pollT);
     if (j.status === "waiting") return pair();
     if (j.status === "consent") return agree(j);
     if (j.status !== "active") return pairAgain();
     var first = ls("x24_mai_ready") !== String(j.id);
-    W.X24_TOKEN = TOKEN = j.token; ME = {id: j.id, name: j.name, pron: j.pron, people: j.people || []}; UPD = j.update || null;
+    sign(j.token); ME = {id: j.id, name: j.name, pron: j.pron, people: j.people || []}; UPD = j.update || null;
     if (first && port) return how(j);
     ready();
   }
@@ -502,13 +569,16 @@
     if (PEND) { PEND = false; native({t: "wake"}); return; }
     if (first) { hear({kind: "", text: a("Chào " + P() + ", " + I() + " là Mai. Muốn nói chuyện, " + P() + " cứ gọi: Mai ơi")}); } else rest();
   }
-  function renew() { if (!KEY || !TOKEN) return; helloSrv().then(function (j) { if (j.status !== "active") return pairAgain(); W.X24_TOKEN = TOKEN = j.token; UPD = j.update || null; ME.people = j.people || []; ME.pron = j.pron; ME.name = j.name; }).catch(function () {}); }
+  function renew() { if (!KEY || !TOKEN) return; helloSrv().then(function (j) { if (j.status !== "active") return pairAgain(); sign(j.token); UPD = j.update || null; ME.people = j.people || []; ME.pron = j.pron; ME.name = j.name; }).catch(function () {}); }
 
   // ---------------------------------------------------------------- tin từ app
   function native(m) {
     if (m.t === "init") { var had = !!N.t; N = m; if (!had) begin(m.key || ""); return; }
-    if (m.t === "wake") { if (CALL) return; hangBox(); if (!TOKEN) { PEND = true; return; } if ($("#mod").innerHTML) close(); LAST = Date.now(); return talk(pick(ME.pron ? ["Dạ, " + I() + " nghe đây ạ", "Dạ, Mai đây ạ", "Dạ, " + P() + " gọi " + I() + " ạ"] : ["Mai nghe đây", "Mai đây"])); }
+    if (m.t === "wake") { if (CALL) return; hangBox(); if (SH) { if (NAV) SH.hidden = true; else unsheet(); } if (!TOKEN) { PEND = true; return; } if ($("#mod").innerHTML) close(); LAST = Date.now(); return talk(pick(ME.pron ? ["Dạ, " + I() + " nghe đây ạ", "Dạ, Mai đây ạ", "Dạ, " + P() + " gọi " + I() + " ạ"] : ["Mai nghe đây", "Mai đây"])); }
     if (m.t === "info") { var was = N.geoOk && N.gps, src = N.srcOk; Object.assign(N, m); if (N.geoOk && N.gps && !was && AGAIN && TOKEN && !CALL && (ST === "idle" || ST === "speak")) return retry(); if (N.srcOk && src === false && UPD && UPD.go) { UPD.go = false; return setting("update"); } if (ST === "idle" && TOKEN) { hello(); notes(); } return; }
+    if (m.t === "pos") return push(m);
+    if (m.t === "saved") { if (saved) saved(!!m.ok); return; }
+    if (m.t === "back") return unsheet();
     if (m.t === "geo") { if (geoWait) geoWait(m); return; }
     if (m.t === "nav") { modal("<h2>Máy chưa có ứng dụng bản đồ. Nhờ con cháu cài Google Maps giúp nhé.</h2><button data-x=1>Đóng</button>"); return; }
     if (m.t === "code") { if (codeOk) codeOk.res(m.r); return; }
@@ -529,7 +599,12 @@
     if (d.x) { close(); if (ST !== "speak" && TOKEN) rest(); return; }
     if (d.set) return setting(d.set);
     if (d.way) { var sp = SPOTS[+d.way]; return sp && solo(function (l) { return path(sp, l); }); }
-    if (d.nav) { var sn = SPOTS[+d.nav]; return sn && send({k: "nav", lat: sn.lat, lng: sn.lng, mode: sn.mode, url: sn.route || ""}); }
+    if (d.nav) { var sn = SPOTS[+d.nav]; if (!sn) return;
+      if (!(sn.lat > 20.4 && sn.lat < 21.5 && sn.lng > 104.9 && sn.lng < 106.4)) return send({k: "nav", lat: sn.lat, lng: sn.lng, mode: sn.mode, url: sn.route || ""}); // ngoài vùng bản đồ Xanh24 (Hà Nội)
+      return sheet("/?mode=web&pt=" + sn.lat + "," + sn.lng + "&name=" + encodeURIComponent(sn.name) + "&dir=" + (sn.mode || "driving") + "&locate=1", "Bản đồ"); }
+    if (d.ride) { var sr = SPOTS[+d.ride]; return sr && grab(sr); }
+    if (d.shx) return unsheet();
+    if (d.pg) { close(); return d.pg === "/events/" || d.pg === "/phim" ? sheet(d.pg, b.textContent) : mineSheet(d.pg, b.textContent); }
     if (d.geo) return geoGo(d.geo);
     if (d.skip) { ls("x24_mai_skip_" + d.skip, String(Date.now())); return notes(); }
     if (d.over) { close(); return send({k: "open", what: "overlay"}); }
@@ -546,6 +621,7 @@
   $("#go").onclick = function () { if (ST === "listen") return send({k: "stop"}); if (ST === "speak") return halt(); talk(""); };
   $("#bN").onclick = function () { talk("", "Mở nhạc bolero xưa cho tôi nghe", true); };
   $("#bT").onclick = function () { talk("", "Đọc tin thời sự hôm nay cho tôi nghe", true); };
+  $("#bX").onclick = function () { mineSheet("/dashboard/user#xu", "Túi Xu"); }; $("#bM").onclick = function () { sheet("/?mode=web", "Bản đồ"); }; $("#bK").onclick = moreMenu;
   $("#bC").onclick = function () { calls(); }; $("#bS").onclick = sos; $("#cog").onclick = gate;
 
   // ---------------------------------------------------------------- đồng hồ, ban đêm, giữ trang luôn mới
@@ -554,13 +630,14 @@
     $("#hh").textContent = h + ":" + String(d.getMinutes()).padStart(2, "0"); $("#dd").textContent = cap(d.toLocaleDateString("vi-VN", {weekday: "long", day: "numeric", month: "numeric"}));
     D.body.classList.toggle("night", n);
     if (ST === "play" && !(W.MaiMusic && MaiMusic.playing())) st("idle");
+    if (SH) LAST = Date.now();
     if (ST === "idle" && Date.now() - LAST > 120000) { if (!$("#mod").innerHTML && (D.body.classList.contains("ans") || $("#say").dataset.h !== String(h))) { hello(); $("#say").dataset.h = h; } send({k: "dim", on: n}); }
   }
   setInterval(tick, 5000); tick();
   setInterval(function () { if (TOKEN && !D.hidden) care(); }, 60000);
   setInterval(renew, 6 * 3600e3);
   setInterval(function () { // bản mới của trang: chỉ tải lại lúc máy rảnh
-    var mine = (D.querySelector('meta[name="x24-build"]') || {}).content; if (!mine || ST !== "idle" || Date.now() - LAST < 300000 || $("#mod").innerHTML) return;
+    var mine = (D.querySelector('meta[name="x24-build"]') || {}).content; if (!mine || ST !== "idle" || SH || Date.now() - LAST < 300000 || $("#mod").innerHTML) return;
     fetch("/api/public/version/guest", {cache: "no-store"}).then(function (r) { return r.json(); }).then(function (j) { if (j.build && j.build !== mine && ST === "idle" && ls("x24_mai_fresh") !== j.build) { ls("x24_mai_fresh", j.build); location.reload(); } }).catch(function () {});
   }, 15 * 60000);
 

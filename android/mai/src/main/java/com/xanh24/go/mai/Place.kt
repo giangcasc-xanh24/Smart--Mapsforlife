@@ -16,7 +16,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 
-/** Vị trí của máy, chỉ lấy khi ông bà hỏi đường hoặc hỏi quanh đây. Không theo dõi, không ghi lại trên máy. */
+/** Vị trí của máy, chỉ lấy khi ông bà hỏi đường hoặc hỏi quanh đây. Chỉ theo liên tục trong lúc bản đồ đang mở,
+ * không ghi lại trên máy. */
 object Place {
     val PERMS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
@@ -61,6 +62,26 @@ object Place {
         }
         val n = src.count { runCatching { m.requestLocationUpdates(it, 0L, 0f, ear, Looper.getMainLooper()) }.isSuccess }
         ui.postDelayed(end, if (n == 0) 0L else 12_000L)
+    }
+
+    /** Theo vị trí liên tục trong lúc dẫn đường trên bản đồ Xanh24. Trả về hàm để dừng. */
+    @SuppressLint("MissingPermission")
+    fun track(c: Context, got: (Location) -> Unit): () -> Unit {
+        val m = lm(c)
+        var gpsAt = 0L
+        val ear = object : LocationListener {
+            override fun onLocationChanged(l: Location) {
+                val now = SystemClock.elapsedRealtime()
+                if (l.provider == LocationManager.GPS_PROVIDER) gpsAt = now else if (now - gpsAt < 10_000) return // đang có GPS thì bỏ vị trí thô theo sóng
+                got(l)
+            }
+            @Deprecated("Deprecated in Java") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
+            override fun onProviderEnabled(p: String) {}
+            override fun onProviderDisabled(p: String) {}
+        }
+        for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER))
+            runCatching { m.requestLocationUpdates(p, 1_000L, 0f, ear, Looper.getMainLooper()) }
+        return { runCatching { m.removeUpdates(ear) } }
     }
 
     /** Dẫn đường từng bước: Google Maps nếu máy có, không thì trình duyệt. url chỉ nhận Google Maps. */

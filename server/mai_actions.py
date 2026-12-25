@@ -296,11 +296,17 @@ def google_places(query, geo, radius=2500, limit=5):
         qq = urllib.parse.quote(name)
         pid = urllib.parse.quote(p.get("id") or "")
         out.append({"name": name, "address": p.get("formattedAddress") or "", "kind": (kind + " · " if kind else "") + "Google Maps",
-                    "dist": d, "ext": 1, "src": "google",
+                    "dist": d, "ext": 1, "src": "google", "x24": x24_find(name, p.get("formattedAddress") or ""),
                     "map": p.get("googleMapsUri") or f"https://www.google.com/maps/search/?api=1&query={qq}&query_place_id={pid}",
                     "route": f"https://www.google.com/maps/dir/?api=1&destination={qq}&destination_place_id={pid}"})
     out.sort(key=lambda c: c["dist"] if c["dist"] is not None else 1e9)
     return out[:limit]
+
+
+def x24_find(name, area=""):
+    """Chỗ chưa có toạ độ: bản đồ Xanh24 tự tìm theo tên + địa chỉ rồi chỉ đường (web/js/app.js openFind)."""
+    text = f"{name}, {area}" if area and area.lower() not in name.lower() else name
+    return f"/?mode=web&find={urllib.parse.quote(text[:120])}&dir=driving&locate=1"
 
 
 def gmaps_search(query, geo=None):
@@ -308,14 +314,14 @@ def gmaps_search(query, geo=None):
     qs = urllib.parse.quote(query)
     near = f"/@{geo[0]:.5f},{geo[1]:.5f},16z" if geo else ""
     return {"name": f"Tìm “{query}” trên Google Maps", "address": "", "kind": "quanh vị trí của bạn" if geo else "Hà Nội",
-            "dist": None, "ext": 1, "map": f"https://www.google.com/maps/search/{qs}{near}",
+            "dist": None, "ext": 1, "x24": f"/?mode=web&q={qs}", "map": f"https://www.google.com/maps/search/{qs}{near}",
             "route": f"https://www.google.com/maps/search/{qs}{near}"}
 
 
 def gmaps_place(name, area="Hà Nội"):
     """Thẻ cho một quán / địa điểm Mai gợi ý theo hiểu biết (không có toạ độ): xem và chỉ đường bằng Google Maps."""
     qq = urllib.parse.quote(f"{name}, {area}" if area and area.lower() not in name.lower() else name)
-    return {"name": name, "address": "", "kind": "Mai gợi ý", "dist": None, "ext": 1,
+    return {"name": name, "address": "", "kind": "Mai gợi ý", "dist": None, "ext": 1, "x24": x24_find(name, area),
             "map": f"https://www.google.com/maps/search/?api=1&query={qq}",
             "route": f"https://www.google.com/maps/dir/?api=1&destination={qq}"}
 

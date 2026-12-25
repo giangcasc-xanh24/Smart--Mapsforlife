@@ -356,7 +356,9 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 </style>
 <script>/* Mở trong cửa sổ Mai của thanh tab (x24-tabbar.js): ẩn đầu trang, liên kết mở ra trang ngoài */
 (function(){var f=false;try{f=window.self!==window.top}catch(e){f=true}if(f||/[?&]embed=1\b/.test(location.search)){document.documentElement.classList.add("embed");var b=document.createElement("base");b.target="_top";document.head.appendChild(b)}})();</script>
-<style>.embed .top{display:none}#qI::placeholder{white-space:nowrap}</style>
+<style>/* Thẻ dưới câu trả lời trong app "Cho ông bà" (?the=<mã câu>): chỉ còn thẻ, chữ to, cao theo nội dung */
+.the{font-size:19px}.the,.the body{height:auto;background:transparent;overflow:hidden}.the body{display:block}.the .mai,.the #ndg,.the #kio,.the #tabs,.the [data-x24ad],.the #mus,.the .inp,.the .vhint,.the .wkr,.the .chips,.the .sayr,.the .msg.q,.the .src{display:none!important}.the main{padding:0;display:block;max-width:none}.the #view{display:block!important}.the #log{max-height:none!important;overflow:visible!important;height:auto!important;padding:0!important}.the .bar{position:static;padding:0;background:none;border:0;box-shadow:none}.the .bar:not(:has(.cupbar)){display:none}
+.embed .top{display:none}#qI::placeholder{white-space:nowrap}</style>
 </head>
 <body data-x24ad-rails="main" data-x24ad-top="56">
 <header class="top"><div class="in"><b id="brand"><img src="/assets/brand/logo-ngang.png" alt="Xanh24 Go!"></b><span class="sp"></span><a class="lnk" href="/scan/" title="Quét mã QR trên màn hình toà nhà"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10"/></svg><span>Quét QR</span></a><a class="lnk" href="/events/">Sự kiện</a><button class="lnk" id="acct"></button></div></header>
@@ -374,6 +376,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
   <div id="view" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>
 </main>
 <div id="mod"></div>
+<script src="/js/x24-app.js"></script>
 <script src="/js/x24-auth.js"></script>
 <script src="/js/mai-voice.js"></script>
 <script src="/js/mai-wake.js"></script>
@@ -505,7 +508,7 @@ function maiHead() {
   $("#av").innerHTML = `<video src="${esc(src)}" poster="${esc(poster)}" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><i></i>`;
   const v = $("#av video"); v.muted = true; v.play().catch(() => {});
   v.onerror = () => { if (v.dataset.drink || v.dataset.thirst) return maiBack(v); $("#av").innerHTML = `<img src="${esc(poster)}" alt=""><i></i>`; };
-  if (CHAT && CHAT.offer) maiThirsty(true);
+  if (CHAT && CHAT.offer && !THE) maiThirsty(true);
   /* Vai của Mai: ở toà nhà (phiên quét QR từ kiosk) là lễ tân; trên web / điện thoại của mình là trợ lý riêng */
   const nm0 = USER ? (USER.full_name || USER.username || "").trim().split(" ").slice(-1)[0] : "", nm = nm0 && (nm0 === nm0.toUpperCase() || nm0 === nm0.toLowerCase()) ? nm0[0].toUpperCase() + nm0.slice(1).toLowerCase() : nm0;
   $("#hT").textContent = isBld() ? `Mai · Lễ tân ảo ${CHAT.building_name || "Xanh24"}` : (nm ? `Mai · Trợ lý riêng của ${nm}` : "Mai · Trợ lý Xanh24");
@@ -516,6 +519,8 @@ function maiHead() {
 }
 
 /* ---------- trò chuyện ---------- */
+const THE = window.X24App && X24App.box === "fr" ? (location.search.match(/[?&]the=([\w-]+)/) || [])[1] || "" : "";
+if (THE) document.documentElement.classList.add("the");
 let CHAT = null, TAB = "chat", BUSY = false, ASKED = 0;
 /* Câu hỏi mang theo từ trang chủ (?q= gửi luôn, ?p= chỉ điền sẵn); đọc ngay vì sau đó địa chỉ bị thay bằng /guest/<mã> */
 const PRE = (() => { const u = new URLSearchParams(location.search); let q = (u.get("q") || "").slice(0, 300);
@@ -852,7 +857,7 @@ let GEO = null;
 const fdist = d => d == null ? "" : d < 1000 ? `${d} m` : `${(d / 1000).toFixed(1).replace(".", ",")} km`;
 function spot(c) {
   return `<div class="spot"><div><b>${esc(c.name)}</b><small>${[fdist(c.dist), c.kind, c.address].filter(Boolean).map(esc).join(" · ")}</small></div>
-    <div class="sa">${c.ext ? `<a class="go" href="${esc(c.map)}" target="_blank" rel="noopener nofollow">${c.dist == null && !c.route.includes("/dir/") ? "Mở Google Maps ↗" : "Xem ↗"}</a>${c.route.includes("/dir/") ? `<a href="${esc(c.route)}" target="_blank" rel="noopener nofollow">Chỉ đường ↗</a>` : ""}` : `<a class="go" href="${esc(c.route)}">Chỉ đường</a><a href="${esc(c.map)}">Bản đồ</a>`}</div></div>`;
+    <div class="sa">${c.x24 ? `<a class="go" href="${esc(c.x24)}">${c.x24.includes("dir=") ? "Chỉ đường" : "Tìm trên bản đồ Xanh24"}</a><a href="${esc(c.map)}" target="_blank" rel="noopener nofollow">Google Maps ↗</a>` : c.ext ? `<a class="go" href="${esc(c.map)}" target="_blank" rel="noopener nofollow">${c.dist == null && !c.route.includes("/dir/") ? "Mở Google Maps ↗" : "Xem ↗"}</a>${c.route.includes("/dir/") ? `<a href="${esc(c.route)}" target="_blank" rel="noopener nofollow">Chỉ đường ↗</a>` : ""}` : `<a class="go" href="${esc(c.route)}">Chỉ đường</a><a href="${esc(c.map)}">Bản đồ</a>`}</div></div>`;
 }
 function getGeo() {
   return new Promise((ok, no) => {
@@ -911,7 +916,7 @@ function drinkMenu(mid, pick) {
 /* Người cao tuổi: câu soạn sẵn gọi bác / ông / bà / cụ thay cho "bạn" */
 function eld() { const m = ((CHAT && CHAT.msgs) || []).slice().reverse().find(m => m.eld); return m ? m.eld : ""; }
 function you(t) { const p = eld(); return p ? t.replace(/(^|[^\wÀ-ỹ])([Bb])ạn(?![\wÀ-ỹ])/g, (_, a, b) => a + (b === "B" ? p[0].toUpperCase() + p.slice(1) : p)) : t; }
-function maiSays(q, a) { a = you(a); CHAT.msgs = (CHAT.msgs || []).concat([{q, a, units: [], src: "web", t: Date.now() / 1000 | 0}]); }
+function maiSays(q, a) { a = you(a); if (window.X24App) X24App.say(a); CHAT.msgs = (CHAT.msgs || []).concat([{q, a, units: [], src: "web", t: Date.now() / 1000 | 0}]); }
 function cup(code) {
   const o = CHAT.offer; if (!o || o.busy) return;
   if (!code) { CHAT.offer = null; maiThirsty(false); maiSays("Để lúc khác nhé", "Không sao đâu, Mai vẫn vui vì được nói chuyện với bạn mà."); return chatView(); }
@@ -951,6 +956,7 @@ function maiThirsty(on) {
 function maiDrink(code) {
   const n = CUP_VID[code];
   if (!n) return maiThirsty(false);  // nước lọc: không có video uống
+  if (THE) return X24App.clip(`/sb/media/${n}.mp4`, `/sb/media/${n}.jpg`);
   let v = $("#av video");
   if (!v) {  // khung avatar đang là ảnh (video lặp lỗi / chưa tải): dựng lại thẻ video để vẫn phát được cảnh uống
     $("#av").innerHTML = `<video playsinline preload="auto" aria-hidden="true"></video><i></i>`; v = $("#av video");
@@ -1045,11 +1051,13 @@ function chatView() {
   talk(); const back = isBack(); document.body.classList.toggle("back", back);
   const msgs = (CHAT && CHAT.msgs) || [];
   let prev = null;
-  const body = msgs.map((m, i) => { const s = bubble(m, prev, i); prev = m.src; return s; }).join("") + thirstView() + (back ? `<div class="msg a" id="hello"${TIPS.hello ? "" : " hidden"}>${esc(TIPS.hello)}</div>` : "");
+  const i0 = THE ? msgs.findIndex(m => m.id === THE) : 0;
+  const body = msgs.map((m, i) => { if (THE && (i0 < 0 || i < i0)) return ""; const s = bubble(THE && i === i0 ? Object.assign({}, m, {a: "", music: null, news: null, tel: null, choices: null, spots: null, care: null, need: false}) : m, prev, i); prev = m.src; return s; }).join("") + thirstView() + (back ? `<div class="msg a" id="hello"${TIPS.hello ? "" : " hidden"}>${esc(TIPS.hello)}</div>` : "");
   $("#view").innerHTML = `<div id="log">${body || `<div class="msg a">${isBld() ? "Xin chào, mình là Mai. Bạn cần hỏi gì về toà nhà, dịch vụ hay các điểm ăn uống, sự kiện quanh đây? Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé." : `Xin chào${USER ? " " + esc((USER.full_name || USER.username).split(" ").slice(-1)[0]) : ""}, mình là Mai của Xanh24. Mình giúp bạn tìm sự kiện, phim, địa điểm ở Hà Nội và đưa quảng cáo lên Xanh24 Go!. <span id="hello">${esc(TIPS.hello || "Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé.")}</span>${rememberLine()}`}</div>`}</div>
     <div class="bar">${cupMenu() || `<div class="chips">${sugHtml()}</div>`}
     <form class="inp" id="fQ"><textarea id="qI" rows="1" maxlength="3000" placeholder="Nhập câu hỏi cho Mai…" aria-label="Nhập câu hỏi cho Mai" autocomplete="off" enterkeyhint="send"></textarea>${window.MaiSpeak ? `<button type="button" class="spk${readOn() ? " on" : ""}" id="qS" aria-pressed="${readOn()}" aria-label="Mai tự đọc câu trả lời" title="Mai tự đọc câu trả lời">${readOn() ? IC.spk : IC.spkOff}</button>` : ""}<button class="mic" id="qM" hidden aria-label="Hỏi Mai bằng giọng nói">${IC.mic}</button><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form><div class="vhint" id="vH" role="status" aria-live="polite"></div><div class="wkr"><button id="qW" hidden></button></div></div>`;
   sugBind(); tips();
+  if (THE) document.querySelectorAll("#log .msg.a").forEach(e => { if (!e.textContent.trim() && !e.querySelector("img")) e.remove(); });
   $("#log").addEventListener("click", ev => { const a = ev.target.closest("a,button"), w = a && a.closest("[data-m]");  /* lượt bấm thẻ bán hàng → KPI của Mai */
     if (w && w.dataset.m && CHAT) fbSend(w.dataset.m, {click: w.dataset.c}); }, true);
   $("#log").onclick = ev => { touch(); const t = ev.target.closest("[data-cup]"); if (t) { ev.preventDefault(); return cup(t.dataset.cup); }
@@ -1116,6 +1124,7 @@ function wakeUi() {
 }
 function speakMsg(text, btn, after) {
   if (!window.MaiSpeak || !text) return after && after();
+  if (THE) return X24App.say(text);
   if (window.MaiWake) MaiWake.pause("say", true); /* Mai đang đọc: không nghe lại chính giọng mình */
   let ended = false; const end = () => { if (ended) return; ended = true; setTimeout(() => { if (window.MaiWake) MaiWake.pause("say", false); if (after) after(); }, 250); };
   const lang = (CHAT && CHAT.lang) || "vi";
@@ -1127,6 +1136,7 @@ function speakMsg(text, btn, after) {
 function ask(text) {
   text = String(text || "").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 3000);
   if (!text || BUSY) return;
+  if (THE) return X24App.ask(text);
   BUSY = true;
   const byVoice = VOICE; VOICE = false; if (window.MaiWake) MaiWake.pause("ask", true);
   if (window.MaiSpeak) MaiSpeak.prime(); // đang trong lúc khách bấm: mở khoá phát tiếng (iPhone), dừng câu đang đọc
@@ -1288,6 +1298,12 @@ function resumable(t) {
 loadUser().then(() => { acct(); const u = tokenFromUrl(); return (u ? Promise.resolve(u) : resumable(ls(LAST) || "")).then(t => {
   if (!u && !t) ls(LAST, null);
   if (t && !u) history.replaceState(null, "", "/guest/" + t); return open(t); }); }).then(() => {
+  if (THE) {
+    const m = (CHAT && CHAT.msgs || []).find(x => x.id === THE) || {}, tj = X24App.jobs[THE];
+    new ResizeObserver(() => X24App.size(document.body.scrollHeight)).observe(document.body);
+    if (tj) { delete X24App.jobs[THE]; travelRun(THE, tj); }
+    return Promise.resolve(m.drinks ? drinkMenu(THE, m.drink) : null).then(() => { chatView(); X24App.size(document.body.scrollHeight); });
+  }
   if (window.MaiCare) MaiCare.start();
   /* câu hỏi gõ ở trang chủ: gửi luôn cho Mai; ?p= chỉ điền sẵn để khách sửa */
   if (!$("#qI")) return;

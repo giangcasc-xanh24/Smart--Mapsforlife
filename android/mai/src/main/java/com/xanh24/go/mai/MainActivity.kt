@@ -170,6 +170,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        track(false)
         netCb?.let { cb -> runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) } }
         ui.removeCallbacksAndMessages(null)
         tts?.shutdown()
@@ -180,7 +181,7 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() { if (::prefs.isInitialized && !prefs.dedicated) moveTaskToBack(true) }
+    override fun onBackPressed() { if (sheet) { emit(JSONObject().put("t", "back")); return }; if (::prefs.isInitialized && !prefs.dedicated) moveTaskToBack(true) }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) dim(false)
@@ -211,8 +212,13 @@ class MainActivity : Activity() {
             override fun onPermissionRequestCanceled(r: PermissionRequest) { if (mediaAsk === r) mediaAsk = null }
         }
         w.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean = r.isForMainFrame && !r.url.toString().startsWith("$origin/mai-oi")
-            override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; reply = null; inCall = false; talking = false; keepOn() }
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                val s = r.url.scheme.orEmpty().lowercase()
+                // trang con (bản đồ, ví) mở app khác: chỉ khi người dùng vừa chạm
+                if (s != "https" && s != "http") { if (r.hasGesture()) leave { Link.open(this@MainActivity, r.url.toString()) }; return true }
+                return r.isForMainFrame && !r.url.toString().startsWith("$origin/mai-oi")
+            }
+            override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; reply = null; inCall = false; talking = false; sheet = false; keep = false; track(false); keepOn() }
             override fun onPageFinished(v: WebView, u: String) { if (!failed) { down?.let { root.removeView(it) }; down = null } }
             override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) offline() }
             override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) { if (r.isForMainFrame) offline() }
@@ -264,7 +270,7 @@ class MainActivity : Activity() {
             .put("overlay", Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this)).put("owner", owner).put("pin", prefs.pin)
             .put("always", prefs.always).put("batt", (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName))
             .put("voiceCan", Voice.available(this)).put("voice", voice.on)
-            .put("geoCan", true).put("geoOk", Place.allowed(this)).put("gps", Place.on(this)).put("vc", BuildConfig.VERSION_CODE)
+            .put("geoCan", true).put("trk", true).put("geoOk", Place.allowed(this)).put("gps", Place.on(this)).put("vc", BuildConfig.VERSION_CODE)
             .put("srcOk", Build.VERSION.SDK_INT < 26 || owner || packageManager.canRequestPackageInstalls())
     }
 
@@ -319,6 +325,11 @@ class MainActivity : Activity() {
             "call" -> leave { Phone.call(this, m.optString("num")) }
             "mic" -> askMic()
             "geo" -> if (Place.allowed(this)) geo() else requestPermissions(Place.PERMS, 9)
+            "track" -> track(m.optBoolean("on"))
+            "sheet" -> { sheet = m.optBoolean("on"); if (!sheet) track(false) }
+            "keep" -> { keep = m.optBoolean("on"); keepOn() }
+            "link" -> leave { Link.open(this, m.optString("url")) }
+            "save" -> { val ok = Link.save(this, m.optString("name"), m.optString("data")); emit(JSONObject().put("t", "saved").put("ok", ok)) }
             "nav" -> leave {
                 val ok = Place.guide(this, m.optDouble("lat"), m.optDouble("lng"), m.optString("mode") == "foot", m.optString("url"))
                 if (!ok) emit(JSONObject().put("t", "nav").put("ok", false))
@@ -373,6 +384,17 @@ class MainActivity : Activity() {
         Place.find(this) { l -> emit(JSONObject().put("t", "geo").apply { if (l == null) put("err", "none") else put("lat", l.latitude).put("lng", l.longitude) }) }
     }
 
+    private var sheet = false // đang mở bản đồ, ví… đè lên màn Mai: nút Quay lại của máy thì đóng trang đó
+    private var keep = false // đang dẫn đường: giữ màn sáng
+    private var untrack: (() -> Unit)? = null
+    private fun track(on: Boolean) {
+        untrack?.invoke(); untrack = null
+        if (on && Place.allowed(this)) untrack = Place.track(this) { l ->
+            emit(JSONObject().put("t", "pos").put("lat", l.latitude).put("lng", l.longitude).put("acc", l.accuracy.toDouble())
+                .apply { if (l.hasBearing()) put("head", l.bearing.toDouble()); if (l.hasSpeed()) put("spd", l.speed.toDouble()) })
+        }
+    }
+
     /** Trang xin micro / camera cho cuộc gọi với người nhà. Chỉ cho xanh24.com, và chỉ những gì Android đã cho app. */
     private var mediaAsk: PermissionRequest? = null
     private fun media(r: PermissionRequest, askFirst: Boolean = true) {
@@ -422,7 +444,7 @@ class MainActivity : Activity() {
     }
 
     private fun keepOn() {
-        if (prefs.dedicated || inCall || talking) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (prefs.dedicated || inCall || talking || keep) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     private fun lock() {
