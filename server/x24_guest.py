@@ -370,7 +370,7 @@ def ask(token):
         if not geo and _campus(r):
             import sb_campus
             geo = sb_campus.default_geo(r)
-        out = _ask_general(question, lang, hist, geo, uid, bool(d.get("mus")))
+        out = _ask_general(question, lang, hist, geo, uid, bool(d.get("mus")), bool(d.get("app")))
     elif sb_mai.chat_on():
         out, code = sb_mai.ask_core(r["building"], question, lang, hist, (r["screen"] or None))
         if code != 200:
@@ -381,13 +381,13 @@ def ask(token):
         out["text"] = "Dạ, trang này đang là bản cũ nên chưa phát được nhạc. Mình đóng trang rồi mở lại, sau đó bảo Mai mở nhạc lần nữa nhé ạ."
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
          "t": now(), "src": "web", "id": secrets.token_hex(4), "k": str(out.get("kind") or "")[:12]}  # id + loại câu: Túi Xu (cảm ơn Mai)
-    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "products", "learn", "go_ad", "weather", "travel", "stay", "tel", "quiet", "eld", "care", "call", "music", "news"):
+    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "home", "products", "learn", "go_ad", "weather", "travel", "stay", "tel", "quiet", "eld", "care", "call", "music", "news"):
         if out.get(k):
             m[k] = out[k]
     by = out.pop("by", None)
     if by:
         m["by"] = by  # câu đi qua lối tắt: "mau" = câu soạn sẵn, "mau+ai" = AI viết lại lời (để đếm tỷ lệ)
-    out.pop("emg", None), out.pop("emg_label", None)
+    out.pop("emg", None), out.pop("emg_label", None), out.pop("keep", None)
     if out.get("intent") and not out.get("quiet"):  # chuyện sức khoẻ, buồn đau không thành "thói quen"
         m["it"] = str(out["intent"])[:60]  # chủ đề khách hay hỏi → Mai ghi nhớ thói quen (mai_shop.prefs)
     need = out.pop("travel_need", None)
@@ -414,7 +414,12 @@ def ask(token):
     return jsonify(**out, mid=m["id"], k=m["k"])
 
 
-def _ask_general(question, lang, hist, geo=None, uid=None, playing=False):
+IN_APP = ("\nNGƯỜI DÙNG ĐANG Ở TRONG APP \"Xanh24 Go! Cho ông bà\", đã đăng nhập sẵn. KHÔNG bảo họ mở xanh24.com, mở trình duyệt, đăng nhập hay sang trang khác: mọi thứ làm ngay trong app. "
+          "Màn hình chính có các nút Ví Xu, Bản đồ, Xem thêm (Chỉ đường về nhà, Địa chỉ nhà, Nhắn chữ với Mai, Sự kiện, Phim hài, Trang cá nhân). "
+          "Muốn lưu địa chỉ nhà thì họ chỉ cần nói: Nhập địa chỉ nhà. Muốn về nhà thì nói: Chỉ đường về nhà.")
+
+
+def _ask_general(question, lang, hist, geo=None, uid=None, playing=False, in_app=False):
     """Trợ lý riêng trên web: đọc hồ sơ chủ tài khoản MỖI câu (tên, giới tính, tuổi) để xưng hô và tư vấn hợp người."""
     import mai_person
     try:
@@ -441,6 +446,8 @@ def _ask_general(question, lang, hist, geo=None, uid=None, playing=False):
     except Exception as e:
         print(f"  (mai care: {type(e).__name__}: {e})")
     person = mai_elder.person_for(person, care)
+    if in_app and person and lang != "en":
+        person = dict(person, note=IN_APP)
     # nguy cấp đang xảy ra → câu an toàn + nút gọi 115 ngay, trước AI, lối tắt và bộ lọc từ xấu
     out = mai_elder.emergency(question, lang, (person or {}).get("pronoun"))
     if not out:
@@ -448,6 +455,12 @@ def _ask_general(question, lang, hist, geo=None, uid=None, playing=False):
             out = mai_care.handle(question, uid, hist)
         except Exception as e:
             print(f"  (mai care: {type(e).__name__}: {e})")
+    if not out and lang != "en":
+        try:  # địa chỉ nhà đã lưu trong tài khoản: nhập bằng lời, "chỉ đường về nhà"
+            import mai_home
+            out = mai_home.act(question, hist, uid, geo)
+        except Exception as e:
+            print(f"  (mai home: {type(e).__name__}: {e})")
     if not out:
         out = _listen(question, lang, hist, pf, playing)
     out = dict(out, ok=True) if out else _ask_general0(question, lang, hist, geo, uid, person, pf, care)

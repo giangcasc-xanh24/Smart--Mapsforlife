@@ -407,7 +407,8 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
         if it:
             return {"kind": "answer", "text": (it.get("a_en") if lang == "en" and it.get("a_en") else it["a"]), "links": [],
                     "intent": it.get("t") or "", "model": "kho", "kb": it["id"]}
-    if not hist and not card and not near and not care and len(question) <= sb_mai.MAX_Q:
+    inapp = bool((person or {}).get("note"))  # đang ở trong app: câu trả lời chỉ đúng cho app, không dùng và không ghi kho chung
+    if not hist and not card and not near and not care and not inapp and len(question) <= sb_mai.MAX_Q:
         # Kho hỏi–đáp: câu cùng nghĩa đã được Mai trả lời trước đó (không phải dữ liệu sống) → trả lại ngay, không gọi AI
         hit = mai_qa.lookup(mai_qa.GENERAL, question, lang)
         if hit:
@@ -554,7 +555,7 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
         res["quiet"] = True
         res["intent"] = ""
         res.pop("go_ad", None)
-    if not card and not near and not care and out.get("kind") != "shop" and len(question) <= sb_mai.MAX_Q:
+    if not card and not near and not care and not inapp and out.get("kind") != "shop" and len(question) <= sb_mai.MAX_Q:
         mai_qa.store(mai_qa.GENERAL, question, lang, res, j.get("model"), ai_usage.cost(j.get("model"), j.get("usage")), person, hist)
     if key:
         with _cache_lock:

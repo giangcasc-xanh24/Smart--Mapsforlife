@@ -60,7 +60,7 @@ CATALOG = [
     ("K8", "Ghim cửa hàng lên bản đồ", "/cms/login?partner=1", None, "Chủ cửa hàng, quán ăn đăng ký để có mặt trên bản đồ Xanh24."),
     ("K9", "Quét QR màn hình", "/scan/", _on("x24_checkin"),
      "Quét mã cạnh Mai trên màn hình để mang cuộc trò chuyện về điện thoại, Mai chào tên, check-in toà nhà; có \"Mã của tôi\" để đưa vào máy quét."),
-    ("K10", "Trang cá nhân", "/dashboard/user", None, "Hồ sơ, địa điểm đã lưu, Túi Xu, đổi mật khẩu. Quên mật khẩu thì lấy lại qua email."),
+    ("K10", "Trang cá nhân", "/dashboard/user", None, "Hồ sơ, địa chỉ nhà, địa điểm đã lưu, Túi Xu, đổi mật khẩu. Địa chỉ nhà lưu một lần trong tài khoản, dùng chung cho web và app: nói với Mai \"Nhập địa chỉ nhà\" hoặc \"Đây là nhà tôi\" lúc đang ở nhà, sau đó nói \"Chỉ đường về nhà\". Quên mật khẩu thì lấy lại qua email."),
     ("K11", "Quản trị toà nhà", "/console", _on("console"), "Dành cho ban quản lý, lễ tân và doanh nghiệp thuê: mời khách, duyệt khách, theo dõi ra vào."),
     ("K12", "Cài ứng dụng Xanh24 Go!", "/#app", None, "Cài từ trang chủ xanh24.com, nút \"Tải app\": điện thoại Android, iPhone và máy tính."),
     ("K13", "Chính sách bảo mật", "/chinh-sach-bao-mat", None,

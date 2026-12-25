@@ -10,7 +10,7 @@
   document.documentElement.classList.add("in-mai");
 
   var ids = {}, n = 0;
-  var pos = function (m) { return {coords: {latitude: m.lat, longitude: m.lng, accuracy: m.acc || 30, heading: m.head == null ? null : m.head, speed: m.spd == null ? null : m.spd, altitude: null, altitudeAccuracy: null}, timestamp: Date.now()}; };
+  var pos = function (m) { return {coords: {latitude: m.lat, longitude: m.lng, accuracy: m.acc || 30, heading: m.head == null ? null : m.head, speed: m.spd == null ? null : m.spd, altitude: null, altitudeAccuracy: null}, timestamp: m.at || Date.now()}; };
   var geo = {
     watchPosition: function (ok, no) { var id = ++n; ids[id] = P.watch(function (m) { ok(pos(m)); }, function (code) { if (no) no({code: code, message: "", PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3}); }); return id; },
     clearWatch: function (id) { if (ids[id]) { P.unwatch(ids[id]); delete ids[id]; } },
