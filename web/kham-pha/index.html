@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#008B3E">
+<title>Khám phá · Xanh24 Go!</title>
+<meta name="description" content="Sự kiện, địa điểm, ẩm thực và phim rạp ở Hà Nội trong một chỗ.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/x24-ui.css">
+<style>
+main{padding:26px 0 56px}
+h1{font-size:clamp(1.55rem,4vw,2.3rem);line-height:1.2;margin:0 0 14px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(1.18rem,2.4vw,1.5rem);line-height:1.25;margin:0;font-weight:800;letter-spacing:-.01em}
+.hs{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:34px 0 14px}
+.hs a,.hs button{border:0;background:none;color:var(--g);font-weight:700;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center;cursor:pointer}
+.cats{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0}.cats::-webkit-scrollbar{display:none}
+.cats>*{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 17px;border-radius:999px;border:1.5px solid var(--li);background:#fff;font:700 .95rem/1 "Be Vietnam Pro",system-ui,sans-serif;color:var(--tx);cursor:pointer}
+.cats>[aria-pressed=true],.cats>.on{background:var(--g);border-color:var(--g);color:#fff}
+.cats svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--g2);outline-offset:2px}
+.no{color:var(--mu);padding:18px 0}
+@media(max-width:760px){main{padding:16px 0 30px}.cats{margin:0 -14px;padding:2px 14px}.hs{margin:26px 0 10px}}
+.sea{display:flex;align-items:center;gap:10px;height:54px;border:2px solid var(--li);border-radius:999px;background:#fff;padding:0 6px 0 18px;margin:0 0 14px;max-width:720px}
+.sea:focus-within{border-color:var(--g)}.sea input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:1rem;color:var(--tx)}.sea>svg{color:var(--g)}
+.sea button{border:0;border-radius:999px;background:var(--or);color:#fff;font-weight:700;height:42px;padding:0 18px;cursor:pointer}
+.sc{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:14px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:6px}.sc::-webkit-scrollbar{display:none}
+.sc.pz{grid-auto-columns:minmax(150px,170px)}
+.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}.gr.pz{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.c{display:flex;flex-direction:column;border:1px solid var(--li);border-radius:20px;overflow:hidden;background:#fff;scroll-snap-align:start;min-width:0}
+.c .im{position:relative;aspect-ratio:16/10;background:linear-gradient(135deg,#006B30,#16A34A);display:grid;place-items:center;overflow:hidden}.pz .c .im{aspect-ratio:2/3}
+.c .im svg{width:44px;height:44px;fill:none;stroke:#fff;stroke-width:1.5;opacity:.55;stroke-linecap:round;stroke-linejoin:round}
+.c .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.c .day{position:absolute;left:10px;top:10px;background:#fff;color:var(--or);border-radius:12px;padding:5px 10px;font-weight:800;font-size:.86rem;line-height:1.2;box-shadow:0 4px 12px rgba(0,0,0,.14)}
+.c .bx{padding:12px 14px 14px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.c b{font-weight:700;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.c small{color:var(--mu);font-size:.86rem;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.c .tg{align-self:flex-start;font-size:.8rem;font-weight:700;color:var(--g);background:var(--gs);border-radius:999px;padding:4px 10px}
+.fd{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+.f{display:flex;align-items:center;gap:12px;border:1px solid var(--li);border-radius:18px;padding:11px 12px;background:#fff;min-width:0}
+.f .ic{width:46px;height:46px;border-radius:14px;margin:0;background:var(--ors);color:var(--or)}.f .ic svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.f a.t{flex:1;min-width:0}.f b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.f small{display:block;color:var(--mu);font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f .go{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--gs);color:var(--g)}.f .go svg{width:20px;height:20px}
+.lct{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;background:var(--gs);border-radius:18px;padding:10px 10px 10px 16px;margin-bottom:12px;font-weight:600}
+@media(max-width:760px){.sc{margin:0 -14px;padding:0 14px 6px;grid-auto-columns:68vw;scroll-padding-left:14px}.sc.pz{grid-auto-columns:38vw}.gr{grid-template-columns:1fr}.gr.pz{grid-template-columns:1fr 1fr}.lct .btn{width:100%}}
+[hidden]{display:none!important}
+</style>
+<script src="/js/x24-auth.js"></script>
+</head>
+<body>
+<script src="/js/x24-topbar.js" data-hide=".hd"></script>
+<header class="hd"><div class="wrap">
+  <a class="logo" href="/" aria-label="Xanh24 Go! trang chủ"><img src="/assets/brand/logo-doc.png" alt="Xanh24 Go!"></a>
+  <nav class="nav" aria-label="Menu chính">
+    <a href="/">Trang chủ</a><a href="/kham-pha" class="on" aria-current="page">Khám phá</a><a href="/giai-tri">Giải trí</a><a href="/partner">Quảng cáo</a><a href="/tien-ich">Tiện ích</a><a href="/tui-xu">Túi Xu</a>
+  </nav>
+  <div class="sp"></div>
+  <a class="btn sec sm" href="/guest/">Hỏi Mai</a><span data-x24me></span>
+</div></header>
+<main><div class="wrap">
+  <h1>Hôm nay bạn muốn đi đâu?</h1>
+  <form class="sea" id="sea" role="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Tìm sự kiện, địa điểm, quán ăn" aria-label="Tìm sự kiện, địa điểm, quán ăn" enterkeyhint="search" autocomplete="off"><button>Tìm</button></form>
+  <div class="cats" id="cats">
+    <button data-k="">Tất cả</button><button data-k="su-kien">Sự kiện</button><button data-k="dia-diem">Địa điểm</button><button data-k="am-thuc">Ẩm thực</button><button data-k="phim">Phim rạp</button>
+    <a href="/ban-do"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-6 2.5v13L9 17l6 3 6-2.5v-13L15 7z"/><path d="M9 4v13M15 7v13"/></svg>Bản đồ</a>
+  </div>
+  <section data-s="su-kien"><div class="hs"><h2>Sự kiện sắp diễn ra</h2><a href="/events/">Lọc và lưu sự kiện</a></div><div id="ev" class="sc"></div></section>
+  <section data-s="dia-diem"><div class="hs"><h2>Địa điểm nên ghé</h2><button data-k="dia-diem">Xem tất cả</button></div><div id="pl" class="sc"></div></section>
+  <section data-s="am-thuc"><div class="hs"><h2 id="fdT">Ăn uống quanh Hồ Hoàn Kiếm</h2><button data-k="am-thuc">Xem tất cả</button></div>
+    <div class="lct" id="loc"><span>Muốn xem quán gần chỗ bạn đứng?</span><button class="btn pri sm" type="button">Bật vị trí</button></div><div id="fd" class="fd"></div></section>
+  <section data-s="phim"><div class="hs"><h2>Phim đang chiếu ở rạp</h2><a href="/events/phim">Xem giờ chiếu</a></div><div id="ci" class="sc pz"></div></section>
+</div></main>
+<footer class="ft"><div class="wrap"><div class="cp">© 2026 Xanh24 Go! · <a href="/chinh-sach-bao-mat">Chính sách bảo mật</a></div></div></footer>
+<script src="/js/x24-explore.js" defer></script>
+<script src="/js/x24-tabbar.js" defer></script>
+</body>
+</html>

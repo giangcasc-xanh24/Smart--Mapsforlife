@@ -1,0 +1,7 @@
+<resources>
+    <color name="nen">#FAF0E0</color>
+    <style name="GoTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#008B3E</item>
+        <item name="android:windowBackground">@color/nen</item>
+    </style>
+</resources>

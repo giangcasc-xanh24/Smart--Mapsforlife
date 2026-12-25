@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#12396b">
+  <meta name="theme-color" content="#008B3E">
   <title>Khám phá · Xanh24 Go!</title>
   <link rel="icon" href="/assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,20 +13,21 @@
   <link rel="stylesheet" href="/user/user.css">
 </head>
 <body>
+  <script src="/js/x24-auth.js"></script><script src="/js/x24-topbar.js" data-hide=".site-header .brand,.site-header .account-link"></script>
   <div id="app" class="user-app">
     <header class="site-header">
       <div class="header-inner">
         <a class="brand go-brand" href="/dashboard/user#discover" aria-label="Xanh24 Go! - Trang khám phá"><img src="/assets/logo.png" alt="Xanh24 Go!"></a>
         <form id="searchForm" class="header-search" role="search"><span id="searchIcon"></span><input id="searchInput" type="search" placeholder="Tìm địa điểm, khu vực..." aria-label="Tìm địa điểm"><button type="submit">Tìm kiếm</button></form>
         <nav class="header-nav" aria-label="Điều hướng chính">
-          <a href="#discover" data-nav="discover">Khám phá</a>
-          <a href="/events/">Sự kiện</a>
-          <a href="/films" data-films hidden>Films</a>
+          <a href="#discover" data-nav="discover">Địa điểm</a>
+          <a href="/kham-pha">Khám phá</a>
+          <a href="/giai-tri">Giải trí</a>
           <a href="/guest/">Hỏi Mai</a>
+          <a href="/partner">Quảng cáo</a>
           <a href="/tien-ich">Tiện ích</a>
-          <a href="/partner">Đăng quảng cáo</a>
           <a href="#saved" data-nav="saved">Đã lưu</a>
-          <a href="/?mode=web">Bản đồ</a>
+          <a href="/ban-do">Bản đồ</a>
         </nav>
         <a class="account-link" href="#profile" data-nav="profile"><span id="avatar">U</span><span id="accountName">Tài khoản</span></a>
       </div>
@@ -37,7 +38,6 @@
   <dialog id="placeDialog" class="place-dialog" aria-label="Chi tiết địa điểm"></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script src="/js/x24-app.js"></script>
-  <script src="/js/x24-auth.js"></script>
   <script src="/js/x24-ads.js" defer></script>
   <script src="/js/x24-pay.js"></script>
   <script src="/js/x24-address.js"></script>

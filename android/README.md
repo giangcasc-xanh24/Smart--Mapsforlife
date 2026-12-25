@@ -104,3 +104,11 @@ Máy cá nhân: `cd android && gradle assembleDebug` (cần Android SDK 34, JDK 
 ## Còn làm ở các giai đoạn sau
 Cổng Partner chọn màn theo danh sách Đội màn hình thay cho mã cố định CG-xx (2b), xuất trang Go! thành video để phát offline (2b), đưa bản đồ/định vị/bàn phím ảo của app cũ vào LCD (3),
 lệnh từ xa, chụp màn hình, lịch bật/tắt, cảnh báo (4), thí điểm rồi nhân rộng (5).
+
+## Xanh24 Go! (app cho mọi người, điện thoại và máy tính bảng)
+- Module riêng `android/go`, gói `com.xanh24.go.app`, mã trên kho phát hành `go-app`, số phiên bản `android/VERSION_GO`, chung khoá ký. Tải ở tab Tiện ích (`/tien-ich`, `/tien-ich/tai/xanh24-go.apk`), tệp nằm ở GitHub Releases (tag `go-<phiên bản>`).
+- App mở xanh24.com (bắt đầu ở `/kham-pha`) trong WebView, nên sửa web là app đổi theo, không cần phát hành lại. Trang nhận ra app qua `Xanh24GoApp/<phiên bản>` trong user agent; **không** đặt `X24Android`, `X24Go` (hai tên đó nghĩa là kiosk).
+- App lo phần máy: quyền micro, camera, vị trí (chỉ cho xanh24.com, chỉ hỏi lúc dùng tới), chọn tệp, lưu ảnh QR, chia sẻ, mở Grab, gọi điện, trình duyệt; nút Quay lại (gọi `window.x24Back()` của `web/js/x24-tabbar.js` trước khi lùi trang); màn Chưa có mạng.
+- Cập nhật: tối đa mỗi ngày hỏi `/api/public/tien-ich/ban-moi` một lần, theo cùng quy tắc với app Cho ông bà; người dùng bấm Cập nhật thì tải, kiểm SHA-256 và chứng chỉ ký rồi cài.
+- Chưa có: báo tin nhắn, cuộc gọi khi app đang đóng (WebView không có thông báo đẩy).
+- Ảnh khởi động `res/drawable-nodpi/khoi_dong.webp`; biểu tượng là ảnh đại diện của Mai.

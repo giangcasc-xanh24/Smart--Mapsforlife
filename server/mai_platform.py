@@ -27,13 +27,26 @@ def _on(mod):
     return f
 
 
+def _go_app():
+    """App Android Xanh24 Go! chỉ giới thiệu khi đã có bản tải được."""
+    try:
+        import device_v1
+        return bool(device_v1.enabled() and device_v1.public_release("go-app"))
+    except Exception:
+        return False
+
+
 # (id, tên, đường dẫn mở, đang bật?, mô tả cho Mai). Chỉ ghi điều khách dùng được thật hôm nay, không ghi kế hoạch.
 CATALOG = [
     ("K1", "Films Xanh24 · kênh hài X24 Comedy", "/films", _on("film_studio"),
      "Kênh phim hài ngắn của chính Xanh24, ra mắt 24/12/2026, ngày nào cũng có tập mới. Hai nhân vật: Linh cá sấu (cô gái háu ăn, lanh mồm, nhân vật ảo) và "
-     "Mai (chính Mai, trợ lý thật thà). Chuyện đời thường, ăn uống, đi chơi ở Hà Nội, và tuyến Tám chuyện xã hội bàn vui về chuyện có thật trên báo. Xem miễn phí ở mục Films trên xanh24.com, và trên YouTube kênh @xanh24smart."),
+     "Mai (chính Mai, trợ lý thật thà). Chuyện đời thường, ăn uống, đi chơi ở Hà Nội, và tuyến Tám chuyện xã hội bàn vui về chuyện có thật trên báo. Xem miễn phí ở tab Giải trí trên xanh24.com, và trên YouTube kênh @xanh24smart."),
     ("K2", "Bản đồ Xanh24", "/ban-do", None,
      "Bản đồ Hà Nội: tìm địa điểm, quán ăn, y tế, di tích, điểm du lịch, màn hình Xanh24 Go!; chỉ đường đi bộ, xe máy, ô tô."),
+    ("K18", "Khám phá", "/kham-pha", None,
+     "Tab đầu tiên ở chân trang trên điện thoại: tìm và xem Địa điểm, Sự kiện, Ẩm thực ở Hà Nội trong một trang, xem quán và điểm đến gần mình, mở bản đồ."),
+    ("K19", "Giải trí", "/giai-tri", None,
+     "Tab Giải trí ở chân trang trên điện thoại: poster các tập phim hài X24 Comedy, bấm vào là xem. Hiện chưa có trò chơi."),
     ("K3", "Sự kiện Hà Nội", "/events/", _on("x24_events"), "Sự kiện, lễ hội, trận bóng tâm điểm ở Hà Nội, cập nhật tự động; lưu, thích, thêm vào lịch."),
     ("K4", "Lịch chiếu phim", "/events/phim", _on("x24_cinema"), "Phim đang chiếu và giờ chiếu ở các rạp Hà Nội (khác với Films Xanh24 là phim hài ngắn của Xanh24)."),
     ("K5", "Trò chuyện với Mai", "/guest/", _on("x24_guest"),
@@ -45,9 +58,12 @@ CATALOG = [
      "trò chuyện riêng (Mai không đọc) hoặc chung có Mai tham dự. "
      "Gọi thoại, gọi video miễn phí giữa hai người đã kết bạn (cần mạng Internet, tính dung lượng 3G/4G): bấm nút gọi trong cuộc trò chuyện riêng, hoặc bảo Mai 'gọi video cho' kèm tên; chưa gọi được theo nhóm và không gọi ra số điện thoại thường. "
      "Có tin nhắn mới thì hiện số đỏ và thẻ báo khi đang mở Xanh24; bấm Bật thông báo trong mục này thì điện thoại báo cả khi không mở trang (iPhone cần thêm Xanh24 Go! vào Màn hình chính trước)."),
-    ("K17", "Tiện ích: app Xanh24 Go! Cho ông bà", "/tien-ich", _on("mai_app"),
+    ("K17", "App Xanh24 Go! Cho ông bà", "/tien-ich", _on("mai_app"),
      "App Android riêng cho người cao tuổi, cài lên điện thoại, máy tính bảng hoặc đồng hồ Wear OS: đăng nhập ngay trong app (nút Đăng nhập trên máy này) hoặc con cháu quét mã một lần là máy nhớ; đăng nhập trên trang web không thay được bước này, ông bà không phải đăng nhập. Gọi \"Mai ơi\" rồi nói chuyện, "
-     "nghe nhạc, nghe tin, nút gọi người nhà và nút Báo khẩn. Trên đồng hồ thì chạm để nói. Chưa có cho iPhone, iPad, Apple Watch. Ai cũng tải được, miễn phí, ở mục Tiện ích trên menu (xanh24.com/tien-ich). Gắn và gỡ máy trong mục Người thân & bạn bè."),
+     "nghe nhạc, nghe tin, nút gọi người nhà và nút Báo khẩn. Trên đồng hồ thì chạm để nói. Chưa có cho iPhone, iPad, Apple Watch. Ai cũng tải được, miễn phí, ở tab Tiện ích (xanh24.com/tien-ich). Gắn và gỡ máy trong mục Người thân & bạn bè."),
+    ("K20", "App Android Xanh24 Go!", "/tien-ich", _go_app,
+     "App Android cho mọi người, tải miễn phí ở tab Tiện ích (xanh24.com/tien-ich), không có trên CH Play. Có đủ Khám phá, Giải trí, Hỏi Mai, Quảng cáo, Tiện ích như trên web, dùng chung tài khoản. "
+     "App chưa báo cuộc gọi, tin nhắn khi đang đóng. Chưa có app cho iPhone: iPhone thêm xanh24.com vào Màn hình chính bằng nút Tải app ở trang chủ."),
     ("K15", "Nghe nhạc theo yêu cầu cùng Mai", "/guest/", _on("mai_music"),
      "Trong ô chat, nói hoặc gõ \"Mở bài Tình anh bán chiếu\", \"Mở nhạc bolero xưa\", \"Mở nhạc trẻ\", \"Mở nhạc remix\", \"Mở truyện đêm khuya\", \"Mở truyện ma Đình Soạn\", tên bài hoặc tên ca sĩ: Mai tìm trên YouTube và phát ngay trong trang. Hẹn giờ 15, 30, 60 phút tự nghỉ, nút to nhỏ, đổi bài; "
      "nói \"to lên\", \"nhỏ lại\", \"tắt nhạc\" cũng được. Khoá màn hình hoặc sang ứng dụng khác thì nhạc tạm dừng."),
@@ -60,7 +76,7 @@ CATALOG = [
     ("K8", "Ghim cửa hàng lên bản đồ", "/cms/login?partner=1", None, "Chủ cửa hàng, quán ăn đăng ký để có mặt trên bản đồ Xanh24."),
     ("K9", "Quét QR màn hình", "/scan/", _on("x24_checkin"),
      "Quét mã cạnh Mai trên màn hình để mang cuộc trò chuyện về điện thoại, Mai chào tên, check-in toà nhà; có \"Mã của tôi\" để đưa vào máy quét."),
-    ("K10", "Trang cá nhân", "/dashboard/user", None, "Hồ sơ, địa chỉ nhà, địa điểm đã lưu, Túi Xu, đổi mật khẩu. Địa chỉ nhà lưu một lần trong tài khoản, dùng chung cho web và app: nói với Mai \"Nhập địa chỉ nhà\" hoặc \"Đây là nhà tôi\" lúc đang ở nhà, sau đó nói \"Chỉ đường về nhà\". Quên mật khẩu thì lấy lại qua email."),
+    ("K10", "Trang cá nhân", "/dashboard/user", None, "Mở bằng nút tài khoản ở góc trên bên phải; đăng xuất cũng ở đó. Hồ sơ, địa chỉ nhà, địa điểm đã lưu, Túi Xu, đổi mật khẩu. Địa chỉ nhà lưu một lần trong tài khoản, dùng chung cho web và app: nói với Mai \"Nhập địa chỉ nhà\" hoặc \"Đây là nhà tôi\" lúc đang ở nhà, sau đó nói \"Chỉ đường về nhà\". Quên mật khẩu thì lấy lại qua email."),
     ("K11", "Quản trị toà nhà", "/console", _on("console"), "Dành cho ban quản lý, lễ tân và doanh nghiệp thuê: mời khách, duyệt khách, theo dõi ra vào."),
     ("K12", "Cài ứng dụng Xanh24 Go!", "/#app", None, "Cài từ trang chủ xanh24.com, nút \"Tải app\": điện thoại Android, iPhone và máy tính."),
     ("K13", "Chính sách bảo mật", "/chinh-sach-bao-mat", None,

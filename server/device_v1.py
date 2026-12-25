@@ -32,10 +32,11 @@ device_v1 = Blueprint("device_v1", __name__)
 PROFILES = ("lcd", "led", "sb")
 # Hai ứng dụng riêng, cùng khoá ký: LCD cảm ứng (bản đồ + quảng cáo) và LED/Android box (chỉ phát quảng cáo)
 # + Xanh24 Go! SB: kiosk cảm ứng cho toà nhà văn phòng (Smart Building, server/sb.py)
-APPS = {"go-kiosk": "Xanh24 Go! Kiosk", "go-kiosk-led": "Xanh24 Go! Kiosk LED", "go-sb": "Xanh24 Go! SB", "go-mai": "Xanh24 Go! Cho ông bà"}
+APPS = {"go-kiosk": "Xanh24 Go! Kiosk", "go-kiosk-led": "Xanh24 Go! Kiosk LED", "go-sb": "Xanh24 Go! SB", "go-mai": "Xanh24 Go! Cho ông bà", "go-app": "Xanh24 Go!"}
 # go-mai (server/mai_app.py) chỉ dùng chung kho bản phát hành; gắn máy bằng QR của con cháu, không nằm trong Đội màn hình
 # App cho người dùng, tải công khai ở /tien-ich (Giang 25/12/2026). App màn hình chỉ nằm ở /download sau mã PIN.
-PUBLIC_APPS = {"go-mai": "mai-cho-ong-ba"}
+# go-app: app cho mọi người (android/go), mở xanh24.com như một ứng dụng.
+PUBLIC_APPS = {"go-app": "xanh24-go", "go-mai": "mai-cho-ong-ba"}
 GITHUB_PATH = r"giangcasc-xanh24/Smart--Mapsforlife/releases/download/[A-Za-z0-9._-]{1,60}/[A-Za-z0-9._-]{1,80}\.apk"
 APP_PROFILE = {"go-kiosk": "lcd", "go-kiosk-led": "led", "go-sb": "sb"}
 PAIR_TTL = 600          # mã ghép nối sống 10 phút
@@ -1307,6 +1308,17 @@ def public_release(app):
     return latest_release("stable", 0, app) or latest_release("pilot", 0, app)
 
 
+def newer_release(app, vc):
+    """Bản mới hơn bản trên máy, cho app tự cập nhật. Máy theo bản chính thức (đưa lên ở /admin → Đội màn hình); chưa có bản chính thức nào,
+    hoặc máy đang chạy bản thử mới hơn bản chính thức (tải ở /tien-ich), thì theo tiếp các bản thử để không bị đứng lại."""
+    if vc <= 0 or not enabled():
+        return None
+    s = latest_release("stable", 0, app)
+    r = latest_release("stable" if s and vc <= s["version_code"] else "pilot", vc, app)
+    url = release_url(r) if r else None
+    return {"version_code": r["version_code"], "version_name": r["version_name"], "sha256": r["sha256"], "size": r["size"], "url": url} if url else None
+
+
 @device_v1.route("/tien-ich")
 @device_v1.route("/tien-ich/")
 def utilities_page():
@@ -1328,6 +1340,14 @@ def utilities_list():
             out.append({"id": slug, "title": APPS[app], "version": r["version_name"], "size": r["size"], "at": r["created_at"],
                         "trial": r["channel"] != "stable", "url": f"/tien-ich/tai/{slug}.apk"})
     return jsonify(items=out)
+
+
+@device_v1.route("/api/public/tien-ich/ban-moi")
+def utilities_update():
+    """App Xanh24 Go! hỏi có bản mới không. App Cho ông bà hỏi qua /api/public/mai-app/hello vì còn kèm trạng thái máy."""
+    app = next((a for a, s in PUBLIC_APPS.items() if s == request.args.get("app") and a != "go-mai"), None)
+    vc = request.args.get("vc", "")
+    return jsonify(update=newer_release(app, int(vc)) if app and vc.isdigit() and len(vc) < 10 else None)
 
 
 @device_v1.route("/tien-ich/tai/<slug>.apk")

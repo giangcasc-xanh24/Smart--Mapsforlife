@@ -1,5 +1,6 @@
 /* Thanh tab chân trang dùng chung trên điện thoại (≤ 760px) cho mọi trang người dùng của xanh24.com:
- *   Khám phá | Sự kiện | Films (khi đã có phim) | (avatar Mai ở giữa, bấm mở cửa sổ trò chuyện) | Quảng cáo | Cá nhân
+ *   Khám phá (gồm Sự kiện) | Giải trí (X24 Comedy) | avatar Mai ở giữa, bấm mở cửa sổ trò chuyện | Quảng cáo | Tiện ích (công cụ, app tải về)
+ * Trang cá nhân, Túi Xu, đăng xuất nằm ở nút tài khoản trên đầu trang (x24-topbar.js).
  * Nhúng bằng <script src="/js/x24-tabbar.js" defer></script>. Không chạy khi trang nằm trong khung (popup Mai).
  * Trang có phần tử cố định ở đáy dùng biến CSS --x24tab (chiều cao thanh, chưa gồm vùng an toàn) để đẩy lên.
  */
@@ -16,33 +17,29 @@
 
   var H = 62; // chiều cao thanh (px), chưa gồm env(safe-area-inset-bottom)
   var ls = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
-  var A = window.X24Auth, isIn = function () { return A ? !!A.token() : !!(ls('x24_cms_token') || ls('x24_go_token')); };
-  var hrefs = function () { var on = isIn(); return { kp: on ? '/dashboard/user#discover' : '/?mode=web', cn: on ? '/dashboard/user#profile' : '/cms/login' }; }, H0 = hrefs();
-  var path = location.pathname, hash = location.hash;
+  var path = location.pathname;
 
   var IC = {
     compass: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',
-    cal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
     ad: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 15l2.2-6h.6L12 15M7.8 13h3.4M14.5 9v6h1.6a3 3 0 0 0 0-6z"/></svg>',
-    user: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-4 4-6 7.5-6s6.3 2 7.5 6"/></svg>',
+    grid: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><path d="M16.75 13.8v6M13.75 16.8h6"/></svg>',
     film: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="m10 9 5 3-5 3z"/></svg>',
     x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
   };
   var tabs = [
-    { k: 'kp', label: 'Khám phá', icon: IC.compass, href: H0.kp },
-    { k: 'sk', label: 'Sự kiện', icon: IC.cal, href: '/events/' },
-    { k: 'film', label: 'Films', icon: IC.film, href: '/films' },
+    { k: 'kp', label: 'Khám phá', icon: IC.compass, href: '/kham-pha' },
+    { k: 'gt', label: 'Giải trí', icon: IC.film, href: '/giai-tri' },
     { k: 'mai' },
     { k: 'qc', label: 'Quảng cáo', icon: IC.ad, href: '/partner' },
-    { k: 'cn', label: 'Cá nhân', icon: IC.user, href: H0.cn }
+    { k: 'ti', label: 'Tiện ích', icon: IC.grid, href: '/tien-ich' }
   ];
   function current() {
-    if (/^\/events(\/|$)/.test(path)) return 'sk';
-    if (/^\/(films|phim-ngan)(\/|$)/.test(path)) return 'film';
+    if (/^\/(kham-pha|events|ban-do|truong)(\/|$)/.test(path) || (path === '/' && /[?&]mode=web\b/.test(location.search))) return 'kp';
+    if (/^\/(giai-tri|films|phim-ngan)(\/|$)/.test(path)) return 'gt';
     if (/^\/guest(\/|$)/.test(path)) return 'mai';
     if (/^\/(partner|go\/app)(\/|$)/.test(path)) return 'qc';
-    if (/^\/(cms\/login|dashboard\/user)/.test(path) && (/^#profile/.test(location.hash) || /^\/cms\/login/.test(path))) return 'cn';
-    if (/^\/dashboard\/user/.test(path) || path === '/') return 'kp';
+    if (/^\/(tien-ich|scan)(\/|$)/.test(path)) return 'ti';
+    if (/^\/dashboard\/user/.test(path)) return /^#(profile|xu)/.test(location.hash) ? '' : 'kp';
     return '';
   }
 
@@ -54,8 +51,7 @@
     'body{padding-bottom:calc(' + H + 'px + env(safe-area-inset-bottom))!important}' +
     '#x24tab{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;position:fixed;left:0;right:0;bottom:0;z-index:90;height:calc(' + H + 'px + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom);background:rgba(255,255,255,.97);border-top:1px solid #e4eaf1;box-shadow:0 -6px 20px rgba(17,51,91,.06);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);font:600 11px/1.2 "Be Vietnam Pro",system-ui,-apple-system,sans-serif}' +
     '#x24tab a,#x24tab button{all:unset;box-sizing:border-box;cursor:pointer;height:' + H + 'px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#697c91;text-align:center;-webkit-tap-highlight-color:transparent}' +
-    '#x24tab.films{grid-template-columns:2fr 2fr 2fr 2.4fr 3fr 3fr}#x24tab a[hidden]{display:none}' + // ba tab bên trái, hai tab bên phải: Mai vẫn đứng giữa
-    '#x24tab a span{white-space:nowrap}@media(max-width:400px){#x24tab.films{padding-left:2px;padding-right:2px}#x24tab.films a{font-size:10px;letter-spacing:-.01em}}' +
+    '#x24tab a span{white-space:nowrap}' +
     '#x24tab svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}' +
     '#x24tab .on{color:#008B3E}#x24tab .on svg{stroke-width:2.2}' +
     '#x24tab .mai{position:relative;justify-content:flex-end;padding-bottom:6px;color:#111827}' +
@@ -92,9 +88,7 @@
       return '<a href="' + t.href + '" data-k="' + t.k + '"' + (cur === t.k ? ' class="on" aria-current="page"' : '') + '>' + t.icon + '<span>' + t.label + '</span></a>';
     }).join('');
     document.body.appendChild(nav);
-    films(nav);
-    // vừa đăng nhập / đăng xuất trong cửa sổ Mai: tab Cá nhân, Khám phá trỏ đúng chỗ ngay
-    if (A) A.onChange(function () { var h = hrefs(); ['kp', 'cn'].forEach(function (k) { nav.querySelector('[data-k=' + k + ']').href = h[k]; }); });
+    films();
 
     nav.querySelector('[data-x24mai]').addEventListener('click', function () {
       if (cur === 'mai') { window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); return; }
@@ -102,7 +96,7 @@
     });
     // Trên /dashboard/user các tab dùng #hash: cập nhật trạng thái khi đổi hash
     window.addEventListener('hashchange', function () {
-      hash = location.hash; var c = current();
+      var c = current();
       [].forEach.call(nav.querySelectorAll('a[data-k]'), function (a) {
         var on = a.dataset.k === c; a.classList.toggle('on', on);
         if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -110,10 +104,9 @@
     });
   }
 
-  // Mục Films chỉ hiện khi đã có phim công khai (server/film_studio.py); nhớ kết quả để lần sau hiện ngay, không giật
-  function films(nav) {
+  // Chưa có phim công khai (server/film_studio.py) thì ẩn mọi lối vào phim [data-films]; nhớ kết quả để lần sau hiện ngay, không giật
+  function films() {
     var show = function (on) {
-      nav.classList.toggle('films', on); nav.querySelector('[data-k=film]').hidden = !on;
       [].forEach.call(document.querySelectorAll('[data-films]'), function (a) { a.hidden = !on; });
     };
     show(ls('x24_films') === '1');
@@ -152,6 +145,11 @@
     document.documentElement.style.overflow = '';
   }
   window.x24OpenMai = openMai;
+  /** Nút Quay lại của app Android (android/go): có cửa sổ đang mở thì đóng nó và trả true, app không lùi trang nữa. */
+  window.x24Back = function () {
+    if (sheet && sheet.classList.contains('open')) { closeMai(); return true; }
+    return !!(window.X24Top && X24Top.close && X24Top.close());
+  };
 
   if (document.body) build(); else document.addEventListener('DOMContentLoaded', build);
 })();

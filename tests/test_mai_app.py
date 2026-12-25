@@ -151,9 +151,24 @@ check(c.get("/tien-ich/tai/go-sb.apk").status_code == 404 and c.get("/tien-ich")
 import device_v1
 check(not [x for x in device_v1.download_page_items() if x["id"].startswith("go-mai")], "trang /download chỉ còn app màn hình")
 
+print("6c. App Xanh24 Go! cho mọi người")
+upd = lambda vc, app="xanh24-go": c.get(f"/api/public/tien-ich/ban-moi?app={app}&vc={vc}").get_json()["update"]
+check(upd(1) is None, "chưa có bản nào thì không báo cập nhật")
+GO = "giangcasc-xanh24/Smart--Mapsforlife/releases/download/go-0.1.0.300/Xanh24-Go-0.1.0.300.apk"
+check(reg(app="go-app", version_code=1300, version_name="0.1.0.300", path=GO).status_code == 200, "CI đăng ký app")
+j = c.get("/api/public/tien-ich").get_json()["items"]
+check([x["id"] for x in j] == ["xanh24-go", "mai-cho-ong-ba"] and j[0]["version"] == "0.1.0.300", "đứng trước app Cho ông bà")
+check(c.get("/tien-ich/tai/xanh24-go.apk").headers["Location"].endswith(GO), "tải đúng tệp")
+u = upd(1299)
+check(u["version_code"] == 1300 and u["sha256"] == "b" * 64 and u["url"], "máy cũ được báo bản mới")
+check(upd(1300) is None and upd(0) is None and upd("abc") is None and upd(1, "mai-cho-ong-ba") is None and upd(1, "go-sb") is None, "đúng bản, số sai hoặc app khác thì không có gì")
+check(not [x for x in device_v1.download_page_items() if x["id"].startswith("go-app")], "không lẫn vào trang tải app màn hình")
+import mai_platform
+check("K20" in [p[0] for p in mai_platform.pages()], "Mai biết có app")
+
 print("7. Tắt tính năng")
 os.environ["XANH24_MAI_APP"] = "0"
-check(c.get("/api/public/tien-ich").get_json()["items"] == [], "tắt thì trang Tiện ích không còn app")
+check([x["id"] for x in c.get("/api/public/tien-ich").get_json()["items"]] == ["xanh24-go"], "tắt thì trang Tiện ích chỉ còn app cho mọi người")
 check(call("/pair", {})[0] == 404 and care("/state", tok=lan)[1]["app"] is False, "chưa bật thì không có gì thay đổi")
 sql = open(os.path.join(ROOT, "server/migrations_main/0025_mai_app.sql"), encoding="utf-8").read()
 check("FORCE ROW LEVEL SECURITY" in sql, "tệp SQL khoá bảng")

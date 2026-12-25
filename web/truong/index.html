@@ -31,9 +31,10 @@ article small.cap{display:block;text-align:center;color:#5B6B7C;margin:-8px 0 14
 </style>
 </head>
 <body>
+<script src="/js/x24-auth.js"></script>
+<script src="/js/x24-topbar.js"></script>
 <header><div class="w"><a href="/">Xanh24 <span>Go!</span></a><h1 id="h">Tin của trường</h1><p id="s"></p></div></header>
 <main class="w"><div id="join"></div><div id="app"><div class="e">Đang tải…</div></div></main>
-<script src="/js/x24-auth.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));

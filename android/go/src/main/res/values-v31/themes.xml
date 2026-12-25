@@ -1,0 +1,7 @@
+<resources>
+    <style name="GoTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#008B3E</item>
+        <item name="android:windowBackground">@color/nen</item>
+        <item name="android:windowSplashScreenBackground">@color/nen</item>
+    </style>
+</resources>
