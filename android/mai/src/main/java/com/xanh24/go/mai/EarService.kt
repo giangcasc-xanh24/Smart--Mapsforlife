@@ -13,6 +13,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.RingtoneManager
 import android.os.BatteryManager
 import android.os.Build
@@ -20,10 +21,12 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import org.json.JSONObject
+import java.util.Calendar
 import java.util.Locale
 
 /**
@@ -41,6 +44,32 @@ class EarService : Service() {
         override fun onReceive(c: Context, i: Intent) = apply()
     }
 
+    /** Máy sắp hết pin: Mai nhắc bằng lời. App đang mở thì trang tự nói (đúng cách xưng hô), không thì máy nói thẳng. */
+    private val low = LowBattery()
+    private var warned = false
+    private val battery = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / maxOf(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100))
+            val plug = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+            if (level < 0 || prefs.key.isEmpty()) return
+            if (plug && warned) { warned = false; MainActivity.last?.onBattery(0); (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(4) }
+            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            val now = SystemClock.elapsedRealtime()
+            if (!low.due(level, plug, hour, now)) return
+            val quiet = (getSystemService(AUDIO_SERVICE) as AudioManager).mode == AudioManager.MODE_NORMAL
+            if (MainActivity.inCall || !quiet) return // đang nghe điện thoại: để lần báo pin sau
+            low.done(level, hour, now); warned = true
+            val main = MainActivity.front
+            if (main != null) { main.onBattery(level); return }
+            MainActivity.last?.onBattery(level, say = false)
+            lit()
+            say("Máy sắp hết pin rồi ạ, còn $level phần trăm. Cắm sạc giúp Mai nhé.")
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(4, builder(CH_CALL)
+                .setContentTitle("Máy sắp hết pin, còn $level%").setContentText("Cắm sạc để vẫn gọi được Mai và người nhà").setAutoCancel(true)
+                .setContentIntent(pending(Intent(this@EarService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 4)).build())
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
@@ -51,6 +80,7 @@ class EarService : Service() {
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED)
         })
+        registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         lock = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mai:ear").apply { setReferenceCounted(false) }
     }
 
@@ -67,7 +97,7 @@ class EarService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(power) }
+        runCatching { unregisterReceiver(power) }; runCatching { unregisterReceiver(battery) }
         ui.removeCallbacksAndMessages(null)
         ear.stop()
         mouth?.shutdown()

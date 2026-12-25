@@ -72,6 +72,7 @@
   function saveQr(p) {
     if (!p || !p.qr || !p.qr.m) return;
     const name = `xanh24-nap-xu-${p.code || "qr"}.png`, url = canvasFor(p).toDataURL("image/png");
+    if (window.X24App) return window.X24App.save(name, url).then(ok => ok ? toast("Đã lưu ảnh QR vào Thư viện ảnh.") : showImage(url, name));
     if (MOBILE) {
       let f = null; try { f = fileFrom(url, name); } catch (e) { f = null; }
       if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
@@ -131,6 +132,7 @@
       const id = b.dataset.app; try { localStorage.setItem(LAST, id); } catch (er) { /* bỏ qua */ }
       copy(content);
       toast(`Đã sao chép nội dung “${content}”. Đang mở app…`);
+      if (window.X24App) return window.X24App.link(link(base, id, p));
       const a = document.createElement("a"); a.href = link(base, id, p); a.target = "_top"; a.rel = "noopener";
       document.body.appendChild(a); a.click(); a.remove();
     });

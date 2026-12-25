@@ -181,4 +181,8 @@ check("function rcard(" in g and "drinkMenu(j.mid" in g and 'class="chs"' in g, 
 check("function spot(" in g and "data-geo" in g and "geo: GEO" in g, "trang Mai: thẻ kết quả + nút Dùng vị trí + gửi vị trí khi hỏi")
 u = open(os.path.join(ROOT, "web/user/user.js"), encoding="utf-8").read()
 check("me-xu" in u and "edit-profile" in u and "pwForm" in u, "trang Cá nhân: Túi Xu đầu trang, thông tin đã lưu thu gọn (bấm Sửa), đổi mật khẩu riêng")
+import mai_actions as MAX_
+check(MAX_.x24_find("Phở Thìn", "13 Lò Đúc") == "/?mode=web&find=Ph%E1%BB%9F%20Th%C3%ACn%2C%2013%20L%C3%B2%20%C4%90%C3%BAc&dir=driving&locate=1" and MAX_.gmaps_search("quán phở")["x24"].startswith("/?mode=web&q="), "chỗ chưa có toạ độ: có đường mở bản đồ Xanh24")
+gv = open(os.path.join(ROOT, "server/x24_guest.py"), encoding="utf-8").read(); mj = open(os.path.join(ROOT, "web/mai/mai.js"), encoding="utf-8").read()
+check(all(f'"{k_}"' in mj.split("var RICH = ")[1].split(";")[0] and f'"{k_}"' in gv for k_ in ("drinks", "wallet", "products", "travel", "stay", "weather", "go_ad", "tour")), "app cho ông bà: hiện đủ các thẻ Mai có trên web")
 print(f"OK {ok} kiểm tra")
