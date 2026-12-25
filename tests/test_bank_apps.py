@@ -40,9 +40,12 @@ check(r["ok"] and r["base"] == "https://dl.vietqr.io/pay" and any(a["id"] == "bi
       "mạng lỗi → vẫn có danh sách app dự phòng")
 B.urllib.request.urlopen = fake_ok
 r = c.get("/api/public/bank-apps?os=android").json
-check(calls[-1].endswith("/v2/android-app-deeplinks") and [a["id"] for a in r["apps"]] == ["bidv", "mb"],
+check(calls[-1].endswith("/v2/android-app-deeplinks") and [a["id"] for a in r["apps"] if not a.get("url")] == ["bidv", "mb"],
       "lấy danh sách Android từ VietQR, xếp app phổ biến trước, bỏ appId lạ")
 check(r["apps"][0]["logo"] == "" and r["apps"][1]["logo"].startswith("https://"), "chỉ nhận logo https")
+w = {a["id"]: a for a in r["apps"] if a.get("url")}
+check(r["apps"][0]["auto"] and not w["momo"]["auto"] and w["momo"]["url"].startswith("intent://#Intent;scheme=momo;package=com.mservice.momotransfer;"), "app tự điền đứng đầu, có ví MoMo / Zalopay / Viettel Money")
+check([a["url"] for a in c.get("/api/public/bank-apps?os=ios").json["apps"] if a.get("url")] == ["momo://", "zalopay://"], "iPhone mở ví bằng địa chỉ riêng của ví")
 n = len(calls); c.get("/api/public/bank-apps?os=android")
 check(len(calls) == n, "cache 24 giờ, không gọi lại")
 B._mem.clear(); c.get("/api/public/bank-apps?os=android")
@@ -55,11 +58,13 @@ check(B.pay_fields("999999", "123", 1, "x") is None, "ngân hàng chưa biết m
 check(B.deeplink("bidv", {"ba": "1@bidv", "am": "2000", "tn": "XU 1"}) == "https://dl.vietqr.io/pay?app=bidv&ba=1%40bidv&am=2000&tn=XU+1", "ghép deeplink")
 
 js = open(os.path.join(ROOT, "web/js/x24-pay.js"), encoding="utf-8").read()
-check("navigator.share({ files: [f]" in js and "canShare" in js and "Lưu vào Ảnh" in js, "iPhone: lưu ảnh qua bảng chia sẻ (Lưu hình ảnh) hoặc nhấn giữ")
+check("navigator.share({ files: [f] })" in js and "canShare" in js and "Lưu vào Ảnh" in js, "iPhone: lưu ảnh qua bảng chia sẻ (Lưu hình ảnh) hoặc nhấn giữ")
 check("fileFrom(url, name)" in js and "toDataURL" in js, "tạo ảnh đồng bộ để iOS cho mở bảng chia sẻ")
 g = open(os.path.join(ROOT, "web/guest/index.html"), encoding="utf-8").read()
 u = open(os.path.join(ROOT, "web/user/user.js"), encoding="utf-8").read()
 ui = open(os.path.join(ROOT, "web/user/index.html"), encoding="utf-8").read()
 check("/js/x24-pay.js" in g and "data-wpn" in g and "X24Pay.payNow" in g, "ô chat Mai: nút Thanh toán ngay")
 check("/js/x24-pay.js" in ui and "xu-topup-pay" in u and "X24Pay.payNow" in u, "trang Túi Xu: nút Thanh toán ngay")
+go = open(os.path.join(ROOT, "web/go/app.html"), encoding="utf-8").read()
+check("/js/x24-pay.js" in go and all(k in go for k in ('data-p="payNow"', 'data-p="saveQr"', 'data-p="askFamily"')), "thanh toán quảng cáo: tải ảnh QR, mở app ngân hàng, nhờ người thân trả hộ")
 print(f"OK {ok}")

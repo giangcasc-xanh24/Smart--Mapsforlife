@@ -10,7 +10,7 @@ import json
 import time
 import unicodedata
 import urllib.request
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from flask import Blueprint, jsonify, request
 
@@ -39,6 +39,14 @@ FALLBACK = [  # khi api.vietqr.io không trả lời: các app phổ biến, cù
     ("stb", "Sacombank Pay", "Sacombank"), ("ocb", "OCB OMNI", "OCB"), ("vib", "MyVIB", "VIB"),
     ("shb", "SHB Mobile", "SHB"), ("hdb", "HDBank", "HDBank"), ("msb", "MSB mBank", "MSB"),
 ]
+
+# App nhận sẵn người nhận + số tiền + nội dung qua deeplink (theo bảng công bố của VietQR); app khác chỉ mở ra, khách chọn ảnh QR
+AUTOFILL = {"bidv", "icb", "ocb", "acb", "mb"}
+
+# Ví điện tử không có trong danh sách VietQR: mở thẳng bằng địa chỉ riêng của ví, khách quét ảnh QR trong ví.
+# (mã, tên, scheme, gói Android). scheme rỗng: chỉ mở được trên Android, theo tên gói.
+WALLETS = [("momo", "MoMo", "momo", "com.mservice.momotransfer"), ("zalopay", "Zalopay", "zalopay", "vn.com.vng.zalopay"),
+           ("viettelmoney", "Viettel Money", "", "com.bplus.vtpay")]
 
 _mem = {}
 
@@ -91,6 +99,26 @@ def apps(os_):
     return saved.get("apps") or _fallback()
 
 
+def wallets(os_):
+    out = []
+    for wid, name, scheme, pkg in WALLETS:
+        if os_ == "android":  # chưa cài thì ra trang của ví trên Google Play
+            store = quote(f"https://play.google.com/store/apps/details?id={pkg}", safe="")
+            url = f"intent://#Intent;scheme={scheme or wid};package={pkg};S.browser_fallback_url={store};end"
+        elif scheme:
+            url = f"{scheme}://"
+        else:
+            continue
+        out.append({"id": wid, "name": name, "bank": "Ví điện tử", "logo": "", "auto": False, "url": url})
+    return out
+
+
+def listing(os_):
+    """Danh sách cho bảng chọn: app tự điền trước, rồi ví, rồi các ngân hàng còn lại."""
+    rows = [dict(a, auto=a["id"] in AUTOFILL) for a in apps(os_)]
+    return [a for a in rows if a["auto"]] + wallets(os_) + [a for a in rows if not a["auto"]]
+
+
 def pay_fields(bin_, account_no, amount, content, holder=""):
     """Tham số deeplink cho đơn nạp (trình duyệt tự ghép appId + url quay lại). None nếu không biết mã ngân hàng."""
     code = BIN_CODE.get(str(bin_ or "").strip())
@@ -115,6 +143,7 @@ def deeplink(app_id, fields=None, back=""):
 @bank_apps.route("/api/public/bank-apps")
 def api_bank_apps():
     os_ = (request.args.get("os") or "").lower()
-    r = jsonify(ok=True, os=os_ if os_ in ("ios", "android") else "ios", apps=apps(os_), base=DL)
+    os_ = os_ if os_ in ("ios", "android") else "ios"
+    r = jsonify(ok=True, os=os_, apps=listing(os_), base=DL)
     r.headers["Cache-Control"] = "public, max-age=3600"
     return r
