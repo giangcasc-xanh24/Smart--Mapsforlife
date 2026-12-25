@@ -9,7 +9,7 @@
   var A = '/api/public/care', SEEN = 'x24_nt_seen', OFF = 'x24_nt_off';
   var get = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   var put = function (k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
-  var token = function () { return get('x24_go_token') || get('x24_cms_token'); };
+  var token = function () { return window.X24Auth ? window.X24Auth.token() : get('x24_go_token') || get('x24_cms_token'); };
   var N = 0, TIMER = 0, OFFED = false, TITLE = '', UID = 0, SUBBED = false, BUSY = false;
 
   function call(path, body) {
@@ -177,5 +177,6 @@
   ['pointerdown', 'keydown'].forEach(function (k) { document.addEventListener(k, wakeAudio, { once: true, passive: true }); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
   resync(); tick();
+  if (window.X24Auth) window.X24Auth.onChange(function () { BUSY = false; hide(); resync(); tick(); });
   window.dispatchEvent(new Event('x24notify'));
 })();

@@ -16,7 +16,8 @@
 
   var H = 62; // chiều cao thanh (px), chưa gồm env(safe-area-inset-bottom)
   var ls = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
-  var logged = !!(ls('x24_cms_token') || ls('x24_go_token'));
+  var A = window.X24Auth, isIn = function () { return A ? !!A.token() : !!(ls('x24_cms_token') || ls('x24_go_token')); };
+  var hrefs = function () { var on = isIn(); return { kp: on ? '/dashboard/user#discover' : '/?mode=web', cn: on ? '/dashboard/user#profile' : '/cms/login' }; }, H0 = hrefs();
   var path = location.pathname, hash = location.hash;
 
   var IC = {
@@ -28,12 +29,12 @@
     x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
   };
   var tabs = [
-    { k: 'kp', label: 'Khám phá', icon: IC.compass, href: logged ? '/dashboard/user#discover' : '/?mode=web' },
+    { k: 'kp', label: 'Khám phá', icon: IC.compass, href: H0.kp },
     { k: 'sk', label: 'Sự kiện', icon: IC.cal, href: '/events/' },
     { k: 'film', label: 'Films', icon: IC.film, href: '/films' },
     { k: 'mai' },
     { k: 'qc', label: 'Quảng cáo', icon: IC.ad, href: '/partner' },
-    { k: 'cn', label: 'Cá nhân', icon: IC.user, href: logged ? '/dashboard/user#profile' : '/cms/login' }
+    { k: 'cn', label: 'Cá nhân', icon: IC.user, href: H0.cn }
   ];
   function current() {
     if (/^\/events(\/|$)/.test(path)) return 'sk';
@@ -92,6 +93,8 @@
     }).join('');
     document.body.appendChild(nav);
     films(nav);
+    // vừa đăng nhập / đăng xuất trong cửa sổ Mai: tab Cá nhân, Khám phá trỏ đúng chỗ ngay
+    if (A) A.onChange(function () { var h = hrefs(); ['kp', 'cn'].forEach(function (k) { nav.querySelector('[data-k=' + k + ']').href = h[k]; }); });
 
     nav.querySelector('[data-x24mai]').addEventListener('click', function () {
       if (cur === 'mai') { window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); return; }

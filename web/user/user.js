@@ -5,7 +5,7 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const norm = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 const state = {
-  token: localStorage.getItem('x24_cms_token') || localStorage.getItem('x24_go_token'), user: null, categories: [], wards: [], pois: [],
+  token: X24Auth.token(), user: null, categories: [], wards: [], pois: [],
   saved: new Set(), geo: null, query: '', category: '', ward: '', detail: null, xu: null,
 };
 let toastTimer;
@@ -428,7 +428,7 @@ document.addEventListener('click', event => {
   if (action === 'xu-topup-pay') { payNow(state.xuPay); return; }
   if (action === 'logout') {  // máy này thôi nhận thông báo tin nhắn của tài khoản vừa rời
     const off = window.X24Notify ? window.X24Notify.logout() : Promise.resolve();
-    localStorage.removeItem('x24_cms_token'); localStorage.removeItem('x24_go_token'); off.finally(() => location.assign('/cms/login'));
+    X24Auth.clear(); off.finally(() => location.assign('/cms/login'));
   }
 });
 $('#placeDialog').addEventListener('click', event => { if (event.target === $('#placeDialog')) $('#placeDialog').close(); });
@@ -495,9 +495,14 @@ async function start() {
     state.saved = new Set(saved.items || []);
     render();
   } catch (error) {
-    if (error.status === 401) { localStorage.removeItem('x24_cms_token'); localStorage.removeItem('x24_go_token'); location.replace('/cms/login'); return; }
+    if (error.status === 401) {  // mã này hết hạn: còn mã khác (đăng nhập ở Mai, Sự kiện) thì dùng mã đó
+      state.token = X24Auth.drop(state.token);
+      if (state.token) return start();
+      location.replace('/cms/login'); return;
+    }
     $('#view').innerHTML = empty('Chưa tải được dữ liệu', error.message, '<button type="button" class="primary-btn" data-action="retry">Thử lại</button>');
   }
 }
 document.addEventListener('click', event => { if (event.target.closest('[data-action="retry"]')) start(); });
+X24Auth.onChange(token => { if (token !== state.token) location.reload(); });  // đăng xuất, đổi tài khoản ở thẻ khác hoặc trong cửa sổ Mai
 start();

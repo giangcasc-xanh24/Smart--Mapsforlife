@@ -127,6 +127,7 @@ footer{color:var(--mu);font-size:.82rem;text-align:center;padding:30px 0}
 <footer>Sự kiện tổng hợp từ các trang bán vé, trang văn hoá và cổng thông tin chính thống, ghi rõ nguồn ở từng bài.<br>Hiển thị trên mạng màn hình Xanh24 Go! tại các toà nhà và điểm công cộng.</footer>
 <div id="mod"></div><div id="ndg"></div>
 <a class="maifab" href="/guest/" aria-label="Hỏi Mai, lễ tân ảo Xanh24 Go!" title="Hỏi Mai"><video autoplay muted loop playsinline preload="metadata" poster="/sb/media/mai-fab.jpg" aria-hidden="true"><source src="/sb/media/mai-fab.mp4" type="video/mp4"></video><b>Hỏi Mai</b></a>
+<script src="/js/x24-auth.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -149,23 +150,28 @@ const GO_URL = "/go/app?src=events";
 const FREE_LIMIT = 12;  // khách chưa đăng nhập xem 12 sự kiện đầu; đăng nhập để xem toàn bộ
 
 /* ---------- người xem: tài khoản Xanh24 (dùng chung token với Xanh24 Go!) hoặc mã ẩn danh trên máy ---------- */
-const TK = "x24_go_token", AK = "x24_ev_anon";
+const AK = "x24_ev_anon";
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { return null; } };
-let TOKEN = ls(TK) || ls("x24_cms_token") || "", USER = null, AUTO = false;  // dùng chung đăng nhập với bản đồ / cổng xanh24.com
+let TOKEN = X24Auth.token(), USER = null, AUTO = false;  // dùng chung đăng nhập với bản đồ / cổng xanh24.com
 let ANON = ls(AK); if (!ANON || !/^a_[0-9a-f]{16,32}$/.test(ANON)) { ANON = "a_" + Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(16).padStart(2, "0")).join(""); ls(AK, ANON); }
 const ME = {saved: new Set(), liked: new Set()};
 function api(path, opt) {
   opt = opt || {}; const h = {"Content-Type": "application/json"}; if (TOKEN) h.Authorization = "Bearer " + TOKEN;
   const u = path + (opt.method && opt.method !== "GET" ? "" : (path.includes("?") ? "&" : "?") + "anon=" + ANON);
   return fetch(u, {method: opt.method || "GET", headers: h, body: opt.body ? JSON.stringify(Object.assign({anon: ANON}, opt.body)) : undefined, keepalive: !!opt.keepalive})
-    .then(r => r.json().catch(() => ({})).then(j => { if (r.status === 401 && TOKEN && path.startsWith("/api/cms")) { logout(true); } if (!r.ok) throw Object.assign(new Error(j.error || "Có lỗi, thử lại"), {status: r.status}); return j; }));
+    .then(r => r.json().catch(() => ({})).then(j => { if (r.status === 401 && TOKEN && path.startsWith("/api/cms") && path !== "/api/cms/login") { logout(true); } if (!r.ok) throw Object.assign(new Error(j.error || "Có lỗi, thử lại"), {status: r.status}); return j; }));
 }
 function loadUser() {
-  if (!TOKEN) { USER = null; return Promise.resolve(); }
-  return api("/api/cms/me").then(j => { USER = j.user; }).catch(() => { USER = null; });
+  return X24Auth.me().then(r => { TOKEN = X24Auth.token(); USER = r && r.user; }).catch(() => { USER = null; });
 }
+/* đăng nhập / đăng xuất trong cửa sổ Mai hoặc thẻ khác */
+X24Auth.onChange(t => {
+  if (t === TOKEN) return;
+  const was = USER && USER.id; TOKEN = t;
+  loadUser().then(() => { if ((USER && USER.id) === was || (!USER && TOKEN)) return; $("#ndg").innerHTML = ""; ME.saved.clear(); ME.liked.clear(); return loadMe().then(() => { acct(); route(); }); });
+});
 function loadMe() { if (!AUTO) return Promise.resolve(); return api("/api/public/x24-events/me").then(j => { ME.saved = new Set(j.saved); ME.liked = new Set(j.liked); }).catch(() => {}); }
-function logout(silent) { TOKEN = ""; USER = null; ls(TK, null); ls("x24_cms_token", null); ME.saved.clear(); ME.liked.clear(); acct(); if (!silent) route(); }
+function logout(silent) { const old = TOKEN; TOKEN = ""; USER = null; silent ? X24Auth.drop(old) : X24Auth.clear(); ME.saved.clear(); ME.liked.clear(); acct(); if (!silent) route(); }
 function acct() {
   const b = $("#acct");
   b.innerHTML = USER ? `${IC.user}<span>${esc((USER.full_name || USER.username).split(" ").slice(-1)[0])}</span>` : `${IC.user}<span>Đăng nhập</span>`;
@@ -210,7 +216,7 @@ function login(why, tab) {
   $("#fL").onsubmit = ev => {
     ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target)); d.username = (d.username || "").trim().toLowerCase(); $("#fE").textContent = "";
     const req = tab === "in" ? api("/api/cms/login", {method: "POST", body: Object.assign(d, {section: "user"})}) : api("/api/cms/register", {method: "POST", body: d});
-    req.then(j => { TOKEN = j.token; ls(TK, TOKEN); ls("x24_cms_token", TOKEN); USER = j.user; if (NEXT) { location.href = NEXT; return; } $("#mod").innerHTML = ""; $("#ndg").innerHTML = "";
+    req.then(j => { TOKEN = j.token; X24Auth.set(TOKEN); USER = j.user; if (NEXT) { location.href = NEXT; return; } $("#mod").innerHTML = ""; $("#ndg").innerHTML = "";
       return (AUTO ? api("/api/public/x24-events/sync", {method: "POST", body: {}}) : Promise.resolve()).then(loadMe).then(() => { acct(); route(); }); })
       .catch(e => { $("#fE").textContent = e.message; });
   };

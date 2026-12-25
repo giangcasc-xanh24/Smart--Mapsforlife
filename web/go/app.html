@@ -291,6 +291,7 @@ body.playm{background:#000;margin:0;overflow:hidden}.playm #playr,.playm .pst{wi
 </div>
 <div class="bgs" id="bgs" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="/js/x24-auth.js"></script>
 <script>
 (function(){
 "use strict";
@@ -1444,11 +1445,11 @@ document.addEventListener("click",e=>{const x=e.target.closest("#stp4 li[data-go
 /* ================= XANH24 GO! — BẢN CHẠY THẬT =================
    Lớp này thay các hàm demo bằng lời gọi tới máy chủ (/api/...).
    Giá, nội dung hợp lệ, lịch phát đều do máy chủ quyết định. Trình duyệt chỉ hiển thị. */
-const TK="x24_go_token";let TOKEN="";try{TOKEN=localStorage.getItem(TK)||localStorage.getItem("x24_cms_token")||""}catch(e){}
+let TOKEN=X24Auth.token();
 let PROFILE=null,SKEW=0,LS={};
 const API=(path,opt)=>{opt=opt||{};const h={"Content-Type":"application/json"};if(TOKEN)h.Authorization="Bearer "+TOKEN;
  return fetch(path,{method:opt.method||"GET",headers:h,body:opt.body?JSON.stringify(opt.body):undefined,cache:"no-store"}).then(r=>r.json().catch(()=>({})).then(j=>{if(!r.ok){const e=new Error(j.error||"Có lỗi xảy ra, thử lại sau");e.status=r.status;e.data=j;if(r.status===401&&TOKEN&&!opt.quiet){setTok("");authGate().then(()=>route())}throw e}if(j.now)SKEW=Date.parse(j.now)-Date.now();return j}))};
-function setTok(t){TOKEN=t||"";try{t?localStorage.setItem(TK,t):localStorage.removeItem(TK)}catch(e){}}
+function setTok(t){const old=TOKEN;TOKEN=t||"";t?X24Auth.set(t):TOKEN=X24Auth.drop(old)}  // mã cũ hết hạn: dùng mã còn lại nếu có
 const nowMs=()=>Date.now()+SKEW;
 const VN="Asia/Ho_Chi_Minh";
 const fmtDT=iso=>new Date(iso).toLocaleString("vi-VN",{timeZone:VN,day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
@@ -1490,7 +1491,8 @@ function authGate(){return new Promise(res=>{
  const go=()=>API("/api/partner/me",{quiet:true}).then(j=>{PROFILE=j;showUser();const g=$("authg");if(g)g.remove();res()}).catch(e=>{
   // Tài khoản Xanh24 thường (đăng ký ở xanh24.com / Sự kiện / Mai) chưa có hồ sơ quảng cáo: giữ đăng nhập, chỉ hỏi thêm thông tin cửa hàng
   if(TOKEN&&e.status===403&&e.data&&e.data.need_register){tab="act";draw();return}
-  if(TOKEN){setTok("")}draw("")});
+  if(e.status===401&&TOKEN){setTok("");if(TOKEN)return go()}
+  draw(e.status===401?"":e.message)});
  let tab=/^#\/reset\?token=/.test(location.hash)?"reset":"reg";
  const alt=(g,msg)=>{const rs=tab==="reset",tk=(location.hash.match(/token=([^&]+)/)||[])[1]||"";
   g.innerHTML=`<div class="ag"><h1>Xanh24 Go!</h1><p class="mu">${rs?"Đặt mật khẩu mới cho tài khoản của bạn.":"Nhập tên đăng nhập hoặc email đã đăng ký. Chúng tôi gửi link đặt lại mật khẩu qua email."}</p><form id="agf">${rs?`<label class="lb" for="n_pass">Mật khẩu mới</label><input id="n_pass" type="password" required autocomplete="new-password"><label class="lb" for="n_pass2">Nhập lại mật khẩu</label><input id="n_pass2" type="password" required autocomplete="new-password"><p class="mu sm">Tối thiểu 8 ký tự, có chữ hoa, chữ thường và chữ số.</p>`:`<label class="lb" for="f_id">Tên đăng nhập hoặc email</label><input id="f_id" required autocomplete="username" autocapitalize="none">`}<div id="agm" class="sm" role="alert" style="min-height:20px;margin-top:8px;color:${msg&&msg.ok?"#7be0b0":"#ff9aa8"}">${esc(msg&&msg.t||"")}</div><button class="btn p" style="width:100%;margin-top:6px" id="agb">${rs?"Đổi mật khẩu":"Gửi link đặt lại"}</button><button type="button" class="btn g s" id="bk" style="width:100%;margin-top:10px">Quay lại đăng nhập</button></form></div>`;
@@ -1510,7 +1512,7 @@ function authGate(){return new Promise(res=>{
   <button class="btn p" style="width:100%;margin-top:6px" id="agb">Bắt đầu đăng quảng cáo</button><button type="button" class="btn g s" id="other" style="margin-top:10px;width:100%">Dùng tài khoản khác</button></form></div>`;
   API("/api/cms/me",{quiet:true}).then(j=>{const u=j.user||{},put=(id,v)=>{const x=$(id);if(x&&!x.value&&v)x.value=v};
    put("r_company",u.full_name);put("r_name",u.full_name);put("r_phone",u.phone);put("r_email",u.email)}).catch(()=>{});
-  $("other").onclick=()=>{setTok("");try{localStorage.removeItem("x24_cms_token")}catch(e){}tab="log";draw()};
+  $("other").onclick=()=>{TOKEN="";X24Auth.clear();tab="log";draw()};
   $("agf").onsubmit=ev=>{ev.preventDefault();const b=$("agb");b.disabled=true;$("agm").textContent="";
    API("/api/partner/activate",{method:"POST",quiet:true,body:{company_name:$("r_company").value,tax_id:$("r_tax").value,contact_name:$("r_name").value,phone:$("r_phone").value,email:$("r_email").value,source:"go"}})
     .then(()=>go()).catch(e=>{$("agm").textContent=e.message;b.disabled=false})}};
@@ -1539,7 +1541,7 @@ function authGate(){return new Promise(res=>{
  if(TOKEN&&tab!=="reset")go();else draw()})}
 function showUser(){const u=document.querySelector(".usr");if(!u||!PROFILE)return;const n=(PROFILE.profile&&PROFILE.profile.company_name)||PROFILE.username||"Khách";
  u.innerHTML=`<div class="av">${esc(n[0]||"K").toUpperCase()}</div><div><b>${esc(n)}</b><small>${esc(PROFILE.username||"")}</small><button class="btn g s" id="lgo" style="margin-top:6px">Đăng xuất</button></div>`;
- $("lgo").onclick=()=>{setTok("");PROFILE=null;location.hash="#/home";location.reload()}}
+ $("lgo").onclick=()=>{TOKEN="";X24Auth.clear();PROFILE=null;location.hash="#/home";location.reload()}}
 
 /* ---------- màn hình thật ---------- */
 function loadScreens(){return fetch("/api/public/go/screens").then(r=>r.json()).then(j=>{LS={};BSC=[];(j.items||[]).forEach(s=>{LS[s.code]=s;if(s.building){const id=1000+BSC.length;BSC.push(Object.assign({id},s));BID[s.code]=id}});if(PRESEL_CODE&&BID[PRESEL_CODE])PRESEL=BID[PRESEL_CODE]}).catch(()=>{})}

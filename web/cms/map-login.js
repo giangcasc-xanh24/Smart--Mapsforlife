@@ -10,15 +10,14 @@
   if (P.get('src') === 'go') ss('x24_brand', 'go');
   const GO = ss('x24_brand') === 'go';
   const FROM_GO = GO;
-  const TOKEN = ls('x24_go_token') || ls('x24_cms_token');
   let user = null, asked = false;
   const here = () => location.pathname + location.search;
 
   function loadUser() {
-    if (!TOKEN || asked) return; asked = true;
-    fetch('/api/cms/me', { headers: { Authorization: 'Bearer ' + TOKEN } })
-      .then(r => r.ok ? r.json() : null).then(j => { if (j && j.user) { user = j.user; paint(true); } }).catch(() => {});
+    if (asked) return; asked = true;
+    X24Auth.me().then(r => { const u = r && r.user; if (u || user) { user = u; paint(true); } }).catch(() => {});
   }
+  X24Auth.onChange(() => { asked = false; loadUser(); });
 
   function paint(force) {
     const actions = document.querySelector('.topbar-right');
@@ -33,6 +32,7 @@
       link.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>${esc(name)}</span>`;
       link.setAttribute('aria-label', 'Tài khoản ' + (user.full_name || user.username || ''));
     } else {
+      link.classList.remove('is-user');
       link.href = FROM_GO ? '/events/?login=1&next=' + encodeURIComponent(here()) : '/cms/login';
       link.innerHTML = '<span class="lbl-full">Đăng nhập/ Đăng ký</span><span class="lbl-short">Đăng nhập</span>';
       link.setAttribute('aria-label', 'Đăng nhập hoặc đăng ký');

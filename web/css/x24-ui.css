@@ -52,8 +52,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 .lgm .btn .i{width:16px;height:16px;transition:transform .15s}.lgm .btn[aria-expanded=true] .i{transform:rotate(180deg)}
 .lgm .pop{position:absolute;right:0;top:calc(100% + 10px);width:286px;background:#fff;border:1px solid var(--li);border-radius:18px;box-shadow:0 18px 50px rgba(11,31,75,.18);padding:8px;z-index:30}
 .lgm .pop[hidden]{display:none}
-.lgm .pop a{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;color:var(--nv)}
-.lgm .pop a:hover,.lgm .pop a:focus-visible{background:var(--soft)}
+.lgm .pop a,.lgm .pop button{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;color:var(--nv)}
+.lgm .pop button{width:100%;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+#hdMe .btn .me{width:19px;height:19px;color:var(--g);transform:none}#meN{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgm .pop a:hover,.lgm .pop a:focus-visible,.lgm .pop button:hover,.lgm .pop button:focus-visible{background:var(--soft)}
 .lgm .pop .i{width:24px;height:24px;color:var(--g);flex:none}
 .lgm .pop b,.lgm .pop small{display:block}.lgm .pop small{color:var(--mu);font-weight:400}
 .menu-b{display:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--li);background:#fff;align-items:center;justify-content:center}
@@ -419,6 +421,14 @@ section.tint+section.blk{padding-top:72px}
 .sho .tt small{display:block;font-weight:600;font-size:.76rem;opacity:.85;margin-bottom:2px}
 @media(max-width:760px){.shorts{grid-auto-columns:42vw}}
 /* Nút "Tải app": ẩn khi đang mở trong app hoặc máy đã cài; nút đăng nhập: ẩn ngay khi có phiên (lớp đặt ở đầu web/home/index.html) */
-.in-app .hd .btn.app,.has-app .hd .btn.app,.in-app #app,.in-app .ft .dl,.logged #hdIn,.logged #hdUp{display:none!important}
+.in-app .hd .btn.app,.has-app .hd .btn.app,.in-app #app,.in-app .ft .dl,.logged #hdIn,.logged #hdUp,html:not(.logged) #hdMe{display:none!important}
 .askn{font-size:.88rem;color:var(--mu)}.askn:not(:empty){margin-top:8px}
 .chat .mic[hidden]{display:none}.chat .mic.on{background:#E5484D;color:#fff}.chat .mic.wait{opacity:.6}
+/* Đầu trang trên điện thoại: nút Tải app + Đăng nhập (hoặc tên tài khoản) + menu vừa một hàng, không tràn ngang */
+@media(max-width:640px){
+  .lgm .btn .i:last-child{display:none}
+  #hdMe .btn{gap:6px;padding:0 10px!important}#meN{max-width:72px}
+}
+@media(max-width:400px){
+  .hd .act .btn.sm{padding:0 9px!important;font-size:.84rem}.hd .wrap{gap:6px}.hd .act{gap:5px}.hd .logo img{height:36px}.menu-b{width:40px}#meN{max-width:58px}
+}

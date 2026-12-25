@@ -13,7 +13,10 @@ const loginPage = location.pathname.endsWith('/login');
 const portalSections = portal === 'hrm' ? [['admin', 'Quản trị viên'], ['manager', 'Nhân viên quản lí'], ['review', 'Kiểm duyệt đăng kí']] : [['user', 'Người dùng'], ['kiosk', 'Tài khoản kiosk']];
 const sectionKey = `x24_cms_section_${portal}`;
 const savedSection = sessionStorage.getItem(sectionKey);
-const state = { token: localStorage.getItem('x24_cms_token'), user: null, wards: [], registrationWards: [], plans: [], categories: [], section: portalSections.some(([key]) => key === savedSection) ? savedSection : portalSections[0][0], registering: false, partnerRegistering: false, partnerOptions: null, partnerSubmittedId: null, accountType: 'all' };
+// Cổng người dùng nhận cả phiên đăng nhập từ Mai, Sự kiện, Xanh24 Go! (js/x24-auth.js); cổng nhân viên và kiosk chỉ dùng khoá riêng.
+const kioskPage = location.pathname === '/dashboard/kiosk' || /[?&](kiosk|partner)=1\b|[?&]next=(\/|%2F)m4l(\/|%2F)(partner|v)\b/i.test(location.search);
+const storedToken = () => localStorage.getItem('x24_cms_token') || (portal === 'cms' && !kioskPage ? X24Auth.token() : '');
+const state = { token: storedToken(), user: null, wards: [], registrationWards: [], plans: [], categories: [], section: portalSections.some(([key]) => key === savedSection) ? savedSection : portalSections[0][0], registering: false, partnerRegistering: false, partnerOptions: null, partnerSubmittedId: null, accountType: 'all' };
 // Nút "Đăng ký miễn phí" trên trang chủ mở thẳng form đăng ký người dùng (/cms/login?dang-ky=1)
 if (portal === 'cms' && /[?&]dang-ky=1\b/.test(location.search)) { state.section = 'user'; state.registering = true; }
 const dashboardPath = userRole => userRole === 'USER' ? '/dashboard/user' : userRole === 'OWNER' ? '/dashboard/kiosk' : '/dashboard/admin';
@@ -35,7 +38,7 @@ async function api(path, options = {}) {
   if (options.body && !(options.body instanceof FormData)) { headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(options.body); }
   const response = await fetch(path, { ...options, headers });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || `Lỗi ${response.status}`);
+  if (!response.ok) throw Object.assign(new Error(result.error || `Lỗi ${response.status}`), { status: response.status });
   return result;
 }
 
@@ -222,6 +225,7 @@ function bindLoginSubmit(registering) {
         result = await api('/api/cms/login', { method: 'POST', body: { section: state.section, username: $('#loginName').value, password: $('#loginPassword').value } });
       }
       state.token = result.token; state.user = result.user; localStorage.setItem('x24_cms_token', state.token);
+      if (state.user.role === 'USER') X24Auth.set(state.token);
       location.assign(m4lNext() || dashboardPath(state.user.role));
     } catch (error) { renderLogin(error.message); }
   };
@@ -245,7 +249,7 @@ function renderShell() {
     <div class="me"><span class="av">${esc((user.full_name || user.username)[0].toUpperCase())}</span><span><b>${esc(user.full_name || user.username)}</b><small>${esc(roleName[user.role])}</small></span><button id="logout" title="Đăng xuất">${icon('logout', 18)}</button></div></aside>
     <section class="main"><header class="top"><h1 id="pgTitle"></h1><span class="sp"></span><span id="pgActions"></span><span class="rolepill">${esc(roleName[user.role])}</span></header>
     <div class="page" id="page"></div><div class="foot">Xanh24 Go!</div></section></div>`;
-  $('#logout').onclick = () => { const target = loginPathForRole(user.role); state.token = null; state.user = null; localStorage.removeItem('x24_cms_token'); location.assign(target); };
+  $('#logout').onclick = () => { const target = loginPathForRole(user.role); X24Auth.drop(state.token); state.token = null; state.user = null; location.assign(target); };
 }
 async function start() {
   try {
@@ -258,7 +262,16 @@ async function start() {
     state.registrationWards = role('S0', 'REVIEW') ? (await api('/api/cms/registration-wards')).items : [];
     state.plans = role('REVIEW', 'USER') ? [] : (await api('/api/cms/plans')).items;
     renderShell(); await route();
-  } catch (error) { state.token = null; localStorage.removeItem('x24_cms_token'); if (loginPage) renderLogin(error.message); else location.replace(loginPath); }
+  } catch (error) {
+    if (state.token && error.status !== 401) {  // máy chủ bận, mất mạng: giữ phiên, không bắt đăng nhập lại
+      if (loginPage) { renderLogin(error.message); return; }
+      $('#root').innerHTML = `<div style="padding:48px 20px;text-align:center"><p>${esc(error.message)}</p><button class="btn" id="retry">Thử lại</button></div>`;
+      $('#retry').onclick = start; return;
+    }
+    const had = !!state.token;
+    if (had) { X24Auth.drop(state.token); state.token = storedToken(); if (state.token) return start(); }
+    if (loginPage) renderLogin(had ? error.message : ''); else location.replace(loginPath);
+  }
 }
 async function route() {
   if (!state.user) return;
