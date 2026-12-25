@@ -109,7 +109,7 @@
     $("#view").innerHTML = `<div class="kn">${ntSlot()}${asks}${cared}
       <div class="hd"><h3>Mai chăm sóc người thân</h3>${S.caring.length ? `<button class="btn sec" data-nw="1">Thêm người thân</button>` : ""}</div>
       ${caring || `<div class="card"><p style="margin:0">Mai bầu bạn, nhắc và để ý sức khoẻ cho bố mẹ, ông bà. Bạn hỏi Mai là biết hôm nay các cụ thế nào, và được báo khi có dấu hiệu nguy cấp hoặc lâu không thấy phản hồi.</p><div class="row"><button class="btn" data-nw="1">Nhờ Mai chăm sóc người thân</button></div></div>`}
-      ${S.app ? `<div class="card"><h3>Máy riêng cho ông bà</h3><p>Cài app “Mai cho ông bà” lên điện thoại, máy tính bảng Android hoặc đồng hồ Wear OS: không phải đăng nhập, gọi “Mai ơi” là nói chuyện được.</p>${devs(S.devices)}<div class="row"><button class="btn" data-gm="1">Gắn máy</button></div></div>` : ""}
+      ${S.app ? `<div class="card"><h3>Máy riêng cho ông bà</h3><p>Cài app “Xanh24 Go! Cho ông bà” lên điện thoại, máy tính bảng Android hoặc đồng hồ Wear OS: không phải đăng nhập, gọi “Mai ơi” là nói chuyện được.</p>${devs(S.devices)}<div class="row"><button class="btn" data-gm="1">Gắn máy</button></div></div>` : ""}
       <div class="hd" style="margin-top:6px"><h3>Trò chuyện</h3>${S.friends.some(f => !f.ask) ? `<button class="btn sec" data-gr="1">Tạo nhóm</button>` : ""}</div>
       <div class="card" style="padding:4px 14px">${rooms || `<p style="margin:12px 0">Kết bạn xong, chạm vào tên để trò chuyện riêng hoặc trò chuyện có Mai.</p>`}</div>
       <div class="hd" style="margin-top:6px"><h3>Bạn bè</h3></div>
@@ -146,9 +146,9 @@
       (n ? post(f ? "/friend" : "", d) : post("/" + c.id, d, "PUT")).then(j => { TAB = "kn"; load(); if (n && !f) showLink(j, d.name); else if (n) toast(`Đã gửi lời mời. ${f.name} mở mục Người thân & bạn bè để đồng ý.`); else close(); })
         .catch(e => { b.disabled = false; fail(e); }); };
   }
-  /* ---------- gắn máy chạy app "Mai cho ông bà" (server/mai_app.py) ---------- */
+  /* ---------- gắn máy chạy app "Xanh24 Go! Cho ông bà" (server/mai_app.py) ---------- */
   const APP = "/api/public/mai-app";
-  function claimForm() { modal(`<h3>Gắn máy cho ông bà</h3><p class="sub">Mở app “Mai cho ông bà” trên điện thoại, máy tính bảng hoặc đồng hồ của người thân, rồi nhập 6 số đang hiện trên máy. Chưa có app thì <a href="/tien-ich" target="_blank">tải ở mục Tiện ích</a>.</p><form id="knF"><label>Mã 6 số</label><input name="c" inputmode="numeric" autocomplete="off" required pattern="[0-9 ]{6,7}" maxlength="7" title="6 chữ số"><button class="btn w100">Tiếp tục</button></form>`);
+  function claimForm() { modal(`<h3>Gắn máy cho ông bà</h3><p class="sub">Mở app “Xanh24 Go! Cho ông bà” trên điện thoại, máy tính bảng hoặc đồng hồ của người thân, rồi nhập 6 số đang hiện trên máy. Chưa có app thì <a href="/tien-ich" target="_blank">tải ở mục Tiện ích</a>.</p><form id="knF"><label>Mã 6 số</label><input name="c" inputmode="numeric" autocomplete="off" required pattern="[0-9 ]{6,7}" maxlength="7" title="6 chữ số"><button class="btn w100">Tiếp tục</button></form>`);
     $("#knF").onsubmit = ev => { ev.preventDefault(); claim(ev.target.c.value.replace(/\s/g, "")); }; }
   function claim(code) {
     api(`${APP}/claim/${encodeURIComponent(code)}`).then(j => {

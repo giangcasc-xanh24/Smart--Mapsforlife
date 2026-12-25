@@ -1,4 +1,4 @@
-"""App "Mai cho ông bà" (Android, gọi "Mai ơi"): gắn máy không cần đăng nhập, gia hạn, gỡ máy, tự cập nhật (Giang 25/12/2026).
+"""App "Xanh24 Go! Cho ông bà" (Android, gọi "Mai ơi"): gắn máy không cần đăng nhập, gia hạn, gỡ máy, tự cập nhật (Giang 25/12/2026).
 
 Máy của ông bà hiện mã QR (kèm 6 số). Con cháu quét bằng điện thoại đã đăng nhập, chọn người thân đã lập tài khoản trong mục
 Người thân & bạn bè (server/mai_care.py). Người thân chưa đồng ý thì đọc và bấm ĐỒNG Ý ngay trên máy của mình rồi Mai mới bắt đầu.
@@ -67,7 +67,7 @@ def init_mai_app(log=print):
         conn.commit()
     finally:
         conn.close()
-    log("  (App Mai cho ông bà: đã bật)")
+    log("  (App Xanh24 Go! Cho ông bà: đã bật)")
     return True
 
 
@@ -78,7 +78,7 @@ def _bad(e):
 
 def _on():
     if not enabled():
-        raise K.Bad("Chưa bật app Mai cho ông bà", 404)
+        raise K.Bad("Chưa bật app Xanh24 Go! Cho ông bà", 404)
 
 
 def _h(s):
@@ -132,12 +132,14 @@ def token_ok(claims):
 
 
 def _update(vc):
-    """Bản chính thức mới hơn bản trên máy (đưa lên ở /admin → Đội màn hình). Link tải sống 10 phút."""
+    """Bản mới hơn bản trên máy. Máy theo bản chính thức (đưa lên ở /admin → Đội màn hình); chưa có bản chính thức nào,
+    hoặc máy đang chạy bản thử mới hơn bản chính thức (tải ở /tien-ich), thì theo tiếp các bản thử để không bị đứng lại."""
     try:
         import device_v1 as D
         if vc <= 0 or not D.enabled():
             return None
-        r = D.latest_release("stable", vc, "go-mai")
+        s = D.latest_release("stable", 0, "go-mai")
+        r = D.latest_release("stable" if s and vc <= s["version_code"] else "pilot", vc, "go-mai")
         url = D.release_url(r) if r else None
         return {"version_code": r["version_code"], "version_name": r["version_name"], "sha256": r["sha256"], "size": r["size"], "url": url} if url else None
     except Exception as e:

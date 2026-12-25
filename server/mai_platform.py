@@ -45,7 +45,7 @@ CATALOG = [
      "trò chuyện riêng (Mai không đọc) hoặc chung có Mai tham dự. "
      "Gọi thoại, gọi video miễn phí giữa hai người đã kết bạn (cần mạng Internet, tính dung lượng 3G/4G): bấm nút gọi trong cuộc trò chuyện riêng, hoặc bảo Mai 'gọi video cho' kèm tên; chưa gọi được theo nhóm và không gọi ra số điện thoại thường. "
      "Có tin nhắn mới thì hiện số đỏ và thẻ báo khi đang mở Xanh24; bấm Bật thông báo trong mục này thì điện thoại báo cả khi không mở trang (iPhone cần thêm Xanh24 Go! vào Màn hình chính trước)."),
-    ("K17", "Tiện ích: app Mai cho ông bà", "/tien-ich", _on("mai_app"),
+    ("K17", "Tiện ích: app Xanh24 Go! Cho ông bà", "/tien-ich", _on("mai_app"),
      "App Android riêng cho người cao tuổi, cài lên điện thoại, máy tính bảng hoặc đồng hồ Wear OS: đăng nhập ngay trong app (nút Đăng nhập trên máy này) hoặc con cháu quét mã một lần là máy nhớ; đăng nhập trên trang web không thay được bước này, ông bà không phải đăng nhập. Gọi \"Mai ơi\" rồi nói chuyện, "
      "nghe nhạc, nghe tin, nút gọi người nhà và nút Báo khẩn. Trên đồng hồ thì chạm để nói. Chưa có cho iPhone, iPad, Apple Watch. Ai cũng tải được, miễn phí, ở mục Tiện ích trên menu (xanh24.com/tien-ich). Gắn và gỡ máy trong mục Người thân & bạn bè."),
     ("K15", "Nghe nhạc theo yêu cầu cùng Mai", "/guest/", _on("mai_music"),

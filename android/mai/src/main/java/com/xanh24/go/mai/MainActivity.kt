@@ -240,6 +240,8 @@ class MainActivity : Activity() {
             .put("canCall", Phone.can(this)).put("wakeOk", EarService.micOk(this) && Ear.available(this))
             .put("overlay", Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this)).put("owner", owner).put("pin", prefs.pin)
             .put("voiceCan", Voice.available(this)).put("voice", voice.on)
+            .put("geoCan", true).put("geoOk", Place.allowed(this)).put("gps", Place.on(this)).put("vc", BuildConfig.VERSION_CODE)
+            .put("srcOk", Build.VERSION.SDK_INT < 26 || owner || packageManager.canRequestPackageInstalls())
     }
 
     private fun onPage(m: JSONObject) {
@@ -286,6 +288,11 @@ class MainActivity : Activity() {
             "dim" -> dim(m.optBoolean("on"))
             "call" -> leave { Phone.call(this, m.optString("num")) }
             "mic" -> askMic()
+            "geo" -> if (Place.allowed(this)) geo() else requestPermissions(Place.PERMS, 9)
+            "nav" -> leave {
+                val ok = Place.guide(this, m.optDouble("lat"), m.optDouble("lng"), m.optString("mode") == "foot", m.optString("url"))
+                if (!ok) emit(JSONObject().put("t", "nav").put("ok", false))
+            }
             "dedicated" -> { prefs.dedicated = m.optBoolean("on"); if (!prefs.dedicated) prefs.pin = false; applyMode(); lock(); if (prefs.dedicated && !owner) chooseHome() }
             "update" -> Thread {
                 val r = runCatching { Updater(this).check(true) }.getOrElse { "Chưa kiểm tra được: mạng yếu hoặc máy chủ bận" }
@@ -298,6 +305,8 @@ class MainActivity : Activity() {
     private fun open(what: String) {
         val app = Uri.parse("package:$packageName")
         when (what) {
+            "gps" -> leave { startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+            "app" -> leave { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)) }
             "wifi" -> leave { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
             "android" -> leave { startActivity(Intent(Settings.ACTION_SETTINGS)) }
             "overlay" -> leave { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app)) }
@@ -319,6 +328,13 @@ class MainActivity : Activity() {
         requestPermissions(l.toTypedArray(), 7)
     }
 
+    /** Trả vị trí cho trang, hoặc lý do chưa lấy được: perm (chưa cho phép), off (máy đang tắt vị trí), none (chưa bắt được). */
+    private fun geo() {
+        val bad = if (!Place.allowed(this)) "perm" else if (!Place.on(this)) "off" else ""
+        if (bad.isNotEmpty()) return emit(JSONObject().put("t", "geo").put("err", bad))
+        Place.find(this) { l -> emit(JSONObject().put("t", "geo").apply { if (l == null) put("err", "none") else put("lat", l.latitude).put("lng", l.longitude) }) }
+    }
+
     /** Trang xin micro / camera cho cuộc gọi với người nhà. Chỉ cho xanh24.com, và chỉ những gì Android đã cho app. */
     private var mediaAsk: PermissionRequest? = null
     private fun media(r: PermissionRequest, askFirst: Boolean = true) {
@@ -335,6 +351,7 @@ class MainActivity : Activity() {
         if (code == 8) { mediaAsk?.let { media(it, false) }; mediaAsk = null }
         EarService.want(this, EarService.wanted)
         emit(info("info"))
+        if (code == 9) geo()
     }
 
     // ---------------------------------------------------------------- máy riêng cho Mai
@@ -356,6 +373,7 @@ class MainActivity : Activity() {
                 dpm.setPermissionGrantState(admin, packageName, Manifest.permission.RECORD_AUDIO, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
                 dpm.setPermissionGrantState(admin, packageName, Manifest.permission.CAMERA, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
                 dpm.setPermissionGrantState(admin, packageName, Manifest.permission.CALL_PHONE, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+                dpm.setPermissionGrantState(admin, packageName, Manifest.permission.ACCESS_FINE_LOCATION, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
             } else {
                 dpm.clearPackagePersistentPreferredActivities(admin, packageName)
                 dpm.setKeyguardDisabled(admin, false)

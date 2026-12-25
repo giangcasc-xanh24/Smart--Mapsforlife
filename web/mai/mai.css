@@ -1,4 +1,4 @@
-/* App "Mai cho ông bà": chữ to, nút to, tương phản cao; dọc cho điện thoại, ngang cho máy tính bảng đặt bàn. */
+/* App "Xanh24 Go! Cho ông bà": chữ to, nút to, tương phản cao; dọc cho điện thoại, ngang cho máy tính bảng đặt bàn. */
 :root{--bg:#F6F8F4;--card:#fff;--tx:#111827;--mu:#46505C;--li:#D5DFD8;--g:#00702F;--gs:#E4F4EA;--or:#C23F00;--red:#B42318;--r:22px;--f:clamp(21px,2.1vmin + 13px,34px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
@@ -21,7 +21,7 @@ main{display:flex;flex-direction:column;min-height:0;padding:.4em .8em;gap:.5em}
 .btns{display:flex;flex-wrap:wrap;gap:.45em}.btns button{flex:1 1 9em}.nt .btns button{flex-basis:5.5em}
 /* đang nói chuyện thì cất lời nhắn đi để lấy chỗ cho câu trả lời; tin khẩn thì luôn hiện */
 body:not([data-st=idle]) .nt:not(.e),body.ans .nt:not(.e){display:none}body:not(.ans)[data-st=idle] .who:has(~.talk .nt){flex-basis:22vh}
-.it{background:var(--card);border:2px solid var(--li);border-radius:var(--r);padding:.5em .8em}.it+.it{margin-top:.4em}.it small{display:block;color:var(--mu);font-size:.78em}
+.it{background:var(--card);border:2px solid var(--li);border-radius:var(--r);padding:.5em .8em}.it+.it{margin-top:.4em}.it small{display:block;color:var(--mu);font-size:.78em}.it .btns{margin-top:.4em}.wy{margin:.4em 0;padding:0 0 0 1.6em;display:grid;gap:.5em}.wy small{display:block;color:var(--mu);font-size:.78em}.wn{margin:.5em 0 .2em;color:var(--mu)}#more>.btns+.it,#more>.btns+.btns{margin-top:.4em}
 footer{padding:.4em .8em .7em;display:grid;gap:.45em}
 #go{background:var(--g);border-color:var(--g);color:#fff;font-size:1.25em;min-height:2.9em}[data-st=listen] #go{background:#fff;color:var(--g)}[data-st=speak] #go,[data-st=play] #go.stop{background:#fff;color:var(--or);border-color:var(--or)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:.45em}
@@ -43,3 +43,4 @@ body.setup>header,body.setup>main,body.setup>footer{display:none}
 body.night{--bg:#0C120E;--card:#18211B;--tx:#E8EFEA;--mu:#A9B5AD;--li:#2E3A32;--g:#5CCB88;--or:#FFA36B;--red:#D9443A}body.night .pri,body.night #go{color:#08130C}body.night[data-st=listen] #go,body.night[data-st=speak] #go{background:var(--card);color:var(--tx)}body.night .nt{background:#2A2118;border-color:#6B4A2B}body.night .av{opacity:.6}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (orientation:portrait) and (max-height:700px){.who{flex-basis:20vh}}
+@media (orientation:portrait){body.way .who{flex-basis:17vh}}

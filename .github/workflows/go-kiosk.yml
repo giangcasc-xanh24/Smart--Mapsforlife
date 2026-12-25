@@ -1,6 +1,6 @@
 # Xanh24 Go! Kiosk: build APK, ký bằng khoá phát hành (GitHub Secrets), đăng lên kho bản phát hành riêng tư.
 # - Mọi nhánh: build để kiểm tra code biên dịch được. KHÔNG tải APK lên làm artifact (repo công khai).
-#   Riêng "Mai cho ông bà" là app ai cũng tải được ở xanh24.com/tien-ich nên bản phát hành nằm ở GitHub Releases (không giới hạn lượt tải).
+#   Riêng "Xanh24 Go! Cho ông bà" là app ai cũng tải được ở xanh24.com/tien-ich nên bản phát hành nằm ở GitHub Releases (không giới hạn lượt tải).
 # - Nhánh main (hoặc chạy tay): nếu đủ secrets thì ký, tải lên bucket riêng tư Supabase và đăng ký bản phát hành
 #   kênh "pilot". Admin đưa lên "stable" ở /admin → Đội màn hình. Màn hình tự cập nhật hằng ngày (2–4 giờ sáng).
 name: Xanh24 Go! Kiosk APK
@@ -75,7 +75,7 @@ jobs:
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Tải mô hình nghe "Mai ơi" (app Mai cho ông bà)
+      - name: Tải mô hình nghe "Mai ơi" (app Xanh24 Go! Cho ông bà)
         run: bash android/tai-mo-hinh.sh
 
       - name: Build
@@ -122,7 +122,7 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           # Bốn app: lcd → go-kiosk (Xanh24 Go! Kiosk), led → go-kiosk-led (Xanh24 Go! Kiosk LED),
           #         sb → go-sb (Xanh24 Go! SB, kiosk toà nhà; số phiên bản riêng ở android/VERSION_SB)
-          #          mai → go-mai (Mai cho ông bà, module android/mai, số phiên bản ở android/VERSION_MAI)
+          #          mai → go-mai (Xanh24 Go! Cho ông bà, module android/mai, số phiên bản ở android/VERSION_MAI)
           for pair in "lcd:go-kiosk" "led:go-kiosk-led" "sb:go-sb" "mai:go-mai"; do
             FLAVOR=${pair%%:*}; APP=${pair#*:}
             VF=android/VERSION; DIR=android/app/build/outputs/apk/$FLAVOR
@@ -135,9 +135,9 @@ jobs:
             SIGNER=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
             OBJ="$APP/${VC}.apk"; STORE=supabase
             if [ "$APP" = "go-mai" ]; then
-              STORE=github; TAG="mai-$VN"; FILE="Mai-cho-ong-ba-$VN.apk"; cp "$APK" "$RUNNER_TEMP/$FILE"
+              STORE=github; TAG="mai-$VN"; FILE="Xanh24-Go-Cho-ong-ba-$VN.apk"; cp "$APK" "$RUNNER_TEMP/$FILE"
               gh release create "$TAG" "$RUNNER_TEMP/$FILE" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-                --title "Mai cho ông bà $VN" --notes "App Android cho người lớn tuổi. Cách cài: https://www.xanh24.com/tien-ich"
+                --title "Xanh24 Go! Cho ông bà $VN" --notes "App Android cho người lớn tuổi. Cách cài: https://www.xanh24.com/tien-ich"
               OBJ="$GITHUB_REPOSITORY/releases/download/$TAG/$FILE"
             else
               curl -fsS -X POST "$SUPABASE_URL/storage/v1/object/$RELEASE_BUCKET/$OBJ" \

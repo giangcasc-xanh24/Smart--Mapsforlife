@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tải mô hình nghe tiếng Việt của Vosk (vosk-model-small-vn-0.4, 32 MB, giấy phép Apache 2.0) cho app "Mai cho ông bà".
+# Tải mô hình nghe tiếng Việt của Vosk (vosk-model-small-vn-0.4, 32 MB, giấy phép Apache 2.0) cho app "Xanh24 Go! Cho ông bà".
 # Mô hình chạy ngay trên máy để chờ câu "Mai ơi". Không để trong repo vì nặng. Mã băm lệch thì dừng, không đóng gói tệp lạ vào app.
 set -euo pipefail
 OUT="$(cd "$(dirname "$0")" && pwd)/mai/src/main/assets/vi.zip"

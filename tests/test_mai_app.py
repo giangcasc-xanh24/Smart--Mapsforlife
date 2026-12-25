@@ -1,4 +1,4 @@
-"""App "Mai cho ông bà" (server/mai_app.py): gắn máy bằng QR / 6 số, đồng ý trên máy, gỡ máy là mã hết tác dụng, nút báo khẩn, bản cập nhật."""
+"""App "Xanh24 Go! Cho ông bà" (server/mai_app.py): gắn máy bằng QR / 6 số, đồng ý trên máy, gỡ máy là mã hết tác dụng, nút báo khẩn, bản cập nhật."""
 import os, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tmp = tempfile.mkdtemp()
@@ -123,7 +123,11 @@ check(any("chưa bấm đồng ý" in x["text"] for x in care("/state", tok=lan)
 
 print("6. Bản cập nhật")
 db.ex("INSERT INTO dv_releases(app,channel,version_code,version_name,sha256,signer_sha256,size,storage,path,notes,active,created_at,created_by) VALUES('go-mai','pilot',1200,'0.1.0.200',?,'',9,'local','x.apk','',1,1,'ci')", ("a" * 64,))
-check("update" not in call("/hello", {"key": p2["key"], "vc": 1100})[1], "bản thử nghiệm chưa đẩy xuống máy của gia đình")
+check(call("/hello", {"key": p2["key"], "vc": 1100})[1]["update"]["version_code"] == 1200, "chưa có bản chính thức nào thì máy tự theo bản thử mới nhất")
+db.ex("INSERT INTO dv_releases(app,channel,version_code,version_name,sha256,signer_sha256,size,storage,path,notes,active,created_at,created_by) VALUES('go-mai','stable',1150,'0.1.0.150',?,'',9,'local','x.apk','',1,1,'ci')", ("a" * 64,))
+check(call("/hello", {"key": p2["key"], "vc": 1100})[1]["update"]["version_code"] == 1150 and "update" not in call("/hello", {"key": p2["key"], "vc": 1150})[1], "có bản chính thức thì máy chỉ theo bản chính thức")
+check(call("/hello", {"key": p2["key"], "vc": 1160})[1]["update"]["version_code"] == 1200, "máy đang chạy bản thử mới hơn thì theo tiếp bản thử, không bị đứng lại")
+db.ex("DELETE FROM dv_releases WHERE version_code=1150")
 db.ex("UPDATE dv_releases SET channel='stable'")
 u = call("/hello", {"key": p2["key"], "vc": 1100})[1]["update"]
 check(u["version_code"] == 1200 and u["url"] and "update" not in call("/hello", {"key": p2["key"], "vc": 1200})[1], "đưa lên chính thức thì máy nhận")

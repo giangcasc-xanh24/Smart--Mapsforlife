@@ -45,7 +45,7 @@ Chỉ ghép được loại LED. Không dùng thư viện native nên chạy c�
   (bảng `sb_*`, SQL xem trước ở `server/migrations_main/0003_sb.sql`). Quản trị BQL: `/sb/admin/`. Sự kiện xanh24.com: `XANH24_SB_EVENTS_URL` (JSON).
 - Ghép nối: Đội màn hình → chọn loại **SB**. Device Owner: `adb shell dpm set-device-owner com.xanh24.go.sb/com.xanh24.go.kiosk.AdminReceiver`.
 
-## Mai cho ông bà (điện thoại, máy tính bảng, đồng hồ Wear OS)
+## Xanh24 Go! Cho ông bà (điện thoại, máy tính bảng, đồng hồ Wear OS)
 - Module riêng `android/mai`, gói `com.xanh24.go.mai`, mã trên kho phát hành `go-mai`, số phiên bản `android/VERSION_MAI`, chung khoá ký. Bật phía máy chủ bằng `XANH24_MAI_APP=1` (cần `XANH24_CARE=1`).
 - Điện thoại, máy tính bảng: trang `/mai-oi/` (`web/mai/`) trong WebView. Trang và app nói chuyện qua kênh `X24MaiPort`, chỉ mở cho khung chính của xanh24.com. Đồng hồ không có WebView nên màn hình viết thẳng trong `WatchActivity.kt`.
 - **"Mai ơi"** nghe ngay trên máy (Vosk + mô hình `vosk-model-small-vn-0.4`, tải lúc build bằng `android/tai-mo-hinh.sh`). Trước khi nghe câu gọi không có tiếng nào rời khỏi máy. Sau đó câu hỏi được đổi thành chữ bằng bộ nhận giọng nói của máy (thường là của Google), máy không có thì gửi đoạn ghi âm tới `/api/public/mai/stt`.
@@ -56,6 +56,8 @@ Chỉ ghép được loại LED. Không dùng thư viện native nên chạy c�
   Bản phát hành của app này nằm ở GitHub Releases (ai cũng tải được, không giới hạn lượt), không ở kho Supabase như app màn hình.
 - **Gọi thoại, gọi video với người nhà** qua mạng, không cần SIM: trang dùng `web/js/x24-call.js` (docs/GOI_THOAI_VIDEO.md). Nói "gọi video cho Lan" là nối máy luôn. Có người gọi tới thì trang hỏi `/api/public/mai-app/ring` 8 giây một lần; app ở phía sau thì `EarService` hỏi thay rồi hiện Mai lên, hoặc hiện thông báo có chuông.
   Điện thoại thường đang tắt màn và không cắm sạc thì Android cho máy ngủ, nên có thể không đổ chuông. Máy riêng cho Mai thì luôn đổ chuông khi có mạng.
+- Chỉ đường, tìm quanh đây: vị trí lấy ở `Place.kt`, chỉ khi được hỏi; đường đi lấy từ `/api/public/route`, dẫn từng bước mở Google Maps.
+- Cập nhật: máy theo bản chính thức; chưa có bản chính thức, hoặc máy chạy bản thử mới hơn, thì theo bản thử mới nhất. Tự cài lúc 1 đến 5 giờ sáng khi Android cho cài im lặng, còn lại app hiện nút Cập nhật.
 - Gắn máy: bấm "Đăng nhập trên máy này" trong app, hoặc con cháu quét mã QR / nhập 6 số đang hiện rồi chọn người dùng; máy giữ một khoá riêng thay cho đăng nhập. Gỡ máy ở mục Người thân & bạn bè là khoá hết tác dụng.
 - **Máy riêng cho Mai**: Mai là màn hình chính, màn luôn mở, ban đêm tự tối. Khoá hẳn ứng dụng khác: Device Owner `adb shell dpm set-device-owner com.xanh24.go.mai/.AdminReceiver`, hoặc trong Cài đặt của Mai chọn "Khoá các ứng dụng khác" (ghim màn hình, bật lại máy thì phải mở Mai lại).
 - Đồng hồ: bật gỡ lỗi qua Wi-Fi trên đồng hồ, `adb connect <IP>` rồi `adb install Xanh24-…apk`. Bản đầu chạm để nói, chưa phát hiện ngã.
