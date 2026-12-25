@@ -19,7 +19,7 @@
 .knm ul{margin:8px 0;padding-left:20px;line-height:1.55}.knm .ck{display:flex;gap:10px;align-items:center;color:var(--tx);font-size:1rem;padding:9px 0;min-height:26px}.knm .ck input{width:22px;height:22px;flex:none}.knm .w100{width:100%;margin-top:8px}.knm .lnk{word-break:break-all;font-size:.84rem;background:#F6F8F4;border-radius:10px;padding:9px 11px}
 .knm.big .box{font-size:1.12rem;max-width:520px}.knm.big .btn{font-size:1.12rem;min-height:54px}.knm .cc{border:1px solid var(--li);border-radius:12px;padding:4px 10px 10px;margin-top:8px}
 .rm{display:flex;flex-direction:column;flex:1;min-height:0}.rm .rmt{display:flex;align-items:center;gap:8px;padding:8px 0}.rm .rmt b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rm .rmt small{display:block;font-weight:400;color:var(--mu);overflow:hidden;text-overflow:ellipsis}.rm .rmt button{border:0;background:none;color:var(--cy);font:inherit;font-weight:600;min-height:44px;padding:0 8px;cursor:pointer}
-.rm .rmt .cb,.kn .btn svg,.kno .btn svg,.knm .btn svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.kn .btn svg,.kno .btn svg,.knm .btn svg{width:20px;height:20px;flex:none;margin-right:8px}.rm .rmt .cb{flex:none;width:48px;height:48px;padding:0;display:grid;place-items:center;border-radius:50%;background:#EAF6EE;color:#00692F}.rm .rmt .cb svg{width:25px;height:25px}.kno.cl{display:flex;flex-wrap:wrap;gap:8px}.knm .cl2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.rm .cl2 .btn svg,.kn .btn svg,.kno .btn svg,.knm .btn svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rm .cl2 .btn svg,.kn .btn svg,.kno .btn svg,.knm .btn svg{width:20px;height:20px;flex:none}.kno.cl{display:flex;flex-wrap:wrap;gap:8px}.rm .cl2,.knm .cl2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.knm .cl2{margin-top:10px}.rm .cl2{padding:2px 0 8px}.rm .cl2 .btn{min-height:46px;justify-content:center;cursor:pointer;background:var(--cy)}
 .rm .lg{flex:1;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0}.rm .m{max-width:82%;background:#fff;border:1px solid var(--li);border-radius:16px;padding:9px 13px;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}.rm .m.me{align-self:flex-end;background:#E4F4EA;border-color:#CDE9D7}.rm .m.bot{background:#F0FAF4;border-color:#BFE3CC}.rm .m small{display:block;font-weight:700;color:var(--cy);font-size:.8rem}.rm .wr{display:block;margin-top:6px;color:#B23B00;font-size:.86rem;font-weight:600}
 .rm .cm{border:1px solid #BFE3CC;background:#F0FAF4;color:#00692F;border-radius:999px;padding:0 14px;font:inherit;font-weight:600;min-height:44px;white-space:nowrap;cursor:pointer}`;
   /* trang này đang bị che: khách sang ứng dụng khác, khoá máy, hoặc đã đóng cửa sổ Mai (khung vẫn chạy ngầm). Khi đó không đọc tin hộ khách, để tin còn là "chưa đọc" */
@@ -82,9 +82,13 @@
 
   /* ---------- gọi thoại, gọi video (js/x24-call.js ở trang ngoài cùng, để đóng cửa sổ Mai vẫn nói chuyện tiếp) ---------- */
   const PH = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>`, VD = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/></svg>`;
-  const canCall = () => !!(S && S.call && NT() && NT().call && window.RTCPeerConnection && navigator.mediaDevices);
-  const dial = (uid, video, name) => { const n = NT(); if (!n || !n.call) return toast("Trình duyệt này chưa gọi được. Bạn mở xanh24.com bằng Chrome hoặc Safari nhé."); n.call(uid, video, name).catch(fail); };
-  const callBtns = (uid, name) => canCall() ? `<button class="btn" data-cl="${uid}|0|${esc(name)}">${PH}Gọi thoại</button><button class="btn" data-cl="${uid}|1|${esc(name)}">${VD}Gọi video</button>` : "";
+  const able = () => !!(NT() && window.RTCPeerConnection && navigator.mediaDevices), canCall = () => !!(S && S.call) && able();
+  const dial = (uid, video, name) => { const n = NT(); if (!n) return toast("Trình duyệt này chưa gọi được. Bạn mở xanh24.com bằng Chrome hoặc Safari nhé.");
+    if (n.call) return n.call(uid, video, name).catch(fail);
+    /* trang ngoài mở từ trước khi có tính năng gọi: tự nạp màn hình gọi vào đó, khách không phải tải lại */
+    const w = window.top; if (w.X24Call) return w.X24Call.start(uid, video, name);
+    const s = w.document.createElement("script"); s.src = "/js/x24-call.js"; s.onload = () => w.X24Call.start(uid, video, name); s.onerror = () => { s.remove(); fail(new Error("Mạng yếu, chưa mở được cuộc gọi. Bạn thử lại nhé.")); }; w.document.head.appendChild(s); };
+  const callBtns = (uid, name, ok) => ok || canCall() ? `<button class="btn" data-cl="${uid}|0|${esc(name)}">${PH}Gọi thoại</button><button class="btn" data-cl="${uid}|1|${esc(name)}">${VD}Gọi video</button>` : "";
   const dialOf = b => { const [u, v, ...n] = b.dataset.cl.split("|"); dial(+u, v === "1", n.join("|")); };
 
   /* ---------- trang chính ---------- */
@@ -235,10 +239,10 @@
   }
   function roomView() {
     const i = ROOM.info; if (!i) { $("#view").innerHTML = `<div class="kn"><p>Đang mở…</p></div>`; if (!timer) pull(true); return; }
-    $("#view").innerHTML = `<div class="rm"><div class="rmt"><button id="rmB">Quay lại</button><b>${esc(i.name)}<small>${i.mai ? "Có Mai tham dự" : "Riêng tư, Mai không đọc"} · ${i.members.length} người</small></b>${i.peer && canCall() ? `<button class="cb" data-cl="${i.peer}|0|${esc(i.name)}" aria-label="Gọi thoại cho ${esc(i.name)}" title="Gọi thoại">${PH}</button><button class="cb" data-cl="${i.peer}|1|${esc(i.name)}" aria-label="Gọi video cho ${esc(i.name)}" title="Gọi video">${VD}</button>` : ""}<button id="rmO">Rời đi</button></div>${ntSlot(1)}<div class="lg" id="rmL" aria-live="polite"></div>
+    $("#view").innerHTML = `<div class="rm"><div class="rmt"><button id="rmB">Quay lại</button><b>${esc(i.name)}<small>${i.mai ? "Có Mai tham dự" : "Riêng tư, Mai không đọc"} · ${i.members.length} người</small></b><button id="rmO">Rời đi</button></div>${i.peer && able() ? `<div class="cl2">${callBtns(i.peer, i.name, true)}</div>` : ""}${ntSlot(1)}<div class="lg" id="rmL" aria-live="polite"></div>
       <form class="inp" id="rmF"><textarea id="rmI" rows="1" maxlength="2000" placeholder="Nhắn tin…" aria-label="Nhắn tin" enterkeyhint="send"></textarea>${i.mai ? `<button type="button" class="cm" id="rmM">Hỏi Mai</button>` : ""}<button class="send" aria-label="Gửi">${IC.send}</button></form><div class="err" id="rmE" role="alert" style="margin:4px 0 0"></div></div>`;
     paint(); $("#rmL").scrollTop = 1e9;
-    document.querySelectorAll(".rmt .cb").forEach(b => { b.onclick = () => dialOf(b); });
+    document.querySelectorAll(".rm .cl2 .btn").forEach(b => { b.onclick = () => dialOf(b); });
     $("#rmB").onclick = leaveRoom; $("#rmO").onclick = () => { const id = ROOM.id; sure("Rời cuộc trò chuyện này?", "Rời đi", () => post(`/rooms/${id}/leave`).then(() => { ROOM = null; clearTimeout(timer); render(); })); };
     const inp = $("#rmI"), send = () => { const t = inp.value.trim(); if (!t) return; const R = ROOM; inp.value = ""; $("#rmE").textContent = "";
       post(`/rooms/${R.id}/msg`, {text: t}).then(j => { if (j.mai) { R.wait = true; post(`/rooms/${R.id}/mai`, {id: j.id}).catch(e => { if ($("#rmE")) $("#rmE").textContent = e.message; }).finally(() => { R.wait = false; if (ROOM === R) { paint(); pull(); } if (S.cared.length) post("/flush").catch(() => {}); }); } return pull(); }).then(() => { if (ROOM === R) paint(); })
