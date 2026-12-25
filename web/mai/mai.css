@@ -1,0 +1,41 @@
+/* App "Mai cho ông bà": chữ to, nút to, tương phản cao; dọc cho điện thoại, ngang cho máy tính bảng đặt bàn. */
+:root{--bg:#F6F8F4;--card:#fff;--tx:#111827;--mu:#46505C;--li:#D5DFD8;--g:#00702F;--gs:#E4F4EA;--or:#C23F00;--red:#B42318;--r:22px;--f:clamp(21px,2.1vmin + 13px,34px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:"Be Vietnam Pro",system-ui,sans-serif;font-size:var(--f);line-height:1.45;color:var(--tx);background:var(--bg);display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);height:100dvh;overflow:hidden;user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;font-weight:700;color:var(--g);background:var(--card);border:2px solid var(--li);border-radius:var(--r);min-height:2.7em;padding:.3em .7em;cursor:pointer;line-height:1.2}
+button:active{transform:scale(.98)}button:focus-visible{outline:4px solid var(--or);outline-offset:2px}button:disabled{opacity:.55}
+.red{background:var(--red);border-color:var(--red);color:#fff}.pri{background:var(--g);border-color:var(--g);color:#fff}
+header{display:flex;align-items:center;justify-content:space-between;padding:.4em .8em 0}
+.clk{display:flex;align-items:baseline;gap:.5em;flex-wrap:wrap}.clk b{font-size:1.9em;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}.clk span{color:var(--mu)}
+#cog{border:0;background:none;min-height:0;padding:.35em}#cog svg{width:1.3em;height:1.3em;fill:none;stroke:var(--mu);stroke-width:1.6;display:block}
+main{display:flex;flex-direction:column;min-height:0;padding:.4em .8em;gap:.5em}
+.who{flex:0 1 34vh;min-height:96px;display:flex;justify-content:center}
+.av video{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 18%;transform:scale(1.62);transform-origin:42% 32%} /* phóng to để khuất chữ ở mép video */
+.av{height:100%;max-width:100%;aspect-ratio:1;overflow:hidden;border-radius:50%;border:6px solid var(--card);box-shadow:0 0 0 4px var(--li);transition:box-shadow .3s}
+[data-st=listen] .av{box-shadow:0 0 0 10px #35B567}[data-st=speak] .av{box-shadow:0 0 0 8px #F5A066}[data-st=think] .av{box-shadow:0 0 0 8px #9BC7E8}
+.talk{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:.5em}
+#say{font-size:1.15em;text-align:center;margin:auto 0;overflow-wrap:anywhere;white-space:pre-line}#say .q{display:block;font-size:.8em;color:var(--mu);margin-bottom:.4em}#say.long{text-align:left;font-size:1em;margin:0}
+#say b.big{display:block;font-size:1.35em;font-weight:800;line-height:1.25}
+.nt{background:#FFF6EC;border:2px solid #F0C79E;border-radius:var(--r);padding:.6em .8em}.nt p{margin:0 0 .5em;white-space:pre-line}.nt.e{background:#FFF2F0;border-color:var(--red)}
+.btns{display:flex;flex-wrap:wrap;gap:.45em}.btns button{flex:1 1 9em}.nt .btns button{flex-basis:5.5em}
+/* đang nói chuyện thì cất lời nhắn đi để lấy chỗ cho câu trả lời; tin khẩn thì luôn hiện */
+body:not([data-st=idle]) .nt:not(.e),body.ans .nt:not(.e){display:none}body:not(.ans)[data-st=idle] .who:has(~.talk .nt){flex-basis:22vh}
+.it{background:var(--card);border:2px solid var(--li);border-radius:var(--r);padding:.5em .8em}.it+.it{margin-top:.4em}.it small{display:block;color:var(--mu);font-size:.78em}
+footer{padding:.4em .8em .7em;display:grid;gap:.45em}
+#go{background:var(--g);border-color:var(--g);color:#fff;font-size:1.25em;min-height:2.9em}[data-st=listen] #go{background:#fff;color:var(--g)}[data-st=speak] #go,[data-st=play] #go.stop{background:#fff;color:var(--or);border-color:var(--or)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:.45em}
+#mod:empty{display:none}#mod{position:fixed;inset:0;background:#0F1A14B8;display:flex;align-items:center;justify-content:center;padding:14px;z-index:9}
+#mod .box{background:var(--card);border-radius:calc(var(--r) + 4px);padding:1em;width:min(100%,26em);max-height:100%;overflow-y:auto;display:grid;gap:.6em}
+#mod h2{font-size:1.2em;margin:0;line-height:1.3}#mod p,#mod ul{margin:0}#mod ul{padding-left:1.1em}#mod .cd{font-size:3.4em;font-weight:800;text-align:center;line-height:1;color:var(--red)}#mod label{display:grid;gap:.3em}#mod input[type=range]{width:100%;height:44px;accent-color:var(--g)}
+#mod input[type=tel]{font:inherit;padding:.4em;border:2px solid var(--li);border-radius:14px;width:100%}
+.pair{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;padding:1em;text-align:center;overflow-y:auto}
+.pair h1{font-size:1.5em;margin:0;line-height:1.25}.pair p{margin:0;max-width:27em}.pair .qr{width:min(52vmin,300px);flex:none}.pair .qr svg{display:block;width:100%;height:auto;border-radius:16px}.pair .cd6{font-size:2.2em;font-weight:800;letter-spacing:.06em;font-variant-numeric:tabular-nums;line-height:1.1}
+.pair ul{text-align:left;margin:0;padding-left:1.1em;max-width:27em}.pair button{width:min(100%,20em)}
+body.setup>header,body.setup>main,body.setup>footer{display:none}
+@media (orientation:landscape){main{flex-direction:row;align-items:stretch}.who{flex:0 0 32%;align-items:center}.av{height:auto;width:min(100%,52vh)}footer{grid-template-columns:1.1fr 2fr}.row{grid-template-columns:repeat(4,1fr)}.row button{font-size:.86em}
+.pair{display:grid;grid-template-columns:auto minmax(0,24em);justify-content:center;align-content:center;column-gap:1.4em;text-align:left}.pair .qr{grid-row:1/9}.pair.one{grid-template-columns:minmax(0,28em)}}
+/* Ban đêm: nền tối để không chói, vẫn đọc được giờ và gọi được Mai */
+body.night{--bg:#0C120E;--card:#18211B;--tx:#E8EFEA;--mu:#A9B5AD;--li:#2E3A32;--g:#5CCB88;--or:#FFA36B;--red:#D9443A}body.night .pri,body.night #go{color:#08130C}body.night[data-st=listen] #go,body.night[data-st=speak] #go{background:var(--card);color:var(--tx)}body.night .nt{background:#2A2118;border-color:#6B4A2B}body.night .av{opacity:.6}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (orientation:portrait) and (max-height:700px){.who{flex-basis:20vh}}

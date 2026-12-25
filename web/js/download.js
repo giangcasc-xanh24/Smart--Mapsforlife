@@ -32,7 +32,7 @@ function installGuide(file) {
     <ol>
       <li><b>Mở tệp vừa tải.</b> Vuốt từ mép trên màn hình xuống, chạm vào thông báo có tên <span class="guide-file"></span>. Không thấy thông báo thì mở mục Tải xuống của trình duyệt, hoặc thư mục <b>Download</b> trong ứng dụng quản lý tệp.</li>
       <li><b>Cho phép cài.</b> Nếu máy báo nguồn không xác định, bấm Cài đặt, bật “Cho phép từ nguồn này” rồi quay lại.</li>
-      <li><b>Bấm Cài đặt, sau đó bấm Mở.</b> Kiosk sẽ hiện mã 6 số để ghép nối trong Đội màn hình.</li>
+      <li><b>Bấm Cài đặt, sau đó bấm Mở.</b> ${file.id.startsWith('go-mai-') ? 'Máy hiện mã QR, con cháu quét bằng điện thoại của mình là xong.' : 'Kiosk sẽ hiện mã 6 số để ghép nối trong Đội màn hình.'}</li>
     </ol>
     <p>Tệp chỉ nặng ${formatSize(file.size)} nên tải xong rất nhanh. Không cần bấm tải nhiều lần.</p>
     <p><b>Máy báo “Tải xuống không thành công”?</b> Tải tệp trên máy tính, chép vào USB, cắm USB vào kiosk rồi mở tệp bằng ứng dụng quản lý tệp.</p>`;

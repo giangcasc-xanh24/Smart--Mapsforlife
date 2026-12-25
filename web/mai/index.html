@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Mai cho ông bà</title>
+<link rel="icon" href="/assets/brand/logo-doc.png">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/mai-oi/mai.css">
+</head>
+<body data-st="load">
+<header id="top">
+  <div class="clk"><b id="hh"></b><span id="dd"></span></div>
+  <button id="cog" aria-label="Cài đặt cho người thân"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.4 5.1 1.6 1.2-1.9 3.3-1.9-.7a7 7 0 0 1-2 1.2l-.3 2h-3.800l-.3-2a7 7 0 0 1-2-1.200l-1.900.7L4 14.800l1.600-1.200a7 7 0 0 1 0-2.300L4 10.100l1.900-3.300 1.900.7a7 7 0 0 1 2-1.200l.3-2h3.800l.3 2a7 7 0 0 1 2 1.2l1.900-.7 1.900 3.300-1.600 1.2a7 7 0 0 1 0 2.300z"/></svg></button>
+</header>
+<main id="main">
+  <section class="who" id="who">
+    <div class="av"><video id="av" src="/sb/media/mai-loop.mp4" poster="/sb/media/mai-intro.jpg" muted loop playsinline autoplay></video></div>
+  </section>
+  <section class="talk">
+    <div id="note"></div>
+    <div id="say" aria-live="polite"></div>
+    <div id="more"></div>
+    <div id="mus" hidden></div>
+  </section>
+</main>
+<footer id="bar">
+  <button id="go"><span id="goT">Nói với Mai</span></button>
+  <div class="row"><button id="bN">Nghe nhạc</button><button id="bT">Nghe tin</button><button id="bC">Gọi người nhà</button><button id="bS" class="red">Báo khẩn</button></div>
+</footer>
+<div id="mod"></div>
+<script src="/mai-oi/mai.js"></script>
+</body>
+</html>

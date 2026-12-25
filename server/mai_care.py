@@ -622,6 +622,15 @@ def state():
            "notes": [{"id": n["id"], "kind": n["kind"], "text": n["text"], "from": _short(n["from_uid"]) if n["from_uid"] else "", "at": n["created_at"]}
                      for n in q("SELECT * FROM x24_care_notes WHERE to_uid=? AND seen_at IS NULL ORDER BY id DESC LIMIT 20", (uid,))],
            "friends": friends(uid), "rooms": _rooms(uid), "call": mai_call.enabled()}
+    try:  # máy chạy app Mai cho ông bà đang gắn
+        import mai_app
+        out["app"] = mai_app.enabled()
+        if out["app"]:
+            out["devices"] = mai_app.devices(uid)
+            for r, c in zip(caring(uid), out["caring"]):
+                c["devices"] = mai_app.devices(r["elder_id"]) if r["made"] else []
+    except Exception as e:
+        print(f"  (mai app: {type(e).__name__}: {e})")
     if mine:
         d = q("SELECT feel FROM x24_care_days WHERE elder_id=? AND day=?", (uid, _day()), one=True)
         out["feel"] = d["feel"] if d else ""
@@ -635,7 +644,7 @@ def _renew(uid):
         import jwt
         from auth import secret
         c = jwt.decode(request.headers.get("Authorization", "")[7:], secret(), algorithms=["HS256"])
-        if c["exp"] - c["iat"] > 86400 and c["exp"] - time.time() < 30 * 86400:
+        if not c.get("mai") and c["exp"] - c["iat"] > 86400 and c["exp"] - time.time() < 30 * 86400:
             return _token(uid)
     except Exception:
         pass

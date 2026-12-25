@@ -17,3 +17,6 @@ tools/m4l_grid/.cache/
 # M4L test scratch databases (Windows can keep them locked during cleanup)
 tests/m4l-*/
 tools/film/node_modules/
+
+# mô hình nghe "Mai ơi" (32 MB), CI tải về khi build: android/tai-mo-hinh.sh
+android/mai/src/main/assets/vi.zip
