@@ -204,6 +204,11 @@ with app.app_context():
     check(not {x["u"] for x in a["news"]} & {x["u"] for x in b["news"]}, "tin khác: không lặp tin đã kể")
     check("chưa thấy tin" in N.handle("có tin về giá vàng không")["text"], "không có tin thì nói thật")
     check("chưa thấy tin" not in N.handle("có tin gì về lương hưu không")["text"], "tìm đúng chuyện khách hỏi")
+    how = ("tổng hợp tin tức mới", "Tổng hợp tin tức mới nhất hôm nay giúp tôi", "tóm tắt tin tức hôm nay", "điểm qua tin nổi bật hôm nay", "liệt kê tin tức quan trọng", "tong hop tin tuc moi")
+    check(all("chưa thấy tin" not in N.handle(s)["text"] for s in how if N.handle(s)) and all(N.handle(s) for s in how[:5]), "nhờ tổng hợp, tóm tắt thì kể ngay, không bảo là chưa thấy tin về chuyện đó")
+    h = [{"q": "tổng hợp tin tức mới", "a": "x"}]
+    check(all(N.handle(s, h) for s in ("kể tiếp đi", "Kể tiếp đi cháu", "tiếp đi", "đọc tiếp", "nghe nữa", "Kể cho bác nghe tiếp")) and N.handle("kể tiếp đi", h + [{"q": "kể tiếp đi", "a": "y"}]), "đang nghe tin, bảo kể tiếp thì kể tin khác")
+    check(not N.handle("kể tiếp đi") and not N.handle("kể tiếp đi", [{"q": "kể chuyện vui đi", "a": "x"}]) and not N.handle("tiếp theo tôi nên làm gì", h), "đang nói chuyện khác thì không chen tin vào")
     x = N.ctx("chuyện đó bao giờ áp dụng", [{"q": "hôm nay có tin gì mới", "a": a["text"]}])
     check("chi tiết trong tin" in x and "KHÔNG khen chê" in x and N.ctx("chào Mai") == "" and "Chỉ nhắc một tin khi hợp" in N.ctx("chào cháu", None, True), "hỏi tiếp thì AI có chi tiết; người cao tuổi luôn có chuyện để kể")
 
