@@ -31,6 +31,20 @@ def fake_get(url, params, timeout=8.0, data=None):
     geo_q.append(params["q"])
     return [{"lat": "21.0185", "lon": "105.8510", "name": "", "display_name": "38, Bà Triệu, Phường Cửa Nam, Hà Nội, 10000, Việt Nam"}]
 A._get = fake_get
+import geocode, mai_place as MP
+real = lambda name, addr, lat, lng: {"name": name, "address": addr, "lat": lat, "lng": lng, "kind": "", "src": "photon"}
+# kết quả THẬT của máy tìm (25/12/2026) cho từng cách ghi
+BT = [real("Nhà Hàng New York Sports Bar", "38 Phố Bà Triệu, Tổ dân phố Lý Thường Kiệt, Hà Nội", 21.0236407, 105.8508563),
+      real("Phố Bà Triệu", "Hà Trì, Hà Nội", 20.9669, 105.7826), real("38 Triệu Việt Vương", "Nguyễn Du 2, Hà Nội", 21.0174, 105.8503)]
+FOUND = {"38 bà triệu": BT, "82 hai bà trưng": [real("82 Đường Hai Bà Trưng", "Xóm Tây, Bắc Ninh", 21.1451, 106.0216)],
+         "phố hai bà trưng": [real("Phố Hai Bà Trưng", "Tổ dân phố Quán Sứ, Hà Nội", 21.0260, 105.8466)],
+         "120/5 hoàng quốc việt": [real("Ngõ 5 Hoàng Quốc Việt", "Làng Dâu, Hà Nội", 21.0438, 105.8045), real("Ngõ 120 Đường Hoàng Quốc Việt", "Nghĩa Đô, Hà Nội", 21.0473, 105.7924)],
+         "38 phố bà triệu cửa nam": BT, "phố bà triệu": BT[1:2] + [real("Phố Bà Triệu", "Tổ dân phố Lý Thường Kiệt, Hà Nội", 21.0233, 105.8508)],
+         "bà triệu hà đông": BT[1:2], "tòa nhà lotte": [real("Tòa nhà Sông Đà", "162A Nguyễn Tuân, Hà Nội", 21.0009, 105.8018)]}
+asked = []
+def fake_search(settings, text, *a, **k):
+    asked.append(text); return FOUND.get(text.lower(), [])
+geocode.search = fake_search
 HERE = (21.0190, 105.8495)
 
 with app.app_context():
@@ -48,8 +62,28 @@ with app.app_context():
     over[:] = [__import__("urllib.parse").parse.unquote(x) for x in over]
     check('amenity"="hospital' in over[0] and "around:2500,21.019,105.8495" in over[0], "tìm OSM đúng loại chỗ, quanh vị trí người dùng")
     r = A.act("Chỉ đường cho tôi tới 38 bà triệu, phường cửa nam, hà nội", geo=HERE)
-    check(r["spots"] and "Bà Triệu" in r["spots"][0]["address"] and geo_q[-1].startswith("38 bà triệu"), "chỉ đường tới địa chỉ: tìm ra 38 Bà Triệu")
-    check("Hà Nội, Hà Nội" not in geo_q[-1], "địa chỉ đã có Hà Nội thì không thêm lần nữa")
+    check(len(r["spots"]) == 1 and r["spots"][0]["name"] == "38 Phố Bà Triệu", "chỉ đường tới địa chỉ: tìm ra 38 Bà Triệu, hiện địa chỉ chứ không hiện tên quán ở đó")
+    # ảnh Giang gửi 25/12 21:44: số đọc bằng lời
+    asked.clear()
+    r = A.act("Chỉ đường đến tòa nhà ba mươi tám bà triệu, phường cửa nam", geo=HERE)
+    check(r["spots"] and r["spots"][0]["lat"] == 21.023641 and asked == ["38 bà triệu"], "'tòa nhà ba mươi tám bà triệu, phường cửa nam': ra đúng 38 Bà Triệu, chỉ tìm một lần")
+    for s in ("chỉ đường 38 Bà Triệu", "tìm đường cho tôi tới ba tám Bà Triệu", "chỉ đường tới số 38 phố Bà Triệu Cửa Nam"):
+        r = A.act(s, geo=HERE)
+        check(r["spots"] and r["spots"][0]["name"] == "38 Phố Bà Triệu", f"'{s}': cũng ra")
+    r = A.act("chỉ đường tới tám mươi hai Hai Bà Trưng", geo=HERE)
+    check(r["spots"][0]["name"] == "Phố Hai Bà Trưng" and "chưa có đúng số 82" in r["text"], "không có đúng số nhà ở Hà Nội: dẫn tới phố và nói rõ, không dẫn sang Bắc Ninh")
+    r = A.act("chỉ đường tới một trăm hai mươi xuyệt năm hoàng quốc việt", geo=HERE)
+    check(r["spots"][0]["name"].startswith("Ngõ 120 "), "120 xuyệt 5: ngõ 120, không phải ngõ 5")
+    r = A.act("chỉ đường tới bà triệu hà đông", geo=HERE)
+    check(r["spots"][0]["lat"] == 20.9669, "nói cả quận: đúng phố ở quận ấy")
+    A._get = lambda *a, **k: []
+    check(not A.act("chỉ đường tới tòa nhà lotte", geo=HERE)["spots"], "máy tìm trả toà nhà khác tên: không nhận bừa")
+    A._get = fake_get
+    for s, want in {"tám mươi hai hai bà trưng": "82 hai bà trưng", "ba mươi hai bà trưng": "30 hai bà trưng", "hai mươi ba đình thôn": "23 đình thôn", "số năm ngõ sáu mươi hai láng": "số 5 ngõ 62 láng",
+                    "ba mươi tám a phố huế": "38A phố huế", "một trăm linh năm láng hạ": "105 láng hạ", "ba đình": "ba đình", "phố hai bà trưng": "phố hai bà trưng", "hồ bảy mẫu": "hồ bảy mẫu", "chùa một cột": "chùa một cột"}.items():
+        check(MP.digits(s, True) == want, f"đổi số: '{s}' thành '{want}'")
+    for s in ("nhà tôi có ba người", "tôi sống ở ba mươi năm rồi", "năm nay tôi tám mươi tuổi", "tôi ở hai bà trưng"):
+        check(MP.digits(s) == s, f"không phải số nhà, giữ nguyên: '{s}'")
     r = A.act("Làm sao để đi đến hồ gươm?")
     check(r and r["spots"] and "driving" in r["spots"][0]["route"], "chưa có vị trí: vẫn tìm ra nơi đến, chỉ đường bằng xe")
     r = A.act("chỉ đường giúp mình")

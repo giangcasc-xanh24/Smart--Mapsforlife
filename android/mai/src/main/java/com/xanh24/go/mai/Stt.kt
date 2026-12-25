@@ -33,6 +33,19 @@ class Stt(private val ctx: Context, private val voice: Voice? = null, private va
     /** Người vừa nói: me / other / short; rỗng khi không bật nhận giọng. */
     @Volatile var who = ""
         private set
+    /** Một lần đổi ra chữ + so giọng, chạy song song. */
+    private inner class Job(pcm: ByteArray) {
+        private var me = ""
+        private var text: Result<String> = Result.success("")
+        private val check = voice?.let { v -> Thread { me = v.who(shorts(pcm)) }.apply { start() } }
+        private val send = Thread {
+            val sec = pcm.size / 2.0 / Ear.RATE
+            text = runCatching { JSONObject(String(Net.raw("/api/public/mai/stt?lang=vi&sec=%.1f".format(java.util.Locale.US, sec), wav(pcm), "audio/wav", readMs = 25_000))).optString("text") }
+        }.apply { start() }
+        fun get(): Result<String> { send.join(); check?.join(8000); who = me; return text }
+    }
+    /** Làm trước khi vừa ngừng nói 0,8 giây; người dùng nói tiếp thì bỏ. Nhờ vậy vẫn chờ đủ 1,6 giây mà trả lời sớm hơn. */
+    @Volatile private var early: Job? = null
     /** Chỉ ghi tiếng (lúc đọc câu mẫu): không gửi lên máy chủ. */
     var onPcm: ((ShortArray) -> Unit)? = null
 
@@ -114,10 +127,8 @@ class Stt(private val ctx: Context, private val voice: Voice? = null, private va
                 onPcm != null -> { onPcm?.invoke(shorts(pcm)); ui.post { finish("", "") } }
                 pcm.isEmpty() -> ui.post { finish("", "") }
                 else -> {
-                    val sec = pcm.size / 2.0 / Ear.RATE
-                    val check = voice?.let { v -> Thread { who = v.who(shorts(pcm)) }.apply { start() } } // so giọng song song với đổi ra chữ
-                    val t = runCatching { JSONObject(String(Net.raw("/api/public/mai/stt?lang=vi&sec=%.1f".format(java.util.Locale.US, sec), wav(pcm), "audio/wav", readMs = 25_000))).optString("text") }
-                    check?.join(8000)
+                    var t = early?.get()
+                    if (t == null || t.isFailure) t = Job(pcm).get()
                     ui.post { finish(t.getOrDefault(""), if (t.isSuccess) "" else "fail") }
                 }
             }
@@ -132,6 +143,7 @@ class Stt(private val ctx: Context, private val voice: Voice? = null, private va
         if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); throw IllegalStateException("micro bận") }
         val out = ByteArrayOutputStream()
         val gate = Gate()
+        var tries = 0
         try {
             rec.startRecording()
             val buf = ShortArray(step)
@@ -142,6 +154,10 @@ class Stt(private val ctx: Context, private val voice: Voice? = null, private va
                 val b = ByteBuffer.allocate(step * 2).order(ByteOrder.LITTLE_ENDIAN)
                 buf.forEach { b.putShort(it) }
                 out.write(b.array())
+                if (onPcm == null) when {
+                    gate.resting() && tries < 2 -> { tries++; early = Job(out.toByteArray()) } // tối đa hai lần một câu, máy chủ chỉ cho 12 lượt mỗi phút
+                    gate.talking() -> early = null
+                }
             }
         } finally {
             runCatching { rec.stop() }
@@ -179,6 +195,12 @@ class Gate {
         if (rms > maxOf(floor * 2.5, 250.0)) { loud++; quiet = 0; if (loud >= 4) spoke = true }
         else { quiet++; if (quiet > 3 && !spoke) loud = 0; floor = floor * 0.95 + rms * 0.05 }
     }
+
+    /** Đúng lúc vừa im được 0,8 giây sau khi đã nói. */
+    fun resting() = spoke && quiet == 16
+
+    /** Mẫu vừa rồi là tiếng nói. */
+    fun talking() = quiet == 0
 
     fun more() = n < 19 * 20 && !(spoke && quiet >= 32) && !(!spoke && n >= 7 * 20)
 }

@@ -84,7 +84,7 @@ def status():
 
 def needs_claude(body):
     """Yêu cầu dùng công cụ / nội dung chỉ Claude xử lý được (tìm web, PDF, ảnh, thinking)."""
-    if body.get("tools") or body.get("thinking"):
+    if body.get("tools") or (body.get("thinking") or {}).get("type", "disabled") != "disabled":
         return True
     for m in body.get("messages") or []:
         c = m.get("content")

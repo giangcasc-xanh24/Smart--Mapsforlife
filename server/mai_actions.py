@@ -48,7 +48,7 @@ NEAR_KINDS = [
     (("ngoi chua", "chua nao", "den chua", "dinh den", "di le"), "đình, đền, chùa", ['amenity"="place_of_worship'], ("chua", "den", "dinh")),
 ]
 NEAR_RE = re.compile(r"\b(gan (day|nhat|toi|minh|em|cho|khu|ben)|quanh (day|toi|minh|khu)|xung quanh|lan can|o gan|gan nhat)\b")
-DIR_RE = re.compile(r"(chi (giup |dum |ho )?(toi |minh |em |anh |chi )?duong|duong (di )?(toi|den|ra|vao|sang)|"
+DIR_RE = re.compile(r"(chi (giup |dum |ho )?(toi |minh |em |anh |chi )?duong|\btim (giup |dum |ho )?(cho )?(toi |minh |em |anh |chi |bac |ong |ba )?duong (cho|di|toi|den|ve|ra|sang)\b|duong (di )?(toi|den|ra|vao|sang)|"
                     r"(?<!cong )(?<!nguoi )(?<!nhan )\bdan (toi |minh |em |anh |chi )?(toi|den|di) |lam (sao|the nao) (de )?(di|toi|den)|cach (di|toi|den)|"
                     r"\bdi (toi|den|ra) .*(the nao|nhu nao|ra sao|duong nao)|\bdirections?\b|how (do i |to )?get to)")
 TARGET_RE = re.compile(r"(?:tới|đến|về|ra|vào|sang|qua|to)\s+(.+)$")
@@ -422,25 +422,60 @@ def _directions(question, nq, geo, lang):
     if not DIR_RE.search(nq):
         return None
     m = TARGET_RE.search(re.sub(r"[?!.]+$", "", question.strip()).lower())
+    if not m:  # "chỉ đường 38 Bà Triệu", không có chữ tới / đến
+        m = re.search(r"(?:chỉ|tìm|xem) (?:giúp |cho |hộ )*(?:tôi |mình |em |bác |ông |bà |anh |chị )?đường\s+(?:cho (?:tôi|mình|em|bác|ông|bà|anh|chị)\s*)?(.+)$", re.sub(r"[?!.]+$", "", question.strip()).lower())
+        if m and re.fullmatch(r"(?:(?:giúp|cho|hộ|với|tôi|mình|em|bác|ông|bà|anh|chị|cháu|nhé|đi|ạ)\s*)+", m.group(1)):
+            m = None
     raw = re.sub(r"\b(the nao|như thế nào|thế nào|như nào|ra sao|đường nào|với|nhé|nha|ạ|giúp|đi)\s*$", "", (m.group(1) if m else "").strip(), flags=re.I).strip(" ,.")
     if len(raw) < 3:
         return {"kind": "answer", "links": [], "text": "Bạn muốn Mai chỉ đường tới đâu? Bạn gõ tên địa điểm hoặc số nhà, tên phố nhé."}
     if re.fullmatch(r"nha( (toi|minh|em|anh|chi|ba|ong|bac|co|chu|cua .*))?", _norm(raw).strip()):  # "chỉ đường về nhà": đừng đoán bừa một chỗ tên có chữ "nhà"
         return {"kind": "answer", "links": [], "text": "Mai chưa biết địa chỉ nhà mình. Bạn nói số nhà, tên phố, phường để Mai chỉ đường nhé."}
+    import mai_place
+    raw = mai_place.digits(raw, True)  # máy nghe hay viết số bằng chữ: "ba mươi tám bà triệu"
+    num, note = mai_place.split(raw)[0], ""
+    if num and osm_on():  # có số nhà: tìm đúng số, đúng phố
+        try:
+            r = mai_place.find(raw, geo)
+        except Exception as e:
+            print(f"  (mai place: {type(e).__name__}: {e})")
+            r = []
+        if r:
+            if not r[0]["exact"]:
+                note = NEARBY_NOTE.format(num)
+            return _found([_place_card(x, geo) for x in r], note)
     words = [w for w in _norm(raw).split() if len(w) >= 2]
     cards = _pois([" " + " ".join(words) + " "], geo, name_only=True)[:3] if words else []
     if not cards and osm_on():
         try:
-            cards = [_card(n, a, la, ln, geo) for n, a, la, ln in geocode(raw)]
+            import app
+            import geocode as G
+            hits = [x for x in mai_place.named(raw, G.search(app.all_settings(), raw, **({"lat": geo[0], "lng": geo[1]} if geo else {}))) if app.ward_for(x["lat"], x["lng"])]
+            street = [] if hits and not re.match(r"(phố|đường|ngõ|ngách)\b", raw) else mai_place.find(raw, geo)
+            if street and not street[0]["exact"]:
+                note = NEARBY_NOTE.format(street[0]["num"])
+            cards = [_place_card(x, geo) for x in street or hits[:3]] or [_card(n, a, la, ln, geo) for n, a, la, ln in geocode(raw)]
         except Exception as e:
             print(f"  (mai actions nominatim: {type(e).__name__}: {e})")
     if not cards:
         return {"kind": "answer", "links": [], "spots": [],
                 "text": f"Mai chưa tìm ra “{raw}” trên bản đồ. Bạn ghi rõ hơn (số nhà, tên phố, phường) giúp Mai nhé."}
+    return _found(cards, note)
+
+
+NEARBY_NOTE = "Bản đồ chưa có đúng số {}, Mai dẫn tới chỗ gần nhất tìm được. "
+
+
+def _place_card(x, geo):
+    c = _card(x["name"], x["address"], x["lat"], x["lng"], geo)
+    return c if x.get("exact", True) else dict(c, approx=x["num"])  # app đọc cho người dùng biết là chưa đúng số nhà
+
+
+def _found(cards, note=""):
     c0 = cards[0]
     extra = f", cách bạn khoảng {_fmt_d(c0['dist'])}" if c0["dist"] is not None else ""
     return {"kind": "answer", "links": [], "spots": cards,
-            "text": f"Mai tìm thấy {c0['name']}{(' – ' + c0['address']) if c0['address'] and c0['address'] != c0['name'] else ''}{extra}. "
+            "text": f"{note}Mai tìm thấy {c0['name']}{(' – ' + c0['address'].removeprefix(c0['name'] + ', ')) if c0['address'] and c0['address'] != c0['name'] else ''}{extra}. "
                     f"Bạn bấm “Chỉ đường”, bản đồ sẽ lấy vị trí hiện tại và vẽ đường đi cho bạn."}
 
 

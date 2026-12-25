@@ -154,13 +154,33 @@
     if (W.document && document.hidden) return true;
     try { return !!(W.frameElement && !W.frameElement.getClientRects().length); } catch (e) { return false; }
   }
+  /** Chữ sẽ đọc (đã đổi số tiền, tên thương hiệu). Dùng chung cho say và prep để hai bên khớp nhau. */
+  function script(text, lang) {
+    var t = plain(text);
+    if (!/^en/i.test(lang || "vi")) t = spokenBrand(spokenMoney(t));
+    return t.slice(0, 2400);
+  }
+  var ready = [], KEEP = 8; // tiếng thu sẵn: [{k, p}], bỏ cái cũ nhất
+  function partOf(t, lang) {
+    var k = (lang || "vi") + "|" + t, hit = ready.filter(function (x) { return x.k === k; })[0];
+    return hit ? hit.p : fetchPart(t, lang);
+  }
+  /** Thu sẵn đoạn đầu của câu sắp đọc, để lúc gọi say(text) là có tiếng ngay. */
+  function prep(text, lang) {
+    server().then(function (ok) {
+      if (!ok || Date.now() - ttsDown < 180000) return;
+      var t = split(script(text, lang))[0], k = (lang || "vi") + "|" + t;
+      if (!t || ready.some(function (x) { return x.k === k; })) return;
+      var e = {k: k, p: fetchPart(t, lang)};
+      ready.push(e); if (ready.length > KEEP) ready.shift();
+      e.p.catch(function () { ready = ready.filter(function (x) { return x !== e; }); });
+    });
+  }
   /** Đọc [text]. opts.onStart/onEnd: cập nhật nút loa; opts.onNoVoice: máy không có giọng đúng ngôn ngữ (không đọc).
    *  Trả về Promise (xong khi bắt đầu đọc; false khi không đọc được). */
   function say(text, lang, opts) {
     opts = opts || {};
-    var t = plain(text);
-    if (!/^en/i.test(lang || "vi")) t = spokenBrand(spokenMoney(t));
-    t = t.slice(0, 2400);
+    var t = script(text, lang);
     stop();
     if (!t || hidden()) return Promise.resolve(false); // khách đã rời trang / tắt màn hình: không đọc
     var id = cur, parts = split(t), got = [];
@@ -168,7 +188,7 @@
     onEndCur = opts.onEnd || function () {};
     if (opts.onStart) opts.onStart();
     var part = function (i) {
-      if (i < parts.length && !got[i]) { got[i] = fetchPart(parts[i], lang); got[i].catch(function () {}); }
+      if (i < parts.length && !got[i]) { got[i] = partOf(parts[i], lang); got[i].catch(function () {}); }
       return got[i];
     };
     // Phần còn lại (từ đoạn i) đọc bằng giọng có sẵn trên máy
@@ -229,5 +249,5 @@
       return voicesReady().then(function () { return !!pickVoice(lang || "vi"); });
     });
   }
-  W.MaiSpeak = {spokenMoney: spokenMoney, split: split, say: say, stop: stop, prime: prime, available: available, server: server};
+  W.MaiSpeak = {spokenMoney: spokenMoney, split: split, say: say, prep: prep, stop: stop, prime: prime, available: available, server: server};
 })();
