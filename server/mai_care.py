@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify, request
 
 import mai_call
+import pay_ask
 import x24_contact
 import x24_push
 from db import connect, ex, now, q
@@ -103,11 +104,11 @@ def init_care(log=print):
         return False
     conn = connect()
     try:
-        for stmt in (SCHEMA + ";" + x24_push.SCHEMA + ";" + mai_call.SCHEMA).split(";"):
+        for stmt in (SCHEMA + ";" + x24_push.SCHEMA + ";" + mai_call.SCHEMA + ";" + pay_ask.SCHEMA).split(";"):
             if stmt.strip():
                 conn.execute(stmt.strip())
         from film_comments import secure
-        secure(conn, TABLES + ("x24_push",) + mai_call.TABLES)
+        secure(conn, TABLES + ("x24_push",) + mai_call.TABLES + pay_ask.TABLES)
         conn.commit()
     finally:
         conn.close()
@@ -1127,9 +1128,10 @@ def room_get(rid):
         ex("UPDATE x24_room_members SET last_read=? WHERE room_id=? AND uid=?", (rows[-1]["id"], rid, uid))
     if after == 0:
         seen(uid)
+    pays, pay_st = pay_ask.of_room(rid, {m["id"] for m in rows})
     return jsonify(ok=True, id=rid, name=_room_name(r, uid), mai=bool(r["mai"]), peer=_peer(r, uid), members=[{"uid": u, "name": names[u]} for u in _members(rid)],
                    msgs=[{"id": m["id"], "me": m["uid"] == uid, "mai": not m["uid"], "name": "Mai" if not m["uid"] else names.get(m["uid"], ""), "text": m["text"], "at": m["created_at"],
-                          "tel": m["uid"] == 0 and " 115" in m["text"], "warn": bool(m["uid"] and m["uid"] != uid and _SCAM.search(m["text"]))} for m in rows])
+                          "tel": m["uid"] == 0 and " 115" in m["text"], "warn": bool(m["uid"] and m["uid"] != uid and _SCAM.search(m["text"])), "pay": pays.get(m["id"])} for m in rows], pays=pay_st)
 
 
 def _peer(r, uid):

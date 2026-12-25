@@ -1,6 +1,7 @@
 package com.xanh24.go.app
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
@@ -40,8 +41,18 @@ object Link {
         }
     }
 
-    /** Ảnh QR nạp Xu: lưu vào Thư viện ảnh để quét trong app ngân hàng (Android 10 trở lên, không cần quyền). */
-    fun save(a: Activity, name: String, data: String): Boolean = Build.VERSION.SDK_INT >= 29 && data.startsWith("data:image/png;base64,") && runCatching {
+    /** Ảnh QR thanh toán: lưu vào Thư viện ảnh để quét trong app ngân hàng (Android 10 trở lên, không cần quyền). */
+    fun save(a: Activity, name: String, data: String): Boolean = store(a, name, data) != null
+
+    /** Gửi ảnh QR thẳng sang app ngân hàng, ví… qua bảng chia sẻ của máy. App nhận chỉ đọc được đúng ảnh này. */
+    fun share(a: Activity, name: String, data: String): Boolean {
+        val at = store(a, name, data) ?: return false
+        val i = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, at).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        i.clipData = ClipData.newRawUri(null, at) // bảng chia sẻ cần để chuyển quyền đọc ảnh cho app được chọn
+        return runCatching { a.startActivity(Intent.createChooser(i, "Gửi ảnh QR sang")); true }.getOrDefault(false)
+    }
+
+    private fun store(a: Activity, name: String, data: String): Uri? = if (Build.VERSION.SDK_INT < 29 || !data.startsWith("data:image/png;base64,")) null else runCatching {
         val png = Base64.decode(data.substringAfter(","), Base64.DEFAULT)
         val r = a.contentResolver
         val at = r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
@@ -50,6 +61,6 @@ object Link {
             put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Xanh24")
         })!!
         r.openOutputStream(at)!!.use { it.write(png) }
-        true
-    }.getOrDefault(false)
+        at
+    }.getOrNull()
 }

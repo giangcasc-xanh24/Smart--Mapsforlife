@@ -221,7 +221,7 @@ class MainActivity : Activity() {
             WebViewCompat.addWebMessageListener(w, "X24GoPort", setOf(origin)) { _, m, _, mainFrame, _ ->
                 if (mainFrame) runCatching { JSONObject(m.data ?: "{}") }.getOrNull()?.let { onPage(it) }
             }
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1,ear:1,upd:1,push:1};$SHARE_JS;$MIC_JS", setOf(origin))
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1,ear:1,upd:1,push:1${if (Build.VERSION.SDK_INT >= 29) ",img:1" else ""}};$SHARE_JS;$MIC_JS", setOf(origin))
         }
         root.addView(w, 0, FrameLayout.LayoutParams(-1, -1))
         web = w
@@ -350,7 +350,8 @@ class MainActivity : Activity() {
             "push" -> push(m)
             "zing" -> Zing.open(this, m.optString("q"))
             "batt" -> Charge.voice(this, m.optBoolean("voice"))
-            "save" -> saved(Link.save(this, "xanh24-${System.currentTimeMillis()}.png", m.optString("data")))
+            "save" -> saved(Link.save(this, m.optString("name").ifEmpty { "xanh24-${System.currentTimeMillis()}.png" }, m.optString("data")))
+            "shareimg" -> if (!Link.share(this, m.optString("name", "xanh24.png"), m.optString("data"))) saved(false)
             "share" -> {
                 val text = listOf(m.optString("text").ifEmpty { m.optString("title") }, m.optString("url")).filter { it.isNotEmpty() }.joinToString("\n").take(4000)
                 if (text.isNotEmpty()) runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) }

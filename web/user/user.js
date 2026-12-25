@@ -222,7 +222,7 @@ function xuView() {
       <div class="xu-code">${esc(pay.transfer_content || pay.code)}</div>
       ${pay.bank ? `<p class="subtle">${esc(pay.bank.bank_name)} · ${esc(pay.bank.account_no)}${pay.bank.holder ? ` · ${esc(pay.bank.holder)}` : ''}</p>` : ''}
       <p class="subtle">Trạng thái: <b>${TST[pay.status || 'PENDING'] || esc(pay.status)}</b>. Xu được cộng sau khi Xanh24 nhận được tiền (thường trong giờ làm việc).</p>
-      <div class="inline-actions"><button type="button" class="primary-btn" data-action="xu-topup-pay">💳 Thanh toán ngay</button><button type="button" class="outline-btn" data-action="xu-topup-dl">⬇️ Lưu ảnh QR</button><button type="button" class="outline-btn" data-action="xu-topup-check" data-code="${esc(pay.code)}">Kiểm tra</button><button type="button" class="outline-btn" data-action="xu-topup-close">Đóng</button></div></div></div>` : '';
+      <div class="inline-actions"><button type="button" class="primary-btn" data-action="xu-topup-pay">💳 Thanh toán ngay</button><button type="button" class="outline-btn" data-action="xu-topup-dl">⬇️ Tải ảnh QR</button><button type="button" class="outline-btn" data-action="xu-topup-ask">👪 Nhờ người thân trả hộ</button><button type="button" class="outline-btn" data-action="xu-topup-check" data-code="${esc(pay.code)}">Kiểm tra</button><button type="button" class="outline-btn" data-action="xu-topup-close">Đóng</button></div></div></div>` : '';
   const orders = (w.topups || []).map(t => `<li><span><b>${vnd(t.amount_vnd)} → ${t.xu_amount} Xu Go!</b><small>Mã ${esc(t.code)} · ${fdt(t.created_at)} · ${TST[t.status] || esc(t.status)}</small></span>${t.status === 'PENDING' ? `<button type="button" class="outline-btn" data-action="xu-topup-open" data-code="${esc(t.code)}">Mở QR</button>` : ''}</li>`).join('');
   const topup = tp.on ? `<section class="panel xu-topup"><h2>Nạp Xu Go!</h2><p class="panel-intro">${Number(tp.vnd_per_xu || 100).toLocaleString('vi-VN')}đ = 1 Xu Go! mua. Xu Go! mua dùng mời Mai và đổi Voucher Xanh24, không đổi lại thành tiền.</p>
       ${tp.promo ? `<p class="xu-promo">🎉 <b>${esc(tp.promo.title || 'Khuyến mại nạp Xu')}</b>: tặng thêm ${tp.promo.bonus_pct}% Xu thưởng${tp.promo.min_vnd ? ` cho đơn từ ${vnd(tp.promo.min_vnd)}` : ''}${tp.promo.until ? `, đến hết ${tp.promo.until.slice(8, 10)}/${tp.promo.until.slice(5, 7)}` : ''}.</p>` : ''}
@@ -426,6 +426,7 @@ document.addEventListener('click', event => {
   if (action === 'xu-topup-open' || action === 'xu-topup-check') { xuTopupOpen(event.target.closest('[data-action]').dataset.code, action === 'xu-topup-check'); return; }
   if (action === 'xu-topup-close') { state.xuPay = null; render(); return; }
   if (action === 'xu-topup-dl') { qrDownload(state.xuPay); return; }
+  if (action === 'xu-topup-ask') { if (window.X24Pay && state.xuPay) window.X24Pay.askFamily({ ...state.xuPay, ask: { kind: 'xu', ref: state.xuPay.code } }); return; }
   if (action === 'xu-topup-pay') { payNow(state.xuPay); return; }
   if (action === 'logout') {  // máy này thôi nhận thông báo tin nhắn của tài khoản vừa rời
     const off = window.X24Notify ? window.X24Notify.logout() : Promise.resolve();

@@ -263,14 +263,14 @@ def register(app, ctx):
         return jsonify(profile=g.partner, username=g.cms_user["username"])
 
     # ---- đối tác: đơn hàng
-    def own_order(cur, oid, lock=False):
+    def own_order(cur, oid, lock=False, owner=None):
         try:
             oid = uuid.UUID(str(oid))
         except ValueError:
             return None
         cur.execute(f"SELECT {ORDER_COLS} FROM partner.orders o JOIN partner.packages p ON p.id=o.package_id "
                     f"WHERE o.id=%s AND o.partner_account_id=%s" + (" FOR UPDATE OF o" if lock else ""),
-                    (oid, g.cms_user["id"]))
+                    (oid, owner or g.cms_user["id"]))
         r = rows(cur)
         return r[0] if r else None
 
