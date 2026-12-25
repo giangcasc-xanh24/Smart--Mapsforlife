@@ -79,12 +79,13 @@ def find(address):
     nq = " " + _norm(address) + " "
     for text in dict.fromkeys((address, ", ".join(x.strip() for x in address.split(",")[:2]))):
         for it in geocode.search(_settings(), text):
-            whole = _norm(f"{it.get('name') or ''} {it.get('address') or ''}")
-            names = [re.sub(r"^(so )?[\d ]*[a-z]?\b ?|^(pho|duong) ", "", _norm(x)) for x in [it.get("name") or ""] + str(it.get("address") or "").split(",")[:1]]
-            if not any(len(n) >= 4 and f" {n} " in nq for n in names):
+            # mỗi chỗ có tên và phần đầu địa chỉ ("38 Phố Bà Triệu"): tách số nhà với tên phố
+            parts = [re.match(r"(?:so )?(\d+[a-z]?)?\b ?(?:(?:pho|duong) )?(.*)", _norm(x)).groups() for x in [it.get("name") or ""] + str(it.get("address") or "").split(",")[:1]]
+            hit = [n for n, street in parts if len(street) >= 4 and f" {street} " in nq]
+            if not hit:
                 continue
             num = re.search(r"\b(\d+[a-z]?)\b", nq)
-            exact = bool(num and re.match(rf"(so )?{num.group(1)}\b", whole) and not re.search(r" (ngo|ngach|hem|toa|tang|can|phong) ", nq))
+            exact = bool(num and num.group(1) in hit and not re.search(r" (ngo|ngach|hem|toa|tang|can|phong) ", nq))
             return round(float(it["lat"]), 6), round(float(it["lng"]), 6), exact
     return None
 
