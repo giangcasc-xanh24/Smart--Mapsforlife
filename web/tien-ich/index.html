@@ -113,14 +113,22 @@ const APPS = {
   'mai-cho-ong-ba': {more: 'Android 7 trở lên', ok: 'Nên tải bằng Wi-Fi. Chạy được trên điện thoại, máy tính bảng Android và đồng hồ Wear OS.', ios: 'App chưa có cho iPhone, iPad. Bạn tải trên máy Android của ông bà nhé.'},
 };
 const newer = (a, b) => { const x = a.split('.'), y = b.split('.'); for (let i = 0; i < 4; i++) if ((+x[i] || 0) !== (+y[i] || 0)) return (+x[i] || 0) > (+y[i] || 0); return false; };
-/* Đang ở trong app: có bản mới thì hiện nút Cập nhật. App từ 0.4.1 tải và cài ngay trong app; bản cũ hơn thì trình duyệt của máy tải tệp về. */
+/* Đang ở trong app: có bản mới thì hiện nút Cập nhật. App từ 0.5.1 (upd 2) tải rồi mở màn hình cài của máy; bản cũ hơn thì trình duyệt tải tệp về, vì cách cài của 0.4.1 và 0.5.0 không hiện gì trên một số máy. */
 function mine(el, a, note) {
   $('[data-ver]', el).textContent = 'Bản đang dùng: ' + IN;
   if (!a || !newer(a.version, IN)) { note.textContent = a ? 'Bạn đang dùng bản mới nhất.' : 'Bạn đang dùng app này.'; return; }
-  const b = $('[data-dl]', el), t = $('span', b), own = !!(window.X24GoCan && X24GoCan.upd && window.X24GoPort), say = `Cập nhật lên bản ${a.version}`;
+  const b = $('[data-dl]', el), t = $('span', b), own = !!(window.X24GoCan && X24GoCan.upd > 1 && window.X24GoPort), say = `Cập nhật lên bản ${a.version}`;
   b.href = a.url; t.textContent = say; $('.qr', el).hidden = true; $('.get', el).hidden = false; $('.ttl', el).after($('.get', el), note);
-  note.textContent = own ? 'Mất khoảng một phút, app tự mở hộp cài đặt.' : 'Bấm nút, chờ trình duyệt tải xong rồi mở tệp vừa tải và chọn Cập nhật. Dữ liệu và đăng nhập giữ nguyên.';
-  if (own) b.onclick = e => { e.preventDefault(); if (b.dataset.on) return; b.dataset.on = 1; t.textContent = 'Đang tải bản mới…'; X24GoPort.postMessage('{"k":"update"}'); setTimeout(() => { delete b.dataset.on; t.textContent = say; }, 20000); };
+  const tip = note.textContent = own ? 'Mất khoảng một phút. Tải xong, màn hình cài đặt tự hiện, bạn chọn Cập nhật.' : 'Bấm nút, chờ trình duyệt tải xong rồi mở tệp vừa tải và chọn Cập nhật. Dữ liệu và đăng nhập giữ nguyên.';
+  if (!own) return;
+  let wait;
+  const idle = m => { clearTimeout(wait); delete b.dataset.on; t.textContent = say; note.textContent = m || tip; };
+  const slow = () => { clearTimeout(wait); wait = setTimeout(() => idle('Chưa tải được bản mới, bạn thử lại nhé.'), 60000); };
+  window.X24UpSay = (s, m) => {
+    if (s === 'tai') { b.dataset.on = 1; t.textContent = `Đang tải ${m}%`; slow(); }
+    else idle(s === 'quyen' ? 'Bạn bật “Cho phép từ nguồn này” rồi quay lại app.' : s === 'mo' ? 'Bạn chọn Cập nhật ở màn hình cài đặt. Lỡ đóng thì bấm nút này lần nữa.' : m);
+  };
+  b.onclick = e => { e.preventDefault(); if (b.dataset.on) return; b.dataset.on = 1; t.textContent = 'Đang kiểm tra…'; slow(); X24GoPort.postMessage('{"k":"update"}'); };
 }
 const each = f => Object.keys(APPS).forEach(id => f(document.getElementById(id), APPS[id], id));
 each((el, a, id) => { $('[data-qr]', el).innerHTML = qrSVG(location.origin + '/tien-ich#' + id, {size: 104, margin: 2, dark: '#111827'}); });

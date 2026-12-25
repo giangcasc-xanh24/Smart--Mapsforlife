@@ -85,6 +85,10 @@
         </receiver>
         <service android:name=".ChargeJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- Cho trình cài của máy đọc đúng một tệp: bản cập nhật đã kiểm tra (Updater.screen) -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.tep" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/tep" />
+        </provider>
         <!-- "Mai ơi, tắt màn hình": quyền khoá máy, người dùng bật một lần (chung/kotlin/Lock.kt) -->
         <receiver android:name=".AdminReceiver" android:exported="true" android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin" />
