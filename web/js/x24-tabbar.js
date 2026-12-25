@@ -11,6 +11,9 @@
   try { inFrame = window.self !== window.top; } catch (e) { inFrame = true; }
   if (inFrame || /[?&]embed=1\b/.test(location.search)) return;
 
+  // Báo có tin nhắn của người thân, bạn bè: số đỏ trên nút Mai, thẻ báo đầu trang, thông báo đẩy (js/x24-notify.js)
+  var nt = document.createElement('script'); nt.src = '/js/x24-notify.js'; nt.async = true; document.head.appendChild(nt);
+
   var H = 62; // chiều cao thanh (px), chưa gồm env(safe-area-inset-bottom)
   var ls = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   var logged = !!(ls('x24_cms_token') || ls('x24_go_token'));
@@ -118,16 +121,20 @@
   }
 
   var sheet = null;
-  function openMai() {
+  // want: true = mở mục Người thân & bạn bè, số = mở thẳng cuộc trò chuyện đó
+  function openMai(want) {
+    var room = typeof want === 'number' ? want : 0; want = want === true || room;
+    var had = !!sheet;
     if (!sheet) {
       sheet = document.createElement('div');
       sheet.id = 'x24mai'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-label', 'Trò chuyện với Mai');
-      sheet.innerHTML = '<button type="button" class="close" aria-label="Đóng">' + IC.x + '</button><div class="sheet"><iframe title="Trò chuyện với Mai" src="/guest/?embed=1" allow="microphone; clipboard-write; web-share"></iframe></div>';
+      sheet.innerHTML = '<button type="button" class="close" aria-label="Đóng">' + IC.x + '</button><div class="sheet"><iframe title="Trò chuyện với Mai" src="/guest/?embed=1' + (want ? '&tab=kn' + (room ? '&room=' + room : '') : '') + '" allow="microphone; clipboard-write; web-share"></iframe></div>';
       document.body.appendChild(sheet);
       sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('.close')) closeMai(); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMai(); });
     }
     sheet.classList.add('open');
+    if (had) try { var m = sheet.querySelector('iframe').contentWindow.MaiCare; if (m) { if (want) m.go(room); else m.wake(); } } catch (e) {}
     document.documentElement.style.overflow = 'hidden';
   }
   function closeMai() {

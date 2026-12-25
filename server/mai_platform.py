@@ -41,7 +41,8 @@ CATALOG = [
     ("K14", "Mai chăm sóc người thân, kết bạn và trò chuyện", "/guest/?tab=kn", _on("mai_care"),
      "Mục Người thân & bạn bè ở trang Mai (cần đăng nhập). Lập tài khoản cho bố mẹ, ông bà; họ quét QR một lần và bấm đồng ý, Mai bầu bạn, để ý sức khoẻ; người thân hỏi Mai để biết ý chính, "
      "lưu số liên lạc khẩn cấp, được báo trong ứng dụng và qua email khi có dấu hiệu nguy cấp hoặc lâu không thấy phản hồi (Mai không tự gọi điện, nhắn SMS). "
-     "Kết bạn bằng QR hoặc số điện thoại, trò chuyện riêng (Mai không đọc) hoặc chung có Mai tham dự."),
+     "Kết bạn bằng QR hoặc số điện thoại, trò chuyện riêng (Mai không đọc) hoặc chung có Mai tham dự. "
+     "Có tin nhắn mới thì hiện số đỏ và thẻ báo khi đang mở Xanh24; bấm Bật thông báo trong mục này thì điện thoại báo cả khi không mở trang (iPhone cần thêm Xanh24 Go! vào Màn hình chính trước)."),
     ("K15", "Nghe nhạc theo yêu cầu cùng Mai", "/guest/", _on("mai_music"),
      "Trong ô chat, nói hoặc gõ \"Mở bài Tình anh bán chiếu\", \"Mở nhạc bolero xưa\", \"Mở nhạc trẻ\", \"Mở nhạc remix\", \"Mở truyện đêm khuya\", \"Mở truyện ma Đình Soạn\", tên bài hoặc tên ca sĩ: Mai tìm trên YouTube và phát ngay trong trang. Hẹn giờ 15, 30, 60 phút tự nghỉ, nút to nhỏ, đổi bài; "
      "nói \"to lên\", \"nhỏ lại\", \"tắt nhạc\" cũng được. Khoá màn hình hoặc sang ứng dụng khác thì nhạc tạm dừng."),

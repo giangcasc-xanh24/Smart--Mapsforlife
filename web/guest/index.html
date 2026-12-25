@@ -408,7 +408,7 @@ function api(path, opt) {
     .then(r => r.json().catch(() => ({})).then(j => { if (r.status === 401 && TOKEN && path.startsWith("/api/cms")) logout(true); if (!r.ok) throw Object.assign(new Error(j.error || "Có lỗi, thử lại"), {status: r.status, code: j.code}); return j; }));
 }
 function loadUser() { if (!TOKEN) { USER = null; return Promise.resolve(); } return api("/api/cms/me").then(j => { USER = j.user; }).catch(() => { USER = null; }); }
-function logout(silent) { TOKEN = ""; TIPS.list = null; TIPS.hello = ""; TIPS.at = 0; USER = null; XW = null; ls(TK, null); if (window.MaiCare) MaiCare.out(); acct(); if (!silent) { TAB = "chat"; render(); } }
+function logout(silent) { TOKEN = ""; TIPS.list = null; TIPS.hello = ""; TIPS.at = 0; USER = null; XW = null; if (!silent) { if (window.MaiCare) MaiCare.bye(); ls("x24_cms_token", null); } ls(TK, null); if (window.MaiCare) MaiCare.out(); acct(); if (!silent) { TAB = "chat"; render(); } }
 function brand() {
   /* Khách chưa đăng nhập mở từ QR kiosk toà nhà = "Guest"; đã đăng nhập hoặc vào từ web/app = tài khoản Xanh24 Go! */
   $("#brand").innerHTML = !USER && isBld() ? "Xanh24 <span>Guest</span>" : '<a href="/" target="_top" aria-label="Xanh24 Go! trang chủ"><img src="/assets/brand/logo-ngang.png" alt="Xanh24 Go!"></a>';

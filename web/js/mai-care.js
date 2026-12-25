@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const P = new URLSearchParams(location.search);
-  let CS = (P.get("cs") || "").slice(0, 60), KN = (P.get("kn") || "").slice(0, 60), WANT = P.get("tab") === "kn";
+  let CS = (P.get("cs") || "").slice(0, 60), KN = (P.get("kn") || "").slice(0, 60), WANT = P.get("tab") === "kn", WR = +P.get("room") || 0;
   let S = null, ROOM = null, timer = 0, ntimer = 0;
   const A = "/api/public/care", post = (p, b, m) => api(A + p, {method: m || "POST", body: b || {}});
   const css = `.kn{padding:10px 0 24px;display:flex;flex-direction:column;gap:12px}.kn h3{margin:0;font-size:1.08rem}.kn .hd{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -13,6 +13,7 @@
 .kn .li b{display:block}.kn .li small{color:var(--mu);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kn .li>span:first-child{flex:1;min-width:0}.kn .bd{background:var(--or);color:#fff;border-radius:999px;font-size:.78rem;font-weight:700;padding:2px 9px}
 .kn .tag{font-size:.78rem;font-weight:600;border-radius:999px;padding:3px 10px;background:#EAF6EE;color:#00692F}.kn .tag.w{background:#FFF1E8;color:#B23B00}
 .knn{border:1px solid var(--li);border-left:5px solid var(--cy);background:#fff;border-radius:14px;padding:12px 14px;margin-top:10px}.knn.e{border-color:#B42318;background:#FFF5F4}.knn.s{border-left-color:var(--or)}.knn p{margin:0;white-space:pre-line;line-height:1.5}.knn .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.knn .btn{min-height:44px;cursor:pointer}.knn a.red{background:#B42318}
+.ntc{border:1px solid #BFE3CC;background:#F0FAF4;border-radius:16px;padding:14px}.ntc p{margin:4px 0 0;line-height:1.5}.ntc .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ntc .btn{min-height:44px;justify-content:center;cursor:pointer}.ntl{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:.92rem;line-height:1.45}.ntl span{flex:1}.ntl button{border:0;background:none;color:var(--cy);font:inherit;font-weight:600;min-height:44px;padding:0 8px;cursor:pointer}#ntS:empty,.ntc .err:empty{display:none}
 .kno{align-self:stretch;margin:2px 0 6px}.kno .btn{white-space:normal;text-align:center;min-height:44px;cursor:pointer}
 .knm textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--li);border-radius:10px;font:inherit;font-size:16px;min-height:74px}.knm h3{margin:0 30px 4px 0}.knm .sub{color:var(--mu);font-size:.9rem;margin:0 0 8px;line-height:1.5}.knm .q{max-width:230px;margin:10px auto}.knm .q svg{width:100%;height:auto;display:block;stroke:none}.knm .q svg *{stroke:none}
 .knm ul{margin:8px 0;padding-left:20px;line-height:1.55}.knm .ck{display:flex;gap:10px;align-items:center;color:var(--tx);font-size:1rem;padding:9px 0;min-height:26px}.knm .ck input{width:22px;height:22px;flex:none}.knm .w100{width:100%;margin-top:8px}.knm .lnk{word-break:break-all;font-size:.84rem;background:#F6F8F4;border-radius:10px;padding:9px 11px}
@@ -20,6 +21,9 @@
 .rm{display:flex;flex-direction:column;flex:1;min-height:0}.rm .rmt{display:flex;align-items:center;gap:8px;padding:8px 0}.rm .rmt b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rm .rmt small{display:block;font-weight:400;color:var(--mu);overflow:hidden;text-overflow:ellipsis}.rm .rmt button{border:0;background:none;color:var(--cy);font:inherit;font-weight:600;min-height:44px;padding:0 8px;cursor:pointer}
 .rm .lg{flex:1;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0}.rm .m{max-width:82%;background:#fff;border:1px solid var(--li);border-radius:16px;padding:9px 13px;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}.rm .m.me{align-self:flex-end;background:#E4F4EA;border-color:#CDE9D7}.rm .m.bot{background:#F0FAF4;border-color:#BFE3CC}.rm .m small{display:block;font-weight:700;color:var(--cy);font-size:.8rem}.rm .wr{display:block;margin-top:6px;color:#B23B00;font-size:.86rem;font-weight:600}
 .rm .cm{border:1px solid #BFE3CC;background:#F0FAF4;color:#00692F;border-radius:999px;padding:0 14px;font:inherit;font-weight:600;min-height:44px;white-space:nowrap;cursor:pointer}`;
+  /* trang này đang bị che: khách sang ứng dụng khác, khoá máy, hoặc đã đóng cửa sổ Mai (khung vẫn chạy ngầm). Khi đó không đọc tin hộ khách, để tin còn là "chưa đọc" */
+  const away = () => { if (document.hidden) return true; try { const f = window.frameElement; return !!f && !f.getClientRects().length; } catch (e) { return false; } };
+  const seeing = () => ROOM && TAB === "kn" && !away() ? ROOM.id : 0;
   const stl = document.createElement("style"); stl.textContent = css; document.head.appendChild(stl);
   const on = () => !!(S && S.on), tel = p => String(p || "").replace(/[^\d+]/g, "");
   const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
@@ -38,12 +42,12 @@
   function load() {
     return api(A + "/state").then(j => { S = j;
       if (j.token) { TOKEN = j.token; ls(TK, TOKEN); }
-      strip(); if (TAB === "kn" && !ROOM) render(); return j; }).catch(() => S);
+      strip(); if (TAB === "kn" && !ROOM) render(); else tabs(); return j; }).catch(() => S);
   }
   function strip() {  /* tin báo + "Hôm nay bác khoẻ không" phía trên ô chat; khách chưa đăng nhập giữ lời mời đăng ký cũ */
     const el = $("#ndg"); if (!el || !USER || !on() || !S.login) return;
     if ((S.caring || []).length || (S.cared || []).length) { const c = document.querySelector(`.chips [data-s="${MaiCare.chip}"]`); if (c) c.remove(); }
-    if (ROOM) return;
+    if (ROOM && TAB === "kn") return;
     const rank = {emergency: 0, silent: 1, tired: 2, msg: 3}, ns = (S.notes || []).slice().sort((a, b) => (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9)), n = ns[0];
     let h = "";
     if (n) { const c = (S.caring || []).find(c => n.text.includes(c.name)), nums = /emergency|silent|tired/.test(n.kind) && c ? [[`Gọi ${c.name}`, c.phone]].concat((c.contacts || []).map(x => [`Gọi ${x.name}`, x.phone])).filter(x => x[1]).slice(0, 3) : [];
@@ -54,6 +58,26 @@
     el.onclick = ev => { const b = ev.target.closest("[data-ns],[data-fl]"); if (!b) return; b.disabled = true;
       (b.dataset.ns ? post("/seen", {ids: [+b.dataset.ns]}) : post("/ping", {feel: b.dataset.fl}).then(() => { if (b.dataset.fl === "tired") post("/flush"); })).then(load).catch(() => { b.disabled = false; }); };
   }
+
+  /* ---------- thông báo trên máy này (js/x24-notify.js ở trang ngoài cùng) ---------- */
+  const NT = () => { try { return window.top.X24Notify || null; } catch (e) { return null; } };
+  const LATER = "x24_nt_later";
+  function nt() {
+    const el = $("#ntS"); if (!el) return; const n = NT(), room = el.dataset.room; if (!n || !USER) { el.innerHTML = ""; return; }
+    const st = n.state(), wait = Date.now() - (+ls(LATER) || 0) < 7 * 864e5, small = (t, k, b) => `<div class="ntl"><span>${t}</span>${b ? `<button type="button" data-nt="${k}">${b}</button>` : ""}</div>`;
+    const how = {ios: "Trên iPhone: bấm nút Chia sẻ, chọn “Thêm vào MH chính”, rồi mở Xanh24 Go! từ biểu tượng đó và bật thông báo.",
+      denied: "Thông báo của Xanh24 đang bị chặn. Vào cài đặt trang web trên trình duyệt (biểu tượng bên trái địa chỉ trang) hoặc cài đặt ứng dụng, mục Thông báo, chọn Cho phép.",
+      no: "Trình duyệt này chưa nhận được thông báo. Bạn mở xanh24.com bằng Chrome để dùng nhé."}[st];
+    if (st === "on") el.innerHTML = room ? "" : small("Thông báo trên máy này đang bật.", "off", "Tắt");
+    else if (wait) el.innerHTML = room ? "" : small(how || "Thông báo trên máy này đang tắt.", "on", how ? "" : "Bật");
+    else el.innerHTML = `<div class="ntc"><b>${how ? "Để biết khi có tin nhắn mới" : "Bật thông báo để không lỡ tin nhắn"}</b><p>${how || "Có tin nhắn của người thân, bạn bè là máy báo ngay, cả khi bạn không mở Xanh24. Màn hình khoá không hiện nội dung tin."}</p><div class="row">${how ? "" : `<button type="button" class="btn" data-nt="on">Bật thông báo</button>`}<button type="button" class="btn sec" data-nt="later">${how ? "Đã hiểu" : "Để sau"}</button></div><div class="err" role="alert"></div></div>`;
+    el.onclick = ev => { const b = ev.target.closest("[data-nt]"); if (!b) return; ev.stopPropagation(); const k = b.dataset.nt;
+      if (k === "later") { ls(LATER, String(Date.now())); return nt(); }
+      b.disabled = true;
+      (k === "on" ? n.enable() : n.disable()).then(() => { if (k === "off") ls(LATER, String(Date.now())); nt(); }).catch(e => { if (n.state() === "denied") { ls(LATER, null); return nt(); } b.disabled = false; const x = el.querySelector(".err"); if (x) x.textContent = e.message; else fail(e); }); };
+  }
+  const ntSlot = room => { const n = NT(); if (n) n.ready().then(nt); setTimeout(nt); return `<div id="ntS"${room ? ` data-room="1"` : ""}></div>`; };
+  window.addEventListener("x24notify", () => { const n = NT(); if (n) n.ready().then(nt); });
 
   /* ---------- trang chính ---------- */
   function view() {
@@ -70,7 +94,7 @@
     const rooms = S.rooms.map(r => `<button class="li" data-rm="${r.id}"><span><b>${esc(r.name)}${r.mai ? ` · có Mai` : ""}</b><small>${esc(r.last || "Chưa có tin nhắn")}</small></span>${r.unread ? `<span class="bd">${r.unread}</span>` : ""}</button>`).join("");
     const fr = S.friends.map(f => f.ask ? `<div class="li"><span><b>${esc(f.name)}</b><small>muốn kết bạn</small></span><button class="btn" data-fa="${f.uid}|accept">Đồng ý</button><button class="btn sec" data-fa="${f.uid}|remove">Bỏ qua</button></div>`
       : `<button class="li" data-fo="${f.uid}"><span><b>${esc(f.name)}</b></span><span style="color:var(--cy);font-weight:600">Mở</span></button>`).join("");
-    $("#view").innerHTML = `<div class="kn">${asks}${cared}
+    $("#view").innerHTML = `<div class="kn">${ntSlot()}${asks}${cared}
       <div class="hd"><h3>Mai chăm sóc người thân</h3>${S.caring.length ? `<button class="btn sec" data-nw="1">Thêm người thân</button>` : ""}</div>
       ${caring || `<div class="card"><p style="margin:0">Mai bầu bạn, nhắc và để ý sức khoẻ cho bố mẹ, ông bà. Bạn hỏi Mai là biết hôm nay các cụ thế nào, và được báo khi có dấu hiệu nguy cấp hoặc lâu không thấy phản hồi.</p><div class="row"><button class="btn" data-nw="1">Nhờ Mai chăm sóc người thân</button></div></div>`}
       <div class="hd" style="margin-top:6px"><h3>Trò chuyện</h3>${S.friends.some(f => !f.ask) ? `<button class="btn sec" data-gr="1">Tạo nhóm</button>` : ""}</div>
@@ -145,7 +169,7 @@
         modal(`<h3>Kết bạn với ${esc(j.name)}?</h3><p class="sub">Hai người nhắn tin được cho nhau. Bạn bỏ kết bạn hoặc chặn lúc nào cũng được.</p><button class="btn w100" id="knK">Kết bạn</button><button class="btn sec w100" id="knN">Để sau</button>`);
         $("#knN").onclick = close; $("#knK").onclick = () => post("/friends/link/" + encodeURIComponent(code)).then(() => { close(); TAB = "kn"; ROOM = null; return load(); }).catch(fail); }).catch(e => toast(e.message)); return; }
     if (WANT === "setup") { WANT = false; return setup(); }
-    if (WANT) { WANT = false; TAB = "kn"; render(); }
+    if (WANT) { WANT = false; const r = WR; WR = 0; if (r && USER) return room(r); TAB = "kn"; render(); }
   }
 
   /* ---------- kết bạn ---------- */
@@ -171,11 +195,11 @@
   function leaveRoom() { ROOM = null; clearTimeout(timer); load(); render(); }
   function pull(first) {
     clearTimeout(timer); const R = ROOM; if (!R) return Promise.resolve();
-    if (TAB !== "kn") return Promise.resolve();
+    if (!first && !seeing()) { timer = setTimeout(pull, 3000); return Promise.resolve(); }
     return api(`${A}/rooms/${R.id}?after=${R.last}`).then(j => { if (ROOM !== R) return; R.info = j;
-      const fresh = j.msgs.filter(m => m.id > R.last); R.msgs = R.msgs.concat(fresh); if (fresh.length) R.last = fresh[fresh.length - 1].id; if (first) roomView(); else if (fresh.length) paint(); })
+      const fresh = j.msgs.filter(m => m.id > R.last); R.msgs = R.msgs.concat(fresh); if (fresh.length) R.last = fresh[fresh.length - 1].id; if (first) roomView(); else if (fresh.length) paint(); const n = NT(); if (n && fresh.length) { n.clear(R.id); if (first || fresh.some(m => !m.me)) n.tick(); } })
       .catch(e => { if (e.status === 404 && ROOM === R) { leaveRoom(); toast(e.message); } })
-      .finally(() => { if (ROOM === R) timer = setTimeout(pull, document.hidden ? 30000 : 5000); });
+      .finally(() => { if (ROOM === R) { clearTimeout(timer); timer = setTimeout(pull, 5000); } });
   }
   function paint() {
     const lg = $("#rmL"); if (!lg) return; const stick = lg.scrollHeight - lg.scrollTop - lg.clientHeight < 80 || !lg.childElementCount;
@@ -184,7 +208,7 @@
   }
   function roomView() {
     const i = ROOM.info; if (!i) { $("#view").innerHTML = `<div class="kn"><p>Đang mở…</p></div>`; if (!timer) pull(true); return; }
-    $("#view").innerHTML = `<div class="rm"><div class="rmt"><button id="rmB">Quay lại</button><b>${esc(i.name)}<small>${i.mai ? "Có Mai tham dự" : "Riêng tư, Mai không đọc"} · ${i.members.length} người</small></b><button id="rmO">Rời đi</button></div><div class="lg" id="rmL" aria-live="polite"></div>
+    $("#view").innerHTML = `<div class="rm"><div class="rmt"><button id="rmB">Quay lại</button><b>${esc(i.name)}<small>${i.mai ? "Có Mai tham dự" : "Riêng tư, Mai không đọc"} · ${i.members.length} người</small></b><button id="rmO">Rời đi</button></div>${ntSlot(1)}<div class="lg" id="rmL" aria-live="polite"></div>
       <form class="inp" id="rmF"><textarea id="rmI" rows="1" maxlength="2000" placeholder="Nhắn tin…" aria-label="Nhắn tin" enterkeyhint="send"></textarea>${i.mai ? `<button type="button" class="cm" id="rmM">Hỏi Mai</button>` : ""}<button class="send" aria-label="Gửi">${IC.send}</button></form><div class="err" id="rmE" role="alert" style="margin:4px 0 0"></div></div>`;
     paint(); $("#rmL").scrollTop = 1e9;
     $("#rmB").onclick = leaveRoom; $("#rmO").onclick = () => { const id = ROOM.id; sure("Rời cuộc trò chuyện này?", "Rời đi", () => post(`/rooms/${id}/leave`).then(() => { ROOM = null; clearTimeout(timer); render(); })); };
@@ -196,6 +220,7 @@
     if ($("#rmM")) $("#rmM").onclick = () => { if (!/mai ơi/i.test(inp.value)) inp.value = "Mai ơi, " + inp.value; inp.focus(); };
   }
 
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && ROOM) pull(); });
   window.MaiCare = {
     on, load, view, strip, inRoom: () => !!ROOM,
     unread: () => S && S.login ? (S.notes || []).length + (S.asks || []).length + (S.rooms || []).reduce((n, r) => n + r.unread, 0) + (S.friends || []).filter(f => f.ask).length : 0,
@@ -205,8 +230,12 @@
     card: (m, first) => !on() || !m.care || (m.care === "offer" && !first) ? "" : `<div class="kno"><button class="btn${m.care === "offer" ? " sec" : ""}" data-care="${esc(m.care)}">${{setup: "Bắt đầu nhờ Mai chăm sóc", offer: "Nhờ Mai bầu bạn, để ý giúp người thân", connect: "Mở mã QR và bạn bè", tab: "Xem mục Người thân"}[m.care] || "Mở"}</button></div>`,
     click: k => { if (k === "setup" || k === "offer") return setup(); if (!USER) { WANT = true; return login("Đăng nhập để kết nối với người thân, bạn bè.", "in"); } TAB = "kn"; ROOM = null; render(); load(); },
     asked: j => { if (j.care_flush) post("/flush").catch(() => {}); if (S && S.login && (S.cared.length || j.kind === "care")) load(); },
-    login: () => load().then(fromLink),
+    login: () => { const n = NT(); if (n) { n.resync().then(nt); n.tick(); } return load().then(fromLink); },
+    /* js/x24-notify.js gọi: khách đang đọc cuộc trò chuyện nào, mở cuộc trò chuyện từ thông báo, có tin mới */
+    seeing, wake: () => { if (ROOM) pull(); }, sync: () => { if (!seeing()) load(); },
+    go: id => { if (!USER) { WANT = true; WR = id; return login("Đăng nhập để đọc tin nhắn.", "in"); } close(); if (id) return ROOM && ROOM.id === id && TAB === "kn" ? pull() : room(id); TAB = "kn"; ROOM = null; render(); load(); },
+    bye: () => { const n = NT(); if (n) n.logout(); },
     out: () => { S = S && {on: S.on}; ROOM = null; clearTimeout(timer); $("#ndg").innerHTML = ""; },
-    start: () => load().then(() => { if (!on()) return; render(); fromLink(); clearInterval(ntimer); ntimer = setInterval(() => { if (USER && !document.hidden && !ROOM && !$("#mod").innerHTML && TAB === "chat") load(); }, 60000); }),
+    start: () => load().then(() => { if (!on()) return; render(); fromLink(); clearInterval(ntimer); ntimer = setInterval(() => { if (USER && !away() && !ROOM && !$("#mod").innerHTML && TAB === "chat") load(); }, 60000); }),
   };
 })();

@@ -426,7 +426,10 @@ document.addEventListener('click', event => {
   if (action === 'xu-topup-close') { state.xuPay = null; render(); return; }
   if (action === 'xu-topup-dl') { qrDownload(state.xuPay); return; }
   if (action === 'xu-topup-pay') { payNow(state.xuPay); return; }
-  if (action === 'logout') { localStorage.removeItem('x24_cms_token'); localStorage.removeItem('x24_go_token'); location.assign('/cms/login'); }
+  if (action === 'logout') {  // máy này thôi nhận thông báo tin nhắn của tài khoản vừa rời
+    const off = window.X24Notify ? window.X24Notify.logout() : Promise.resolve();
+    localStorage.removeItem('x24_cms_token'); localStorage.removeItem('x24_go_token'); off.finally(() => location.assign('/cms/login'));
+  }
 });
 $('#placeDialog').addEventListener('click', event => { if (event.target === $('#placeDialog')) $('#placeDialog').close(); });
 $('#searchForm').addEventListener('submit', event => {

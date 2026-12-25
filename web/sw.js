@@ -6,7 +6,7 @@
  * - Ảnh tải lên (/uploads): lưu lâu dài.
  * Không lưu: trang & API quản trị, các lệnh POST.
  */
-const VERSION = 'x24-react-1.0.8';  // 1.0.2: "/" là trang chủ mới, bản đồ ở /ban-do
+const VERSION = 'x24-react-1.0.9';  // 1.0.2: "/" là trang chủ mới, bản đồ ở /ban-do
 const SHELL = `${VERSION}-shell`, DATA = `${VERSION}-data`, TILES = 'x24-tiles-v1', MEDIA = 'x24-media-v1';
 const SHELL_FILES = ['/ban-do', '/vendor/maplibre-gl.js', '/vendor/maplibre-gl.css',
   '/assets/logo.png', '/assets/favicon.png', '/manifest.webmanifest'];
@@ -74,7 +74,7 @@ self.addEventListener('fetch', (e) => {
     if (p.startsWith('/admin') || p.startsWith('/cms') || p.startsWith('/hrm') || p.startsWith('/dashboard') || p.startsWith('/api/admin') || p.startsWith('/api/auth') || p === '/sw.js') return;
     if (req.mode === 'navigate') { e.respondWith(networkFirst(req, SHELL, 5000).catch(() => offlinePage(url))); return; }
     if (p.startsWith('/api/public/')) {
-      if (p.startsWith('/api/public/version')) return; // luôn hỏi máy chủ
+      if (p.startsWith('/api/public/version') || p.startsWith('/api/public/care')) return; // luôn hỏi máy chủ; tin nhắn riêng và số tin chưa đọc không lưu trên máy
       e.respondWith(networkFirst(req, DATA, p.startsWith('/api/public/route') || p.startsWith('/api/public/reverse') ? 12000 : 6000));
       return;
     }
@@ -95,4 +95,32 @@ self.addEventListener('fetch', (e) => {
 
 self.addEventListener('message', (e) => {
   if (e.data === 'x24:clear-data') e.waitUntil(caches.delete(DATA));
+});
+
+/* Thông báo đẩy (server/x24_push.py): có tin nhắn, lời mời, tin của người thân. Luôn hiện thông báo (Safari thu quyền nếu nhận mà không hiện);
+   trang đang mở thì thông báo không kêu, trang tự báo (js/x24-notify.js) và tự gỡ nếu đang ở đúng cuộc trò chuyện đó. */
+const topPages = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => cs.filter(c => c.frameType !== 'nested'));
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data.json(); } catch (x) { }
+  e.waitUntil((async () => {
+    const pages = await topPages(), seen = pages.some(c => c.visibilityState === 'visible');
+    await self.registration.showNotification(d.t || 'Xanh24 Go!', {
+      body: d.b || 'Bạn có tin mới.', icon: '/assets/icon-192.png', badge: '/assets/icon-badge.png', lang: 'vi', tag: d.g || 'x24', renotify: !seen,
+      silent: seen, vibrate: seen ? undefined : d.hot ? [300, 120, 300, 120, 300] : [160, 80, 160], requireInteraction: !!d.hot, data: { u: d.u || '/guest/?tab=kn', room: d.room || 0 },
+    });
+    if (!seen && self.navigator.setAppBadge) self.navigator.setAppBadge().catch(() => { });
+    pages.forEach(c => c.postMessage({ x24: 'push', d }));
+  })());
+});
+self.addEventListener('notificationclick', (e) => {
+  const d = e.notification.data || {}, url = new URL(d.u || '/guest/?tab=kn', self.location.origin);
+  e.notification.close();
+  if (url.origin !== self.location.origin) return;
+  e.waitUntil((async () => {
+    const pages = await topPages(), c = pages.find(x => x.focused) || pages.find(x => x.visibilityState === 'visible') || pages[0];
+    if (!c) return self.clients.openWindow(url.href);
+    await c.focus().catch(() => { });
+    const ok = await new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = () => res(true); setTimeout(() => res(false), 1200); c.postMessage({ x24: 'open', d }, [ch.port2]); });
+    if (!ok) await c.navigate(url.href).catch(() => self.clients.openWindow(url.href));  // trang đang mở là bản cũ hoặc đang ngủ
+  })());
 });
