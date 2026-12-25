@@ -1,4 +1,4 @@
-"""Thu gọn mô hình nhận giọng cho app "Mai cho ông bà" (android/mai/src/main/assets/voice.ort). Chỉ chạy lại khi đổi mô hình.
+"""Thu gọn mô hình nhận giọng cho app "Xanh24 Go! Cho ông bà" (android/mai/src/main/assets/voice.ort). Chỉ chạy lại khi đổi mô hình.
 
 Gốc: 3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx (3D-Speaker CAM++, Apache 2.0), sha256 53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b,
 tải từ huggingface.co/csukuangfj/speaker-embedding-models. Cố định 300 khung (3 giây), thay BatchNormalization bằng Mul + Add, trọng số int8, để bản

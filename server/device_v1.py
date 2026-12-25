@@ -32,7 +32,7 @@ device_v1 = Blueprint("device_v1", __name__)
 PROFILES = ("lcd", "led", "sb")
 # Hai ứng dụng riêng, cùng khoá ký: LCD cảm ứng (bản đồ + quảng cáo) và LED/Android box (chỉ phát quảng cáo)
 # + Xanh24 Go! SB: kiosk cảm ứng cho toà nhà văn phòng (Smart Building, server/sb.py)
-APPS = {"go-kiosk": "Xanh24 Go! Kiosk", "go-kiosk-led": "Xanh24 Go! Kiosk LED", "go-sb": "Xanh24 Go! SB", "go-mai": "Mai cho ông bà"}
+APPS = {"go-kiosk": "Xanh24 Go! Kiosk", "go-kiosk-led": "Xanh24 Go! Kiosk LED", "go-sb": "Xanh24 Go! SB", "go-mai": "Xanh24 Go! Cho ông bà"}
 # go-mai (server/mai_app.py) chỉ dùng chung kho bản phát hành; gắn máy bằng QR của con cháu, không nằm trong Đội màn hình
 # App cho người dùng, tải công khai ở /tien-ich (Giang 25/12/2026). App màn hình chỉ nằm ở /download sau mã PIN.
 PUBLIC_APPS = {"go-mai": "mai-cho-ong-ba"}

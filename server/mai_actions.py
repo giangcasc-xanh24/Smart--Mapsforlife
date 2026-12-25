@@ -51,7 +51,7 @@ NEAR_RE = re.compile(r"\b(gan (day|nhat|toi|minh|em|cho|khu|ben)|quanh (day|toi|
 DIR_RE = re.compile(r"(chi (giup |dum |ho )?(toi |minh |em |anh |chi )?duong|duong (di )?(toi|den|ra|vao|sang)|"
                     r"(?<!cong )(?<!nguoi )(?<!nhan )\bdan (toi |minh |em |anh |chi )?(toi|den|di) |lam (sao|the nao) (de )?(di|toi|den)|cach (di|toi|den)|"
                     r"\bdi (toi|den|ra) .*(the nao|nhu nao|ra sao|duong nao)|\bdirections?\b|how (do i |to )?get to)")
-TARGET_RE = re.compile(r"(?:tới|đến|ra|vào|sang|qua|to)\s+(.+)$")
+TARGET_RE = re.compile(r"(?:tới|đến|về|ra|vào|sang|qua|to)\s+(.+)$")
 # chức năng của nền tảng: người dùng muốn mở / làm gì → nút mở thẳng trang đó
 FEATURES = [
     (("tui xu", "xu go", "vi xu", "so xu", "doi voucher", "voucher"), "Túi Xu “Xanh24 Go!”", "/dashboard/user#xu",
@@ -419,6 +419,8 @@ def _directions(question, nq, geo, lang):
     raw = re.sub(r"\b(the nao|như thế nào|thế nào|như nào|ra sao|đường nào|với|nhé|nha|ạ|giúp|đi)\s*$", "", (m.group(1) if m else "").strip(), flags=re.I).strip(" ,.")
     if len(raw) < 3:
         return {"kind": "answer", "links": [], "text": "Bạn muốn Mai chỉ đường tới đâu? Bạn gõ tên địa điểm hoặc số nhà, tên phố nhé."}
+    if re.fullmatch(r"nha( (toi|minh|em|anh|chi|ba|ong|bac|co|chu|cua .*))?", _norm(raw).strip()):  # "chỉ đường về nhà": đừng đoán bừa một chỗ tên có chữ "nhà"
+        return {"kind": "answer", "links": [], "text": "Mai chưa biết địa chỉ nhà mình. Bạn nói số nhà, tên phố, phường để Mai chỉ đường nhé."}
     words = [w for w in _norm(raw).split() if len(w) >= 2]
     cards = _pois([" " + " ".join(words) + " "], geo, name_only=True)[:3] if words else []
     if not cards and osm_on():

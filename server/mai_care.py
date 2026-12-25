@@ -630,7 +630,7 @@ def state():
            "notes": [{"id": n["id"], "kind": n["kind"], "text": n["text"], "from": _short(n["from_uid"]) if n["from_uid"] else "", "at": n["created_at"]}
                      for n in q("SELECT * FROM x24_care_notes WHERE to_uid=? AND seen_at IS NULL ORDER BY id DESC LIMIT 20", (uid,))],
            "friends": friends(uid), "rooms": _rooms(uid), "call": mai_call.enabled()}
-    try:  # máy chạy app Mai cho ông bà đang gắn
+    try:  # máy chạy app Xanh24 Go! Cho ông bà đang gắn
         import mai_app
         out["app"] = mai_app.enabled()
         if out["app"]:

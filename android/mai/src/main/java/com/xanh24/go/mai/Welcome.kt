@@ -26,7 +26,7 @@ class Welcome(ctx: Context) : FrameLayout(ctx) {
         addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((24 * d).toInt(), 0, (24 * d).toInt(), (52 * d).toInt())
-            addView(line("Mai cho ông bà", 38f, true))
+            addView(line("Xanh24 Go!\nCho ông bà", 38f, true))
             addView(line("Gọi “Mai ơi” là có Mai đây ạ", 23f, false).apply { setPadding(0, (6 * d).toInt(), 0, 0) })
         }, LayoutParams(-1, -2, Gravity.BOTTOM))
     }

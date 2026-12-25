@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// "Mai cho ông bà": một APK cho điện thoại, máy tính bảng và đồng hồ Wear OS. Số phiên bản riêng (VERSION_MAI), chung số build CI và khoá ký với app kiosk.
+// "Xanh24 Go! Cho ông bà": một APK cho điện thoại, máy tính bảng và đồng hồ Wear OS. Số phiên bản riêng (VERSION_MAI), chung số build CI và khoá ký với app kiosk.
 val baseVersion = File(rootDir, "VERSION_MAI").readText().trim()
 val runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt()
 val serverUrl = System.getenv("X24_SERVER_URL") ?: "https://www.xanh24.com"

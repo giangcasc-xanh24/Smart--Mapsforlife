@@ -1222,7 +1222,7 @@ def account_id():
         c = jwt.decode(h[7:], secret(), algorithms=["HS256"])
         if not c.get("cms"):
             return None
-        if c.get("mai"):  # mã của máy chạy app Mai cho ông bà: máy bị gỡ thì hết tác dụng
+        if c.get("mai"):  # mã của máy chạy app Xanh24 Go! Cho ông bà: máy bị gỡ thì hết tác dụng
             import mai_app
             if not mai_app.token_ok(c):
                 return None
