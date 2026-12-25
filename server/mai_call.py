@@ -162,7 +162,10 @@ def sweep():
 def ice():
     """Máy chủ giúp hai máy tìm thấy nhau. Có khoá Cloudflare thì thêm máy chuyển tiếp cho mạng chặn nối thẳng."""
     base = [{"urls": ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"]}]
-    kid, tok = os.environ.get("CF_TURN_KEY_ID", "").strip(), os.environ.get("CF_TURN_API_TOKEN", "").strip()
+    kid, tok = (re.sub(r"^bearer\s+|[\s\"']", "", os.environ.get(k, "").strip(), flags=re.I) for k in ("CF_TURN_KEY_ID", "CF_TURN_API_TOKEN"))
+    is_id, is_tok = lambda s: bool(re.fullmatch(r"[0-9a-f]{32}", s, re.I)), lambda s: bool(re.fullmatch(r"k1\S{20,}|[0-9a-f]{64}", s, re.I))
+    if is_tok(kid) and is_id(tok):
+        kid, tok = tok, kid  # dán nhầm hai ô cho nhau
     if not (kid and tok):
         return base
     try:
@@ -173,7 +176,8 @@ def ice():
         v = v if isinstance(v, list) else [v] if isinstance(v, dict) else []
         return v or base
     except Exception as e:
-        print(f"  (mai call: TURN {type(e).__name__})")
+        # chỉ ghi mã lỗi và độ dài, không ghi khoá: mã khoá (Turn Token ID) là 32 ký tự 0-9 a-f; khoá bí mật bắt đầu bằng k1, loại cũ là 64 ký tự 0-9 a-f
+        print(f"  (mai call: TURN {type(e).__name__} {getattr(e, 'code', '')}; mã khoá dài {len(kid)}{'' if is_id(kid) else ' SAI DẠNG'}, token dài {len(tok)}{'' if is_tok(tok) else ' SAI DẠNG'})")
         return base
 
 

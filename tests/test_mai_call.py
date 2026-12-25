@@ -111,6 +111,9 @@ import io, json, urllib.request as U
 old = U.urlopen; seen = []
 U.urlopen = lambda rq, timeout=0: seen.append(rq) or io.BytesIO(json.dumps({"iceServers": [{"urls": ["turn:x"], "username": "u", "credential": "c"}]}).encode())
 check(V.ice()[0]["username"] == "u" and "rtc.live.cloudflare.com" in seen[0].full_url, "có khoá thì dùng máy chuyển tiếp")
+kid, tok = "a" * 32, "b" * 64
+os.environ.update({"CF_TURN_KEY_ID": f' "{tok}"', "CF_TURN_API_TOKEN": f"Bearer {kid}\n"}); V.ice()
+check(f"/keys/{kid}/" in seen[-1].full_url and seen[-1].headers["Authorization"] == f"Bearer {tok}", "dán nhầm hai ô, thừa dấu nháy hay chữ Bearer vẫn dùng được")
 def boom(*a, **k): raise OSError("x")
 U.urlopen = boom; check(V.ice()[0]["urls"][0].startswith("stun:"), "Cloudflare lỗi thì vẫn gọi được đường thẳng"); U.urlopen = old
 os.environ["XANH24_CALL"] = "0"; check(call(lan, "/call", {"uid": nam_id})[0] == 404 and call(lan, "/unread")[1]["call"] is None and V.ask("gọi video cho Nam", lan_id) is None and call(lan, "/state")[1]["call"] is False, "tắt bằng XANH24_CALL=0"); del os.environ["XANH24_CALL"]

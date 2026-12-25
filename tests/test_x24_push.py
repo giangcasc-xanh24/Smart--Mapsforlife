@@ -77,6 +77,8 @@ check(all(call(nam, "/push", b)[0] == 400 for b in bad) and not db.q("SELECT 1 F
 nam1, nam2, lan1 = device("nam1"), device("nam2", "web.push.apple.com/"), device("lan1")
 check(all(call(t, "/push", d)[0] == 200 for t, d in ((nam, nam1), (nam, nam2), (lan, lan1), (nam, nam1))) and len(db.q("SELECT 1 FROM x24_push")) == 3, "mỗi máy một dòng, bấm lại không nhân đôi")
 check(call(nam, "/push/test", {"endpoint": nam1["endpoint"]})[1]["n"] == 1 and [x[0] for x in flushed()] == ["nam1"], "gửi thử chỉ tới máy vừa bật")
+check(call(nam, "/push/test", {"endpoint": nam1["endpoint"], "ring": True})[1]["n"] == 1 and [x[0] for x in flushed()] == ["nam1"], "thử chuông chỉ tới máy này")
+check(call(None, "/push/got", {"endpoint": nam1["endpoint"], "call": 1})[0] == 200 and call(None, "/push/got", {"endpoint": "x", "call": "1"})[0] == 200, "máy báo đã hiện thông báo")
 check(call(lan, "/push/test", {"endpoint": nam1["endpoint"]})[1]["n"] == 0 and call(lan, "/push/test", {})[1]["n"] == 0 and not flushed(), "không gửi thử được sang máy người khác")
 
 print("3. Có tin nhắn")

@@ -36,3 +36,10 @@ Mọi lệnh ở dưới `/api/public/care/call`, kèm `Authorization: Bearer <m
 
 ## Mạng chặn nối thẳng
 Chưa đặt khoá thì chỉ có STUN: phần lớn cuộc gọi Wi-Fi nối được, một số mạng 4G và mạng cơ quan thì không. Đặt `CF_TURN_KEY_ID` và `CF_TURN_API_TOKEN` (Cloudflare, Realtime, TURN) để cuộc gọi đi vòng qua máy chuyển tiếp khi cần.
+
+## Khi máy người nhận không reo
+
+- Nhật ký Vercel: `x24 push: cuộc gọi N đã hiện trên máy…` nghĩa là máy đã hiện thông báo. Không có dòng này mà cuộc gọi nhỡ thì thông báo không tới máy (điện thoại chặn Chrome chạy nền, tiết kiệm pin, tắt thông báo).
+- `mai call: TURN HTTPError 401…` nghĩa là Cloudflare từ chối khoá. Mã khoá (Turn Token ID) là 32 ký tự 0-9 a-f; khoá bí mật bắt đầu bằng `k1`, loại cũ là 64 ký tự 0-9 a-f. Không dùng API token chung của tài khoản Cloudflare.
+- Người dùng tự kiểm tra: mục Người thân & bạn bè, nút "Thử chuông".
+- Trang vừa mở, khách chưa chạm: trình duyệt không cho trang kêu, nên thông báo của máy kêu thay.

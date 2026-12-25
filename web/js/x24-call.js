@@ -88,6 +88,13 @@
     o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .02); g.gain.setValueAtTime(vol, t + len - .05); g.gain.exponentialRampToValueAtTime(.0001, t + len);
     o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + len);
   }
+  /* trang vừa mở, khách chưa chạm: trình duyệt không cho trang kêu, nên nhờ thông báo của máy kêu và rung thay */
+  const loud = () => !!AC && AC.state === 'running';
+  function helper(c) {
+    if (loud() || !window.Notification || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
+    navigator.serviceWorker.getRegistration('/').then(r => { if (r && C === c && c.stage === 'in' && !loud()) return r.showNotification(c.name, { body: (c.video ? 'Đang gọi video cho bạn' : 'Đang gọi cho bạn') + '. Chạm để nghe máy.', icon: '/assets/icon-192.png', badge: '/assets/icon-badge.png', lang: 'vi', tag: 'call-' + c.id, renotify: true, requireInteraction: true, vibrate: [600, 250, 600, 250, 600], data: { u: '/guest/?tab=kn&call=' + c.id, call: c.id } }); }).catch(() => {});
+  }
+  document.addEventListener('pointerdown', () => { if (C && C.stage === 'in') { wake(); setTimeout(() => { if (C) status(C); }, 200); } }, { capture: true, passive: true });
   const hushes = () => { clearInterval(tone); tone = 0; try { if (navigator.vibrate && active()) navigator.vibrate(0); } catch (e) {} };
   const active = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
   function sound(kind) {  /* in: chuông gọi đến; out: tiếng "tút" chờ máy */
@@ -186,7 +193,7 @@
   }
   function status(c) {
     if (C !== c || c.stage === 'done') return;
-    if (c.stage === 'in') return say(c.video ? 'Đang gọi video cho bạn' : 'Đang gọi cho bạn');
+    if (c.stage === 'in') return say((c.video ? 'Đang gọi video cho bạn' : 'Đang gọi cho bạn') + (c.mum && !loud() ? '. Chạm vào màn hình để bật chuông.' : ''));
     if (c.mutedByBrowser) return say('Chạm vào màn hình để nghe tiếng');
     if (c.up && c.pc.connectionState === 'connected') { const s = Math.floor((Date.now() - c.t0) / 1000), p = n => String(n).padStart(2, '0'); return say((s >= 3600 ? Math.floor(s / 3600) + ':' : '') + p(Math.floor(s / 60) % 60) + ':' + p(s % 60) + (c.far.mic ? '' : ' · bên kia đang tắt tiếng')); }
     say(c.up ? 'Mạng yếu, đang nối lại…' : c.on ? 'Đang nối máy…' : c.id ? 'Đang đổ chuông…' : 'Đang gọi…');
@@ -227,6 +234,7 @@
     const c = { dir: 'in', stage: 'in', id, video: j.video, name: j.name };
     if (j.out || j.status !== 'ringing') { if (o.tell && !j.out) { begin(c); over(c, j.status === 'active' ? 'other' : j.reason === 'cancel' ? 'missed' : j.reason); } return; }
     ring.last = id; begin(c); sound('in'); loop(c);
+    setTimeout(() => { if (C === c && c.stage === 'in' && !loud()) { c.mum = true; status(c); helper(c); } }, 600);
     if (o.answer) answer(c);
   }
   async function answer(c) {
@@ -269,5 +277,5 @@
   window.addEventListener('beforeunload', e => { if (C && C.on && C.stage !== 'done') { e.preventDefault(); e.returnValue = ''; } });
   window.addEventListener('pagehide', () => { const c = C; if (c && c.stage === 'out' && c.id) http(`/${c.id}/end`, { k: c.k }, true).catch(() => {}); });
   document.addEventListener('visibilitychange', () => { const c = C; if (!document.hidden && c && c.stage === 'out' && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { c.lock = l; }).catch(() => {}); });
-  window.X24Call = { start, ring, busy: () => !!C && C.stage !== 'done' };
+  window.X24Call = { start, ring, busy: () => !!C && C.stage !== 'done', loud };
 })();
