@@ -21,12 +21,15 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import android.util.Log
 import org.json.JSONObject
+import java.util.Locale
 
 /**
  * Giữ cho "Mai ơi" nghe được cả khi app không ở trước mặt. Luôn có thông báo "Mai đang chờ gọi" để mọi người biết micro đang mở.
- * Máy riêng cho Mai: nghe suốt. Điện thoại thường: chỉ nghe khi màn hình đang sáng hoặc đang cắm sạc, để đỡ hao pin.
+ * Máy riêng cho Mai: nghe suốt. Điện thoại thường: cũng nghe suốt (tắt được trong Cài đặt, khi đó chỉ nghe
+ * lúc màn hình sáng hoặc đang cắm sạc); màn hình tắt mà chạy pin thì phòng yên là bộ nhận tiếng nghỉ (Quiet).
  */
 class EarService : Service() {
     private lateinit var prefs: Prefs
@@ -67,6 +70,7 @@ class EarService : Service() {
         runCatching { unregisterReceiver(power) }
         ui.removeCallbacksAndMessages(null)
         ear.stop()
+        mouth?.shutdown()
         lock?.release()
         self = null
         super.onDestroy()
@@ -77,22 +81,54 @@ class EarService : Service() {
 
     fun apply() {
         val screen = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
-        val go = wanted && prefs.key.isNotEmpty() && (prefs.dedicated || screen || charging())
+        val plug = charging()
+        idle = !screen && !plug
+        ear.saving = idle
+        val go = wanted && prefs.key.isNotEmpty() && (prefs.dedicated || prefs.always || screen || plug)
         ear.sens = prefs.sens
         if (go) { ear.start(); if (!screen) lock?.acquire() else lock?.release() } else { ear.stop(); lock?.release() }
     }
 
+    private var idle = false // màn hình tắt và đang chạy bằng pin
+
+    /** Sáng màn hình rồi đưa Mai lên trước mặt. Trả về false khi Android chưa cho app tự hiện lên. */
+    private fun rise(open: Intent): Boolean {
+        lock?.acquire(20_000)
+        MainActivity.last?.raise() // màn Mai đang nằm sau màn khoá phải được phép hiện lên trước khi gọi, nếu không Android giữ lời gọi lại
+        lit()
+        if (Build.VERSION.SDK_INT >= 29 && !Settings.canDrawOverlays(this) && !prefs.dedicated) return false
+        return runCatching { startActivity(open) }.isSuccess
+    }
+
+    @Suppress("DEPRECATION")
+    private fun lit() {
+        runCatching {
+            (getSystemService(POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "mai:lit").acquire(6_000)
+        }
+    }
+
+    /** Chưa tự hiện lên được thì ít nhất cũng thưa thành tiếng. */
+    private var mouth: TextToSpeech? = null
+    private fun say(text: String) {
+        mouth?.shutdown()
+        mouth = TextToSpeech(this) { ok -> mouth?.let { t ->
+            if (ok == TextToSpeech.SUCCESS && t.setLanguage(Locale("vi", "VN")) >= 0) t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "mai")
+        } }
+    }
+
     private fun woke() {
         wanted = false // trang tự bật lại khi nói chuyện xong
-        lock?.acquire(20_000)
         val main = MainActivity.front
         if (main != null) { main.onWake(); return }
         val open = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("wake", true)
-        if (Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this) || prefs.dedicated) runCatching { startActivity(open) }
-        // chưa được phép tự hiện lên: báo bằng thông báo nổi, chạm vào là nói chuyện
-        else (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(2, builder(CH_CALL)
-            .setContentTitle("Mai nghe đây ạ").setContentText("Chạm vào đây để nói chuyện với Mai").setAutoCancel(true)
-            .setContentIntent(pending(open, 2)).build())
+        if (!rise(open)) {
+            // chưa được phép tự hiện lên: màn đang khoá thì Android tự mở, đang dùng máy thì hiện thông báo nổi để chạm
+            say("Dạ, Mai nghe đây ạ. Chạm vào dòng chữ trên đầu màn hình để nói chuyện với Mai nhé.")
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(2, builder(CH_CALL)
+                .setContentTitle("Mai nghe đây ạ").setContentText("Chạm vào đây để nói chuyện với Mai").setAutoCancel(true)
+                .setCategory(Notification.CATEGORY_CALL).setContentIntent(pending(open, 2)).setFullScreenIntent(pending(open, 2), true).build())
+        }
         ui.postDelayed({ if (MainActivity.front == null) { wanted = true; apply() } }, 15_000)
     }
 
@@ -100,7 +136,7 @@ class EarService : Service() {
     private var ringId = 0
     private val poll = object : Runnable {
         override fun run() {
-            ui.postDelayed(this, RING_MS)
+            ui.postDelayed(this, if (idle) RING_SAVE_MS else RING_MS)
             if (MainActivity.front != null || MainActivity.inCall || prefs.key.isEmpty() || asking) { if (ringId != 0) hush(); return }
             asking = true
             Thread {
@@ -117,7 +153,7 @@ class EarService : Service() {
         if (MainActivity.front != null || c.optInt("id") == ringId) return
         ringId = c.optInt("id")
         val open = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("ring", true)
-        if (Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this) || prefs.dedicated) { lock?.acquire(20_000); runCatching { startActivity(open) }; return }
+        if (rise(open)) return
         val n = builder(CH_RING).setContentTitle("${c.optString("name")} đang gọi").setContentText("Chạm vào đây để nghe máy").setAutoCancel(true)
             .setCategory(Notification.CATEGORY_CALL).setContentIntent(pending(open, 3)).setFullScreenIntent(pending(open, 3), true).build()
         n.flags = n.flags or Notification.FLAG_INSISTENT // chuông lặp tới khi chạm vào hoặc bên kia thôi gọi
@@ -149,6 +185,7 @@ class EarService : Service() {
         private const val CH_CALL = "call"
         private const val CH_RING = "ring"
         private const val RING_MS = 8_000L
+        private const val RING_SAVE_MS = 16_000L // màn tắt, chạy pin: hỏi thưa hơn cho đỡ tốn, chuông bên gọi kéo dài 45 giây nên vẫn kịp
         private var self: EarService? = null
         /** Trang (hoặc đồng hồ) muốn máy chờ câu gọi; lúc Mai nói hoặc đang nghe câu hỏi thì tắt. */
         @Volatile var wanted = false
@@ -161,7 +198,7 @@ class EarService : Service() {
             wanted = on
             val s = self
             if (s != null) s.apply()
-            else if (on && micOk(ctx) && Ear.available(ctx) && Prefs(ctx).key.isNotEmpty()) runCatching {
+            else if (on && MainActivity.front != null && micOk(ctx) && Ear.available(ctx) && Prefs(ctx).key.isNotEmpty()) runCatching {
                 val i = Intent(ctx, EarService::class.java)
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
             }

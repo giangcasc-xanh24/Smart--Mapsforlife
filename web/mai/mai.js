@@ -268,8 +268,16 @@
 
   // ---------------------------------------------------------------- lời nhắn của con cháu, hỏi thăm trong ngày
   function care() { return api("/api/public/care/state").then(function (j) { if (j.login === false) return pairAgain(); CARE = j; if (ST === "idle" || ST === "play") notes(); }).catch(function () {}); }
+  /* Quyền còn thiếu để gọi "Mai ơi" ở đâu Mai cũng hiện lên: nhắc ngay trên màn chính, bấm Để sau thì ba hôm nữa nhắc lại */
+  function need() {
+    if (!port || N.dedicated || N.wakeOk === false) return null;
+    var off = function (k) { return Date.now() - (+ls("x24_mai_skip_" + k) || 0) < 3 * 86400e3; };
+    if (N.overlay === false && !off("overlay")) return ["overlay", "Bật thêm một quyền để gọi “Mai ơi” là Mai tự hiện ra, kể cả ở màn hình ngoài"];
+    if (N.always && N.batt === false && !off("batt")) return ["batt", "Cho Mai chạy nền để tắt màn hình vẫn nghe được “Mai ơi”"];
+    return null;
+  }
   function notes() {
-    var e = $("#note"); if (!CARE || !CARE.on) { e.innerHTML = ""; return; }
+    var e = $("#note"); if (!CARE) { e.innerHTML = ""; return; }
     var hot = {emergency: 0, silent: 1, msg: 2}, l = (CARE.notes || []).slice().sort(function (x, y) { return (hot[x.kind] == null ? 9 : hot[x.kind]) - (hot[y.kind] == null ? 9 : hot[y.kind]); }), n = l[0], h = new Date().getHours();
     if (n && n.kind === "msg" && locked() && !fresh()) { // chưa nhận ra giọng chủ nhân: chỉ báo có tin, không hiện, không đọc nội dung
       e.innerHTML = '<div class="nt"><p>' + esc(cap(P())) + " có " + l.length + ' tin nhắn mới</p><div class="btns"><button class="pri" data-mine="1">Mở tin nhắn</button></div></div>';
@@ -277,6 +285,8 @@
     } else if (n) {
       e.innerHTML = '<div class="nt' + (n.kind === "emergency" ? " e" : "") + '"><p>' + (n.kind === "msg" && n.from ? "<b>" + esc(n.from) + " nhắn:</b> " : "") + esc(n.text) + '</p><div class="btns"><button data-hear="' + n.id + '">Nghe lại</button><button class="pri" data-seen="' + n.id + '">Đã xem' + (l.length > 1 ? " (còn " + (l.length - 1) + ")" : "") + "</button></div></div>";
       if (n.kind === "msg" && !told[n.id] && h >= 7 && h < 21 && ST === "idle") { told[n.id] = 1; hear(n); }
+    } else if (need()) {
+      var q = need(); e.innerHTML = '<div class="nt"><p>' + q[1] + '</p><div class="btns"><button class="pri" data-set="' + q[0] + '">Bật ngay</button><button data-skip="' + q[0] + '">Để sau</button></div></div>';
     } else if ((CARE.cared || []).some(function (c) { return c.share; }) && !CARE.feel && h >= 6 && h < 21) {
       e.innerHTML = '<div class="nt"><p>Hôm nay ' + esc(P()) + ' thấy trong người thế nào' + (ME.pron ? " ạ" : "") + '?</p><div class="btns"><button class="pri" data-feel="ok">Tôi khoẻ</button><button data-feel="tired">Hơi mệt</button></div></div>';
     } else if (UPD && Date.now() - (+ls("x24_mai_later") || 0) > 20 * 3600e3) { // máy chưa tự cài ngầm được thì mời bấm
@@ -340,7 +350,8 @@
     modal("<h2>Cài đặt</h2><p>Máy của " + esc(ME.name || "…") + " · bản " + esc(N.v || "") + '</p><label>Tiếng của Mai<input type="range" id="vR" min="1" max="10" value="' + (N.vol || 7) + '"></label>' +
       '<label>Độ nhạy khi gọi “Mai ơi”<input type="range" id="sR" min="1" max="5" value="' + (N.sens || 3) + '"></label>' +
       '<button data-set="dedicated">' + (N.dedicated ? "Đang là máy riêng cho Mai. Đổi thành điện thoại thường" : "Biến thành máy riêng cho Mai") + '</button>' +
-      '' + (N.dedicated && !N.owner ? '<button data-set="pin">' + (N.pin ? "Thôi khoá ứng dụng khác" : "Khoá các ứng dụng khác") + "</button>" : "") + '<button data-set="wifi">Wi-Fi</button><button data-set="mic">Quyền micro và gọi điện</button>' + (N.overlay === false ? '<button data-set="overlay">Cho Mai hiện lên khi đang dùng ứng dụng khác</button>' : "") +
+      '' + (N.dedicated && !N.owner ? '<button data-set="pin">' + (N.pin ? "Thôi khoá ứng dụng khác" : "Khoá các ứng dụng khác") + "</button>" : "") + '<button data-set="wifi">Wi-Fi</button><button data-set="mic">Quyền micro và gọi điện</button>' + (N.overlay === false ? '<button data-set="overlay">Cho Mai tự hiện lên khi gọi “Mai ơi”</button>' : "") +
+      (N.always != null && !N.dedicated ? '<button data-set="always">' + (N.always ? "Đang nghe cả khi tắt màn hình. Đổi thành chỉ nghe khi màn hình sáng" : "Nghe “Mai ơi” cả khi tắt màn hình") + "</button>" : "") + (N.batt === false && !N.dedicated ? '<button data-set="batt">Cho Mai chạy nền, không bị máy cho ngủ</button>' : "") +
       (N.voiceCan ? '<button data-set="voice">' + (N.voice ? "Ghi lại giọng chủ nhân" : "Cho Mai nhận giọng chủ nhân") + "</button>" + (N.voice ? '<button data-set="vwipe">Tắt nhận giọng, xoá dấu giọng</button>' : "") : "") +
       '<button data-set="update">Kiểm tra bản mới</button><button data-set="android">Cài đặt của máy</button><button data-set="unpair">Gỡ máy khỏi tài khoản này</button><button data-x="1">Đóng</button>');
     $("#vR").onchange = function () { N.vol = +this.value; send({k: "vol", v: N.vol}); speak("Tiếng của Mai như thế này"); };
@@ -348,6 +359,8 @@
   }
   function setting(k) {
     if (k === "dedicated") { N.dedicated = !N.dedicated; send({k: "dedicated", on: N.dedicated}); return close(); }
+    if (k === "overlay") return modal("<h2>Cho Mai tự hiện lên</h2><p>Màn hình tiếp theo là danh sách ứng dụng:</p><p>1. Tìm <b>" + (parseFloat(N.v) < 0.4 ? "Mai cho ông bà" : "Xanh24 Go! Cho ông bà") + "</b></p><p>2. Gạt công tắc sang bật</p><p>3. Bấm nút quay lại tới khi thấy Mai</p>" + '<button class="pri" data-over="1">Mở danh sách</button><button data-x="1">Để sau</button>');
+    if (k === "always") { N.always = !N.always; send({k: "always", on: N.always}); return close(); }
     if (k === "update") { if (UPD) UPD.go = N.srcOk === false; modal("<h2>Đang tìm bản mới…</h2><button data-x=1>Đóng</button>"); return send({k: "update"}); }
     if (k === "unpair") { modal("<h2>Gỡ máy khỏi tài khoản của " + esc(ME.name) + '?</h2><p>Muốn dùng lại thì quét mã như lúc đầu.</p><button class="red" id="uY">Gỡ máy</button><button data-x="1">Thôi</button>');
       $("#uY").onclick = function () { api("/api/public/mai-app/devices/" + ME.id, null, "DELETE").catch(function () {}).then(function () { close(); pairAgain(); }); }; return; }
@@ -423,7 +436,7 @@
     ready();
   }
   function how(j) {
-    full("<h1>Máy này dùng thế nào?</h1><p><b>Máy riêng cho Mai:</b> bật máy là thấy Mai, màn hình luôn mở, nên cắm sạc và đặt ở phòng khách hay đầu giường.</p><p><b>Điện thoại đang dùng:</b> máy dùng như cũ, mở Mai khi cần.</p><button class=\"pri\" id=\"h1\">Máy riêng cho Mai</button><button id=\"h0\">Điện thoại đang dùng</button>", true);
+    full("<h1>Máy này dùng thế nào?</h1><p><b>Máy riêng cho Mai:</b> bật máy là thấy Mai, màn hình luôn mở, nên cắm sạc và đặt ở phòng khách hay đầu giường.</p><p><b>Điện thoại đang dùng:</b> máy dùng như cũ, gọi “Mai ơi” là Mai hiện ra.</p><button class=\"pri\" id=\"h1\">Máy riêng cho Mai</button><button id=\"h0\">Điện thoại đang dùng</button>", true);
     var go = function (d) { ls("x24_mai_ready", String(j.id)); N.dedicated = d; send({k: "mic"}); setTimeout(function () { send({k: "dedicated", on: d}); }, 300); if (N.voiceCan && !N.voice) consent(true); else ready(true); };
     $("#h1").onclick = function () { go(true); }; $("#h0").onclick = function () { go(false); };
   }
@@ -495,7 +508,7 @@
   function native(m) {
     if (m.t === "init") { var had = !!N.t; N = m; if (!had) begin(m.key || ""); return; }
     if (m.t === "wake") { if (CALL) return; hangBox(); if (!TOKEN) { PEND = true; return; } if ($("#mod").innerHTML) close(); LAST = Date.now(); return talk(pick(ME.pron ? ["Dạ, " + I() + " nghe đây ạ", "Dạ, Mai đây ạ", "Dạ, " + P() + " gọi " + I() + " ạ"] : ["Mai nghe đây", "Mai đây"])); }
-    if (m.t === "info") { var was = N.geoOk && N.gps, src = N.srcOk; Object.assign(N, m); if (N.geoOk && N.gps && !was && AGAIN && TOKEN && !CALL && (ST === "idle" || ST === "speak")) return retry(); if (N.srcOk && src === false && UPD && UPD.go) { UPD.go = false; return setting("update"); } if (ST === "idle" && TOKEN) hello(); return; }
+    if (m.t === "info") { var was = N.geoOk && N.gps, src = N.srcOk; Object.assign(N, m); if (N.geoOk && N.gps && !was && AGAIN && TOKEN && !CALL && (ST === "idle" || ST === "speak")) return retry(); if (N.srcOk && src === false && UPD && UPD.go) { UPD.go = false; return setting("update"); } if (ST === "idle" && TOKEN) { hello(); notes(); } return; }
     if (m.t === "geo") { if (geoWait) geoWait(m); return; }
     if (m.t === "nav") { modal("<h2>Máy chưa có ứng dụng bản đồ. Nhờ con cháu cài Google Maps giúp nhé.</h2><button data-x=1>Đóng</button>"); return; }
     if (m.t === "code") { if (codeOk) codeOk.res(m.r); return; }
@@ -518,6 +531,8 @@
     if (d.way) { var sp = SPOTS[+d.way]; return sp && solo(function (l) { return path(sp, l); }); }
     if (d.nav) { var sn = SPOTS[+d.nav]; return sn && send({k: "nav", lat: sn.lat, lng: sn.lng, mode: sn.mode, url: sn.route || ""}); }
     if (d.geo) return geoGo(d.geo);
+    if (d.skip) { ls("x24_mai_skip_" + d.skip, String(Date.now())); return notes(); }
+    if (d.over) { close(); return send({k: "open", what: "overlay"}); }
     if (d.later) { ls("x24_mai_later", String(Date.now())); return notes(); }
     if (d.net) return dial({uid: +d.net, name: d.name}, !!d.v);
     if (d.call) return send({k: "call", num: String(d.call).replace(/[^\d+]/g, "")});

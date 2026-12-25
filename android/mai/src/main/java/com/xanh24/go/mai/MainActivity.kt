@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
@@ -76,6 +77,9 @@ class MainActivity : Activity() {
             startActivity(Intent(this, WatchActivity::class.java)); finish(); return
         }
         prefs = Prefs(this)
+        last = this
+        goBack = intent.getBooleanExtra("back", false)
+        intent.removeExtra("back")
         root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(246, 248, 244)) }
         setContentView(root)
         if (!intent.getBooleanExtra("wake", false) && !intent.getBooleanExtra("ring", false)) {
@@ -106,9 +110,9 @@ class MainActivity : Activity() {
         val ring = i.getBooleanExtra("ring", false)
         if (!ring && !i.getBooleanExtra("wake", false)) return
         i.removeExtra("wake"); i.removeExtra("ring")
+        goBack = false
         welcomed(true)
-        // được gọi lúc máy đang khoá: sáng màn và hiện Mai lên trên màn khoá cho lần này
-        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
+        raise()
         if (!ring) onWake() // có người nhà gọi tới: trang vừa hiện lên là tự hỏi máy chủ và đổ chuông
     }
 
@@ -121,6 +125,22 @@ class MainActivity : Activity() {
         v.animate().alpha(0f).setDuration(350).withEndAction { root.removeView(v) }
     }
 
+    /** Được gọi lúc máy đang khoá: sáng màn và hiện Mai lên trên màn khoá cho lần này. */
+    private var raisedAt = 0L
+    fun raise() {
+        raisedAt = SystemClock.elapsedRealtime()
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
+    }
+
+    private var goBack = false // mở lại sau khi bật máy: bật xong tai nghe thì tự lui
+    private fun backSoon() {
+        if (!goBack || front !== this || !EarService.wanted) return
+        goBack = false
+        ui.postDelayed({ if (front === this && !talking) moveTaskToBack(true) }, 1_500)
+    }
+
+    private var talking = false // đang nói chuyện: giữ màn sáng, kẻo máy tắt màn giữa câu
+
     fun onWake() { if (reply != null) emit(JSONObject().put("t", "wake")) else wakePending = true }
 
     override fun onResume() {
@@ -130,6 +150,7 @@ class MainActivity : Activity() {
         lock()
         if (reply != null) emit(info("info"))
         EarService.want(this, EarService.wanted)
+        backSoon()
     }
 
     override fun onPause() {
@@ -141,7 +162,8 @@ class MainActivity : Activity() {
         if (::root.isInitialized) {
             stt?.stop(true); stt = null
             tts?.stop()
-            if (!prefs.dedicated && Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(false); setTurnScreenOn(false) }
+            talking = false; keepOn()
+            if (!prefs.dedicated && Build.VERSION.SDK_INT >= 27 && SystemClock.elapsedRealtime() - raisedAt > 5_000) { setShowWhenLocked(false); setTurnScreenOn(false) }
             if (!inCall) EarService.background() // đang gọi thì cuộc gọi giữ micro
         }
         super.onStop()
@@ -153,6 +175,7 @@ class MainActivity : Activity() {
         tts?.shutdown()
         web?.destroy()
         inCall = false
+        if (last === this) last = null
         super.onDestroy()
     }
 
@@ -189,7 +212,7 @@ class MainActivity : Activity() {
         }
         w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean = r.isForMainFrame && !r.url.toString().startsWith("$origin/mai-oi")
-            override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; reply = null; inCall = false; keepOn() }
+            override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; reply = null; inCall = false; talking = false; keepOn() }
             override fun onPageFinished(v: WebView, u: String) { if (!failed) { down?.let { root.removeView(it) }; down = null } }
             override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) offline() }
             override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) { if (r.isForMainFrame) offline() }
@@ -239,6 +262,7 @@ class MainActivity : Activity() {
             .put("vol", Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 10f / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).coerceAtLeast(1))
             .put("canCall", Phone.can(this)).put("wakeOk", EarService.micOk(this) && Ear.available(this))
             .put("overlay", Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this)).put("owner", owner).put("pin", prefs.pin)
+            .put("always", prefs.always).put("batt", (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName))
             .put("voiceCan", Voice.available(this)).put("voice", voice.on)
             .put("geoCan", true).put("geoOk", Place.allowed(this)).put("gps", Place.on(this)).put("vc", BuildConfig.VERSION_CODE)
             .put("srcOk", Build.VERSION.SDK_INT < 26 || owner || packageManager.canRequestPackageInstalls())
@@ -253,7 +277,13 @@ class MainActivity : Activity() {
                 if (wakePending) { wakePending = false; emit(JSONObject().put("t", "wake")) }
             }
             "key" -> { prefs.key = m.optString("key"); if (prefs.key.isEmpty()) { EarService.quit(this); voice.wipe() } }
-            "wake" -> EarService.want(this, m.optBoolean("on"))
+            "wake" -> {
+                val on = m.optBoolean("on")
+                EarService.want(this, on)
+                talking = !on && prefs.key.isNotEmpty(); keepOn()
+                backSoon()
+            }
+            "always" -> { prefs.always = m.optBoolean("on"); EarService.refresh(); emit(info("info")) }
             "incall" -> { inCall = m.optBoolean("on"); keepOn() }
             "listen" -> {
                 EarService.want(this, false)
@@ -309,10 +339,18 @@ class MainActivity : Activity() {
             "app" -> leave { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)) }
             "wifi" -> leave { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
             "android" -> leave { startActivity(Intent(Settings.ACTION_SETTINGS)) }
-            "overlay" -> leave { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app)) }
+            "overlay" -> { leave { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app)) }; overlayWait(120) }
+            "batt" -> leave { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app)) }
             "mic" -> if (EarService.micOk(this) || !shouldAsk()) leave { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)) } else askMic()
             "pin" -> { prefs.pin = !prefs.pin; if (prefs.pin) lock() else runCatching { stopLockTask() }; emit(info("info")) }
         }
+    }
+
+    /** Người cài vừa gạt bật "Xuất hiện trên cùng" thì tự quay về Mai, khỏi phải tìm nút quay lại. */
+    private fun overlayWait(left: Int) {
+        if (left <= 0 || Build.VERSION.SDK_INT < 29 || isDestroyed) return
+        if (Settings.canDrawOverlays(this)) { if (front == null) runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; return }
+        ui.postDelayed({ overlayWait(left - 1) }, 1_000)
     }
 
     // ---------------------------------------------------------------- quyền
@@ -384,7 +422,7 @@ class MainActivity : Activity() {
     }
 
     private fun keepOn() {
-        if (prefs.dedicated || inCall) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (prefs.dedicated || inCall || talking) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     private fun lock() {
@@ -418,6 +456,9 @@ class MainActivity : Activity() {
         private val MEDIA = mapOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE to Manifest.permission.RECORD_AUDIO, PermissionRequest.RESOURCE_VIDEO_CAPTURE to Manifest.permission.CAMERA)
         /** Màn hình Mai đang ở trước mặt (để dịch vụ nghe báo thẳng, khỏi mở lại). */
         var front: MainActivity? = null
+            private set
+        /** Màn hình Mai còn sống, kể cả khi đang ở sau. */
+        var last: MainActivity? = null
             private set
         /** Đang gọi với người nhà (từ lúc đổ chuông tới khi tắt máy): không nghe "Mai ơi", không cập nhật app. */
         @Volatile var inCall = false
