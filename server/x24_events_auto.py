@@ -35,6 +35,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import urllib.robotparser
+import zlib
 import uuid
 from html.parser import HTMLParser
 
@@ -477,6 +478,8 @@ def fetch(url, binary=False, limit=MAX_PAGE, timeout=15):
         data = r.read(limit + 1)
         ctype = r.headers.get("Content-Type", "")
         final = r.geturl()
+    if data[:2] == b"\x1f\x8b" and not binary and len(data) <= limit:  # Nhân Dân, VietnamPlus, Tiền Phong luôn gửi trang nén gzip dù mình không xin
+        data = zlib.decompressobj(31).decompress(data, limit + 1)
     if len(data) > limit:
         raise ValueError("tệp quá lớn")
     if binary:

@@ -178,7 +178,7 @@ def fake(body, timeout=110):
     return {"model": "x", "stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}]}
 M._claude = fake
 j = c.get("/api/public/news/cron", headers=H).get_json()
-check(j["ok"] and j["new"] == 22 and j["read"] == 12 and j["told"] == 10 and len(j["feeds_err"]) == 1, f"một nguồn hỏng không làm hỏng lượt; bỏ tin không hợp và tin AI bịa ({j})")
+check(j["ok"] and j["new"] == 22 and j["read"] == 22 and j["told"] == 18 and len(j["feeds_err"]) == 1, f"một nguồn hỏng không làm hỏng lượt; bỏ tin không hợp và tin AI bịa ({j})")
 check(c.get("/api/public/news/cron", headers=H).get_json()["new"] == 0, "không nạp trùng tin")
 seen = []
 def down(url, limit=0):
@@ -206,6 +206,22 @@ with app.app_context():
     check("chưa thấy tin" not in N.handle("có tin gì về lương hưu không")["text"], "tìm đúng chuyện khách hỏi")
     x = N.ctx("chuyện đó bao giờ áp dụng", [{"q": "hôm nay có tin gì mới", "a": a["text"]}])
     check("chi tiết trong tin" in x and "KHÔNG khen chê" in x and N.ctx("chào Mai") == "" and "Chỉ nhắc một tin khi hợp" in N.ctx("chào cháu", None, True), "hỏi tiếp thì AI có chi tiết; người cao tuổi luôn có chuyện để kể")
+
+import gzip, io, urllib.request, x24_events_auto as EA
+class Resp(io.BytesIO):
+    headers = {"Content-Type": "application/rss+xml; charset=utf-8"}
+    def geturl(self): return "https://nhandan.vn/x.rss"
+keep = EA._open, EA._robots_ok
+EA._robots_ok = lambda *a, **k: True
+raw = rss("nhandan.vn", 2, "nen")
+EA._open = lambda req, timeout: Resp(gzip.compress(raw.encode()))
+check(len(N.parse(EA.fetch("https://nhandan.vn/x.rss")[0], "xa-hoi")) == 2, "báo gửi trang nén gzip vẫn đọc được")
+EA._open = lambda req, timeout: Resp(gzip.compress(b"a" * 9_000_000))
+try:
+    EA.fetch("https://nhandan.vn/x.rss", limit=1_000_000); check(False, "tệp nén bung ra quá lớn thì bỏ")
+except ValueError:
+    check(True, "tệp nén bung ra quá lớn thì bỏ")
+EA._open, EA._robots_ok = keep
 
 print("5. Trong ô chat")
 js = open(os.path.join(ROOT, "web/js/mai-music.js"), encoding="utf-8").read()
