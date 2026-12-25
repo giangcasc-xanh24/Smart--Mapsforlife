@@ -16,7 +16,7 @@
 .ntc{border:1px solid #BFE3CC;background:#F0FAF4;border-radius:16px;padding:14px}.ntc p{margin:4px 0 0;line-height:1.5}.ntc .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ntc .btn{min-height:44px;justify-content:center;cursor:pointer}.ntl{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:.92rem;line-height:1.45}.ntl span{flex:1}.ntl button{border:0;background:none;color:var(--cy);font:inherit;font-weight:600;min-height:44px;padding:0 8px;cursor:pointer}#ntS:empty,.ntc .err:empty{display:none}
 .kno{align-self:stretch;margin:2px 0 6px}.kno .btn{white-space:normal;text-align:center;min-height:44px;cursor:pointer}
 .knm textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--li);border-radius:10px;font:inherit;font-size:16px;min-height:74px}.knm h3{margin:0 30px 4px 0}.knm .sub{color:var(--mu);font-size:.9rem;margin:0 0 8px;line-height:1.5}.knm .q{max-width:230px;margin:10px auto}.knm .q svg{width:100%;height:auto;display:block;stroke:none}.knm .q svg *{stroke:none}
-.knm ul{margin:8px 0;padding-left:20px;line-height:1.55}.knm .ck{display:flex;gap:10px;align-items:center;color:var(--tx);font-size:1rem;padding:9px 0;min-height:26px}.knm .ck input{width:22px;height:22px;flex:none}.knm .w100{width:100%;margin-top:8px}.knm .lnk{word-break:break-all;font-size:.84rem;background:#F6F8F4;border-radius:10px;padding:9px 11px}
+.knm ul{margin:8px 0;padding-left:20px;line-height:1.55}.knm .ck{display:flex;gap:10px;align-items:center;color:var(--tx);font-size:1rem;padding:9px 0;min-height:26px}.knm .ck input{width:22px;height:22px;flex:none}.knm .ivl{margin:4px 0 6px}.knm .li{display:flex;align-items:center;gap:10px;border-top:1px solid var(--li);padding:9px 0}.knm .li>span{flex:1;min-width:0}.knm .li b,.knm .li small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knm .li small{color:var(--mu)}.knm .li .btn{flex:none}.knm .w100{width:100%;margin-top:8px}.knm .lnk{word-break:break-all;font-size:.84rem;background:#F6F8F4;border-radius:10px;padding:9px 11px}
 .knm.big .box{font-size:1.12rem;max-width:520px}.knm.big .btn{font-size:1.12rem;min-height:54px}.knm .cc{border:1px solid var(--li);border-radius:12px;padding:4px 10px 10px;margin-top:8px}
 .rm{display:flex;flex-direction:column;flex:1;min-height:0}.rm .rmt{display:flex;align-items:center;gap:8px;padding:8px 0}.rm .rmt b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rm .rmt small{display:block;font-weight:400;color:var(--mu);overflow:hidden;text-overflow:ellipsis}.rm .rmt button{border:0;background:none;color:var(--cy);font:inherit;font-weight:600;min-height:44px;padding:0 8px;cursor:pointer}
 .rm .cl2 .btn svg,.kn .btn svg,.kno .btn svg,.knm .btn svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rm .cl2 .btn svg,.kn .btn svg,.kno .btn svg,.knm .btn svg{width:20px;height:20px;flex:none}.kno.cl{display:flex;flex-wrap:wrap;gap:8px}.rm .cl2,.knm .cl2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.knm .cl2{margin-top:10px}.rm .cl2{padding:2px 0 8px}.rm .cl2 .btn{min-height:46px;justify-content:center;cursor:pointer;background:var(--cy)}
@@ -113,7 +113,7 @@
       <div class="hd" style="margin-top:6px"><h3>Trò chuyện</h3>${S.friends.some(f => !f.ask) ? `<button class="btn sec" data-gr="1">Tạo nhóm</button>` : ""}</div>
       <div class="card" style="padding:4px 14px">${rooms || `<p style="margin:12px 0">Kết bạn xong, chạm vào tên để trò chuyện riêng hoặc trò chuyện có Mai.</p>`}</div>
       <div class="hd" style="margin-top:6px"><h3>Bạn bè</h3></div>
-      <div class="card" style="padding:4px 14px 14px">${fr}<div class="row"><button class="btn" data-qr="1">Mã QR của tôi</button><button class="btn sec" data-ph="1">Thêm bằng số điện thoại</button></div></div></div>`;
+      <div class="card" style="padding:4px 14px 14px">${fr}<div class="row"><button class="btn" data-iv="1">Mời từ danh bạ</button><button class="btn sec" data-qr="1">Mã QR của tôi</button><button class="btn sec" data-ph="1">Thêm bằng số điện thoại</button></div></div></div>`;
     const by = id => S.caring.find(c => c.id === +id);
     $("#view .kn").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; const d = b.dataset;
       if (d.gm) return claimForm(); if (d.dv) return sure("Gỡ máy này? Máy thoát khỏi tài khoản ngay, muốn dùng lại thì quét mã như lúc đầu.", "Gỡ máy", () => api(`${APP}/devices/${d.dv}`, {method: "DELETE"}));
@@ -123,7 +123,7 @@
       if (d.en) return sure("Dừng hẳn việc Mai báo tin cho người này?", "Dừng hẳn", () => post("/" + d.en, {}, "DELETE"));
       if (d.ca) { const a = S.asks.find(x => x.id === +d.ca); return agree({by: a.name, pron: a.pron, silent_hours: a.silent_hours}, () => post(`/${a.id}/consent`, {agree: true}), () => post(`/${a.id}/consent`, {agree: false})); }
       if (d.rm) return room(+d.rm); if (d.fa) { const [u, act] = d.fa.split("|"); return post("/friends/" + u, {act}).then(load).catch(fail); }
-      if (d.fo) return friend(S.friends.find(f => f.uid === +d.fo)); if (d.gr) return group(); if (d.qr) return myQr(); if (d.ph) return byPhone(); };
+      if (d.fo) return friend(S.friends.find(f => f.uid === +d.fo)); if (d.gr) return group(); if (d.iv) return invite(); if (d.qr) return myQr(); if (d.ph) return byPhone(); };
   }
 
   /* ---------- nhờ Mai chăm sóc: lập / sửa ---------- */
@@ -193,10 +193,10 @@
         modal(`<h3>Máy này đang đăng nhập ${esc(USER.full_name || USER.username)}</h3><p class="sub">Mã này dành cho máy của ${esc(j.name)}. Nếu đây là máy của ${esc(j.name)} thì tiếp tục, tài khoản đang mở sẽ được đăng xuất. Nếu là máy của bạn, bạn mở mã trên máy kia nhé.</p><button class="btn w100" id="knK">Đây là máy của ${esc(j.name)}</button><button class="btn sec w100" id="knN">Không phải, đóng lại</button>`);
         $("#knN").onclick = () => { CS = ""; close(); }; $("#knK").onclick = go;
       }).catch(e => { CS = ""; toast(e.message); }); return; }
-    if (KN) { if (!USER) return login("Đăng ký hoặc đăng nhập để kết bạn trên Xanh24.", "up"); const code = KN; KN = "";
+    if (KN) { if (!USER) { const go = n => login((n ? n + " mời bạn kết bạn trên Xanh24 để nhắn tin, gọi thoại, gọi video miễn phí. " : "") + "Đăng ký hoặc đăng nhập để kết bạn.", "up"); return api(`${A}/friends/link/${encodeURIComponent(KN)}`).then(j => go(j.name)).catch(e => e.status === 410 ? (KN = "", toast(e.message)) : go()); } const code = KN; KN = "";
       api(`${A}/friends/link/${encodeURIComponent(code)}`).then(j => { if (j.me) return toast("Đây là mã của chính bạn. Đưa mã cho người bạn muốn kết nối quét nhé.");
         modal(`<h3>Kết bạn với ${esc(j.name)}?</h3><p class="sub">Hai người nhắn tin được cho nhau. Bạn bỏ kết bạn hoặc chặn lúc nào cũng được.</p><button class="btn w100" id="knK">Kết bạn</button><button class="btn sec w100" id="knN">Để sau</button>`);
-        $("#knN").onclick = close; $("#knK").onclick = () => post("/friends/link/" + encodeURIComponent(code)).then(() => { close(); TAB = "kn"; ROOM = null; return load(); }).catch(fail); }).catch(e => toast(e.message)); return; }
+        $("#knN").onclick = close; $("#knK").onclick = () => post("/friends/link/" + encodeURIComponent(code)).then(j => { close(); TAB = "kn"; ROOM = null; return load().then(() => j.wait && toast(`Đã gửi lời mời. ${j.name} đồng ý là hai người nhắn tin, gọi cho nhau được.`)); }).catch(fail); }).catch(e => toast(e.message)); return; }
     if (MAY) { if (!USER) return login("Đăng nhập để gắn máy của ông bà với Mai.", "in"); const code = MAY; MAY = ""; TAB = "kn"; render(); return claim(code); }
     if (WANT === "setup") { WANT = false; return setup(); }
     if (WANT) { WANT = false; const r = WR; WR = 0; if (r && USER) return room(r); TAB = "kn"; render(); }
@@ -206,6 +206,36 @@
   function myQr() { post("/friends/qr").then(j => { modal(`<h3>Mã QR kết bạn của tôi</h3><p class="sub">Đưa mã cho người bạn muốn kết nối quét, hoặc gửi link. Mã dùng được trong 24 giờ.</p>${j.qr ? `<div class="q">${qrSvg(j.qr)}</div>` : ""}<div class="lnk">${esc(j.url)}</div><button class="btn w100" id="knS">${navigator.share ? "Gửi link" : "Sao chép link"}</button>`); share(j.url, "Kết bạn với mình trên Xanh24 Go! nhé:"); }).catch(e => toast(e.message)); }
   function byPhone() { modal(`<h3>Thêm bạn bằng số điện thoại</h3><form id="knF"><label>Số điện thoại</label><input name="phone" type="tel" inputmode="tel" required maxlength="20"><button class="btn w100">Gửi lời mời</button></form>`);
     $("#knF").onsubmit = ev => { ev.preventDefault(); post("/friends/ask", {phone: ev.target.phone.value}).then(j => { load(); toast(j.text); }).catch(fail); }; }
+  /* ---------- mời từ danh bạ: khách tự chọn người, trang chỉ nhận đúng những người đã chọn ----------
+     app Android đặt window.X24Contacts.pick() trả Promise [{name, tel: [số]}] thay cho trình chọn của Chrome (docs/MOI_TU_DANH_BA.md) */
+  const book = () => { try { const w = window.top; if (w.X24Contacts) return () => Promise.resolve(w.X24Contacts.pick()); if (w.navigator.contacts && w.ContactsManager) return () => w.navigator.contacts.select(["name", "tel"], {multiple: true}); } catch (e) {} return null; };
+  function invite() {
+    if (!USER) { WANT = true; return login("Đăng nhập để mời người thân, bạn bè.", "in"); }
+    const pick = book(); if (!pick) return inviteBy();
+    pick().then(l => { const ppl = (l || []).map(p => ({name: [].concat(p.name || [])[0] || "", tel: [].concat(p.tel || []).filter(Boolean)})).filter(p => p.tel.length); if (ppl.length) return send(ppl); if ((l || []).length) toast("Người bạn chọn chưa có số điện thoại trong danh bạ."); })
+      .catch(e => { if (e && e.name === "AbortError") return; inviteBy(); });
+  }
+  const text = (me, url) => `${me} mời bạn kết bạn trên Xanh24 để nhắn tin, gọi thoại, gọi video miễn phí: ${url}`;
+  function send(all) {
+    const ppl = all.slice(0, 30);
+    return post("/friends/invite", {tels: ppl.map(p => p.tel)}).then(j => {
+      const box = modal(`<h3>Gửi lời mời</h3><p class="sub">Ai đã có Xanh24 sẽ thấy lời mời kết bạn của bạn ngay trong ứng dụng. Ai chưa có, bạn chạm “Nhắn mời”: tin nhắn soạn sẵn mở ra, bạn bấm gửi (tính cước tin nhắn thường).${all.length > 30 ? " Mỗi lượt mời 30 người, bạn mời tiếp các người còn lại ở lượt sau nhé." : ""}</p>
+        <div class="ivl">${j.people.map((r, i) => { const p = ppl[i], n = p.name || p.tel[0];
+          return `<div class="li"><span><b>${esc(n)}</b><small>${r.friend ? "Đã là bạn trên Xanh24" : r.bad ? "Số điện thoại chưa đúng" : esc(p.tel[0])}</small></span>${r.url ? `<a class="btn" target="_top" href="sms:${esc(tel(p.tel[0]))}?&amp;body=${encodeURIComponent(text(j.name, r.url))}">Nhắn mời</a>` : ""}</div>`; }).join("")}</div>
+        <button class="btn sec w100" id="ivO">Gửi link qua Zalo, Messenger</button>`);
+      box.querySelector(".ivl").onclick = ev => { const a = ev.target.closest("a"); if (a) { a.classList.add("sec"); a.textContent = "Mời lại"; } };
+      $("#ivO").onclick = () => inviteBy(true);
+    }).catch(e => toast(e.message));
+  }
+  /* iPhone, máy tính chưa cho trang web mở danh bạ: gửi link chung, hoặc gõ số */
+  function inviteBy(only) {
+    post("/friends/invite").then(j => {
+      modal(`<h3>Mời người thân, bạn bè</h3><p class="sub">${only ? "" : "Trình duyệt này chưa cho mở danh bạ. "}Gửi link này qua Zalo, Messenger hoặc tin nhắn. Người nhận mở link, đăng ký rồi bấm kết bạn; bạn đồng ý là xong. Link dùng trong 30 ngày.</p><div class="lnk">${esc(j.url)}</div><button class="btn w100" id="knS">${navigator.share ? "Gửi link mời" : "Sao chép link mời"}</button>
+        ${only ? "" : `<form id="knF" style="margin-top:14px"><label for="ivT">Hoặc nhập số điện thoại, mỗi dòng một số</label><textarea id="ivT" name="t" inputmode="tel" required></textarea><button class="btn sec w100">Mời các số này</button></form>`}`);
+      share(j.url, `${j.name} mời bạn kết bạn trên Xanh24 để nhắn tin, gọi thoại, gọi video miễn phí:`);
+      if ($("#knF")) $("#knF").onsubmit = ev => { ev.preventDefault(); const l = ev.target.t.value.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean); if (l.length) send(l.map(t => ({name: "", tel: [t]}))); };
+    }).catch(e => toast(e.message));
+  }
   function friend(f) {
     const cared = S.caring.some(c => c.name === f.name) || S.cared.some(c => c.name === f.name);
     modal(`<h3>${esc(f.name)}</h3>${canCall() ? `<div class="cl2">${callBtns(f.uid, f.name)}</div>` : ""}<button class="btn w100" data-k="r0">Trò chuyện riêng</button><p class="sub" style="margin:4px 0 0">Chỉ hai người. Mai không đọc.</p><button class="btn w100" data-k="r1">Trò chuyện có Mai</button><p class="sub" style="margin:4px 0 0">Gọi “Mai ơi” thì Mai trả lời cho cả hai.</p>
@@ -259,8 +289,8 @@
     sug: a => on() && !(S.caring || []).length && !(S.cared || []).length ? a : a.filter(x => !/^Nhờ Mai chăm sóc/.test(x)),
     chip: "Nhờ Mai chăm sóc bố mẹ, ông bà",
     /* thẻ dưới câu trả lời của Mai */
-    card: (m, first) => m.care === "call" && m.call ? on() && canCall() ? `<div class="kno cl">${m.call.to.map(p => `<button class="btn" data-care="call|${p.uid}|${m.call.video ? 1 : 0}|${esc(p.name)}">${m.call.video ? VD : PH}${m.call.video ? "Gọi video" : "Gọi"} ${esc(p.name)}</button>`).join("")}</div>` : "" : !on() || !m.care || (m.care === "offer" && !first) ? "" : `<div class="kno"><button class="btn${m.care === "offer" ? " sec" : ""}" data-care="${esc(m.care)}">${{setup: "Bắt đầu nhờ Mai chăm sóc", offer: "Nhờ Mai bầu bạn, để ý giúp người thân", connect: "Mở mã QR và bạn bè", tab: "Xem mục Người thân"}[m.care] || "Mở"}</button></div>`,
-    click: k => { if (k.startsWith("call|")) { const [, u, v, ...n] = k.split("|"); return dial(+u, v === "1", n.join("|")); } if (k === "setup" || k === "offer") return setup(); if (!USER) { WANT = true; return login("Đăng nhập để kết nối với người thân, bạn bè.", "in"); } TAB = "kn"; ROOM = null; render(); load(); },
+    card: (m, first) => m.care === "call" && m.call ? on() && canCall() ? `<div class="kno cl">${m.call.to.map(p => `<button class="btn" data-care="call|${p.uid}|${m.call.video ? 1 : 0}|${esc(p.name)}">${m.call.video ? VD : PH}${m.call.video ? "Gọi video" : "Gọi"} ${esc(p.name)}</button>`).join("")}</div>` : "" : !on() || !m.care || (m.care === "offer" && !first) ? "" : `<div class="kno"><button class="btn${m.care === "offer" ? " sec" : ""}" data-care="${esc(m.care)}">${{setup: "Bắt đầu nhờ Mai chăm sóc", offer: "Nhờ Mai bầu bạn, để ý giúp người thân", connect: "Mở mã QR và bạn bè", invite: "Mở danh bạ, chọn người mời", tab: "Xem mục Người thân"}[m.care] || "Mở"}</button></div>`,
+    click: k => { if (k.startsWith("call|")) { const [, u, v, ...n] = k.split("|"); return dial(+u, v === "1", n.join("|")); } if (k === "invite") return invite(); if (k === "setup" || k === "offer") return setup(); if (!USER) { WANT = true; return login("Đăng nhập để kết nối với người thân, bạn bè.", "in"); } TAB = "kn"; ROOM = null; render(); load(); },
     asked: j => { if (j.call && j.call.to.length === 1 && on() && canCall()) { const p = j.call.to[0]; setTimeout(() => { if (!away()) dial(p.uid, j.call.video, p.name); }, 1800); }  /* chờ một nhịp để người gọi thấy và nghe Mai nói gọi cho ai */
       if (j.care_flush) post("/flush").catch(() => {}); if (S && S.login && (S.cared.length || j.kind === "care")) load(); },
     login: () => { const n = NT(); if (n) { n.resync().then(nt); n.tick(); } return load().then(fromLink); },

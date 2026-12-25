@@ -30,7 +30,8 @@ PRONS = ("bác", "ông", "bà", "cụ")
 SILENT = (12, 24, 48, 72)        # số giờ không thấy phản hồi thì báo
 MAX_CARE = 4                     # mỗi người chăm nhiều nhất bấy nhiêu người thân
 MAX_ROOM = 20
-LINK_TTL = {"care": 7 * 86400, "friend": 86400}
+LINK_TTL = {"care": 7 * 86400, "friend": 86400, "invite": 30 * 86400}
+INVITE_MAX = 30  # số người mỗi lượt chọn từ danh bạ
 TOKEN_DAYS = 90                  # máy của người lớn tuổi: đăng nhập lâu, tự gia hạn, khỏi gõ mật khẩu
 KEEP_DAYS = 30
 SUGGEST = ["Nhờ Mai chăm sóc bố mẹ, ông bà"]  # câu gợi ý trong ô chat, mở thẻ thiết lập
@@ -387,6 +388,10 @@ _SETUP = re.compile(r"nhờ mai chăm sóc|(nhờ|muốn|bật|cài|nhận|đăn
 _HOWTO = re.compile(r" (cách|tư vấn|hướng dẫn|làm sao|làm thế nào|bị|sau mổ|nên|thực đơn|bao nhiêu) ")
 _FILL = re.compile(r"(mai ơi|hôm nay|hôm qua|sáng nay|chiều nay|tối nay|mấy hôm nay|mấy ngày nay|dạo này|bây giờ|gần đây|tuần này|lúc này|rồi|với mai|nhỉ|nhé|vậy|ạ|không|chưa|có|đang|đã|của|ở nhà|sức khoẻ|cho|tôi|mình|em|anh|chị|cháu|con|nhà|mai|thì|là|giúp|biết|kể|xem|hỏi|về|được|nói|gì)")
 _CONNECT = re.compile(r"(kết bạn|kết nối (với )?(bạn|người (dùng|khác|quen|thân))|quét (mã|qr) (để )?kết (bạn|nối)|thêm bạn|trò chuyện (riêng|nhóm|chung)|tạo nhóm|lập nhóm|chat nhóm|nhắn tin (cho|với) (bạn|người)|tìm bạn (trên|trong) xanh24)")
+# "mời bạn bè trong danh bạ", "mời Lan tham gia Xanh24"; "mời bạn đi ăn" thì không phải
+_INVITE = re.compile(r" (?:(?:mời|rủ|kết bạn|kết nối|thêm bạn|gửi lời mời)(?: \S+){0,7} danh bạ|danh bạ(?: \S+){0,4} (?:mời|kết bạn|kết nối|gửi lời mời)|(?:mở|truy cập|vào|lấy|chọn)(?: \S+){0,3} danh bạ(?: của)?(?: (?:tôi|mình|điện thoại|máy|bác|ông|bà))"
+                     r"|(?:mời|rủ)(?: \S+){1,6}? (?:tham gia|gia nhập|đăng ký|dùng|sử dụng|cài|vào|lên)(?: \S+){0,3} xanh ?24|giới thiệu xanh ?24(?: \S+)? cho (?:bạn bè|người thân|người quen|người nhà|bố|mẹ|con|cháu|hàng xóm)"
+                     r"|gửi (?:lời mời|link mời)(?: \S+){0,4} (?:bạn|bạn bè|người thân|người quen|xanh ?24)) ")
 _SYMS = re.compile(r"(đau (?:lưng|đầu|khớp|gối|bụng|ngực|chân|tay|vai|dạ dày|răng|họng|mắt|cổ)|nhức mỏi|mất ngủ|khó ngủ|không ngủ được|chóng mặt|hoa mắt|ù tai|táo bón|tiêu chảy|tiểu đêm|khó thở|sốt|ho nhiều|biếng ăn|chán ăn|không muốn ăn|"
                    r"sụt cân|tê (?:tay|chân)|run tay|buồn nôn|mệt|huyết áp cao|bị ngã|quên thuốc)")
 _SPACE = lambda s: " " + re.sub(r"[^\wÀ-ỹ%/ ]+", " ", str(s or "").lower().replace("khỏe", "khoẻ")) + " "
@@ -443,7 +448,7 @@ def handle(question, uid, hist=None):
         if not uid:
             return ans("Anh/chị đăng nhập trước giúp Mai nhé, rồi Mai nối máy với người thân, bạn bè trên Xanh24 cho mình.", "connect")
         if not c["to"]:
-            return ans(f"Mai chưa thấy “{c['who']}” trong danh sách người thân, bạn bè của anh/chị trên Xanh24. Hai bên kết bạn xong là gọi thoại, gọi video được, không mất tiền cước điện thoại.", "connect")
+            return ans(f"Mai chưa thấy “{c['who']}” trong danh sách người thân, bạn bè của anh/chị trên Xanh24. Hai bên kết bạn xong là gọi thoại, gọi video được, không mất tiền cước điện thoại. Mai mở danh bạ để anh/chị mời nhé?", "invite")
         kind = "gọi video" if c["video"] else "gọi thoại"
         return dict(ans(f"Dạ, Mai nối máy {kind} cho anh/chị với {c['to'][0]['name']} ngay đây ạ." if len(c["to"]) == 1 else f"Anh/chị muốn {kind} cho ai ạ? Chạm vào tên để gọi.", "call"), call={"video": c["video"], "to": c["to"]})
     if rows and _ASKST.search(raw) and not _SYMS.search(raw):
@@ -457,8 +462,11 @@ def handle(question, uid, hist=None):
             return None
         return ans("Mai nhận lời ạ. Anh/chị lập giúp người thân một tài khoản, họ quét mã trên máy mình và bấm đồng ý là Mai bắt đầu bầu bạn, để ý sức khoẻ, và báo lại khi có chuyện hoặc lâu không thấy trả lời. "
                    "Anh/chị nhớ thêm số liên lạc khẩn cấp nhé." + ("" if uid else " Đăng nhập trước giúp Mai nhé."), "setup")
+    if _INVITE.search(raw) and not mai_elder.danger(question):
+        return ans("Dạ được ạ. Anh/chị chạm nút dưới đây, chọn người trong danh bạ. Ai đã có Xanh24 sẽ thấy lời mời kết bạn, ai chưa có thì Mai soạn sẵn tin nhắn mời để anh/chị bấm gửi. Mai chỉ thấy những người anh/chị chọn, không đọc cả danh bạ."
+                   + ("" if uid else " Đăng nhập trước giúp Mai nhé."), "invite")
     if _CONNECT.search(raw):
-        return ans("Trên Xanh24 anh/chị kết bạn bằng cách cho người kia quét mã QR của mình, hoặc nhập số điện thoại của họ, bên kia đồng ý là xong. Sau đó mở trò chuyện riêng (Mai không đọc) hoặc trò chuyện chung có Mai tham dự.", "connect")
+        return ans("Trên Xanh24 anh/chị kết bạn bằng cách cho người kia quét mã QR của mình, hoặc mời từ danh bạ, nhập số điện thoại của họ, bên kia đồng ý là xong. Sau đó mở trò chuyện riêng (Mai không đọc) hoặc trò chuyện chung có Mai tham dự.", "connect")
     return None
 
 
@@ -885,9 +893,13 @@ def friend_qr():
 @care_bp.route("/api/public/care/friends/link/<code>", methods=["GET", "POST"])
 def friend_link(code):
     """Quét QR của người khác: GET xem tên, POST kết bạn (người đưa mã coi như đã đồng ý)."""
+    lk = _friend_link(code)
+    if request.method == "GET" and lk["kind"] == "invite":  # người chưa có tài khoản cũng biết ai mời
+        import x24_guest
+        _limit(f"flk|{request.headers.get('X-Forwarded-For', request.remote_addr or '')[:60]}", 60)
+        return jsonify(ok=True, name=_nm(lk["uid"]), me=lk["uid"] == x24_guest._account())
     uid = _uid()
     _limit(f"flk|{uid}", 20)
-    lk = _link("friend", code)
     if request.method == "GET":
         return jsonify(ok=True, name=_nm(lk["uid"]), me=lk["uid"] == uid)
     if lk["uid"] == uid:
@@ -895,29 +907,89 @@ def friend_link(code):
     f = _fr(uid, lk["uid"])
     if f and f["status"] == "block" and f["by_id"] != uid:
         raise Bad("Không kết bạn được với người này", 403)
+    wait = False
     if not (f and f["status"] == "ok"):
-        _befriend(uid, lk["uid"])
-        _note(lk["uid"], "info", f"{_nm(uid)} vừa quét mã và kết bạn với bạn.", 0, uid)
-    return jsonify(ok=True, uid=lk["uid"], name=_nm(lk["uid"]))
+        inv = lk["kind"] == "invite"
+        # link mời chung có thể bị chuyển tiếp: người lạ mở thì chỉ thành lời mời chờ chủ link đồng ý
+        wait = inv and not lk["ref"] and not (f and f["status"] == "pending" and f["by_id"] == lk["uid"])
+        if inv and lk["ref"] and not mai_call._set("UPDATE x24_links SET used_at=? WHERE id=? AND used_at IS NULL", (now(), lk["id"])):
+            raise Bad("Lời mời này đã có người dùng. Nhờ người gửi mời lại nhé.", 410)
+        if wait:
+            if not (f and f["status"] == "pending"):
+                _ask(uid, lk["uid"])
+        else:
+            _befriend(uid, lk["uid"])
+            _note(lk["uid"], "info", f"{_nm(uid)} vừa {'nhận lời mời' if inv else 'quét mã'} và kết bạn với bạn.", 0, uid)
+    return jsonify(ok=True, uid=lk["uid"], name=_nm(lk["uid"]), wait=wait)
+
+
+def phone_key(v):
+    from cms import phone_key as f
+    return f(v)
+
+
+def _friend_link(code):
+    try:
+        return _link("friend", code)
+    except Bad:
+        return _link("invite", code)
+
+
+def _ask(uid, *to):
+    """Gửi lời mời kết bạn, bên kia bấm đồng ý mới thành bạn."""
+    for t in to:
+        _befriend(uid, t, "pending")
+    if to:
+        x24_push.send([(t, {"t": _nm(uid), "b": "Muốn kết bạn với bạn trên Xanh24.", "u": TAB_URL, "g": "friend"}) for t in to])
+
+
+def _ask_phones(uid, keys):
+    """Mời những số đã có tài khoản. Trả các số đã là bạn; không cho biết số nào có hay không có tài khoản."""
+    keys = {k for k in keys if len(k) >= 9}
+    if not keys:
+        return set()
+    tails, done, new = sorted({k[-2:] for k in keys}), set(), []
+    for r in q(f"SELECT id, phone FROM cms_accounts WHERE active=1 AND role='USER' AND id<>? AND ({' OR '.join(['phone LIKE ?'] * len(tails))})", (uid, *("%" + t for t in tails))):
+        k = phone_key(r["phone"])
+        if k not in keys:
+            continue
+        f = _fr(uid, r["id"])
+        if f and f["status"] == "ok":
+            done.add(k)
+        elif f and f["status"] == "pending" and f["by_id"] != uid:
+            _befriend(uid, r["id"])
+            done.add(k)
+        elif not f or f["status"] == "gone":
+            new.append(r["id"])
+    _ask(uid, *new)
+    return done
+
+
+@care_bp.route("/api/public/care/friends/invite", methods=["POST"])
+def friend_invite():
+    """Mời người đã chọn trong danh bạ: {tels: [[số, số khác của cùng người], ...]} → mỗi người một link riêng dùng một lần.
+    Không gửi tels: một link mời chung để chia sẻ qua Zalo, Messenger. Số điện thoại không được lưu lại; tên trong danh bạ không gửi lên."""
+    uid = _uid()
+    tels = _body().get("tels")
+    if not isinstance(tels, list) or not tels:
+        _limit(f"finv|{uid}", 20, 3600)
+        return jsonify(ok=True, name=_nm(uid), url=_new_link("invite", uid)["url"])
+    _limit(f"finp|{uid}", 5, 3600)
+    ppl = [[phone_key(str(x)[:30]) for x in (p if isinstance(p, list) else [p])[:4]] for p in tels[:INVITE_MAX]]
+    ppl = [[k for k in p if 9 <= len(k) <= 15] for p in ppl]
+    done = _ask_phones(uid, {k for p in ppl for k in p})
+    out = [{"bad": True} if not p else {"friend": True} if done & set(p) else {"url": _new_link("invite", uid, 1)["url"]} for p in ppl]
+    return jsonify(ok=True, name=_nm(uid), people=out)
 
 
 @care_bp.route("/api/public/care/friends/ask", methods=["POST"])
 def friend_ask():
-    from cms import phone_key
     uid = _uid()
     _limit(f"fask|{uid}", 10, 3600)
     pk = phone_key(_body().get("phone"))
     if len(pk) < 9:
         raise Bad("Số điện thoại chưa đúng")
-    for r in q("SELECT id, phone FROM cms_accounts WHERE active=1 AND role='USER' AND phone LIKE ? AND id<>?", ("%" + pk[-2:], uid)):
-        if phone_key(r["phone"]) == pk:
-            f = _fr(uid, r["id"])
-            if f and f["status"] == "pending" and f["by_id"] != uid:
-                _befriend(uid, r["id"])
-            elif not f or f["status"] == "gone":
-                _befriend(uid, r["id"], "pending")
-                x24_push.send([(r["id"], {"t": _nm(uid), "b": "Muốn kết bạn với bạn trên Xanh24.", "u": TAB_URL, "g": "friend"})])
-            break
+    _ask_phones(uid, {pk})
     return jsonify(ok=True, text="Nếu số này có tài khoản Xanh24, họ sẽ thấy lời mời kết bạn của bạn trong mục Người thân & bạn bè.")
 
 
