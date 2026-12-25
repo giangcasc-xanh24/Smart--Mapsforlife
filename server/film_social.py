@@ -225,6 +225,8 @@ def sync(c):
     t = now()
     # máy chủ chết giữa chừng: không biết đã đăng chưa nên không đăng lại, tránh trùng
     ex("UPDATE film_site_comments SET yt_state='error', note='Lần đăng lên YouTube bị ngắt giữa chừng' WHERE yt_state='posting' AND updated_at<?", (t - 900,))
+    # trước 25/12/2026 câu bị YouTube từ chối cũng bị ghi nhầm là "ngắt giữa chừng": chưa có mã bình luận thì xếp hàng lại
+    ex("UPDATE film_site_comments SET yt_state='wait', yt_tries=0, note='' WHERE yt_state='error' AND yt_thread='' AND note='Lần đăng lên YouTube bị ngắt giữa chừng' AND updated_at<1798174800")
     ex("UPDATE film_site_comments SET yt_state='off' WHERE yt_state='wait' AND created_at<?", (t - WAIT_DAYS * 86400,))
     # video tắt bình luận: giữ câu đó, 6 giờ thử lại một lần, anh Giang bật lên là tự đăng bù
     ex("UPDATE film_site_comments SET yt_state='wait', yt_tries=0, note=? WHERE yt_state='error' AND yt_thread='' AND note LIKE ?", (OFF, "%could not be created due to insufficient permissions%"))
@@ -254,7 +256,9 @@ def sync(c):
         except RuntimeError as e:
             off = OFF_RE.search(str(e)) and not th
             st = "wait" if off else "half" if th else "wait" if r["yt_tries"] < 3 else "error"
-            ex("UPDATE film_site_comments SET yt_state=?, yt_tries=CASE WHEN ? THEN 0 ELSE yt_tries END, note=? WHERE id=?", (st, bool(off), OFF if off else str(e)[:200], r["id"]))
+            ex("UPDATE film_site_comments SET yt_state=?, yt_tries=?, note=? WHERE id=?", (st, 0 if off else r["yt_tries"] + 1, OFF if off else str(e)[:200], r["id"]))
+            if off:
+                Y.comments_off(r["yt_id"])
             if not off:
                 raise       # hết hạn mức hoặc mất quyền: dừng, lượt sau làm tiếp
     return n

@@ -81,6 +81,9 @@ def http(url, data=None, headers=None, method=None, timeout=60):
         if yt.get("cmoff"): return J({"error": {"message": "The video has disabled comments."}}, code=403)
         yt.setdefault("top", []).append(json.loads(data)["snippet"]); return J({"id": "t%d" % len(yt["top"])})
     if "comments?id=" in url and method == "DELETE": yt["del"] = url; return J({}, code=204)
+    if "commentThreads?part=id" in url:
+        yt.setdefault("ask", []).append(url)
+        if yt.get("shut"): return J({"error": {"message": "x", "errors": [{"reason": "commentsDisabled"}]}}, code=403)
     if "commentThreads?" in url: return J({"items": yt["cm"]})
     if "comments?part=snippet" in url:
         if yt.get("cmfail"): return J({"error": {"message": "quota"}}, code=403)
@@ -469,4 +472,13 @@ with app.app_context():
     ex("UPDATE film_videos SET files='{\"v\": \"/media/a.mp4\", \"redo_n\": 3}' WHERE id=?", (vid9,))
 W("done", {"id": sid9, "redo": vid9, "error": "x"})
 with app.app_context(): check(not F.redo_list() and json.loads(q("SELECT files FROM film_videos WHERE id=?", (vid9,), one=True)["files"])["v"] == "/media/a.mp4", "dựng lại hỏng 3 lần thì giữ bản cũ")
+with app.app_context():
+    ex("DELETE FROM film_meta WHERE k='yt_cm'"); yt["shut"] = True; st = stats_now()
+    check(st["off"], "video mới tắt bình luận: hỏi thẳng YouTube là biết, dù vẫn có số bình luận")
+    yt["shut"] = False; st = stats_now(); n0 = len(yt["ask"]); st = stats_now()
+    check(not st["off"] and len(yt["ask"]) == n0, "đã chắc là đang bật thì không hỏi lại")
+    yid = json.loads(F.meta("yt_cm"))["ok"][0]; Y.comments_off(yid); stats_now()
+    check(len(yt["ask"]) == n0 + 1, "YouTube từ chối một bình luận thì hỏi lại đúng video đó")
+import glob
+check(not [f for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server", "film*.py")) if re.search(r"CASE WHEN \? THEN", open(f, encoding="utf8").read())], "không đưa đúng/sai vào CASE WHEN: Postgres từ chối, SQLite thì không")
 print(f"OK {ok} kiểm tra")
