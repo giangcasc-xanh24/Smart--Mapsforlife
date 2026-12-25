@@ -80,7 +80,7 @@ class MainActivity : Activity() {
     private var guide = false                   // đang dẫn người dùng bật các quyền để gọi được lúc tắt màn hình
     private val guided = HashSet<String>()
     private var guideBox: AlertDialog? = null
-    private val stage: Stage by lazy { Stage(this, { web?.evaluateJavascript(it, null) }, ::keepOn) }
+    private val stage: Stage by lazy { Stage(this, { web?.evaluateJavascript(it, null) }, AdminReceiver::class.java, ::keepOn) }
     private val battery = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             val level = Charge.check(this@MainActivity, i) ?: return
@@ -137,6 +137,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         EarService.start(this)
+        stage.say() // quyền khoá máy có thể vừa bật tắt trong Cài đặt
         if (pushKey == null && !joining) pushSay() // vừa bật tắt thông báo trong Cài đặt
         if (guide) guideSoon()
         if (allowing) { allowing = false; if (canInstall()) toast("Xong rồi. Từ nay Xanh24 Go! tự cập nhật lúc 3 giờ sáng") }
@@ -221,7 +222,7 @@ class MainActivity : Activity() {
             WebViewCompat.addWebMessageListener(w, "X24GoPort", setOf(origin)) { _, m, _, mainFrame, _ ->
                 if (mainFrame) runCatching { JSONObject(m.data ?: "{}") }.getOrNull()?.let { onPage(it) }
             }
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1,ear:1,upd:1,push:1};$SHARE_JS;$MIC_JS", setOf(origin))
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1,ear:1,upd:1,push:1,lock:1};$SHARE_JS;$MIC_JS", setOf(origin))
         }
         root.addView(w, 0, FrameLayout.LayoutParams(-1, -1))
         web = w
@@ -239,7 +240,7 @@ class MainActivity : Activity() {
         }
         override fun onPageStarted(v: WebView, u: String, b: Bitmap?) { failed = false; stage.reset(); pageMic = false; pageBusy = false; EarService.busy = false; if (u.startsWith("http")) last = u }
         override fun doUpdateVisitedHistory(v: WebView, u: String, again: Boolean) { if (u.startsWith("http")) last = u }
-        override fun onPageFinished(v: WebView, u: String) { if (!failed) { down?.let { root.removeView(it) }; down = null; welcomed() } }
+        override fun onPageFinished(v: WebView, u: String) { if (!failed) { down?.let { root.removeView(it) }; down = null; welcomed(); stage.say() } }
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) offline() }
         override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
             root.removeView(v); v.destroy(); web = null; stage.reset()
@@ -325,7 +326,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(code, result, data)
-        if (code != FILES) return
+        if (stage.answered(code) || code != FILES) return
         val many = data?.clipData?.takeIf { result == RESULT_OK }?.let { c -> Array(c.itemCount) { c.getItemAt(it).uri } }
         files?.onReceiveValue(many ?: WebChromeClient.FileChooserParams.parseResult(result, data))
         files = null

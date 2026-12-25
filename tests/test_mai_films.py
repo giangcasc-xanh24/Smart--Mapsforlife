@@ -26,11 +26,19 @@ print("1. Lệnh cho trình phát và màn hình")
 for s, want in {"phóng toàn màn hình": "full", "Mai ơi phóng to toàn màn hình video nhạc đang bật": "full", "xem toàn màn hình đi": "full", "phóng to video lên": "full", "thu nhỏ lại": "small", "thoát toàn màn hình": "small",
                 "dừng nhạc": "pause", "Mai dừng nhạc lại đi": "pause", "tắt nhạc": "stop", "tắt phim đi": "stop", "bật tiếp": "play", "bật lại nhạc đi": "play", "phim khác": "next"}.items():
     check(cmd(s) == want, f"«{s}» → {want}")
-for s, to in {"giảm độ sáng màn hình": "dim", "Mai ơi giảm độ sáng màn hình đi": "dim", "màn hình sáng quá": "dim", "chói mắt quá": "dim", "tối bớt đi": "dim", "tăng độ sáng": "lit", "tắt màn hình": "dark", "độ sáng bình thường": "auto", "để độ sáng 30%": "level"}.items():
+for s, to in {"giảm độ sáng màn hình": "dim", "Mai ơi giảm độ sáng màn hình đi": "dim", "màn hình sáng quá": "dim", "chói mắt quá": "dim", "tối bớt đi": "dim", "tăng độ sáng": "lit", "tối hẳn màn hình": "dark", "độ sáng bình thường": "auto", "để độ sáng 30%": "level"}.items():
     r = K.handle(s, False, None, "vi", None, 2)
     check(r and r["music"]["cmd"] == "bright" and r["music"]["to"] == to, f"«{s}» không cần mở nhạc → {to}")
 check(all(not cmd(s, p) for s in ("trời tối quá", "phòng tối quá", "sáng nay ăn gì", "giảm độ sáng tivi samsung thế nào", "tối nay xem phim gì") for p in (True, False)), "câu nói chuyện thường không thành lệnh màn hình")
 check("trình duyệt không cho" in K.handle("giảm độ sáng", False, None, "vi", None, 1)["text"] and "music" not in K.handle("giảm độ sáng", False), "trình duyệt và bản cũ được nói thật")
+for s in ("tắt màn hình", "Tắt màn hình đi", "Mai ơi tắt mặt hình đi", "Ok. Tắt màn hình đi", "khoá máy", "khóa máy lại đi", "tắt máy đi", "khoá màn hình điện thoại giúp anh", "tắt hẳn màn hình đi em"):
+    check(all(cmd(s, p, 3) == "lock" and cmd(s, p, 4) == "lock" for p in (True, False)), f"«{s}» → khoá máy thật")
+    check(cmd(s, False, 2) == "bright" and "chưa tắt hẳn được" in K.handle(s, False, None, "vi", None, 2)["text"], "   app cũ: chỉ làm tối và nói thật")
+check("Tiếp tục" in K.handle("tắt màn hình", scr=4)["text"] and all("nút nguồn" in K.handle("tắt màn hình", scr=x)["text"] and "music" not in K.handle("tắt màn hình", scr=x) for x in (0, 1)), "chưa có quyền thì xin phép; trình duyệt và bản cũ được chỉ nút nguồn")
+said = [{"q": "a", "a": "Dạ, anh có muốn Mai tắt màn hình không ạ?"}]
+check(all(cmd(s, p, 3, said) == "lock" for s in ("Ok. Tắt đi", "Tắt luôn đi", "ừ tắt đi em") for p in (True, False)), "«Ok. Tắt đi» ngay sau câu nói về tắt màn hình thì tắt màn hình")
+check(cmd("tắt đi", True, 3) == "stop" and not cmd("tắt đi", False, 3), "không có câu trước đó thì «tắt đi» vẫn là tắt nhạc")
+check(all(cmd(s, p, 3) != "lock" for s in ("tắt máy lạnh đi", "tắt máy bơm", "khoá cửa đi", "mua máy tính ở đâu", "cách khoá màn hình iphone", "sao màn hình tự tắt", "đừng tắt màn hình", "tắt nhạc", "khoá tài khoản", "khoá máy giặt") for p in (True, False)), "câu khác không khoá máy")
 off = [{"q": "tắt nhạc", "a": K.handle("tắt nhạc", True)["text"]}]
 check(cmd("bật tiếp đi", False, hist=off) == "play" and not cmd("bật lại nhạc", False), "vừa tắt thì bật lại được; chưa mở gì thì không hứa suông")
 

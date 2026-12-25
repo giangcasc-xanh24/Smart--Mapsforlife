@@ -51,8 +51,8 @@ main{flex:1;min-height:0;overflow-y:auto;padding:22px 0}#q{color:#BFE5CC;margin:
       .then(function (c) { return post("/api/public/guest/" + c + "/ask", {q: t, str: 1, mv: 1, lock: 1}); })
       .then(function (j) {
         if (over) return;
-        var m = more(j); $("a").textContent = j.text || ""; st("Mai trả lời"); $("un").textContent = m ? "Mở khoá để xem tiếp" : "Mở khoá";
-        return say(j.text + (m ? " Bạn mở khoá máy để xem tiếp nhé." : "")).then(function () { setTimeout(function () { hear(6000); }, 250); });
+        var off = !!(j.music && j.music.cmd === "lock"), m = !off && more(j); $("a").textContent = j.text || ""; st("Mai trả lời"); $("un").textContent = m ? "Mở khoá để xem tiếp" : "Mở khoá";
+        return say(j.text + (m ? " Bạn mở khoá máy để xem tiếp nhé." : "")).then(function () { if (off) { app({k: "off"}); return bye(); } setTimeout(function () { hear(6000); }, 250); });
       }).catch(function (e) { if (over) return; $("a").textContent = e.message && !/fetch|JSON/i.test(e.message) ? e.message : "Mai chưa trả lời được, bạn thử lại nhé."; st("Mai đây"); setTimeout(function () { hear(6000); }, 1500); });
   }
   $("x").onclick = bye;

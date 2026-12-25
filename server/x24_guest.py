@@ -381,7 +381,7 @@ def ask(token):
         if not geo and _campus(r):
             import sb_campus
             geo = sb_campus.default_geo(r)
-        out = _ask_general(question, lang, hist, geo, None if d.get("str") else uid, bool(d.get("mus")), bool(d.get("app")), d.get("scr") if d.get("scr") in (1, 2) else 0)
+        out = _ask_general(question, lang, hist, geo, None if d.get("str") else uid, bool(d.get("mus")), bool(d.get("app")), d.get("scr") if d.get("scr") in (1, 2, 3, 4) else 0)
     elif sb_mai.chat_on():
         out, code = sb_mai.ask_core(r["building"], question, lang, hist, (r["screen"] or None))
         if code != 200:
@@ -390,7 +390,10 @@ def ask(token):
         out = sb_mai.weather(r["building"], question, lang) or dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     if d.get("lock"):
         import mai_music
-        if mai_music.light(mai_music._raw(question), 2):
+        lt = mai_music.light(mai_music._raw(question), 3, hist)
+        if lt and lt["music"]["cmd"] == "lock":  # trang /mai-nghe nói xong thì tự đóng và tắt màn hình
+            out = dict(lt, text="Dạ, Mai cho máy nghỉ đây ạ.")
+        elif lt:
             out = {"kind": "music", "text": "Máy đang khoá nên Mai chưa chỉnh được độ sáng. Bạn mở khoá rồi bảo lại Mai nhé.", "by": "mau"}
     if (out.get("music") or {}).get("items") and not d.get("mv"):  # trang mở từ trước khi có trình phát: đừng nói là đang mở nhạc
         out["text"] = "Dạ, trang này đang là bản cũ nên chưa phát được nhạc. Mình đóng trang rồi mở lại, sau đó bảo Mai mở nhạc lần nữa nhé ạ."
@@ -429,9 +432,11 @@ def ask(token):
     return jsonify(**out, mid=m["id"], k=m["k"])
 
 
+NO_LOCK = ("Bạn (AI) KHÔNG tự tắt màn hình, khoá máy, chỉnh độ sáng, dừng nhạc được: những việc đó có lệnh riêng, câu đang hỏi KHÔNG khớp lệnh nào nên CHƯA có gì xảy ra. TUYỆT ĐỐI KHÔNG nói đã tắt, đang tắt; "
+           "hãy mời họ nói đúng câu lệnh, ví dụ \"Tắt màn hình\", \"Dừng nhạc\". ")
 IN_APP = ("\nNGƯỜI DÙNG ĐANG Ở TRONG APP \"Xanh24 Go! Cho ông bà\", đã đăng nhập sẵn. KHÔNG bảo họ mở xanh24.com, mở trình duyệt, đăng nhập hay sang trang khác: mọi thứ làm ngay trong app. "
           "Màn hình chính có các nút Ví Xu, Bản đồ, Xem thêm (Chỉ đường về nhà, Địa chỉ nhà, Nhắn chữ với Mai, Sự kiện, Phim hài, Trang cá nhân). "
-          "Muốn lưu địa chỉ nhà thì họ chỉ cần nói: Nhập địa chỉ nhà. Muốn về nhà thì nói: Chỉ đường về nhà.")
+          "Muốn lưu địa chỉ nhà thì họ chỉ cần nói: Nhập địa chỉ nhà. Muốn về nhà thì nói: Chỉ đường về nhà. " + NO_LOCK)
 
 
 def _go_ver():
@@ -442,10 +447,12 @@ def _go_ver():
 
 def _in_go(ver):
     return (f"\nNGƯỜI DÙNG ĐANG Ở TRONG APP ANDROID \"Xanh24 Go!\" (bản {ver[0]}.{ver[1]}), đã cài xong. TUYỆT ĐỐI KHÔNG mời cài, tải app Xanh24 Go! hay bảo mở app; không nói \"trên web\", "
-            "không chọn trang K20, K12. Hỏi app có gì thì kể cách dùng ngay trong app. "
+            "không chọn trang K20, K12. " + NO_LOCK + "Hỏi app có gì thì kể cách dùng ngay trong app. "
             + ("Độ sáng màn hình Mai chỉnh được thật: họ chỉ cần nói \"giảm độ sáng màn hình\", \"tăng độ sáng\", \"để độ sáng 30 phần trăm\". " if ver >= (0, 2)
                else "Bản này cũ, chưa chỉnh được độ sáng, chưa nghe nhạc khi sang app khác: mời họ CẬP NHẬT app (đóng app mở lại rồi bấm Cập nhật, hoặc tab Tiện ích). ")
-            + ("Gọi \"Mai ơi\" được cả khi app đã đóng, màn hình tắt, sau khi bật nút Bật gọi Mai ơi dưới ô chat. App tự cập nhật lúc 3 giờ sáng." if ver >= (0, 4) else ""))
+            + ("Gọi \"Mai ơi\" được cả khi app đã đóng, màn hình tắt, sau khi bật nút Bật gọi Mai ơi dưới ô chat. App tự cập nhật lúc 3 giờ sáng. " if ver >= (0, 4) else "")
+            + ("Mai tắt được màn hình (khoá máy) khi họ nói đúng câu \"Tắt màn hình\"; lần đầu máy hỏi quyền một lần." if ver >= (0, 5)
+               else "Bản này chưa tắt được màn hình: mời bấm nút nguồn, hoặc CẬP NHẬT app để Mai tắt giúp."))
 
 
 _APP_LINK = ("App Android Xanh24 Go!", "Cài ứng dụng Xanh24 Go!")

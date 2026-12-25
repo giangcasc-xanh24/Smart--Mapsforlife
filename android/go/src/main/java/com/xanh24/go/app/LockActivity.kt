@@ -20,6 +20,7 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.xanh24.go.chung.Lock
 import org.json.JSONObject
 
 /**
@@ -57,7 +58,7 @@ class LockActivity : Activity() {
         }
         WebViewCompat.addWebMessageListener(w, "X24LockPort", setOf(origin)) { _, m, _, top, _ ->
             val j = runCatching { JSONObject(m.data ?: "{}") }.getOrNull()
-            if (top && j != null) when (j.optString("k")) { "unlock" -> unlock(j.optString("q").take(300)); "close" -> finish() }
+            if (top && j != null) when (j.optString("k")) { "unlock" -> unlock(j.optString("q").take(300)); "off" -> { Lock.now(this, AdminReceiver::class.java); finish() }; "close" -> finish() }
         }
         setContentView(w)
         web = w

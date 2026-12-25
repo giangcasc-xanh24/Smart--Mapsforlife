@@ -70,7 +70,7 @@ class MainActivity : Activity() {
     private var ttsOk = false
     private var netCb: ConnectivityManager.NetworkCallback? = null
     private var wakePending = false
-    private val stage: Stage by lazy { Stage(this, { web?.evaluateJavascript(it, null) }) { keepOn(); bars() } }
+    private val stage: Stage by lazy { Stage(this, { web?.evaluateJavascript(it, null) }, AdminReceiver::class.java) { keepOn(); bars() } }
     private val origin = BuildConfig.SERVER_URL.trimEnd('/')
     private val dpm by lazy { getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager }
     private val owner get() = dpm.isDeviceOwnerApp(packageName)
@@ -153,6 +153,7 @@ class MainActivity : Activity() {
         front = this
         lock()
         if (reply != null) emit(info("info"))
+        stage.say()
         EarService.want(this, EarService.wanted)
         backSoon()
     }
@@ -277,7 +278,7 @@ class MainActivity : Activity() {
             .put("canCall", Phone.can(this)).put("wakeOk", EarService.micOk(this) && Ear.available(this))
             .put("overlay", Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this)).put("owner", owner).put("pin", prefs.pin)
             .put("always", prefs.always).put("batt", (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName))
-            .put("pip", true).put("zing", true).put("voiceCan", Voice.available(this)).put("voice", voice.on)
+            .put("pip", true).put("lock", true).put("zing", true).put("voiceCan", Voice.available(this)).put("voice", voice.on)
             .put("geoCan", true).put("trk", true).put("geoOk", Place.allowed(this)).put("gps", Place.on(this)).put("vc", BuildConfig.VERSION_CODE)
             .put("srcOk", Build.VERSION.SDK_INT < 26 || owner || packageManager.canRequestPackageInstalls())
     }
@@ -288,7 +289,7 @@ class MainActivity : Activity() {
             "init" -> {
                 emit(info("init").put("key", prefs.key).put("v", BuildConfig.VERSION_NAME).put("model", Build.MODEL ?: "")
                     .put("kind", if (resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"))
-                welcomed()
+                welcomed(); stage.say()
                 if (wakePending) { wakePending = false; emit(JSONObject().put("t", "wake")) }
             }
             "key" -> { prefs.key = m.optString("key"); if (prefs.key.isEmpty()) { EarService.quit(this); voice.wipe() } }
@@ -416,6 +417,12 @@ class MainActivity : Activity() {
         if (miss.isNotEmpty() && askFirst) { mediaAsk = r; return requestPermissions(miss.map { it.second }.toTypedArray(), 8) }
         val ok = (need - miss.toSet()).map { it.first }
         if (ok.isEmpty()) r.deny() else r.grant(ok.toTypedArray())
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(code, result, data)
+        if (::prefs.isInitialized) stage.answered(code)
     }
 
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {

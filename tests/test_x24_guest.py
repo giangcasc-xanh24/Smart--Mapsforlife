@@ -182,4 +182,11 @@ r = c.get("/mai-nghe"); h = r.get_data(as_text=True)
 check(r.status_code == 200 and "/js/x24-auth" not in h and 'credentials: "omit"' in h and "lock: 1" in h, "màn hỏi Mai lúc máy khoá không gửi tài khoản")
 check("mở khoá" in hoi("Giảm độ sáng màn hình", UA("0.4.0.1"), lock=1)["text"], "máy đang khoá: nói rõ là chưa chỉnh được độ sáng")
 
+r = hoi("Tắt màn hình đi", UA("0.4.0.1"), lock=1)
+check(r["music"]["cmd"] == "lock" and "nghỉ" in r["text"], "máy đang khoá: bảo tắt màn hình thì tắt")
+check(hoi("Tắt màn hình đi", UA("0.5.0.1"), scr=3, mv=1)["music"]["cmd"] == "lock", "app 0.5: khoá máy thật")
+check(hoi("Ok. Tắt đi", UA("0.5.0.1"), scr=3, mv=1)["music"]["cmd"] == "lock", "nói tiếp «Ok. Tắt đi» cũng khoá máy")
+calls.clear(); hoi("Sao em bảo tắt rồi mà màn hình vẫn sáng thế", UA("0.5.0.1"), scr=3, mv=1)
+check("KHÔNG nói đã tắt" in json.dumps(calls[-1], ensure_ascii=False), "AI được dặn không nhận là đã tắt màn hình")
+
 print(f"OK {ok} kiểm tra")

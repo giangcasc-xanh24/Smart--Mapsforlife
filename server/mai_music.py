@@ -125,7 +125,8 @@ _CMD = [(c, _pair(r"^(?:(?:mai|cháu|con|em)(?: ơi| à)?,? ?)?(?:(?:hãy|làm �
 # độ sáng màn hình: hiểu cả khi không mở nhạc, nên câu phải nói rõ "sáng" hoặc "màn hình"
 _HEAD, _END = r"^(?:(?:mai|cháu|con|em)(?: ơi| à)?,? ?)?(?:(?:hãy|làm ơn|giúp|cho|để|chỉnh|" + WHO + r") )*", r"(?: (?:đi|nào|nhé|nha|ạ|với|giúp|cho|" + WHO + r"|mai|cháu|chút|một chút|tí|một tí|xíu|nữa|hơn|bớt|lại|xuống|lên|được không|rồi|thôi|quá))*[.!? ]*$"
 _LIGHT = [(c, _pair(_HEAD + "(?:" + p + ")" + _END)) for c, p in [
-    ("dark", r"(?:tắt|tối|làm tối)(?: hẳn| đen)? (?:cái )?màn hình|màn hình (?:tối (?:hẳn|đen|nhất)|tắt)|(?:độ )?sáng (?:thấp|nhỏ|tối) nhất|giảm (?:độ )?sáng (?:hết cỡ|tối đa)"),
+    ("lock", r"(?:tắt|khoá|khóa|đóng)(?: hẳn| luôn| ngay)? (?:cái )?(?:màn hình|máy|điện thoại|màn)(?: (?:điện thoại|máy|này|của " + WHO + r"))*(?: (?:lại|luôn|ngay|hẳn))*|(?:màn hình|máy) (?:tắt|khoá|khóa)"),
+    ("dark", r"(?:tối|làm tối)(?: hẳn| đen)? (?:cái )?màn hình|màn hình tối (?:hẳn|đen|nhất)|(?:độ )?sáng (?:thấp|nhỏ|tối) nhất|giảm (?:độ )?sáng (?:hết cỡ|tối đa)"),
     ("auto", r"(?:trả|đưa)?(?: lại)? ?(?:độ )?sáng(?: màn hình)?(?: về| lại| như)* (?:bình thường|tự động|như cũ|ban đầu)|(?:mở|bật) (?:lại )?màn hình"),
     ("dim", r"(?:giảm|hạ|bớt|vặn)(?: nhỏ| bớt)? (?:độ |ánh )?sáng(?: (?:của )?màn hình| điện thoại)?|(?:độ sáng )?màn hình (?:tối|dịu|sáng)(?: bớt| lại| đi| xuống| hơn| quá)*(?<! tối quá)|(?:để |làm )?tối (?:bớt|đi|xuống)(?: màn hình)?|(?:để |làm )?(?:màn hình )?dịu (?:bớt|đi|xuống)(?: màn hình)?|(?:sáng|chói)(?: màn hình| mắt)? quá|chói mắt"),
     ("lit", r"tăng (?:độ |ánh )?sáng(?: (?:của )?màn hình| điện thoại)?|(?:cho )?(?:màn hình )?sáng (?:lên|hơn)|màn hình tối quá"),
@@ -202,15 +203,28 @@ def command(raw, playing):
     return None
 
 
-def light(raw, scr):
-    """Chỉnh độ sáng. scr: 2 = app Android chỉnh được độ sáng thật, 1 = trình duyệt (chỉ làm tối được khung của Mai), 0 = trang hoặc app bản cũ."""
+_OK = re.compile(r"^(?:(?:ok|oke|okê|okay|ừ|ừm|ờ|vâng|dạ|được|đúng|rồi|thế|vậy|thì|mai|ơi)[ ,.!]+)+", re.I)
+_OFF = _pair(r"^(?:(?:hãy|làm ơn|giúp|cho|" + WHO + r") )*(?:tắt|khoá|khóa)(?: (?:nó|luôn|hẳn|ngay|giúp|cho|đi|lại|nhé|nha|nào|ạ|với|mai|" + WHO + r"))*[.!? ]*$")
+_SCR_OFF = re.compile(r"tắt (?:được |hẳn )?màn hình|khoá (?:được )?máy|màn hình tối nhất", re.I)
+
+
+def light(raw, scr, hist=None):
+    """Màn hình: tắt (khoá máy) và chỉnh độ sáng. scr: 4 = app tắt được màn hình nhưng còn phải xin quyền, 3 = tắt được ngay, 2 = app Android chỉ chỉnh được độ sáng thật, 1 = trình duyệt (chỉ làm tối được khung của Mai), 0 = trang hoặc app bản cũ."""
     if len(raw) > 70:
         return None
-    raw = _SCREEN.sub("màn hình", raw)
+    raw = _OK.sub("", _SCREEN.sub("màn hình", raw))
     m = _hit(_LEVEL, raw)
-    c = "level" if m else next((k for k in ("lit", "dark", "auto", "dim") if _hit(dict(_LIGHT)[k], raw)), "")
+    c = "level" if m else next((k for k in ("lit", "lock", "dark", "auto", "dim") if _hit(dict(_LIGHT)[k], raw)), "")
+    if not c and _hit(_OFF, raw) and hist and _SCR_OFF.search(hist[-1].get("a") or ""):  # "Ok, tắt đi" ngay sau câu nói về tắt màn hình
+        c = "lock"
     if not c:
         return None
+    if c == "lock" and scr != 2:
+        t = {0: "Dạ, bản đang mở chưa tắt được màn hình. Anh/chị bấm nút nguồn ở cạnh máy giúp Mai ạ. Có bản mới thì bấm Cập nhật, lần sau Mai tắt giúp.",
+             1: "Dạ, trình duyệt không cho Mai tắt màn hình. Anh/chị bấm nút nguồn ở cạnh máy giúp Mai ạ. Mở bằng app Xanh24 Go! trên Android thì Mai tắt được.",
+             3: "Dạ, Mai tắt màn hình đây ạ.",
+             4: "Dạ, lần đầu máy cần anh/chị cho phép Mai tắt màn hình. Anh/chị chạm Tiếp tục rồi chạm Kích hoạt giúp Mai ạ."}[scr]
+        return {"kind": "music", "by": "mau", "text": t, **({"music": {"cmd": "lock"}} if scr > 2 else {})}
     if not scr:
         return {"kind": "music", "by": "mau", "text": "Dạ, bản đang mở chưa chỉnh được độ sáng. Anh/chị đóng Xanh24 Go! rồi mở lại, có báo bản mới thì bấm Cập nhật giúp Mai ạ."}
     v = max(1, min(100, int(m.group(1)))) if m else 0
@@ -218,8 +232,9 @@ def light(raw, scr):
         t = "Dạ, Mai để khung này sáng lại bình thường rồi ạ." if c in ("lit", "auto") or v > 60 else "Dạ, trình duyệt không cho Mai chỉnh độ sáng của máy, nên Mai làm tối khung này thôi ạ. Mở bằng app Xanh24 Go! trên Android thì Mai giảm được độ sáng thật."
     else:
         t = {"dim": "Dạ, Mai giảm độ sáng màn hình rồi ạ. Muốn tối nữa anh/chị cứ bảo Mai.", "lit": "Dạ, Mai tăng độ sáng màn hình rồi ạ.", "auto": "Dạ, Mai trả độ sáng về như cũ rồi ạ.",
+             "lock": "Dạ, bản app này chưa tắt hẳn được màn hình nên Mai để tối nhất, chạm vào là sáng lại. Muốn tắt hẳn anh/chị bấm nút nguồn. Cập nhật app rồi thì Mai tắt giúp được ạ.",
              "dark": "Dạ, Mai để màn hình tối nhất rồi ạ. Nhạc vẫn chạy, chạm vào màn hình là sáng lại.", "level": f"Dạ, Mai để độ sáng màn hình {v} phần trăm ạ."}[c]
-    return {"kind": "music", "by": "mau", "text": t, "music": {"cmd": "bright", "to": c, "v": v}}
+    return {"kind": "music", "by": "mau", "text": t, "music": {"cmd": "bright", "to": "dark" if c == "lock" else c, "v": v}}
 
 
 _AGAIN = _pair(r"^(?:mai(?: ơi)?,? ?)?(?:mở|bật|phát|nghe|chạy|xem)(?: nhạc| phim)? (?:tiếp|lại)" + r"(?: (?:đi|nào|nhé|nha|ạ|nhạc|phim|cho \w+|giúp \w+))*[.!? ]*$")
@@ -488,7 +503,7 @@ def handle(question, playing=False, pf=None, lang="vi", hist=None, scr=0):
     if not enabled() or lang == "en":
         return None
     raw = _raw(question)
-    c = light(raw, scr)
+    c = light(raw, scr, hist)
     if c:
         return c
     if not playing and _hit(_AGAIN, raw) and any("tắt rồi ạ" in (h.get("a") or "") for h in (hist or [])[-3:]):  # vừa tắt, giờ muốn nghe tiếp: trình phát còn nhớ bài
