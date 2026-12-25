@@ -532,7 +532,8 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
             return _nearby_only(done)
     elif done:
         import mai_tone  # số liệu thật giữ nguyên, lời do AI viết lại theo đúng câu hỏi cho bớt máy móc
-        done = mai_tone.say(question, done, lang, hist, person)
+        if not (done.get("spots") and (person or {}).get("note") == IN_APP):  # trong app, câu chỉ đường do app tự nói sau khi có đường đi: gọi AI chỉ làm người dùng đợi thêm 2 đến 4 giây
+            done = mai_tone.say(question, done, lang, hist, person)
         done["by"] = "mau+ai" if done.pop("toned", None) else "mau"
         return dict(done, ok=True, units=[], links=done.get("links") or [])
     if not sb_mai.chat_on():

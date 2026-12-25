@@ -461,6 +461,8 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
                        {"type": "text", "text": "DỮ LIỆU:\n" + stable, "cache_control": {"type": "ephemeral"}},
                        {"type": "text", "text": dyn}],
             "messages": msgs}
+    if os.environ.get("MAI_QUICK", "") == "1" and not task and not card and not ai_provider.is_hard(question):
+        body["thinking"] = {"type": "disabled"}  # câu ngắn, dễ: trả lời thẳng, không nghĩ trước. Mặc định tắt vì chưa so chất lượng câu trả lời
     t1 = time.time()
     j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_CHAT_TIMEOUT", "25")) * (2 if task else 1))
     print(f"  (mai web: chuẩn bị {1000 * (t1 - t0):.0f} ms, AI {1000 * (time.time() - t1):.0f} ms{', việc soạn/dạy' if task else ''})")

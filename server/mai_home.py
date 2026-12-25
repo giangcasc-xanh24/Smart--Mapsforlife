@@ -79,23 +79,13 @@ def _settings():
 
 def find(address):
     """(lat, lng, đúng số nhà?) hoặc None. Máy tìm hay đoán bừa một chỗ tên na ná, nên tên phố / tên chỗ tìm ra phải có trong địa chỉ người dùng nói."""
-    import geocode
-    nq = " " + _key(address) + " "
-    for text in dict.fromkeys((address, ", ".join(x.strip() for x in address.split(",")[:2]))):
-        for it in geocode.search(_settings(), text):
-            # mỗi chỗ có tên và phần đầu địa chỉ ("38 Phố Bà Triệu"): tách số nhà với tên phố
-            parts = [re.match(r"(?:so )?(\d+[a-z]?)?\b ?(?:(?:pho|duong) )?(.*)", _key(x)).groups() for x in [it.get("name") or ""] + str(it.get("address") or "").split(",")[:1]]
-            hit = [n for n, street in parts if len(street) >= 4 and f" {street} " in nq]
-            if not hit:
-                continue
-            num = re.search(r"\b(\d+[a-z]?)\b", nq)
-            exact = bool(num and num.group(1) in hit and not re.search(r" (ngo|ngach|hem|toa|tang|can|phong) ", nq))
-            return round(float(it["lat"]), 6), round(float(it["lng"]), 6), exact
-    return None
+    import mai_place
+    r = (mai_place.find(address) or [None])[0]
+    return (r["lat"], r["lng"], bool(r["exact"] and r["num"] and not re.search(r"\b(tang|can|phong|chung cu)\b", _norm(address)))) if r else None
 
 
 def _clean(s):
-    return re.sub(r"\s+", " ", re.sub(r"[<>{}\[\]\"“”]", " ", str(s or ""))).strip(" .,;:!?")[:160]
+    return re.sub(r"\s+", " ", re.sub(r"</?\w+>|[<>{}\[\]\"“”]", " ", str(s or ""))).strip(" .,;:!?")[:160]
 
 
 def save(uid, address, geo=None):
@@ -117,7 +107,9 @@ def save(uid, address, geo=None):
 def heard(uid, address, question, hist=None, geo=None):
     """AI nghe ra địa chỉ nhà trong câu nói tự nhiên. Chỉ lưu khi các từ có thật trong lời người dùng (AI không được tự điền)."""
     address = _clean(address)
-    said = set(_key(" ".join([str(question or "")] + [str(h.get("q") or "") for h in (hist or [])[-4:]])).split())
+    import mai_place
+    address = mai_place.digits(address, True)
+    said = set(_key(mai_place.digits(" . ".join([str(question or "")] + [str(h.get("q") or "") for h in (hist or [])[-4:]]))).split())
     words = [w for w in _key(address).split() if w not in ("ha", "noi", "viet", "nam", "so", "phuong", "pho", "duong")]
     if not enabled():
         return None
@@ -186,7 +178,9 @@ def act(question, hist=None, uid=None, geo=None):
     text = re.sub(r"^\s*(mai ơi|mai à|mai)[\s,.:]+", "", str(question or ""), flags=re.I).strip()
     if not text or len(text) > 220:
         return None
+    import mai_place
     nq, last = _norm(text), (hist or [{}])[-1]
+    text = mai_place.digits(text, ASK in str(last.get("a") or ""))  # "số ba mươi tám Bà Triệu" → "số 38 Bà Triệu"
     asked = ASK in str(last.get("a") or "") or bool(re.search(r"địa chỉ nhà|số nhà", str(last.get("a") or "")) and re.match(r"(dạ |vâng |ừ )?(nhà |ở )*(số |ngõ )?\d", text, re.I))
     geo = _geo(*geo) if geo and len(geo) == 2 else None
     want = f"Mai chưa biết nhà mình ở đâu. Anh/chị nói {ASK}, Mai lưu lại để lần sau chỉ đường luôn."
