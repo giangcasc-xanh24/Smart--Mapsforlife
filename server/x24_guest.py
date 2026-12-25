@@ -434,6 +434,7 @@ def _ask_general(question, lang, hist, geo=None, uid=None, playing=False):
     import mai_care
     try:  # người thân nhờ Mai chăm: cách gọi đã chọn, lời dặn, số liệu thật
         care = mai_care.elder_state(care, uid, person)
+        care = mai_care.carer_state(care, uid, question, hist)
         extra = mai_care.prompt(uid, care)
         if extra:
             care = dict(care, extra=extra)
