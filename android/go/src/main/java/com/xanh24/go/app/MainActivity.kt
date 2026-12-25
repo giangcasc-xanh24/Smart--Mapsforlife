@@ -68,6 +68,9 @@ class MainActivity : Activity() {
     private var geo: Pair<String, GeolocationPermissions.Callback>? = null
     private var full: View? = null              // video toàn màn hình
     private var fullCb: WebChromeClient.CustomViewCallback? = null
+    private var pushKey: String? = null         // đang hỏi quyền thông báo theo yêu cầu của trang
+    private var joining = false                 // đang đăng ký nhận tin với dịch vụ Google
+    private var updating = false
     private var update: Updater.Release? = null // đang chờ người dùng bật "Cho phép từ nguồn này"
     private var allowing = false                // như trên, nhưng chỉ để từ nay tự cập nhật
     private var pageMic = false                 // trang đang mở micro
@@ -121,9 +124,10 @@ class MainActivity : Activity() {
 
     /** Mở từ tiếng gọi "Mai ơi", từ màn hỏi Mai lúc máy khoá (kèm câu vừa hỏi), hoặc tự mở sau khi bật máy để tai nghe chạy lại. */
     private fun take(i: Intent) {
-        val wake = i.getBooleanExtra("wake", false); val q = i.getStringExtra("q").orEmpty(); val back = i.getBooleanExtra("back", false)
+        val wake = i.getBooleanExtra("wake", false); val q = i.getStringExtra("q").orEmpty(); val back = i.getBooleanExtra("back", false); val to = Push.target(this, i)
         i.removeExtra("wake"); i.removeExtra("q"); i.removeExtra("back")
-        if (wake) { welcomed(true); wake() }
+        if (to != null) { i.removeExtra("to"); welcomed(true); web?.loadUrl(origin + to) }
+        else if (wake) { welcomed(true); wake() }
         else if (q.isNotEmpty()) { welcomed(true); web?.loadUrl("$origin/guest/?q=${Uri.encode(q)}") }
         else if (back) for (t in 1..12) ui.postDelayed({ if (front && EarService.running()) moveTaskToBack(true) }, t * 500L)
     }
@@ -133,6 +137,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         EarService.start(this)
+        if (pushKey == null && !joining) pushSay() // vừa bật tắt thông báo trong Cài đặt
         if (guide) guideSoon()
         if (allowing) { allowing = false; if (canInstall()) toast("Xong rồi. Từ nay Xanh24 Go! tự cập nhật lúc 3 giờ sáng") }
         val r = update ?: return
@@ -216,7 +221,7 @@ class MainActivity : Activity() {
             WebViewCompat.addWebMessageListener(w, "X24GoPort", setOf(origin)) { _, m, _, mainFrame, _ ->
                 if (mainFrame) runCatching { JSONObject(m.data ?: "{}") }.getOrNull()?.let { onPage(it) }
             }
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1,ear:1};$SHARE_JS;$MIC_JS", setOf(origin))
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1,ear:1,upd:1,push:1};$SHARE_JS;$MIC_JS", setOf(origin))
         }
         root.addView(w, 0, FrameLayout.LayoutParams(-1, -1))
         web = w
@@ -313,7 +318,7 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(code, p, r)
         if (code == MEDIA_ASK) { media?.let { grant(it, false) }; media = null }
         if (code == EAR_ASK) { if (EarService.micOk(this)) earOn() else { EarService.set(this, false); earSay("mic") } }
-        if (code == NOTE_ASK && guide) guideSoon()
+        if (code == NOTE_ASK) { Push.asked(this); if (guide) guideSoon(); pushKey?.let { pushKey = null; if (Push.allowed(this) == "ok") pushOn(it) else pushSay() } }
         if (code == GEO_ASK) { geo?.let { (o, cb) -> cb.invoke(o, r.any { it == PackageManager.PERMISSION_GRANTED }, false) }; geo = null }
     }
 
@@ -341,6 +346,8 @@ class MainActivity : Activity() {
         when (m.optString("k")) {
             "mic" -> { pageMic = m.optBoolean("on"); EarService.busy = pageMic || pageBusy }
             "ear" -> ear(m)
+            "update" -> updateNow()
+            "push" -> push(m)
             "zing" -> Zing.open(this, m.optString("q"))
             "batt" -> Charge.voice(this, m.optBoolean("voice"))
             "save" -> saved(Link.save(this, "xanh24-${System.currentTimeMillis()}.png", m.optString("data")))
@@ -349,6 +356,36 @@ class MainActivity : Activity() {
                 if (text.isNotEmpty()) runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) }
             }
         }
+    }
+
+    // ---------------------------------------------------------------- thông báo tin nhắn, cuộc gọi (Push.kt, web/js/x24-notify.js)
+    private fun push(m: JSONObject) {
+        when {
+            m.has("clear") -> Push.clear(this, m.optInt("clear"))
+            m.optBoolean("settings") -> runCatching {
+                startActivity(if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+            !m.has("on") -> pushSay()
+            !m.optBoolean("on") -> { Push.leave(this); pushSay() }
+            Push.allowed(this) == "ok" -> pushOn(m.optString("key"))
+            Build.VERSION.SDK_INT >= 33 && Push.allowed(this) == "ask" -> { pushKey = m.optString("key"); requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTE_ASK) }
+            else -> pushSay()
+        }
+    }
+
+    private fun pushOn(key: String) { joining = true; Push.join(this, key) { e -> joining = false; if (!isDestroyed) pushSay(e) } }
+
+    private fun pushSay(err: String? = null) {
+        val s = JSONObject().put("perm", Push.allowed(this)).put("sub", Push.sub(this) ?: JSONObject.NULL).put("err", err ?: "")
+        web?.evaluateJavascript("window.X24PushSay&&X24PushSay($s)", null)
+    }
+
+    /** App đang mở mà có tin: để trang tự báo. Trang không nhận thì ok(false), app hiện thông báo của máy. */
+    fun pushGot(d: JSONObject, ok: (Boolean) -> Unit) {
+        val w = web
+        if (w == null || failed) return ok(false)
+        w.evaluateJavascript("!!(window.X24PushGot&&X24PushGot($d))") { ok(it == "true") }
     }
 
     // ---------------------------------------------------------------- gọi "Mai ơi" (EarService)
@@ -485,6 +522,21 @@ class MainActivity : Activity() {
                 }
                 AlertDialog.Builder(this).setTitle("Có bản Xanh24 Go! mới").setMessage("Bản ${r.name} đã sẵn sàng. Cập nhật chỉ mất khoảng một phút.")
                     .setPositiveButton("Cập nhật") { _, _ -> startUpdate(r) }.setNegativeButton("Để sau", null).show()
+            }
+        }.start()
+    }
+
+    /** Nút Cập nhật ở trang Tiện ích: hỏi máy chủ và cài ngay, không chờ 3 giờ sáng. */
+    private fun updateNow() {
+        if (updating) return
+        updating = true
+        Thread {
+            val r = runCatching { Updater(this).find() }
+            ui.post {
+                updating = false
+                if (isFinishing || isDestroyed) return@post
+                val n = r.getOrNull()
+                if (n != null) startUpdate(n) else toast(if (r.isSuccess) "Bạn đang dùng bản mới nhất" else "Chưa kiểm tra được bản mới, bạn xem lại mạng nhé")
             }
         }.start()
     }

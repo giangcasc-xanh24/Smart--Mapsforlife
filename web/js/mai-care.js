@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const P = new URLSearchParams(location.search);
-  let CS = (P.get("cs") || "").slice(0, 60), KN = (P.get("kn") || "").slice(0, 60), MAY = (P.get("may") || "").slice(0, 60), WANT = P.get("tab") === "kn", WR = +P.get("room") || 0;
+  let CS = (P.get("cs") || "").slice(0, 60), KN = (P.get("kn") || "").slice(0, 60), MAY = (P.get("may") || "").slice(0, 60), WANT = P.get("tab") === "kn", WR = +P.get("room") || 0, LH = P.get("lh") === "1";
   let S = null, ROOM = null, timer = 0, ntimer = 0;
   const A = "/api/public/care", post = (p, b, m) => api(A + p, {method: m || "POST", body: b || {}});
   const css = `.kn{padding:10px 0 24px;display:flex;flex-direction:column;gap:12px}.kn h3{margin:0;font-size:1.08rem}.kn .hd{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -68,14 +68,17 @@
     const st = n.state(), wait = Date.now() - (+ls(LATER) || 0) < 7 * 864e5, small = (t, k, b) => `<div class="ntl"><span>${t}</span>${b ? `<button type="button" data-nt="${k}">${b}</button>` : ""}</div>`;
     const how = {ios: "Trên iPhone: bấm nút Chia sẻ, chọn “Thêm vào MH chính”, rồi mở Xanh24 Go! từ biểu tượng đó và bật thông báo.",
       denied: "Thông báo của Xanh24 đang bị chặn. Vào cài đặt trang web trên trình duyệt (biểu tượng bên trái địa chỉ trang) hoặc cài đặt ứng dụng, mục Thông báo, chọn Cho phép.",
-      no: "Trình duyệt này chưa nhận được thông báo. Bạn mở xanh24.com bằng Chrome để dùng nhé."}[st];
+      app: "Bản app trên máy này chưa nhận được thông báo khi đóng app. Bạn cập nhật bản mới là có, không cần mở Chrome.",
+      no: "Trình duyệt này chưa nhận được thông báo. Bạn mở xanh24.com bằng Chrome để dùng nhé."}[st === "denied" && n.app ? "off_" : st] || (st === "denied" ? "Thông báo của app Xanh24 Go! đang tắt trên máy này. Bạn mở cài đặt rồi bật lên nhé." : "");
+    const fixB = st === "app" ? `<a class="btn" href="/tien-ich" target="_top">Cập nhật app</a>` : st === "denied" && n.app ? `<button type="button" class="btn" data-nt="set">Mở cài đặt</button>` : "";
     if (st === "on") el.innerHTML = room ? "" : small("Thông báo trên máy này đang bật.", "off", "Tắt") + (n.test ? `<div class="ntl"><span>Người thân gọi mà máy không reo?</span><button type="button" data-nt="ring">Thử chuông</button></div><div class="ntr" role="status"></div>` : "");
-    else if (wait) el.innerHTML = room ? "" : small(how || "Thông báo trên máy này đang tắt.", "on", how ? "" : "Bật");
-    else el.innerHTML = `<div class="ntc"><b>${how ? "Để biết khi có tin nhắn mới" : "Bật thông báo để không lỡ tin nhắn"}</b><p>${how || "Có tin nhắn của người thân, bạn bè là máy báo ngay, cả khi bạn không mở Xanh24. Màn hình khoá không hiện nội dung tin."}</p><div class="row">${how ? "" : `<button type="button" class="btn" data-nt="on">Bật thông báo</button>`}<button type="button" class="btn sec" data-nt="later">${how ? "Đã hiểu" : "Để sau"}</button></div><div class="err" role="alert"></div></div>`;
+    else if (wait) el.innerHTML = room ? "" : small(how || "Thông báo trên máy này đang tắt.", st === "denied" && n.app ? "set" : "on", st === "denied" && n.app ? "Mở cài đặt" : how ? "" : "Bật");
+    else el.innerHTML = `<div class="ntc"><b>${how ? "Để biết khi có tin nhắn mới" : "Bật thông báo để không lỡ tin nhắn"}</b><p>${how || "Có tin nhắn của người thân, bạn bè là máy báo ngay, cả khi bạn không mở Xanh24. Màn hình khoá không hiện nội dung tin."}</p><div class="row">${how ? fixB : `<button type="button" class="btn" data-nt="on">Bật thông báo</button>`}<button type="button" class="btn sec" data-nt="later">${how ? "Đã hiểu" : "Để sau"}</button></div><div class="err" role="alert"></div></div>`;
     el.onclick = ev => { const b = ev.target.closest("[data-nt]"); if (!b) return; ev.stopPropagation(); const k = b.dataset.nt;
+      if (k === "set") return n.settings();
       if (k === "later") { ls(LATER, String(Date.now())); return nt(); }
       b.disabled = true;
-      if (k === "ring") { const o = el.querySelector(".ntr"), fix = `<ol><li>Mở Cài đặt của điện thoại, mục Ứng dụng. Làm các bước sau cho cả <b>Chrome</b> và <b>Xanh24</b> (nếu có).</li><li><b>Thông báo</b>: bật, cho phép âm thanh và hiện nổi.</li><li><b>Pin</b>: chọn Không hạn chế. Tắt chế độ tiết kiệm pin.</li><li><b>Tự khởi chạy</b> (Xiaomi, Oppo, Vivo): bật.</li><li>Kiểm tra âm lượng thông báo, tắt Không làm phiền, rồi bấm Thử chuông lần nữa.</li></ol>`;
+      if (k === "ring") { const o = el.querySelector(".ntr"), fix = `<ol><li>Mở Cài đặt của điện thoại, mục Ứng dụng. ${n.app ? "Chọn <b>Xanh24 Go!</b>." : "Làm các bước sau cho cả <b>Chrome</b> và <b>Xanh24</b> (nếu có)."}</li><li><b>Thông báo</b>: bật, cho phép âm thanh và hiện nổi.</li><li><b>Pin</b>: chọn Không hạn chế. Tắt chế độ tiết kiệm pin.</li><li><b>Tự khởi chạy</b> (Xiaomi, Oppo, Vivo): bật.</li><li>Kiểm tra âm lượng thông báo, tắt Không làm phiền, rồi bấm Thử chuông lần nữa.</li></ol>`;
         o.textContent = "Đang gửi chuông thử tới máy này…";
         return n.test().then(g => { o.innerHTML = g ? `<p><b>Máy đã nhận được.</b> Bạn có thấy thông báo “Thử chuông Xanh24” và nghe tiếng không? Nếu không:</p>${fix}` : `<p><b>Máy chưa nhận được thông báo.</b> Thường do điện thoại đang chặn. Bạn làm giúp Mai:</p>${fix}`; }).catch(e => { o.textContent = e.message; }).then(() => { b.disabled = false; }); }
       (k === "on" ? n.enable() : n.disable()).then(() => { if (k === "off") ls(LATER, String(Date.now())); nt(); }).catch(e => { if (n.state() === "denied") { ls(LATER, null); return nt(); } b.disabled = false; const x = el.querySelector(".err"); if (x) x.textContent = e.message; else fail(e); }); };
@@ -196,6 +199,8 @@
         modal(`<h3>Máy này đang đăng nhập ${esc(USER.full_name || USER.username)}</h3><p class="sub">Mã này dành cho máy của ${esc(j.name)}. Nếu đây là máy của ${esc(j.name)} thì tiếp tục, tài khoản đang mở sẽ được đăng xuất. Nếu là máy của bạn, bạn mở mã trên máy kia nhé.</p><button class="btn w100" id="knK">Đây là máy của ${esc(j.name)}</button><button class="btn sec w100" id="knN">Không phải, đóng lại</button>`);
         $("#knN").onclick = () => { CS = ""; close(); }; $("#knK").onclick = go;
       }).catch(e => { CS = ""; toast(e.message); }); return; }
+    if (LH) { if (!USER) return login("Đăng ký hoặc đăng nhập để nhắn tin cho Synera Group. Có tin trả lời là Xanh24 báo bạn ngay.", "in"); LH = false; history.replaceState(null, "", "/guest/?tab=kn"); TAB = "kn"; render();
+      return post("/contact").then(j => room(j.id)).catch(e => toast(e.message)); }
     if (KN) { if (!USER) { const go = n => login((n ? n + " mời bạn kết bạn trên Xanh24 để nhắn tin, gọi thoại, gọi video miễn phí. " : "") + "Đăng ký hoặc đăng nhập để kết bạn.", "up"); return api(`${A}/friends/link/${encodeURIComponent(KN)}`).then(j => go(j.name)).catch(e => e.status === 410 ? (KN = "", toast(e.message)) : go()); } const code = KN; KN = "";
       api(`${A}/friends/link/${encodeURIComponent(code)}`).then(j => { if (j.me) return toast("Đây là mã của chính bạn. Đưa mã cho người bạn muốn kết nối quét nhé.");
         modal(`<h3>Kết bạn với ${esc(j.name)}?</h3><p class="sub">Hai người nhắn tin được cho nhau. Bạn bỏ kết bạn hoặc chặn lúc nào cũng được.</p><button class="btn w100" id="knK">Kết bạn</button><button class="btn sec w100" id="knN">Để sau</button>`);

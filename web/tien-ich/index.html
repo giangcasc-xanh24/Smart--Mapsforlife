@@ -26,7 +26,7 @@ h1{font-size:clamp(1.55rem,4vw,2.3rem);line-height:1.2;margin:0 0 16px;font-weig
 .ttl h2{margin:0;font-size:1.5rem;line-height:1.2;font-weight:800}.ttl small{color:var(--mu);display:block;margin-top:3px}
 .ut ul{margin:0 0 18px;padding-left:20px}.ut li{margin:.3em 0}
 .get{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.get .btn{min-height:56px;font-size:1.08rem}
-.get[hidden]{display:none}.qr{display:flex;gap:12px;align-items:center;color:var(--mu);font-size:.92rem;max-width:300px}.qr svg{width:104px;height:104px;flex:none;border:1px solid var(--li);border-radius:12px}
+.get[hidden]{display:none}.ttl+.get+.nt{margin:10px 0 16px}.qr{display:flex;gap:12px;align-items:center;color:var(--mu);font-size:.92rem;max-width:300px}.qr[hidden]{display:none}.qr svg{width:104px;height:104px;flex:none;border:1px solid var(--li);border-radius:12px}
 .nt{color:var(--mu);font-size:.93rem;margin:12px 0 0}
 .st{margin-top:0;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:0;list-style:none;counter-reset:s}
 .st li{border:1px solid var(--li);border-radius:20px;padding:18px 20px;counter-increment:s}.st li::before{content:counter(s);display:flex;width:34px;height:34px;border-radius:50%;background:var(--gs);color:var(--g);font-weight:800;align-items:center;justify-content:center;margin-bottom:8px}
@@ -59,6 +59,7 @@ h1{font-size:clamp(1.55rem,4vw,2.3rem);line-height:1.2;margin:0 0 16px;font-weig
     <a href="/guest/?tab=kn"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span>Gọi người thân</a>
     <a href="/guest/?q=Th%E1%BB%9Di%20ti%E1%BA%BFt%20h%C3%B4m%20nay%20th%E1%BA%BF%20n%C3%A0o%3F" class="o"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11.5 3.3 3.3 0 0 0 7 18zM17 3.5v1M21 7.5h-1"/></svg></span>Thời tiết</a>
     <a href="/events/phim"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M8 4.5v15M16 4.5v15M3.5 12h17"/></svg></span>Lịch chiếu phim</a>
+    <a href="/lien-he"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/><path d="M9 12h.01M13 12h.01M17 12h.01"/></svg></span>Liên hệ</a>
     <a href="/dashboard/user#saved" class="o"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg></span>Đã lưu</a>
   </nav>
   <h2 class="h2">Ứng dụng tải về</h2>
@@ -101,7 +102,8 @@ h1{font-size:clamp(1.55rem,4vw,2.3rem);line-height:1.2;margin:0 0 16px;font-weig
   </ol>
   <div class="pw"><div><b>Dùng iPhone hoặc máy tính?</b><span>Đưa Xanh24 Go! lên màn hình chính, mở như một ứng dụng.</span></div><a class="btn sec" href="/#app">Xem cách cài</a></div>
 </div></main>
-<footer class="ft"><div class="wrap"><div class="cp">© 2026 Xanh24 Go! · <a href="/chinh-sach-bao-mat">Chính sách bảo mật</a></div></div></footer>
+<footer class="ft"><div class="wrap"><div data-x24foot></div></div></footer>
+<script src="/js/x24-foot.js"></script>
 <script type="module">
 import { qrSVG } from '/js/qr.js';
 const $ = (s, r) => (r || document).querySelector(s), ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
@@ -110,12 +112,22 @@ const APPS = {
   'xanh24-go': {more: 'Android 7 trở lên', ok: 'Miễn phí, tự cập nhật bản mới.', ios: 'Trên iPhone, iPad bạn cài từ trình duyệt Safari, không cần App Store.'},
   'mai-cho-ong-ba': {more: 'Android 7 trở lên', ok: 'Nên tải bằng Wi-Fi. Chạy được trên điện thoại, máy tính bảng Android và đồng hồ Wear OS.', ios: 'App chưa có cho iPhone, iPad. Bạn tải trên máy Android của ông bà nhé.'},
 };
+const newer = (a, b) => { const x = a.split('.'), y = b.split('.'); for (let i = 0; i < 4; i++) if ((+x[i] || 0) !== (+y[i] || 0)) return (+x[i] || 0) > (+y[i] || 0); return false; };
+/* Đang ở trong app: có bản mới thì hiện nút Cập nhật. App từ 0.4.1 tải và cài ngay trong app; bản cũ hơn thì trình duyệt của máy tải tệp về. */
+function mine(el, a, note) {
+  $('[data-ver]', el).textContent = 'Bản đang dùng: ' + IN;
+  if (!a || !newer(a.version, IN)) { note.textContent = a ? 'Bạn đang dùng bản mới nhất.' : 'Bạn đang dùng app này.'; return; }
+  const b = $('[data-dl]', el), t = $('span', b), own = !!(window.X24GoCan && X24GoCan.upd && window.X24GoPort), say = `Cập nhật lên bản ${a.version}`;
+  b.href = a.url; t.textContent = say; $('.qr', el).hidden = true; $('.get', el).hidden = false; $('.ttl', el).after($('.get', el), note);
+  note.textContent = own ? 'Mất khoảng một phút, app tự mở hộp cài đặt.' : 'Bấm nút, chờ trình duyệt tải xong rồi mở tệp vừa tải và chọn Cập nhật. Dữ liệu và đăng nhập giữ nguyên.';
+  if (own) b.onclick = e => { e.preventDefault(); if (b.dataset.on) return; b.dataset.on = 1; t.textContent = 'Đang tải bản mới…'; X24GoPort.postMessage('{"k":"update"}'); setTimeout(() => { delete b.dataset.on; t.textContent = say; }, 20000); };
+}
 const each = f => Object.keys(APPS).forEach(id => f(document.getElementById(id), APPS[id], id));
 each((el, a, id) => { $('[data-qr]', el).innerHTML = qrSVG(location.origin + '/tien-ich#' + id, {size: 104, margin: 2, dark: '#111827'}); });
 if (ios) $('[data-ios]').hidden = false;
 fetch('/api/public/tien-ich', {cache: 'no-store'}).then(r => r.ok ? r.json() : Promise.reject()).then(j => each((el, t, id) => {
   const a = (j.items || []).find(x => x.id === id), note = $('[data-note]', el);
-  if (id === 'xanh24-go' && IN) { $('[data-ver]', el).textContent = 'Bản ' + IN; note.textContent = 'Bạn đang dùng app này. App tự báo khi có bản mới.'; return; }
+  if (id === 'xanh24-go' && IN) return mine(el, a, note);
   if (!a) { note.textContent = ios && id === 'xanh24-go' ? t.ios : 'App đang được chuẩn bị, bạn quay lại sau nhé.'; return; }
   $('[data-dl]', el).href = a.url; $('.get', el).hidden = ios;
   $('[data-ver]', el).textContent = `Bản ${a.version}${a.trial ? ' (thử nghiệm)' : ''} · ${Math.max(1, Math.round(a.size / 1048576))} MB · ${t.more}`;

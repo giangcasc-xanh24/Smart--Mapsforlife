@@ -33,6 +33,7 @@
   var MENU = [
     ['/', 'home', 'Trang chủ'], ['/ban-do', 'map', 'Bản đồ Hà Nội'], ['/guest/?tab=kn', 'chat', 'Người thân và bạn bè'], ['/scan/', 'qr', 'Quét mã QR'], 0,
     ['/campaigns', 'ad', 'Đối tác quảng cáo'], ['/console?vai-tro=bql', 'bld', 'Quản trị toà nhà'], ['/console?vai-tro=tenant', 'work', 'Doanh nghiệp thuê'], 0,
+    ['/alo', 'chat', 'Nhắn tin 0941 651 688'], ['/lien-he', 'bld', 'Về Synera Group'],
     ['/chinh-sach-bao-mat', 'lock', 'Chính sách bảo mật']
   ];
   var css = '' +
