@@ -46,7 +46,7 @@ CATALOG = [
      "Trong ô chat, nói hoặc gõ \"Mở bài Tình anh bán chiếu\", \"Mở nhạc bolero xưa\", \"Mở nhạc trẻ\", \"Mở nhạc remix\", \"Mở truyện đêm khuya\", \"Mở truyện ma Đình Soạn\", tên bài hoặc tên ca sĩ: Mai tìm trên YouTube và phát ngay trong trang. Hẹn giờ 15, 30, 60 phút tự nghỉ, nút to nhỏ, đổi bài; "
      "nói \"to lên\", \"nhỏ lại\", \"tắt nhạc\" cũng được. Khoá màn hình hoặc sang ứng dụng khác thì nhạc tạm dừng."),
     ("K16", "Mai kể tin thời sự", "/guest/", _on("mai_news"),
-     "Hỏi \"Hôm nay có tin gì mới\", \"Có tin sức khoẻ nào mới\": Mai kể lại bằng lời dễ hiểu tin từ Báo Nhân Dân và VietnamPlus (Thông tấn xã Việt Nam), cập nhật mỗi giờ, có link bài gốc."),
+     "Hỏi \"Hôm nay có tin gì mới\", \"Có tin sức khoẻ nào mới\": Mai kể lại bằng lời dễ hiểu tin từ các báo chính thức (Nhân Dân, VietnamPlus, Thanh Niên, Tiền Phong, Dân trí), luôn nói rõ tên báo, cập nhật mỗi giờ, có link bài gốc."),
     ("K6", "Túi Xu Go!", "/dashboard/user#xu", _on("tui_xu"),
      "Điểm thưởng nội bộ, 100đ = 1 Xu; dùng để mời Mai nước, đổi Voucher Xanh24. Không rút tiền mặt, không tặng người khác. Tài khoản mới được tặng 1.000 Xu (chỉ để mời Mai nước)."),
     ("K7", "Đăng quảng cáo Xanh24 Go!", "/partner", None,

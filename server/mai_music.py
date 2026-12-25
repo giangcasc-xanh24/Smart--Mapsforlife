@@ -390,7 +390,7 @@ def find(w):
         full = f"{text} {t[1]}"
     else:
         full = text + ("" if t else " bài hát")
-    key = "q:" + strip(full)[:90]
+    key = "q:" + strip(full.lower())[:90]  # chữ hoa, chữ thường chung một lượt tìm
     items, at = _load(key)
     if not items or now() - at > FRESH:
         got = search(full)
