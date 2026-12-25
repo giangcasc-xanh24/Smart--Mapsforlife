@@ -122,14 +122,15 @@ footer{color:var(--mu);font-size:.82rem;text-align:center;padding:30px 0}
 </style>
 </head>
 <body data-x24ad-rails="main.wrap" data-x24ad-top="60">
-<header><div class="wrap top"><b>Xanh24 <span>Go!</span> · Sự kiện</b><span class="sp"></span><a class="lnk" href="/films" data-films hidden>Films</a><a class="lnk" href="/">Bản đồ</a><button class="acct" id="acct"></button></div></header>
+<script src="/js/x24-auth.js"></script><script src="/js/x24-topbar.js" data-hide="#evhd" data-login="#acct"></script>
+<header id="evhd"><div class="wrap top"><b>Xanh24 <span>Go!</span> · Sự kiện</b><span class="sp"></span><a class="lnk" href="/kham-pha">Khám phá</a><a class="lnk" href="/giai-tri">Giải trí</a><a class="lnk" href="/ban-do">Bản đồ</a><button class="acct" id="acct"></button></div></header>
 <main class="wrap"><div class="layout"><div id="app"><div class="empty">Đang tải…</div></div><aside id="side"></aside></div></main>
 <footer>Sự kiện tổng hợp từ các trang bán vé, trang văn hoá và cổng thông tin chính thống, ghi rõ nguồn ở từng bài.<br>Hiển thị trên mạng màn hình Xanh24 Go! tại các toà nhà và điểm công cộng.</footer>
 <div id="mod"></div><div id="ndg"></div>
 <a class="maifab" href="/guest/" aria-label="Hỏi Mai, lễ tân ảo Xanh24 Go!" title="Hỏi Mai"><video autoplay muted loop playsinline preload="metadata" poster="/sb/media/mai-fab.jpg" aria-hidden="true"><source src="/sb/media/mai-fab.mp4" type="video/mp4"></video><b>Hỏi Mai</b></a>
 <script src="/js/x24-app.js"></script>
-<script src="/js/x24-auth.js"></script>
 <script>
+if (window.X24Top) X24Top.more = [["Sự kiện đã lưu", () => evTab("saved")], ["Sự kiện đã thích", () => evTab("liked")]];
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const IC = {
@@ -173,13 +174,14 @@ X24Auth.onChange(t => {
 });
 function loadMe() { if (!AUTO) return Promise.resolve(); return api("/api/public/x24-events/me").then(j => { ME.saved = new Set(j.saved); ME.liked = new Set(j.liked); }).catch(() => {}); }
 function logout(silent) { const old = TOKEN; TOKEN = ""; USER = null; silent ? X24Auth.drop(old) : X24Auth.clear(); ME.saved.clear(); ME.liked.clear(); acct(); if (!silent) route(); }
+function evTab(k) { history.pushState(null, "", "/events/" + sq()); TAB = k; route(); }
 function acct() {
   const b = $("#acct");
   b.innerHTML = USER ? `${IC.user}<span>${esc((USER.full_name || USER.username).split(" ").slice(-1)[0])}</span>` : `${IC.user}<span>Đăng nhập</span>`;
   b.onclick = ev => { ev.stopPropagation(); if (!USER) return login("Đăng nhập tài khoản Xanh24 để lưu sự kiện, nhận gợi ý và đăng sự kiện lên màn hình Xanh24 Go!");
     const m = document.createElement("div"); m.className = "menu"; m.innerHTML = `<button data-go="saved">Sự kiện đã lưu (${ME.saved.size})</button><button data-go="liked">Sự kiện đã thích (${ME.liked.size})</button><button data-go="go">Đăng quảng cáo Xanh24 Go!</button><button data-go="me">Cài đặt cá nhân</button><button data-go="out">Đăng xuất</button>`;
     document.body.appendChild(m); const close = () => m.remove(); setTimeout(() => document.addEventListener("click", close, {once: true}));
-    m.onclick = e2 => { const k = e2.target.dataset.go; if (k === "out") logout(); else if (k === "go") location.href = GO_URL; else if (k === "me") location.href = "/dashboard/user#profile"; else { history.pushState(null, "", "/events/" + sq()); TAB = k; route(); } }; };
+    m.onclick = e2 => { const k = e2.target.dataset.go; if (k === "out") logout(); else if (k === "go") location.href = GO_URL; else if (k === "me") location.href = "/dashboard/user#profile"; else evTab(k); }; };
 }
 
 function act(id, kind, btn) {

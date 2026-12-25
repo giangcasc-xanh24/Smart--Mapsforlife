@@ -13,6 +13,11 @@
   let user = null, asked = false;
   const here = () => location.pathname + location.search;
 
+  // Bản đồ web: nút tài khoản + nút menu dùng chung (x24-topbar.js). Màn hình kiosk giữ nút cũ ở dưới.
+  const KIOSK = P.get('mode') !== 'web' && (P.get('mode') === 'kiosk' || !!P.get('device') || !!ls('x24_device') || ls('x24_kiosk') === '1');
+  const WEB = !KIOSK && !window.X24Android;
+  if (WEB && !window.X24Top) { const s = document.createElement('script'); s.src = '/js/x24-topbar.js'; s.dataset.bar = '0'; s.onload = () => paint(false); document.head.appendChild(s); }
+
   function loadUser() {
     if (asked) return; asked = true;
     X24Auth.me().then(r => { const u = r && r.user; if (u || user) { user = u; paint(true); } }).catch(() => {});
@@ -22,6 +27,7 @@
   function paint(force) {
     const actions = document.querySelector('.topbar-right');
     if (!actions) return;
+    if (WEB) { if (window.X24Top) { X24Top.loginUrl = FROM_GO ? '/events/?login=1&next=' + encodeURIComponent(here()) : ''; X24Top.mount(actions); } return; }
     let link = actions.querySelector('.top-bar-login');
     if (link && !force) return;
     if (!link) { link = document.createElement('a'); link.className = 'top-bar-login'; actions.append(link); }
@@ -58,8 +64,7 @@
   }
 
   // Thanh tab chân trang chung (điện thoại) cho bản đồ web; màn hình kiosk không dùng.
-  const KIOSK = P.get('mode') !== 'web' && (P.get('mode') === 'kiosk' || !!P.get('device') || !!ls('x24_device') || ls('x24_kiosk') === '1');
-  if (!KIOSK && !window.X24Android && !document.querySelector('script[src="/js/x24-tabbar.js"]')) {
+  if (WEB && !document.querySelector('script[src="/js/x24-tabbar.js"]')) {
     const s = document.createElement('script'); s.src = '/js/x24-tabbar.js'; s.defer = true; document.head.appendChild(s);
   }
 

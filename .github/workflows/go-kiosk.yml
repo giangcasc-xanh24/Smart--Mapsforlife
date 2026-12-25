@@ -1,6 +1,6 @@
 # Xanh24 Go! Kiosk: build APK, ký bằng khoá phát hành (GitHub Secrets), đăng lên kho bản phát hành riêng tư.
 # - Mọi nhánh: build để kiểm tra code biên dịch được. KHÔNG tải APK lên làm artifact (repo công khai).
-#   Riêng "Xanh24 Go! Cho ông bà" là app ai cũng tải được ở xanh24.com/tien-ich nên bản phát hành nằm ở GitHub Releases (không giới hạn lượt tải).
+#   Riêng "Xanh24 Go!" (android/go) và "Xanh24 Go! Cho ông bà" (android/mai) là app ai cũng tải được ở xanh24.com/tien-ich nên bản phát hành nằm ở GitHub Releases (không giới hạn lượt tải).
 # - Nhánh main (hoặc chạy tay): nếu đủ secrets thì ký, tải lên bucket riêng tư Supabase và đăng ký bản phát hành
 #   kênh "pilot". Admin đưa lên "stable" ở /admin → Đội màn hình. Màn hình tự cập nhật hằng ngày (2–4 giờ sáng).
 name: Xanh24 Go! Kiosk APK
@@ -94,7 +94,7 @@ jobs:
           else
             gradle --no-daemon assembleDebug :mai:testDebugUnitTest
           fi
-          find app/build/outputs/apk mai/build/outputs/apk -name '*.apk' -exec ls -la {} \;
+          find app/build/outputs/apk mai/build/outputs/apk go/build/outputs/apk -name '*.apk' -exec ls -la {} \;
           # Kho bản phát hành (Supabase gói miễn phí) từ chối tệp trên 50 MB: báo ngay ở PR, đừng đợi tới lúc đăng
           BIG=$(find app/build/outputs/apk -path '*/release/*' -name '*.apk' -size +52428800c)
           [ -z "$BIG" ] || { echo "::error::APK quá 50 MB, kho không nhận: $BIG"; exit 1; }
@@ -120,14 +120,16 @@ jobs:
           fi
           VC=$((1000 + GITHUB_RUN_NUMBER))
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          # Bốn app: lcd → go-kiosk (Xanh24 Go! Kiosk), led → go-kiosk-led (Xanh24 Go! Kiosk LED),
+          # Năm app: lcd → go-kiosk (Xanh24 Go! Kiosk), led → go-kiosk-led (Xanh24 Go! Kiosk LED),
           #         sb → go-sb (Xanh24 Go! SB, kiosk toà nhà; số phiên bản riêng ở android/VERSION_SB)
           #          mai → go-mai (Xanh24 Go! Cho ông bà, module android/mai, số phiên bản ở android/VERSION_MAI)
-          for pair in "lcd:go-kiosk" "led:go-kiosk-led" "sb:go-sb" "mai:go-mai"; do
+          #          go → go-app (Xanh24 Go! cho mọi người, module android/go, số phiên bản ở android/VERSION_GO)
+          for pair in "lcd:go-kiosk" "led:go-kiosk-led" "sb:go-sb" "mai:go-mai" "go:go-app"; do
             FLAVOR=${pair%%:*}; APP=${pair#*:}
             VF=android/VERSION; DIR=android/app/build/outputs/apk/$FLAVOR
             [ "$FLAVOR" = "sb" ] && VF=android/VERSION_SB
             [ "$FLAVOR" = "mai" ] && VF=android/VERSION_MAI && DIR=android/mai/build/outputs/apk
+            [ "$FLAVOR" = "go" ] && VF=android/VERSION_GO && DIR=android/go/build/outputs/apk
             VN="$(tr -d '[:space:]' < "$VF").${GITHUB_RUN_NUMBER}"
             APK=$(ls $DIR/release/*.apk | head -1)
             SHA=$(sha256sum "$APK" | cut -d' ' -f1)
@@ -135,9 +137,16 @@ jobs:
             SIGNER=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
             OBJ="$APP/${VC}.apk"; STORE=supabase
             if [ "$APP" = "go-mai" ]; then
-              STORE=github; TAG="mai-$VN"; FILE="Xanh24-Go-Cho-ong-ba-$VN.apk"; cp "$APK" "$RUNNER_TEMP/$FILE"
+              TAG="mai-$VN"; FILE="Xanh24-Go-Cho-ong-ba-$VN.apk"; TITLE="Xanh24 Go! Cho ông bà $VN"; NOTE="App Android cho người lớn tuổi."
+            elif [ "$APP" = "go-app" ]; then
+              TAG="go-$VN"; FILE="Xanh24-Go-$VN.apk"; TITLE="Xanh24 Go! $VN"; NOTE="App Android Xanh24 Go! cho mọi người."
+            else
+              TAG=""
+            fi
+            if [ -n "$TAG" ]; then
+              STORE=github; cp "$APK" "$RUNNER_TEMP/$FILE"
               gh release create "$TAG" "$RUNNER_TEMP/$FILE" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-                --title "Xanh24 Go! Cho ông bà $VN" --notes "App Android cho người lớn tuổi. Cách cài: https://www.xanh24.com/tien-ich"
+                --title "$TITLE" --notes "$NOTE Cách cài: https://www.xanh24.com/tien-ich"
               OBJ="$GITHUB_REPOSITORY/releases/download/$TAG/$FILE"
             else
               curl -fsS -X POST "$SUPABASE_URL/storage/v1/object/$RELEASE_BUCKET/$OBJ" \

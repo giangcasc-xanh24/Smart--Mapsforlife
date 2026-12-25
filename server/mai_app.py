@@ -132,16 +132,9 @@ def token_ok(claims):
 
 
 def _update(vc):
-    """Bản mới hơn bản trên máy. Máy theo bản chính thức (đưa lên ở /admin → Đội màn hình); chưa có bản chính thức nào,
-    hoặc máy đang chạy bản thử mới hơn bản chính thức (tải ở /tien-ich), thì theo tiếp các bản thử để không bị đứng lại."""
     try:
         import device_v1 as D
-        if vc <= 0 or not D.enabled():
-            return None
-        s = D.latest_release("stable", 0, "go-mai")
-        r = D.latest_release("stable" if s and vc <= s["version_code"] else "pilot", vc, "go-mai")
-        url = D.release_url(r) if r else None
-        return {"version_code": r["version_code"], "version_name": r["version_name"], "sha256": r["sha256"], "size": r["size"], "url": url} if url else None
+        return D.newer_release("go-mai", vc)
     except Exception as e:
         print(f"  (mai app update: {type(e).__name__}: {e})")
         return None

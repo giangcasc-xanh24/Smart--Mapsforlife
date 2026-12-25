@@ -396,6 +396,15 @@ def home_signed_in():
     return home_page()
 
 
+# Tab Khám phá (sự kiện, địa điểm, ẩm thực, phim rạp) và tab Giải trí (X24 Comedy, sau này thêm trò chơi)
+@app.route("/kham-pha")
+@app.route("/giai-tri")
+def tab_page():
+    response = send_from_directory(os.path.join(LEGACY_WEB_DIR, request.path.strip("/")), "index.html", conditional=False)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 # Đường dẫn ngắn theo sơ đồ trang mới → trang đang có (không đổi tính năng)
 _SHORT_ROUTES = {
     "/mai": "/guest/", "/tui-xu": "/dashboard/user#xu", "/account": "/dashboard/user#profile",
@@ -647,7 +656,17 @@ def public_pois():
         sql += f" AND category IN ({','.join('?' * len(cats))})"; args += cats
     if request.args.get("featured"):
         sql += " AND featured=1"
-    sql += " ORDER BY featured DESC, name"
+    if (request.args.get("q") or "").strip():
+        sql += " AND LOWER(name || ' ' || COALESCE(address,'') || ' ' || COALESCE(tags,'')) LIKE ?"
+        args.append("%" + re.sub(r"[%_\\]", " ", request.args["q"].strip().lower()[:60]) + "%")
+    near = re.fullmatch(r"(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)", request.args.get("near") or "")
+    if near:  # gần nhất trước (trang Khám phá); 0.87 = cos² vĩ độ Hà Nội
+        lat, lng = float(near[1]), float(near[2])
+        sql += " AND lat IS NOT NULL AND lng IS NOT NULL ORDER BY (lat-?)*(lat-?)+(lng-?)*(lng-?)*0.87, id"; args += [lat, lat, lng, lng]
+    else:
+        sql += " ORDER BY featured DESC, name"
+    if re.fullmatch(r"\d{1,6}", request.args.get("limit", ""), re.A):
+        sql += " LIMIT ?"; args.append(max(1, min(int(request.args["limit"]), 500)))
     rows = [_public_poi(r) for r in q(sql, args)]
     return jsonify(items=rows, total=len(rows))
 

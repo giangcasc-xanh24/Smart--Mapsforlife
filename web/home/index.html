@@ -17,7 +17,7 @@ try{if(localStorage.getItem("x24_device")||localStorage.getItem("x24_kiosk")==="
 <script>/* chạy trước khi vẽ trang để nút không nháy: đang mở trong app đã cài / máy đã cài app / đã đăng nhập */
 (function(){var c=document.documentElement.classList,L=function(k){try{return localStorage.getItem(k)}catch(e){return ""}},
 M=function(m){return window.matchMedia&&matchMedia("(display-mode: "+m+")").matches};
-if(navigator.standalone===true||M("standalone")||M("window-controls-overlay")||M("minimal-ui"))c.add("in-app");
+if(navigator.standalone===true||M("standalone")||M("window-controls-overlay")||M("minimal-ui")||/Xanh24GoApp/.test(navigator.userAgent))c.add("in-app");
 if(L("x24_app")==="1")c.add("has-app");
 if(window.X24Auth&&X24Auth.token())c.add("logged");
 window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__x24bip=e})})()</script>
@@ -27,18 +27,18 @@ window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();win
 <link rel="stylesheet" href="/css/x24-ui.css">
 </head>
 <body data-x24ad-rails="main .wrap" data-x24ad-top="74" data-x24ad-nosqueeze>
+<script src="/js/x24-topbar.js" data-hide=".hd" data-extra="app"></script>
 
 <header class="hd">
   <div class="wrap">
     <a class="logo" href="/" aria-label="Xanh24 Go! trang chủ"><picture><source media="(max-width:1180px)" srcset="/assets/brand/logo-doc.png"><img src="/assets/brand/logo-ngang.png" alt="Xanh24 Go!" width="1200" height="179"></picture></a>
     <nav class="nav" aria-label="Menu chính">
       <a class="on" href="/">Trang chủ</a>
-      <a href="/ban-do">Khám phá</a>
-      <a href="/events/">Sự kiện</a>
-      <a href="/films" data-films hidden>Films</a>
-      <a href="/tui-xu">Túi Xu</a>
+      <a href="/kham-pha">Khám phá</a>
+      <a href="/giai-tri">Giải trí</a>
+      <a href="/partner">Quảng cáo</a>
       <a href="/tien-ich">Tiện ích</a>
-      <a href="/campaigns">Đối tác</a>
+      <a href="/tui-xu">Túi Xu</a>
     </nav>
     <div class="sp"></div>
     <a class="ask" href="#chat" data-focus><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Hỏi Mai...</a>
@@ -299,7 +299,7 @@ window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();win
     <div class="fee2"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17l9-10"/></svg>Không phí đăng ký thuê bao, không phí duy trì</div>
     <div class="cols">
       <div class="lg"><img src="/assets/brand/logo-ngang.png" alt="Xanh24 Go!" style="height:32px;width:auto"><div style="color:var(--mu)">Hỏi Mai, đi đâu cũng có người dẫn.</div></div>
-      <div><h4>Khám phá</h4><a href="/mai">Hỏi Mai</a><a href="/ban-do">Bản đồ</a><a href="/events/">Sự kiện</a><a href="/events/phim">Lịch chiếu phim</a><a href="/films" data-films hidden>Films Xanh24</a></div>
+      <div><h4>Khám phá</h4><a href="/mai">Hỏi Mai</a><a href="/kham-pha">Địa điểm, ẩm thực</a><a href="/ban-do">Bản đồ</a><a href="/events/">Sự kiện</a><a href="/events/phim">Lịch chiếu phim</a><a href="/giai-tri">Giải trí</a></div>
       <div><h4>Dịch vụ</h4><a href="/tui-xu">Túi Xu Go!</a><a href="/campaigns">Đối tác quảng cáo</a><a href="/kiosk">Màn hình kiosk</a><a href="/tien-ich">Tiện ích</a><a href="#app" class="dl">Tải ứng dụng</a></div>
       <div><h4>Xanh24</h4><a href="#gioi-thieu">Giới thiệu</a><a href="mailto:quantri2@synera.com.vn">Email liên hệ</a><a href="tel:+84941651688">Gọi 0941 651 688</a><a href="/chinh-sach-bao-mat">Chính sách bảo mật</a><a href="https://www.youtube.com/@xanh24smart" target="_blank" rel="noopener">YouTube</a></div>
     </div>

@@ -17,5 +17,6 @@
   .has-x24tab .footer{display:none}
   .has-x24tab .panel-body{padding-bottom:28px}
   .has-x24tab .toast{bottom:calc(var(--x24tabb,0px) + 16px)}
+  .has-x24tab .topbar-right .partner-link{display:none}
   .has-x24tab .modal{bottom:var(--x24tabb,0px)}
 }

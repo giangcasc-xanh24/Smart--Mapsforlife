@@ -361,6 +361,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 .embed .top{display:none}#qI::placeholder{white-space:nowrap}</style>
 </head>
 <body data-x24ad-rails="main" data-x24ad-top="56">
+<script src="/js/x24-auth.js"></script><script src="/js/x24-topbar.js" data-hide="header.top" data-login="#acct" data-extra="qr"></script>
 <header class="top"><div class="in"><b id="brand"><img src="/assets/brand/logo-ngang.png" alt="Xanh24 Go!"></b><span class="sp"></span><a class="lnk" href="/scan/" title="Quét mã QR trên màn hình toà nhà"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10"/></svg><span>Quét QR</span></a><a class="lnk" href="/events/">Sự kiện</a><button class="lnk" id="acct"></button></div></header>
 <main>
   <section class="mai">
@@ -377,7 +378,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 </main>
 <div id="mod"></div>
 <script src="/js/x24-app.js"></script>
-<script src="/js/x24-auth.js"></script>
+<script>if (window.X24Top) X24Top.more = [["Lịch sử trò chuyện", () => { TAB = "hist"; render(); }]];</script>
 <script src="/js/mai-voice.js"></script>
 <script src="/js/mai-wake.js"></script>
 <script src="/js/x24-pay.js"></script>
