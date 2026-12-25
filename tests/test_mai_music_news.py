@@ -207,6 +207,14 @@ with app.app_context():
     x = N.ctx("chuyện đó bao giờ áp dụng", [{"q": "hôm nay có tin gì mới", "a": a["text"]}])
     check("chi tiết trong tin" in x and "KHÔNG khen chê" in x and N.ctx("chào Mai") == "" and "Chỉ nhắc một tin khi hợp" in N.ctx("chào cháu", None, True), "hỏi tiếp thì AI có chi tiết; người cao tuổi luôn có chuyện để kể")
 
+with app.app_context():
+    N.ex("INSERT INTO x24_news(url,src,cat,title,lead,status,pub_at,created_at) VALUES('https://nhandan.vn/cat','x','xa-hoi','Tin','Đoạn mở đầu của tin này.','new',?,?)", (int(time.time()), int(time.time())))
+    M._claude = lambda body, timeout=110: {"stop_reason": "max_tokens", "content": [{"type": "text", "text": '{"items": [{"i": 0, "ok": tr'}]}
+    j = c.get("/api/public/news/cron", headers=H).get_json()
+    check(not j["ok"] and "max_tokens" in j["error"] and N.q("SELECT status FROM x24_news WHERE url='https://nhandan.vn/cat'")[0]["status"] == "new", "AI trả lời dở dang: báo lỗi, giữ tin để lượt sau kể")
+    N.ex("DELETE FROM x24_news WHERE url='https://nhandan.vn/cat'")
+M._claude = fake
+
 import gzip, io, urllib.request, x24_events_auto as EA
 class Resp(io.BytesIO):
     headers = {"Content-Type": "application/rss+xml; charset=utf-8"}
