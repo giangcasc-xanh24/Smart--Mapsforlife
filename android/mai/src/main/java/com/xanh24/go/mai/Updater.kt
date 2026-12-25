@@ -35,6 +35,7 @@ class Updater(private val ctx: Context) {
         val j = Net.json("/api/public/mai-app/hello", JSONObject().put("key", prefs.key).put("v", BuildConfig.VERSION_NAME).put("vc", BuildConfig.VERSION_CODE), readMs = 20_000)
         prefs.updateAt = System.currentTimeMillis()
         val u = j.optJSONObject("update") ?: return "Máy đang ở bản mới nhất (${BuildConfig.VERSION_NAME})"
+        if (MainActivity.inCall) return "Đang có cuộc gọi, để lát nữa cập nhật"
         val sha = u.optString("sha256").lowercase()
         val url = u.optString("url")
         if (u.optLong("version_code") <= BuildConfig.VERSION_CODE || sha.length != 64 || url.isEmpty()) return "Máy đang ở bản mới nhất (${BuildConfig.VERSION_NAME})"

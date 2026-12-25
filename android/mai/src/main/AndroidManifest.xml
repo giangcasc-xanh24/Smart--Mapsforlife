@@ -5,13 +5,15 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
-    <!-- Gọi thoại, gọi video với người nhà trong trang (web/js/x24-call.js): chỉ hỏi quyền camera khi có cuộc gọi video đầu tiên -->
+    <!-- Gọi thoại, gọi video với người nhà trong trang (web/js/x24-call.js): hỏi quyền camera một lần lúc cài máy -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Người nhà gọi tới lúc máy đang khoá: hiện cuộc gọi lên màn khoá -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- Hiện Mai lên khi đang mở ứng dụng khác (người cài máy tự bật trong cài đặt) -->

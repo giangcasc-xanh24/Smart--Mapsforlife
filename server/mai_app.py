@@ -11,6 +11,7 @@ Máy giữ một khoá riêng (key) và đổi khoá lấy mã đăng nhập 14 
   GET    /api/public/mai-app/claim/<mã>      (đăng nhập)            → máy nào, gắn được cho ai
   POST   /api/public/mai-app/claim/<mã>      (đăng nhập) {care}     care = id người thân, 0 = tài khoản của chính mình
   DELETE /api/public/mai-app/devices/<id>    (đăng nhập)            gỡ máy
+  POST   /api/public/mai-app/ring            {key}                  có người nhà đang gọi tới không (máy hỏi 8 giây một lần nên trả lời thật nhẹ)
   POST   /api/public/mai-app/sos             {key}                  nút báo khẩn: báo ngay cho người thân (Mai không tự gọi điện)
 
 Điện thoại, máy tính bảng và đồng hồ dùng chung một app (go-mai) và chung các đường này. Kiến thức và trí nhớ của Mai vẫn là một kho chung: trang /mai-oi/ hỏi đúng
@@ -24,6 +25,7 @@ import time
 
 from flask import Blueprint, jsonify, make_response, request, send_from_directory
 
+import mai_call
 import mai_care as K
 from db import connect, ex, now, q
 
@@ -143,15 +145,22 @@ def _update(vc):
         return None
 
 
-def _people(rows):
-    """Người để gọi nhanh trên máy: con cháu đang nhận tin, rồi số liên lạc khẩn cấp họ đã khai."""
+def _people(rows, uid):
+    """Người để gọi nhanh trên máy: con cháu đang nhận tin, số liên lạc khẩn cấp họ đã khai, rồi bạn bè trên Xanh24.
+    Có uid thì gọi được qua mạng (server/mai_call.py), không cần SIM; phone rỗng thì chỉ gọi qua mạng."""
+    net = {u: name for u, name, _ in mai_call.contacts(uid)} if mai_call.enabled() else {}
     out = []
     for r in rows:
         a = K._acc(r["carer_id"])
-        for name, phone in [(K._nm(r["carer_id"]), a["phone"] if a else "")] + [(c["name"], c["phone"]) for c in K._js(r["contacts"], [])]:
-            if phone and not any(x["phone"] == phone for x in out):
-                out.append({"name": name, "phone": phone})
-    return out[:6]
+        for name, phone, u in [(K._nm(r["carer_id"]), a["phone"] if a else "", r["carer_id"])] + [(c["name"], c["phone"], 0) for c in K._js(r["contacts"], [])]:
+            u = u if u in net else 0
+            if (phone or u) and not any((phone and x["phone"] == phone) or (u and x.get("uid") == u) for x in out):
+                out.append({"name": name, "phone": phone or "", **({"uid": u} if u else {})})
+    out = out[:6]
+    for u, name in net.items():
+        if len(out) < 10 and not any(x.get("uid") == u for x in out):
+            out.append({"name": name, "phone": "", "uid": u})
+    return out
 
 
 def _state(dv, vc=0):
@@ -168,7 +177,7 @@ def _state(dv, vc=0):
             return {"ok": True, "status": "gone"}
         return {"ok": True, "status": "consent", "name": K._nm(dv["uid"]), "by": K._nm(dv["by_uid"]), "pron": care["pron"], "silent_hours": care["silent_hours"]}
     mine = K.cared(dv["uid"])
-    out = {"ok": True, "status": "active", "id": dv["id"], "name": K._nm(dv["uid"]), "pron": mine[0]["pron"] if mine else "", "token": _token(dv), "people": _people(mine)}
+    out = {"ok": True, "status": "active", "id": dv["id"], "name": K._nm(dv["uid"]), "pron": mine[0]["pron"] if mine else "", "token": _token(dv), "people": _people(mine, dv["uid"])}
     up = _update(vc)
     if up:
         out["update"] = up
@@ -211,6 +220,15 @@ def agree():
     return jsonify(**_state(q("SELECT * FROM x24_mai_devices WHERE id=?", (dv["id"],), one=True)))
 
 
+@ma.route("/api/public/mai-app/ring", methods=["POST"])
+def ring():
+    """Không tính là ông bà có phản hồi: máy tự hỏi, không phải người."""
+    _on()
+    _ip_limit("ring", 120)
+    dv = q("SELECT uid FROM x24_mai_devices WHERE hash=? AND status='active'", (_h(K._body().get("key")),), one=True)
+    return jsonify(ok=True, call=mai_call.incoming(dv["uid"]) if dv else None)
+
+
 @ma.route("/api/public/mai-app/sos", methods=["POST"])
 def sos():
     """Ông bà tự bấm nút báo khẩn: báo cả khi đang tắt phần báo tin, vì đây là lời gọi của chính họ."""
@@ -232,7 +250,7 @@ def sos():
             K.flush(r["carer_id"], 5)
         except Exception as e:
             print(f"  (mai app sos: {type(e).__name__}: {e})")
-    return jsonify(ok=True, told=[K._nm(r["carer_id"]) for r in rows], people=_people(rows))
+    return jsonify(ok=True, told=[K._nm(r["carer_id"]) for r in rows], people=_people(rows, dv["uid"]))
 
 
 def _set(did, old, new, more, args=()):

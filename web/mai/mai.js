@@ -90,6 +90,7 @@
         $("#more").innerHTML = extra(j); if (W.MaiMusic) MaiMusic.asked(j); if (j.care_flush) api("/api/public/care/flush", {}).catch(function () {});
         await answer(j.text || a(cap(I()) + " nghe rồi")); if (!live()) return;
         if (j.shop_job) { st("think"); try { var s = await api("/api/public/guest/" + CHAT + "/shop", {job: j.shop_job, mid: j.mid}); if (!live()) return; $("#more").innerHTML = goods(s.shop); await answer((s.shop && s.shop.text) || s.text); } catch (e) { if (live()) await answer(e.message); } if (!live()) return; }
+        if (j.call) { if (j.call.to.length === 1) return dial(j.call.to[0], j.call.video); if (j.call.to.length) calls(0, j.call.to); break; }
         if (j.music || (j.tel && j.tel.length)) break;
         text = ""; turn++; miss = 0;
       }
@@ -100,10 +101,35 @@
   function rest() { if (CALL) return; mic(false); st(W.MaiMusic && MaiMusic.playing() ? "play" : "idle"); send({k: "wake", on: true}); notes(); }
   function halt() { GEN++; if (W.MaiSpeak) MaiSpeak.stop(); send({k: "stop", drop: true}); rest(); }
 
-  /* Cuộc gọi với người nhà (web/js/x24-call.js báo sự kiện "x24call"): nhả micro, tắt nhạc, Mai im; gọi xong lại chờ "Mai ơi" */
-  var CALL = false;
-  W.addEventListener("x24call", function (e) { var on = !!(e.detail && e.detail.on); if (on === CALL) return; CALL = on;
-    if (on) { GEN++; if (W.MaiSpeak) MaiSpeak.stop(); send({k: "stop", drop: true}); send({k: "wake", on: false}); send({k: "dim", on: false}); mic(true); st("busy"); } else if (TOKEN) rest(); });
+  /* Cuộc gọi với người nhà (web/js/x24-call.js): từ lúc đổ chuông tới khi tắt máy thì nhả micro, tắt nhạc, Mai im; xong lại chờ "Mai ơi" */
+  var CALL = false, shutT = 0;
+  function hold() {
+    clearTimeout(shutT); if (CALL) return; CALL = true;
+    GEN++; close(); if (W.MaiSpeak) MaiSpeak.stop(); send({k: "stop", drop: true}); send({k: "wake", on: false}); send({k: "dim", on: false}); send({k: "incall", on: true}); mic(true); st("busy");
+  }
+  function over() { // hết cuộc gọi. Không gọi được thì đọc lý do cho ông bà nghe; bảng "Gọi lại" tự đóng, khỏi che màn hình
+    if (!CALL) return; CALL = false; send({k: "incall", on: false}); if (!TOKEN) return;
+    var s = $("#x24call .st"), t = s ? s.textContent.replace(/[.\s]+$/, "") : "", g = ++GEN;
+    if (s) shutT = setTimeout(hangBox, 20000);
+    if (!t || /^Cuộc gọi đã kết thúc/.test(t)) return rest();
+    st("speak"); speak(a(t)).then(function () { if (g === GEN) rest(); });
+  }
+  function hangBox() { clearTimeout(shutT); var b = !(W.X24Call && X24Call.busy()) && $("#x24call [data-k=x]"); if (b) b.click(); }
+  setInterval(function () { if (CALL && !RINGING && !(W.X24Call && X24Call.busy())) over(); }, 400);
+  function dial(p, video) { if (!W.X24Call) return hear({text: a("Mạng yếu, " + I() + " chưa nối máy được. " + cap(P()) + " thử lại nhé")}); hangBox(); hold(); X24Call.start(p.uid, !!video, p.name); }
+
+  /* Có người gọi tới: hỏi máy chủ 8 giây một lần khi trang đang hiện (app lui ra sau thì phần máy hỏi thay, EarService) */
+  var RINGING = false, asking = false;
+  function ringing() {
+    if (!TOKEN || !KEY || D.hidden || CALL || asking || !W.X24Call) return; asking = true;
+    api("/api/public/mai-app/ring", {key: KEY}).then(function (j) {
+      if (!j.call || CALL || sosOn) return;
+      hangBox(); hold(); RINGING = true;
+      return X24Call.ring(j.call.id).then(function () { RINGING = false; if (X24Call.busy()) speak(a(cap(P()) + " ơi, " + j.call.name + " đang gọi. Chạm nút xanh để nghe")); }, function () { RINGING = false; });
+    }).catch(function () {}).then(function () { asking = false; });
+  }
+  setInterval(ringing, 8000);
+  W.addEventListener("x24call", function (e) { if (e.detail && e.detail.on) hold(); });
 
   function chat() {
     if (CHAT) return Promise.resolve(CHAT);
@@ -119,11 +145,13 @@
   }
   /** Việc máy tự làm, không hỏi máy chủ: gọi điện, chỉnh tiếng, hỏi giờ. */
   async function local(t) {
-    var m = t.match(/^(?:hãy |giúp .{1,6} |nhờ mai )?(?:gọi|bấm máy|gọi điện)(?: điện| điện thoại)?(?: cho| tới)? (.+)$/);
+    var m = t.match(/^(?:hãy |giúp .{1,6} |nhờ mai )?(?:gọi|bấm máy|nối máy)(?: (?:điện thoại|điện|thoại|video|hình))*(?: (?:cho|tới|với))* (.+)$/);
     if (m && !/mai ơi|taxi|xe |đồ ăn|món/.test(t)) {
-      var w = m[1].replace(/ (nhé|đi|giúp.*|ngay|với|hộ.*)$/g, ""), hit = ME.people.filter(function (p) { var n = norm(p.name), last = n.split(" ").pop(); return n === w || w.split(" ").pop() === last; })[0];
+      var w = m[1].replace(/( (nhé|đi|giúp.*|ngay|với|hộ.*|bằng video|qua video|có hình|thấy mặt))+$/, ""), hit = ME.people.filter(function (p) { var n = norm(p.name), last = n.split(" ").pop(); return n === w || w.split(" ").pop() === last; })[0];
       if (hit || /^(con|cháu|người nhà|người thân|gia đình|các con|con trai|con gái|115|cấp cứu|xe cứu thương)( |$)/.test(w)) {
-        var em = /115|cấp cứu|cứu thương/.test(w); calls(em ? null : hit);
+        var em = /115|cấp cứu|cứu thương/.test(w), net = ME.people.filter(function (p) { return p.uid; }), to = hit || (net.length === 1 && ME.people.length === 1 ? net[0] : null);
+        if (!em && to && to.uid) { var g = GEN; await answer(a(cap(I()) + " nối máy cho " + to.name + " ngay đây")); if (g === GEN) dial(to, /video|hình|thấy mặt/.test(t)); return true; }
+        calls(em ? null : hit);
         await answer(em ? a("Chạm nút đỏ để gọi 115 ngay") : hit ? a("Chạm nút xanh để gọi cho " + hit.name) : ME.people.length ? a(cap(P()) + " chạm vào tên người muốn gọi nhé") : a("Máy chưa có số người nhà. Nhờ con cháu thêm giúp nhé"));
         return true;
       }
@@ -165,15 +193,23 @@
 
   // ---------------------------------------------------------------- gọi người nhà, báo khẩn
   function modal(h) { $("#mod").innerHTML = '<div class="box" role="dialog" aria-modal="true">' + h + "</div>"; }
-  function close() { clearInterval(sosT); $("#mod").innerHTML = ""; }
-  function calls(one) {
-    var l = one ? [one] : ME.people;
-    modal("<h2>" + (one ? "Gọi " + esc(one.name) : "Gọi ai" + (ME.pron ? " ạ" : "") + "?") + "</h2>" + (N.canCall === false ? "<p>Máy này không có SIM nên không gọi điện được. " + esc(cap(P())) + " bảo “Mai ơi, nhắn con …” để " + I() + " nhắn giúp, hoặc bấm Báo khẩn.</p>" : "") +
-      l.map(function (p) { return '<button class="pri" data-call="' + esc(p.phone) + '">' + esc(p.name) + "</button>"; }).join("") + (l.length ? "" : "<p>Con cháu thêm số ở mục Người thân & bạn bè trên xanh24.com.</p>") +
+  function close() { clearInterval(sosT); sosOn = false; $("#mod").innerHTML = ""; }
+  /* Gọi qua mạng (có uid) không cần SIM; số điện thoại thì cần SIM trong máy */
+  function net(p, v) { return 'data-net="' + p.uid + '" data-name="' + esc(p.name) + '"' + (v ? ' data-v="1"' : ""); }
+  function who(p) {
+    var h = p.uid ? '<div class="btns"><button class="pri" ' + net(p, 1) + '>Gọi video</button><button class="pri" ' + net(p) + ">Gọi thoại</button></div>" : "";
+    if (p.phone && N.canCall !== false) h += '<button data-call="' + esc(p.phone) + '">' + (p.uid ? "Gọi số điện thoại" : "Gọi " + esc(p.name)) + "</button>";
+    return h && (p.uid ? '<div class="pp"><b>' + esc(p.name) + "</b>" + h + "</div>" : h);
+  }
+  function calls(one, some) {
+    var l = some || (one ? [one] : ME.people), can = l.some(function (p) { return p.uid; });
+    modal("<h2>" + (one ? "Gọi " + esc(one.name) : "Gọi ai" + (ME.pron ? " ạ" : "") + "?") + "</h2>" + (N.canCall === false && !can ? "<p>Máy này không có SIM nên không gọi điện được. " + esc(cap(P())) + " bảo “Mai ơi, nhắn con …” để " + I() + " nhắn giúp, hoặc bấm Báo khẩn.</p>" : "") +
+      l.map(who).join("") + (l.length ? "" : "<p>Con cháu thêm số ở mục Người thân & bạn bè trên xanh24.com.</p>") +
       '<button class="red" data-call="115">Gọi 115</button><button data-x="1">Đóng</button>');
   }
-  var sosT = 0;
+  var sosT = 0, sosOn = false;
   function sos() {
+    sosOn = true;
     if (GEN++ >= 0 && W.MaiSpeak) MaiSpeak.stop(); send({k: "stop", drop: true});
     var n = 5; clearInterval(sosT);
     modal('<h2>Báo cho người nhà sau</h2><div class="cd" id="cd">5</div><button id="sosX">Bấm nhầm, huỷ</button><button class="red" data-call="115">Gọi 115 ngay</button>');
@@ -181,6 +217,7 @@
     sosT = setInterval(function () { if (--n > 0) { var c = $("#cd"); if (c) c.textContent = n; return; } clearInterval(sosT); fire(0); }, 1000);
   }
   function fire(k) {
+    sosOn = false; // con cháu gọi lại ngay sau khi nhận tin thì phải đổ chuông được
     modal("<h2>Đang báo cho người nhà…</h2>" + sosBtns());
     api("/api/public/mai-app/sos", {key: KEY}).then(function (j) {
       var who = (j.told || []).join(", "); if (j.people) ME.people = j.people;
@@ -191,7 +228,7 @@
       modal("<h2>Chưa gửi được tin vì mạng yếu. Gọi điện ngay nhé. Máy vẫn đang thử gửi lại.</h2>" + sosBtns());
     });
   }
-  function sosBtns() { return '<button class="red" data-call="115">Gọi 115</button>' + ME.people.slice(0, 3).map(function (p) { return '<button class="pri" data-call="' + esc(p.phone) + '">Gọi ' + esc(p.name) + "</button>"; }).join("") + '<button data-x="1">Đóng</button>'; }
+  function sosBtns() { return '<button class="red" data-call="115">Gọi 115</button>' + ME.people.filter(function (p) { return N.canCall === false ? p.uid : p.phone; }).slice(0, 3).map(function (p) { return '<button class="pri" ' + (N.canCall === false ? net(p, 1) : 'data-call="' + esc(p.phone) + '"') + ">Gọi " + esc(p.name) + "</button>"; }).join("") + '<button data-x="1">Đóng</button>'; }
 
   // ---------------------------------------------------------------- cài đặt (dành cho con cháu)
   function gate() {
@@ -267,7 +304,7 @@
   // ---------------------------------------------------------------- tin từ app
   function native(m) {
     if (m.t === "init") { var had = !!N.t; N = m; if (!had) begin(m.key || ""); return; }
-    if (m.t === "wake") { if (CALL) return; if (!TOKEN) { PEND = true; return; } if ($("#mod").innerHTML) close(); LAST = Date.now(); return talk(pick(ME.pron ? ["Dạ, " + I() + " nghe đây ạ", "Dạ, Mai đây ạ", "Dạ, " + P() + " gọi " + I() + " ạ"] : ["Mai nghe đây", "Mai đây"])); }
+    if (m.t === "wake") { if (CALL) return; hangBox(); if (!TOKEN) { PEND = true; return; } if ($("#mod").innerHTML) close(); LAST = Date.now(); return talk(pick(ME.pron ? ["Dạ, " + I() + " nghe đây ạ", "Dạ, Mai đây ạ", "Dạ, " + P() + " gọi " + I() + " ạ"] : ["Mai nghe đây", "Mai đây"])); }
     if (m.t === "info") { Object.assign(N, m); if (ST === "idle" && TOKEN) hello(); return; }
     if (m.t === "updated") { modal("<h2>" + esc(m.text) + "</h2><button data-x=1>Đóng</button>"); return; }
     if (sub) sub(m);
@@ -280,6 +317,7 @@
     var b = ev.target.closest("button"); if (!b) return; var d = b.dataset; LAST = Date.now();
     if (d.x) { close(); if (ST !== "speak" && TOKEN) rest(); return; }
     if (d.set) return setting(d.set);
+    if (d.net) return dial({uid: +d.net, name: d.name}, !!d.v);
     if (d.call) return send({k: "call", num: String(d.call).replace(/[^\d+]/g, "")});
     if (d.ask) return talk("", d.ask);
     if (d.music) return MaiMusic.click(d.music);
@@ -310,10 +348,10 @@
   }, 15 * 60000);
 
   D.addEventListener("visibilitychange", function () { // rời app giữa chừng: thôi nói, thôi nghe; báo khẩn đang đếm thì vẫn chạy
-    var v = $("#av"); if (D.hidden) { v.pause(); if (ST === "listen" || ST === "speak" || ST === "think") halt(); } else { v.play().catch(function () {}); if (TOKEN) care(); } });
+    var v = $("#av"); if (D.hidden) { v.pause(); if (ST === "listen" || ST === "speak" || ST === "think") halt(); } else { v.play().catch(function () {}); if (TOKEN) care(); ringing(); } });
 
   function lib(src) { return new Promise(function (ok) { var s = D.createElement("script"); s.src = src; s.onload = s.onerror = ok; D.body.appendChild(s); }); }
-  lib("/js/mai-speak.js").then(function () { return lib("/js/mai-music.js"); }).then(function () {
+  lib("/js/mai-speak.js").then(function () { return lib("/js/mai-music.js"); }).then(function () { return lib("/js/x24-call.js"); }).then(function () {
     if (port) return send({k: "init"});
     full("<h1>Mai cho ông bà</h1><p>Trang này chạy trong app cài trên máy Android của ông bà. Trên trình duyệt, mời bạn trò chuyện với Mai ở trang chính.</p><button class=\"pri\" id=\"web\">Trò chuyện với Mai</button>", true); $("#web").onclick = function () { location.href = "/guest/"; };
   });
