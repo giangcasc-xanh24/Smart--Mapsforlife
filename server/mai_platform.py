@@ -91,7 +91,7 @@ CATALOG = [
     ("K21", "Synera Group, liên hệ Xanh24", "/lien-he", None,
      "Synera Group (Công ty Cổ phần Hợp tác Toàn Cầu Synera Group) là đơn vị được uỷ quyền phát triển và khai thác thương mại Xanh24. Bản quyền Xanh24 thuộc về Công ty TNHH Công nghệ và Truyền thông Xanh24. Triết lý \"Synergy\" (cộng hưởng), khẩu hiệu \"Sức mạnh cộng hưởng, Kiến tạo giá trị tử tế\", "
      "giá trị cốt lõi: kinh doanh tử tế, sáng tạo đột phá, kết nối bền vững. Hệ sinh thái: Xanh24 (trạm số thông minh, quảng cáo ngoài trời kết hợp mua sắm trên điện thoại), Vyron (công nghệ, dữ liệu, AI và IoT), "
-     "Mizuyo (lọc nước, thiết bị gia dụng theo tiêu chuẩn Nhật Bản). Hotline 0941651688: mở xanh24.com/alo để nhắn ngay trên Xanh24 Go! hoặc Zalo. Email contact@synera.com.vn. Địa chỉ 38 Bà Triệu, phường Cửa Nam, Hà Nội. Website synera.com.vn. "
+     "Mizuyo (lọc nước, thiết bị gia dụng theo tiêu chuẩn Nhật Bản). Hotline 0941651688: mở xanh24.com/alo để nhắn ngay trên Xanh24 Go! hoặc Zalo. Email quantri2@synera.com.vn. Địa chỉ 38 Bà Triệu, phường Cửa Nam, Hà Nội. Website synera.com.vn. "
      "Khách hỏi liên hệ, hợp tác, gặp người thật, khiếu nại, Xanh24 của ai thì dùng mục này."),
     ("K13", "Chính sách bảo mật", "/chinh-sach-bao-mat", None,
      "Cách Xanh24 xử lý dữ liệu cá nhân. Đơn vị được uỷ quyền khai thác thương mại: Công ty Cổ phần Hợp tác Toàn Cầu Synera Group, Tầng 5, 38 Bà Triệu, phường Cửa Nam, Hà Nội; "

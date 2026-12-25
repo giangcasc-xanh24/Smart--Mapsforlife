@@ -9,7 +9,7 @@
   var html = '<p>Bản quyền thuộc về <b>Công ty TNHH Công nghệ và Truyền thông XANH24</b></p>' +
     '<p>Đơn vị được ủy quyền phát triển và khai thác thương mại: <b>Công ty Cổ phần Hợp tác Toàn cầu SYNERA GROUP</b></p>' +
     '<p>Tầng 5 và 6, toà nhà Tạp chí Cộng Sản, 38 Bà Triệu, phường Cửa Nam, Hà Nội</p>' +
-    '<div class="k"><a href="/alo">Hotline 0941 651 688</a><a href="mailto:contact@synera.com.vn">contact@synera.com.vn</a><a href="/lien-he">Giới thiệu, liên hệ</a><a href="/chinh-sach-bao-mat">Chính sách bảo mật</a></div>';
+    '<div class="k"><a href="/alo">Hotline 0941 651 688</a><a href="mailto:quantri2@synera.com.vn">quantri2@synera.com.vn</a><a href="/lien-he">Giới thiệu, liên hệ</a><a href="/chinh-sach-bao-mat">Chính sách bảo mật</a></div>';
   var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
   document.querySelectorAll('[data-x24foot]').forEach(function (e) { e.classList.add('x24ft'); e.innerHTML = html; });
 })();
