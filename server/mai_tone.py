@@ -33,8 +33,8 @@ def ok(text, facts, question="", must=""):
 
 
 def fits(res):
-    """Loại câu nên nói lại: có số liệu / thẻ đi kèm. Câu hỏi lại, câu báo lỗi, ví, quảng cáo giữ nguyên."""
-    return bool(res and res.get("text") and not res.get("need_geo") and not res.get("handoff") and not res.get("wallet") and not res.get("go_ad")
+    """Loại câu nên nói lại: có số liệu / thẻ đi kèm. Câu hỏi lại, câu báo lỗi, ví, quảng cáo, địa chỉ nhà (keep) giữ nguyên."""
+    return bool(res and res.get("text") and not res.get("need_geo") and not res.get("keep") and not res.get("handoff") and not res.get("wallet") and not res.get("go_ad")
                 and (res.get("weather") or res.get("spots") or res.get("drinks") or res.get("cards")))
 
 

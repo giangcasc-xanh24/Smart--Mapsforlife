@@ -1,0 +1,208 @@
+"""Địa chỉ nhà của người dùng (Giang 25/12/2026): nói hoặc gõ một lần, lưu vào TÀI KHOẢN nên app, web và bản đồ dùng chung; sau đó "chỉ đường về nhà" là đi luôn.
+
+  GET / PUT / DELETE /api/public/home   (đăng nhập)   PUT {address, lat, lng}  toạ độ có thể thiếu: máy chủ tự tìm theo địa chỉ
+Trong trò chuyện (act): "nhập địa chỉ nhà", "nhà tôi ở số 5 phố ...", "đây là nhà tôi" (ghim đúng chỗ đang đứng), "chỉ đường về nhà", "xoá địa chỉ nhà".
+Chỉ chủ tài khoản đọc được qua API; không tự gắn địa chỉ vào hồ sơ gửi AI. Bảng x24_homes tự tạo (SQL: server/migrations_main/0026_home.sql).
+"""
+import os
+import re
+
+from flask import Blueprint, jsonify, request
+
+from db import connect, ex, now, q
+
+hm = Blueprint("mai_home", __name__)
+SCHEMA = "CREATE TABLE IF NOT EXISTS x24_homes(uid INTEGER PRIMARY KEY, address TEXT DEFAULT '', lat DOUBLE PRECISION, lng DOUBLE PRECISION, exact INTEGER DEFAULT 0, updated_at INTEGER)"
+ASK = "số nhà, tên phố, phường"  # có trong câu Mai hỏi địa chỉ: lượt sau là câu trả lời
+
+_ME = r"(toi|minh|em|anh|chi|ba|ong|bac|co|chu|cu|chau|con|nha minh)"
+_NHA = rf"nha( rieng| cua)*( {_ME})?"
+GO_RE = re.compile(rf"\b((chi|dan|tim|xem|mo|hoi)( \w+)? (duong|loi)( di| ve| toi| den)*|duong( di)? ve|(dua|dan|cho) {_ME}( di)? ve|(goi|dat|bat)( \w+)? (xe|grab|taxi)( \w+)?( ve| toi| den)|(lam sao|cach|the nao)( de)?( di)? ve|{_ME} (muon|can)( di)? ve) {_NHA}( voi| nhe| a| di| ngay| giup \w+)*$")
+EDIT_RE = re.compile(rf"\b(nhap|them|sua|doi|luu|ghi|cai|dat|khai|dien|cap nhat|thay)( \w+){{0,3}} dia chi( \w+)? nha\b|\b(nhap|them|sua|doi|luu|ghi|cai|khai|dien|cap nhat|thay)( \w+){{0,2}} dia chi( rieng| cua {_ME})?$|\bdia chi nha( rieng)?( cua)?( {_ME})?$")
+HERE_RE = re.compile(rf"\b(day|cho nay|o day|vi tri nay)( chinh)? la {_NHA}( nhe| a| day)*$|\b(luu|ghim|lay) (cho|vi tri) (nay|dang dung|hien tai)( \w+)? la(m)? {_NHA}\b|\bdang o {_NHA}.*(luu|ghim)")
+WHAT_RE = re.compile(rf"\b{_NHA} o dau\b|dia chi nha( rieng)?( cua)?( {_ME})? (la gi|la|o dau|the nao|dau)$|\bnho dia chi nha\b.*khong$")
+DEL_RE = re.compile(r"\b(xoa|bo|quen)( \w+)? dia chi( \w+)? nha\b")
+SAY_RE = re.compile(r"(?:địa chỉ (?:của )?nhà(?: riêng)?|địa chỉ(?: nhà)?(?: của)? (?:tôi|mình|bác|ông|bà|em|anh|chị|cụ|cô|chú)|nhà(?: riêng)?(?: của)? (?:tôi|mình|bác|ông|bà|em|anh|chị|cụ|cô|chú|cháu))(?: của)?(?: (?:tôi|mình|bác|ông|bà|em|anh|chị|cụ|cô|chú))?\s*(?:là|ở|:)+\s*(?:ở |tại )?(.+)$", re.I)
+PLACE_RE = re.compile(r"\d|\b(phố|đường|ngõ|ngách|hẻm|phường|toà|tòa|chung cư|khu đô thị|thôn|xóm|xã|làng|tổ dân phố|pho|duong|ngo|ngach|phuong)\b", re.I)
+VAGUE_RE = re.compile(r"^(gần|xa|cạnh|ngay|cách|trên|dưới|trong|bên)\b|\d+ (người|tầng|năm|con|phòng|cháu|km|cây)\b|\b(nào|gì|không|sao|đâu|bao nhiêu|nhưng|mà|vì)\b", re.I)
+SAD_RE = re.compile(r"\b(buon|nho|khoc|met|co don|benh vien|o vien|xuat vien)\b")
+DROP_RE = re.compile(r"\b(thoi|khong|de sau|huy|chua|sao|gi|nao)\b")
+
+
+def _norm(s):
+    import mai_actions
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", mai_actions._norm(s))).strip()
+
+
+def enabled():
+    return os.environ.get("XANH24_GUEST", "").strip() == "1" and os.environ.get("XANH24_HOME", "1").strip() != "0"
+
+
+def init_home(log=print):
+    if not enabled():
+        return False
+    conn = connect()
+    try:
+        conn.execute(SCHEMA)
+        from film_comments import secure
+        secure(conn, ("x24_homes",))
+        conn.commit()
+    finally:
+        conn.close()
+    return True
+
+
+# ------------------------------------------------------------------ đọc, ghi
+def get(uid):
+    r = q("SELECT * FROM x24_homes WHERE uid=?", (uid,), one=True) if uid else None
+    return dict(r) if r else None
+
+
+def pub(r):
+    return {"address": r["address"], "lat": r["lat"], "lng": r["lng"], "exact": bool(r["exact"])} if r else None
+
+
+def _put(uid, address, lat, lng, exact):
+    ex("INSERT INTO x24_homes(uid,address,lat,lng,exact,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET address=excluded.address, lat=excluded.lat, "
+       "lng=excluded.lng, exact=excluded.exact, updated_at=excluded.updated_at", (uid, address, lat, lng, 1 if exact else 0, now()))
+    return get(uid)
+
+
+def _settings():
+    from app import all_settings
+    return all_settings()
+
+
+def find(address):
+    """(lat, lng, đúng số nhà?) hoặc None. Máy tìm hay đoán bừa một chỗ tên na ná, nên tên phố / tên chỗ tìm ra phải có trong địa chỉ người dùng nói."""
+    import geocode
+    nq = " " + _norm(address) + " "
+    for text in dict.fromkeys((address, ", ".join(x.strip() for x in address.split(",")[:2]))):
+        for it in geocode.search(_settings(), text):
+            whole = _norm(f"{it.get('name') or ''} {it.get('address') or ''}")
+            names = [re.sub(r"^(so )?[\d ]*[a-z]?\b ?|^(pho|duong) ", "", _norm(x)) for x in [it.get("name") or ""] + str(it.get("address") or "").split(",")[:1]]
+            if not any(len(n) >= 4 and f" {n} " in nq for n in names):
+                continue
+            num = re.search(r"\b(\d+[a-z]?)\b", nq)
+            exact = bool(num and re.match(rf"(so )?{num.group(1)}\b", whole) and not re.search(r" (ngo|ngach|hem|toa|tang|can|phong) ", nq))
+            return round(float(it["lat"]), 6), round(float(it["lng"]), 6), exact
+    return None
+
+
+def _clean(s):
+    return re.sub(r"\s+", " ", re.sub(r"[<>{}\[\]\"“”]", " ", str(s or ""))).strip(" .,;:!?")[:160]
+
+
+def save(uid, address, geo=None):
+    """geo = đã chỉ đúng chỗ trên bản đồ hoặc đang đứng ở nhà."""
+    if geo:
+        if not address:
+            import geocode
+            r = geocode.reverse(_settings(), geo[0], geo[1]) or {}
+            address = r.get("address") or "Vị trí đã ghim"
+        return _put(uid, address, round(geo[0], 6), round(geo[1], 6), True)
+    f = find(address)
+    return _put(uid, address, *(f or (None, None, False)))
+
+
+def _geo(lat, lng):
+    try:
+        g = (float(lat), float(lng))
+    except (TypeError, ValueError):
+        return None
+    return g if 8 <= g[0] <= 24 and 102 <= g[1] <= 110 else None
+
+
+@hm.route("/api/public/home", methods=["GET", "PUT", "DELETE"])
+def home():
+    import x24_guest as G
+    if not enabled():
+        return jsonify(ok=False, error="Chưa bật lưu địa chỉ nhà"), 404
+    uid = G._account()
+    if not uid:
+        return jsonify(ok=False, error="Bạn đăng nhập để lưu địa chỉ nhà nhé"), 401
+    if request.method == "DELETE":
+        ex("DELETE FROM x24_homes WHERE uid=?", (uid,))
+    elif request.method == "PUT":
+        if not G._rate_ok(f"home|{uid}", limit=20):
+            return jsonify(ok=False, error="Thao tác nhanh quá, bạn thử lại sau ít phút"), 429
+        d = request.get_json(silent=True) or {}
+        geo, address = _geo(d.get("lat"), d.get("lng")), _clean(d.get("address"))
+        if not geo and len(address) < 5:
+            return jsonify(ok=False, error="Bạn ghi rõ số nhà, tên phố, phường nhé"), 400
+        save(uid, address, geo)
+    r = jsonify(ok=True, home=pub(get(uid)))
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+# ------------------------------------------------------------------ trò chuyện
+def _out(text, **k):
+    return dict({"kind": "answer", "links": [], "text": text, "keep": True}, **k)
+
+
+def _saved(r, go, geo):
+    if r["lat"] is None:
+        return _out(f"Mai đã lưu địa chỉ nhà là {r['address']}, nhưng chưa tìm thấy chỗ này trên bản đồ. Lúc nào đang ở nhà, anh/chị nói: Đây là nhà tôi, Mai sẽ ghim đúng chỗ.", home=True)
+    tail = "" if r["exact"] else " Bản đồ chưa có đúng số nhà này, Mai ghim tạm ở phố. Lúc nào đang ở nhà, anh/chị nói: Đây là nhà tôi, để Mai ghim lại cho đúng."
+    if go:
+        return _out(f"Mai đã lưu địa chỉ nhà là {r['address']}.{tail}", spots=[_spot(r, geo)], go=True)
+    return _out(f"Mai đã lưu địa chỉ nhà là {r['address']}.{tail} Khi muốn về, anh/chị chỉ cần nói: Chỉ đường về nhà.", home=True)
+
+
+def _spot(r, geo):
+    import mai_actions
+    if r["lat"] is None:
+        return {"name": "Nhà mình", "address": r["address"], "kind": "", "lat": None, "lng": None, "dist": None,
+                "x24": mai_actions.x24_find(r["address"]), "map": mai_actions.x24_find(r["address"]), "route": mai_actions.x24_find(r["address"])}
+    return mai_actions._card("Nhà mình", r["address"], r["lat"], r["lng"], geo)
+
+
+def act(question, hist=None, uid=None, geo=None):
+    """Trả câu trả lời nếu là chuyện địa chỉ nhà, None nếu không phải."""
+    if not enabled():
+        return None
+    text = re.sub(r"^\s*(mai ơi|mai à|mai)[\s,.:]+", "", str(question or ""), flags=re.I).strip()
+    if not text or len(text) > 220:
+        return None
+    nq, last = _norm(text), (hist or [{}])[-1]
+    asked = ASK in str(last.get("a") or "")
+    geo = _geo(*geo) if geo and len(geo) == 2 else None
+    want = f"Mai chưa biết nhà mình ở đâu. Anh/chị nói {ASK}, Mai lưu lại để lần sau chỉ đường luôn."
+    if HERE_RE.search(nq):
+        if not uid:
+            return _out("Anh/chị đăng nhập để Mai lưu địa chỉ nhà nhé.")
+        if not geo:
+            return _out("Mai cần biết mình đang đứng ở đâu để ghim địa chỉ nhà.", need_geo=True)
+        old = get(uid)
+        r = save(uid, old["address"] if old else "", geo)
+        return _out(f"Mai đã ghim nhà mình đúng chỗ đang đứng, {r['address']}. Khi muốn về, anh/chị chỉ cần nói: Chỉ đường về nhà.", home=True)
+    if DEL_RE.search(nq):
+        if uid:
+            ex("DELETE FROM x24_homes WHERE uid=?", (uid,))
+        return _out("Mai đã xoá địa chỉ nhà rồi ạ.")
+    m = SAY_RE.search(text)
+    said = _clean(m.group(1)) if m and not WHAT_RE.search(nq) else ""
+    if said and (not PLACE_RE.search(said) or VAGUE_RE.search(said)):
+        said = ""  # "nhà tôi ở quê", "nhà tôi ở gần đây"
+    if not said and asked and PLACE_RE.search(text) and not VAGUE_RE.search(text) and not DROP_RE.search(nq) and not GO_RE.search(nq) and not EDIT_RE.search(nq) and "?" not in text and len(nq) >= 5:
+        said = _clean(re.sub(r"^(dạ|vâng|ừ|à|là|ở|tại|nhà|địa chỉ)[\s,]+(là |ở |tại )*", "", text, flags=re.I))
+    if said:
+        go = bool(asked and GO_RE.search(_norm(last.get("q"))))
+        if uid:
+            return _saved(save(uid, said), go, geo)
+        f = find(said) if go else None
+        return _out(f"Mai chỉ đường tới {said} nhé.", spots=[_spot({"address": said, "lat": f[0], "lng": f[1]}, geo)], go=True) if f else None
+    if GO_RE.search(nq) and not SAD_RE.search(nq):
+        r = get(uid)
+        if not r:
+            return _out(want if uid else f"Anh/chị nói {ASK}, Mai chỉ đường về nhé. Đăng nhập thì Mai nhớ luôn địa chỉ nhà cho lần sau.", home=bool(uid))
+        return _out(f"Mai chỉ đường về nhà mình, {r['address']}.", spots=[_spot(r, geo)], go=True)
+    if WHAT_RE.search(nq):
+        r = get(uid)
+        return _out(f"Nhà mình ở {r['address']}." if r else want, home=bool(uid))
+    if EDIT_RE.search(nq):
+        if not uid:
+            return _out("Anh/chị đăng nhập để Mai lưu địa chỉ nhà nhé.")
+        return _out(f"Anh/chị nói {ASK} cho Mai nghe, hoặc gõ vào ô bên dưới.", home=True)
+    return None

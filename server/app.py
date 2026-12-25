@@ -59,6 +59,7 @@ from x24_cinema import init_cinema, xcin  # noqa: E402
 from x24_guest import init_guest, xg  # noqa: E402
 from mai_call import call_bp  # noqa: E402
 from mai_care import care_bp, init_care  # noqa: E402
+from mai_home import hm as mai_home_bp, init_home  # noqa: E402
 from mai_app import init_mai_app, ma as mai_app_bp  # noqa: E402
 from mai_music import init_music, music_bp  # noqa: E402
 from mai_news import init_news, news_bp  # noqa: E402
@@ -146,6 +147,7 @@ app.register_blueprint(xcin)
 app.register_blueprint(xg)
 app.register_blueprint(care_bp)
 app.register_blueprint(mai_app_bp)
+app.register_blueprint(mai_home_bp)
 app.register_blueprint(call_bp)
 app.register_blueprint(music_bp)
 app.register_blueprint(news_bp)
@@ -1962,6 +1964,7 @@ def create_app():
         init_guest(log=lambda m: print(m))  # bảng x24_guest_chats chỉ khi XANH24_GUEST=1
         init_care(log=lambda m: print(m))  # Mai chăm sóc người thân + kết nối người dùng (x24_care*, x24_friends, x24_room*) chỉ khi thêm XANH24_CARE=1
         init_mai_app(log=lambda m: print(m))  # app "Xanh24 Go! Cho ông bà": máy đã gắn (x24_mai_devices) chỉ khi thêm XANH24_MAI_APP=1
+        init_home(log=lambda m: print(m))  # địa chỉ nhà của người dùng (x24_homes); tắt bằng XANH24_HOME=0
         init_music(log=lambda m: print(m))  # Mai mở nhạc theo yêu cầu (x24_music*); tắt bằng XANH24_MUSIC=0
         init_news(log=lambda m: print(m))  # Mai kể tin thời sự (x24_news); tắt bằng XANH24_NEWS=0
         init_checkin(log=lambda m: print(m))  # bảng x24_checkins (kiosk nhận ra khách, check-in) chỉ khi XANH24_CHECKIN=1

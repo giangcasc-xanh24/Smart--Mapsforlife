@@ -381,6 +381,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 <script src="/js/mai-voice.js"></script>
 <script src="/js/mai-wake.js"></script>
 <script src="/js/x24-pay.js"></script>
+<script src="/js/x24-address.js"></script>
 <script src="/js/mai-speak.js"></script>
 <script src="/js/mai-care.js"></script>
 <script src="/js/mai-music.js"></script>
@@ -566,6 +567,7 @@ function bubble(m, prevSrc, idx) {
   if (m.travel) h.push(`<div data-m="${esc(m.id || "")}" data-c="tour">${trcard(m.travel, TRQ[m.id])}</div>`);
   if (m.stay) h.push(`<div data-m="${esc(m.id || "")}" data-c="stay">${stcard(m.stay)}</div>`);
   if (m.weather) h.push(wxcard(m.weather));
+  if (m.home && USER) h.push(`<div data-home></div>`);
   if (m.wallet) h.push(wcard(m.wallet, m.id || "i" + idx));
   if (m.go_ad) h.push(`<div data-m="${esc(m.id || "")}" data-c="go_ad">${gacard(m.go_ad, m.id || "i" + idx)}</div>`);
   if (m.shop || SHQ[m.id || ""]) h.push(`<div data-m="${esc(m.id || "")}" data-c="shop">${scard(m)}</div>`);
@@ -853,7 +855,8 @@ document.addEventListener("click", ev => {
   } catch (e) { /* khác nguồn: để trình duyệt tự mở */ }
 }, true);
 /* ---------- Mai làm thay: kết quả tìm chỗ gần đây / chỉ đường dạng thẻ, khách chọn rồi bấm đi ---------- */
-let GEO = null;
+let GEO = null, GEOAT = 0;
+const ATHOME = /(đây|này|đang đứng|hiện tại)( chính)? là(m)? nhà/i;  // "đây là nhà tôi": ghim vào tài khoản nên phải lấy vị trí mới
 const fdist = d => d == null ? "" : d < 1000 ? `${d} m` : `${(d / 1000).toFixed(1).replace(".", ",")} km`;
 function spot(c) {
   return `<div class="spot"><div><b>${esc(c.name)}</b><small>${[fdist(c.dist), c.kind, c.address].filter(Boolean).map(esc).join(" · ")}</small></div>
@@ -862,7 +865,7 @@ function spot(c) {
 function getGeo() {
   return new Promise((ok, no) => {
     if (!navigator.geolocation) return no(new Error("Trình duyệt này không lấy được vị trí."));
-    navigator.geolocation.getCurrentPosition(p => { GEO = [+p.coords.latitude.toFixed(5), +p.coords.longitude.toFixed(5)]; ok(GEO); },
+    navigator.geolocation.getCurrentPosition(p => { GEO = [+p.coords.latitude.toFixed(5), +p.coords.longitude.toFixed(5)]; GEOAT = Date.now(); ok(GEO); },
       () => no(new Error("Bạn chưa cho phép lấy vị trí. Bật quyền vị trí cho trang này rồi thử lại nhé.")), {enableHighAccuracy: true, timeout: 10000, maximumAge: 120000});
   });
 }
@@ -1056,7 +1059,7 @@ function chatView() {
   $("#view").innerHTML = `<div id="log">${body || `<div class="msg a">${isBld() ? "Xin chào, mình là Mai. Bạn cần hỏi gì về toà nhà, dịch vụ hay các điểm ăn uống, sự kiện quanh đây? Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé." : `Xin chào${USER ? " " + esc((USER.full_name || USER.username).split(" ").slice(-1)[0]) : ""}, mình là Mai của Xanh24. Mình giúp bạn tìm sự kiện, phim, địa điểm ở Hà Nội và đưa quảng cáo lên Xanh24 Go!. <span id="hello">${esc(TIPS.hello || "Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé.")}</span>${rememberLine()}`}</div>`}</div>
     <div class="bar">${cupMenu() || `<div class="chips">${sugHtml()}</div>`}
     <form class="inp" id="fQ"><textarea id="qI" rows="1" maxlength="3000" placeholder="Nhập câu hỏi cho Mai…" aria-label="Nhập câu hỏi cho Mai" autocomplete="off" enterkeyhint="send"></textarea>${window.MaiSpeak ? `<button type="button" class="spk${readOn() ? " on" : ""}" id="qS" aria-pressed="${readOn()}" aria-label="Mai tự đọc câu trả lời" title="Mai tự đọc câu trả lời">${readOn() ? IC.spk : IC.spkOff}</button>` : ""}<button class="mic" id="qM" hidden aria-label="Hỏi Mai bằng giọng nói">${IC.mic}</button><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form><div class="vhint" id="vH" role="status" aria-live="polite"></div><div class="wkr"><button id="qW" hidden></button></div></div>`;
-  sugBind(); tips();
+  sugBind(); tips(); document.querySelectorAll("[data-home]").forEach(e => X24Address.mount(e, {ask}));
   if (THE) document.querySelectorAll("#log .msg.a").forEach(e => { if (!e.textContent.trim() && !e.querySelector("img")) e.remove(); });
   $("#log").addEventListener("click", ev => { const a = ev.target.closest("a,button"), w = a && a.closest("[data-m]");  /* lượt bấm thẻ bán hàng → KPI của Mai */
     if (w && w.dataset.m && CHAT) fbSend(w.dataset.m, {click: w.dataset.c}); }, true);
@@ -1137,6 +1140,7 @@ function ask(text) {
   text = String(text || "").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 3000);
   if (!text || BUSY) return;
   if (THE) return X24App.ask(text);
+  if (ATHOME.test(text) && Date.now() - GEOAT > 30000) GEO = null;
   BUSY = true;
   const byVoice = VOICE; VOICE = false; if (window.MaiWake) MaiWake.pause("ask", true);
   if (window.MaiSpeak) MaiSpeak.prime(); // đang trong lúc khách bấm: mở khoá phát tiếng (iPhone), dừng câu đang đọc
@@ -1145,7 +1149,7 @@ function ask(text) {
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang nghĩ...</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qI").style.height = "41px"; $("#qB").disabled = true;
   ensureChat().then(c => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text, ...(GEO ? {geo: GEO} : {}), ...(window.MaiMusic && MaiMusic.playing() ? {mus: 1} : {}), ...(window.MaiMusic ? {mv: 1} : {})}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, weather: j.weather || null, go_ad: j.go_ad || null, tel: j.tel || null, quiet: !!j.quiet, eld: j.eld || "", care: j.care || "", call: j.call || null, music: j.music || null, news: j.news || null, products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, home: j.home || null, weather: j.weather || null, go_ad: j.go_ad || null, tel: j.tel || null, quiet: !!j.quiet, eld: j.eld || "", care: j.care || "", call: j.call || null, music: j.music || null, news: j.news || null, products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
       if (j.eld) { let z = null; try { z = localStorage.getItem("mai_fz"); } catch (e) {} if (!z) fzSet(1.15); }  /* người cao tuổi chưa chọn cỡ chữ: mặc định chữ lớn */
       if (j.suggested) TIPS.list = j.suggested;
       if (window.MaiMusic) MaiMusic.asked(j);

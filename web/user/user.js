@@ -184,7 +184,7 @@ function profile() {
     ['/cms/login?partner=1', 'pin', 'Ghim đối tác', 'Đưa cửa hàng lên bản đồ'],
   ];
   return `<div class="page-title"><div class="eyebrow">Tài khoản cá nhân</div><h1>Góc của ${esc(name.split(/\s+/).pop())}</h1></div><div class="profile-layout">
-    ${wallet}${card}
+    ${wallet}${card}<div id="homeBox"></div>
     <section class="section"><div class="me-links">${links.map(([href, ic, t, s]) => `<a href="${href}"><span class="shortcut-icon">${icon(ic, 20)}</span><span><b>${t}</b><small>${s}</small></span></a>`).join('')}</div></section>
     <details class="panel me-pw"><summary>Đổi mật khẩu</summary><form id="pwForm"><div class="form-field"><label for="currentPassword">Mật khẩu hiện tại</label><input id="currentPassword" type="password" autocomplete="current-password" required></div><div class="form-field"><label for="newPassword">Mật khẩu mới</label><input id="newPassword" type="password" autocomplete="new-password" required minlength="8"></div><button type="submit" class="primary-btn">Đổi mật khẩu</button></form></details>
     <button type="button" class="outline-btn me-out" data-action="logout">Đăng xuất</button></div>`;
@@ -286,6 +286,7 @@ function render() {
   const current = ['discover', 'browse', 'saved', 'profile', 'xu'].includes(page) ? page : 'discover';
   $('#view').innerHTML = ({ discover, browse, saved: savedView, profile, xu: xuView })[current]();
   placeAd(current);
+  if (window.X24Address) X24Address.mount($('#homeBox'));
   $$('[data-nav]').forEach(link => link.classList.toggle('active', link.dataset.nav === current || (current === 'browse' && link.dataset.nav === 'discover')));
   $('#accountName').textContent = state.user.full_name || state.user.username;
   $('#avatar').textContent = (state.user.full_name || state.user.username).trim().charAt(0).toUpperCase();

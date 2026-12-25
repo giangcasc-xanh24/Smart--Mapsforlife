@@ -37,7 +37,11 @@ def profile(uid):
 
 
 def ctx(p, lang="vi"):
-    """Dòng đưa vào câu lệnh của AI (phần thay đổi theo câu hỏi)."""
+    """Dòng đưa vào câu lệnh của AI (phần thay đổi theo câu hỏi). p["note"]: đang dùng ở đâu (app cho ông bà)."""
+    return _who(p, lang) + str((p or {}).get("note") or "")
+
+
+def _who(p, lang):
     if not p:
         return ("\nNGƯỜI DÙNG: khách chưa đăng nhập, gọi \"anh/chị\"." if lang == "vi" else "\nUSER: guest (not logged in).")
     g = {"male": "nam", "female": "nữ"}.get(p["gender"], "chưa cho biết")
