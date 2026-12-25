@@ -4,7 +4,10 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -40,6 +43,7 @@ import android.widget.Toast
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.xanh24.go.chung.Stage
+import com.xanh24.go.chung.Zing
 import org.json.JSONObject
 
 /**
@@ -64,6 +68,15 @@ class MainActivity : Activity() {
     private var fullCb: WebChromeClient.CustomViewCallback? = null
     private var update: Updater.Release? = null // đang chờ người dùng bật "Cho phép từ nguồn này"
     private val stage: Stage by lazy { Stage(this, { web?.evaluateJavascript(it, null) }, ::keepOn) }
+    private val battery = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            val level = Charge.check(this@MainActivity, i) ?: return
+            val w = web
+            if (level > 0 && (!front || failed || w == null)) return Charge.tell(this@MainActivity, level)
+            // Trang cũ còn mở từ trước bản có x24-batt.js thì trả lời không phải true: để máy tự báo
+            w?.evaluateJavascript("!!(window.x24Batt&&window.x24Batt($level))") { ok -> if (level > 0 && ok != "true") Charge.tell(this@MainActivity, level) }
+        }
+    }
     private val origin = BuildConfig.SERVER_URL.trimEnd('/')
     private val host = Uri.parse(origin).host.orEmpty().removePrefix("www.")
 
@@ -86,6 +99,9 @@ class MainActivity : Activity() {
         }
         runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).registerDefaultNetworkCallback(cb); netCb = cb }
         ui.postDelayed({ checkUpdate() }, 6_000)
+        registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        Charge.watch(this)
+        askNotes()
     }
 
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("url", last) }
@@ -96,10 +112,19 @@ class MainActivity : Activity() {
         if (canInstall()) { update = null; runUpdate(r) }
     }
 
-    override fun onStart() { super.onStart(); web?.onResume() }
+    /** Android 13 trở lên phải xin quyền mới hiện được thông báo: hỏi một lần, từ lần mở app thứ hai. */
+    private fun askNotes() {
+        val p = getSharedPreferences("go", MODE_PRIVATE)
+        val n = p.getInt("opens", 0)
+        if (n < 3) p.edit().putInt("opens", n + 1).apply()
+        if (Build.VERSION.SDK_INT >= 33 && n == 1 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            ui.postDelayed({ if (front && media == null && geo == null) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTE_ASK) }, 4_000)
+    }
+
+    override fun onStart() { super.onStart(); front = true; web?.onResume() }
 
     /** Khung nổi (nhạc, phim của Mai) vẫn hiện hình nên trang chạy tiếp; tắt màn hình hoặc đóng khung nổi mới tới đây. */
-    override fun onStop() { web?.onPause(); super.onStop() }
+    override fun onStop() { front = false; web?.onPause(); super.onStop() }
 
     override fun onUserLeaveHint() { super.onUserLeaveHint(); stage.leaving() }
 
@@ -113,6 +138,8 @@ class MainActivity : Activity() {
     private fun keepOn() { stage.keepOn(stage.music || full != null) }
 
     override fun onDestroy() {
+        front = false
+        runCatching { unregisterReceiver(battery) }
         netCb?.let { cb -> runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) } }
         ui.removeCallbacksAndMessages(null)
         web?.destroy()
@@ -155,7 +182,7 @@ class MainActivity : Activity() {
             WebViewCompat.addWebMessageListener(w, "X24GoPort", setOf(origin)) { _, m, _, mainFrame, _ ->
                 if (mainFrame) runCatching { JSONObject(m.data ?: "{}") }.getOrNull()?.let { onPage(it) }
             }
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1};$SHARE_JS", setOf(origin))
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1};$SHARE_JS", setOf(origin))
         }
         root.addView(w, 0, FrameLayout.LayoutParams(-1, -1))
         web = w
@@ -276,6 +303,8 @@ class MainActivity : Activity() {
     private fun onPage(m: JSONObject) {
         if (stage.take(m)) return
         when (m.optString("k")) {
+            "zing" -> Zing.open(this, m.optString("q"))
+            "batt" -> Charge.voice(this, m.optBoolean("voice"))
             "save" -> saved(Link.save(this, "xanh24-${System.currentTimeMillis()}.png", m.optString("data")))
             "share" -> {
                 val text = listOf(m.optString("text").ifEmpty { m.optString("title") }, m.optString("url")).filter { it.isNotEmpty() }.joinToString("\n").take(4000)
@@ -352,6 +381,9 @@ class MainActivity : Activity() {
         private const val FILES = 1
         private const val MEDIA_ASK = 2
         private const val GEO_ASK = 3
+        private const val NOTE_ASK = 4
+        /** App đang ở trước mặt người dùng. */
+        @Volatile var front = false
         private val GEO = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         private val MEDIA = mapOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE to Manifest.permission.RECORD_AUDIO, PermissionRequest.RESOURCE_VIDEO_CAPTURE to Manifest.permission.CAMERA)
         /** WebView không có bảng chia sẻ của máy: nối navigator.share sang app (chữ và đường link, không gửi tệp). */

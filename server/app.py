@@ -61,6 +61,7 @@ from mai_call import call_bp  # noqa: E402
 from mai_care import care_bp, init_care  # noqa: E402
 from mai_home import hm as mai_home_bp, init_home  # noqa: E402
 from mai_app import init_mai_app, ma as mai_app_bp  # noqa: E402
+from x24_kyc import init_kyc, kyc_bp  # noqa: E402
 from mai_films import init_films, movies_bp  # noqa: E402
 from mai_music import init_music, music_bp  # noqa: E402
 from mai_news import init_news, news_bp  # noqa: E402
@@ -152,6 +153,7 @@ app.register_blueprint(mai_home_bp)
 app.register_blueprint(call_bp)
 app.register_blueprint(music_bp)
 app.register_blueprint(movies_bp)
+app.register_blueprint(kyc_bp)
 app.register_blueprint(news_bp)
 app.register_blueprint(xc)
 app.register_blueprint(console)
@@ -401,6 +403,7 @@ def home_signed_in():
 # Tab Khám phá (sự kiện, địa điểm, ẩm thực, phim rạp) và tab Giải trí (X24 Comedy, sau này thêm trò chơi)
 @app.route("/kham-pha")
 @app.route("/giai-tri")
+@app.route("/xac-thuc")
 def tab_page():
     response = send_from_directory(os.path.join(LEGACY_WEB_DIR, request.path.strip("/")), "index.html", conditional=False)
     response.headers["Cache-Control"] = "no-store"
@@ -1986,6 +1989,7 @@ def create_app():
         init_care(log=lambda m: print(m))  # Mai chăm sóc người thân + kết nối người dùng (x24_care*, x24_friends, x24_room*) chỉ khi thêm XANH24_CARE=1
         init_mai_app(log=lambda m: print(m))  # app "Xanh24 Go! Cho ông bà": máy đã gắn (x24_mai_devices) chỉ khi thêm XANH24_MAI_APP=1
         init_home(log=lambda m: print(m))  # địa chỉ nhà của người dùng (x24_homes); tắt bằng XANH24_HOME=0
+        init_kyc(log=lambda m: print(m))  # xác thực chân dung (x24_kyc); chỉ bật khi có XANH24_KYC_KEY
         init_films(log=lambda m: print(m))  # Mai gợi ý phim mỗi ngày (x24_movies, x24_movie_taste); tắt bằng XANH24_MOVIES=0
         init_music(log=lambda m: print(m))  # Mai mở nhạc theo yêu cầu (x24_music*); tắt bằng XANH24_MUSIC=0
         init_news(log=lambda m: print(m))  # Mai kể tin thời sự (x24_news); tắt bằng XANH24_NEWS=0

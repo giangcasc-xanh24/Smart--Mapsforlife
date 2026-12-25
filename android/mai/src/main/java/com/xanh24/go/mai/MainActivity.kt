@@ -276,7 +276,7 @@ class MainActivity : Activity() {
             .put("canCall", Phone.can(this)).put("wakeOk", EarService.micOk(this) && Ear.available(this))
             .put("overlay", Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this)).put("owner", owner).put("pin", prefs.pin)
             .put("always", prefs.always).put("batt", (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName))
-            .put("pip", true).put("voiceCan", Voice.available(this)).put("voice", voice.on)
+            .put("pip", true).put("zing", true).put("voiceCan", Voice.available(this)).put("voice", voice.on)
             .put("geoCan", true).put("trk", true).put("geoOk", Place.allowed(this)).put("gps", Place.on(this)).put("vc", BuildConfig.VERSION_CODE)
             .put("srcOk", Build.VERSION.SDK_INT < 26 || owner || packageManager.canRequestPackageInstalls())
     }
@@ -337,6 +337,7 @@ class MainActivity : Activity() {
             "sheet" -> { sheet = m.optBoolean("on"); if (!sheet) track(false) }
             "keep" -> { keep = m.optBoolean("on"); keepOn() }
             "link" -> leave { Link.open(this, m.optString("url")) }
+            "zing" -> leave { com.xanh24.go.chung.Zing.open(this, m.optString("q")) }
             "save" -> { val ok = Link.save(this, m.optString("name"), m.optString("data")); emit(JSONObject().put("t", "saved").put("ok", ok)) }
             "nav" -> leave {
                 val ok = Place.guide(this, m.optDouble("lat"), m.optDouble("lng"), m.optString("mode") == "foot", m.optString("url"))

@@ -1,6 +1,7 @@
 package com.xanh24.go.mai
 
 import org.junit.Assert.assertEquals
+import com.xanh24.go.chung.LowBattery
 import org.junit.Test
 
 class LowBatteryTest {

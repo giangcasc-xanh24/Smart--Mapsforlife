@@ -264,6 +264,9 @@ sysm = json.dumps(calls[-1], ensure_ascii=False)
 check("MỞ NHẠC: Mai mở được" in sysm and "TIN THỜI SỰ" in sysm and "viết trống, không xưng hô" in sysm, "AI biết Mai mở được nhạc và có tin để trò chuyện")
 m = c.get(f"/api/public/guest/{t['token']}").get_json()
 check(any(x.get("music") for x in (m.get("msgs") or m.get("chat", {}).get("msgs"))), "mở lại cuộc trò chuyện vẫn thấy danh sách bài")
+z = lambda q: (K.handle(q) or {}).get("music") or {}
+check([z(q).get("q") for q in ("Mở bolero trên Zing MP3", "Mai ơi mở bài Hoa Nở Không Màu bằng zing mp3 nhé", "nghe Sơn Tùng trên Zing", "mở zing mp3", "mở nhạc zing mp3 bài Lạc Trôi")] == ["Bolero", "Hoa Nở Không Màu", "Sơn Tùng", "", "Lạc Trôi"], "mở nhạc bằng app Zing MP3: tách đúng tên bài, ca sĩ")
+check(all(z(q).get("zing") and not z(q)["items"] for q in ("bật app zing lên", "mở ứng dụng zing mp3 giúp tôi")) and not z("zing mp3 là gì").get("zing") and not K.zing("Mở bài Nơi này có anh", "mở bài nơi này có anh"), "chỉ mở Zing khi khách nhờ, không lấy nhạc của Zing")
 os.environ["XANH24_MUSIC"] = os.environ["XANH24_NEWS"] = "0"
 check(ask("Mở nhạc bolero").get("kind") != "music" and ask("hôm nay có tin gì mới").get("kind") != "news", "tắt được bằng biến môi trường")
 print(f"OK {ok} kiểm tra")

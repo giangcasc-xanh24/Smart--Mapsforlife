@@ -166,6 +166,7 @@
     return new Blob([b], {type: "audio/wav"});
   }
   function text(x) {
+    if (W.X24Voice) X24Voice.hear(x);
     var fd = new FormData(); fd.append("audio", wav(x), "q.wav"); fd.append("lang", "vi"); fd.append("sec", (x.length / RATE).toFixed(1));
     return fetch("/api/public/mai/stt", {method: "POST", body: fd}).then(function (r) { return r.json().catch(function () { return {}; }); })
       .then(function (j) { if (!j.ok) throw new Error("stt:" + (j.error || "")); return strip(j.text); });

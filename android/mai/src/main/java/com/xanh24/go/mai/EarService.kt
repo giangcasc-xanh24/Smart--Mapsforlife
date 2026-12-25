@@ -25,6 +25,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.util.Log
+import com.xanh24.go.chung.LowBattery
 import org.json.JSONObject
 import java.util.Calendar
 import java.util.Locale

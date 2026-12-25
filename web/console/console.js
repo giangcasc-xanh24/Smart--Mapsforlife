@@ -30,7 +30,7 @@ const IC = {
   gate: '<path d="M5 21V6M3 21h4M5 9l16-4M5 12l16-4M21 5v3"/>', print: '<path d="M7 9V3h10v6M7 18H4v-8h16v8h-3M7 14h10v7H7z"/>', brief: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3M3 12h18"/>',
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
-const LOGO = '<span class="logo"><span>Xanh<em>24</em></span><i>GO!</i></span>';
+const LOGO = '<a class="logo" href="/" aria-label="Về trang chủ Xanh24 Go!"><span>Xanh<em>24</em></span><i>GO!</i></a>', HOME = '<a class="home" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Trang chủ</a>';
 
 /* ---------- thời gian, số ---------- */
 const TZ = {timeZone: "Asia/Ho_Chi_Minh"};
@@ -225,7 +225,7 @@ function login() {
   const want = new URLSearchParams(location.search).get("vai-tro"); if (R.some(r => r[0] === want)) role = want;
   document.title = "Đăng nhập · Trung tâm điều hành Xanh24 Go!";
   const draw = () => {
-    $("#app").innerHTML = `<div class="lg"><div class="pic">${LOGO}<h1>Trung tâm điều hành<br>toà nhà</h1><p>Quản lý trạm, khách, giao hàng và quảng cáo trong toà nhà của bạn.</p>
+    $("#app").innerHTML = `<div class="lg"><div class="pic"><div class="top">${LOGO}${HOME}</div><h1>Trung tâm điều hành<br>toà nhà</h1><p>Quản lý trạm, khách, giao hàng và quảng cáo trong toà nhà của bạn.</p>
       <ul><li>${ic("kiosk")}Theo dõi trạm tại sảnh theo thời gian thực</li><li>${ic("note")}Duyệt khách, giao hàng và quảng cáo</li><li>${ic("mai")}Huấn luyện trợ lý ảo Mai</li></ul></div>
     <div class="frm"><form id="lf"><h2>Đăng nhập</h2><p class="mu">Dành cho Ban quản lý, lễ tân và doanh nghiệp trong toà nhà.</p>
       <div style="font-weight:600;font-size:14px;margin-top:20px">Bạn là</div><div class="roles">${R.map(r => `<button type="button" data-r="${r[0]}" aria-pressed="${r[0] === role}">${ic(r[3])}${r[1]}<small>${r[2]}</small></button>`).join("")}</div>
@@ -294,7 +294,7 @@ function bindSearch() {
 function frame(cur) {
   const b = ME.building;
   if (ME.role === "bql" && cur !== "front-desk") {
-    $("#app").innerHTML = `<div class="sh"><aside class="sd" id="sd">${LOGO}<small>Quản trị toà nhà</small><nav>${NAV.map(([p, l, i]) => `<a href="${href(p)}" data-go="${p}" data-p="${p}" class="${p === cur ? "on" : ""}">${ic(i)}${l}<b hidden></b></a>`).join("")}</nav><div style="height:16px"></div>
+    $("#app").innerHTML = `<div class="sh"><aside class="sd" id="sd">${LOGO}<small>Quản trị toà nhà</small>${HOME}<nav>${NAV.map(([p, l, i]) => `<a href="${href(p)}" data-go="${p}" data-p="${p}" class="${p === cur ? "on" : ""}">${ic(i)}${l}<b hidden></b></a>`).join("")}</nav><div style="height:16px"></div>
       <a class="mai" href="${href("mai")}" data-go="mai"><img src="/assets/home/mai-face.jpg" alt=""><span><b>Trợ lý ảo Mai</b><small>Dạy Mai trả lời khách</small></span></a></aside>
       <div style="min-width:0"><div class="tp"><button class="mn" id="mn" aria-label="Mở menu">${ic("menu")}</button><div class="bd"><span class="ic">${ic("book")}</span>${ME.buildings ? `<select id="bs" aria-label="Chọn toà nhà">${ME.buildings.map(x => `<option value="${esc(x.slug)}" ${x.slug === b.slug ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : `<span>${esc(b.name)}<small>${esc(b.address)}</small></span>`}</div>
       ${searchBox("Tìm doanh nghiệp, khách, thông báo")}<span class="sp"></span>${usrBtn()}</div><main id="pg"></main></div></div>`;
@@ -302,7 +302,7 @@ function frame(cur) {
     if ($("#bs")) $("#bs").onchange = e => { localStorage.setItem(KEY + "_b", e.target.value); start(); };
   } else {
     const nav = ME.role === "letan" ? LETAN : ME.role === "bql" ? ["front-desk", ""] : [];
-    $("#app").innerHTML = `<div class="fd"><header class="fdh"><div>${LOGO}</div><div class="pl">${ME.role === "tenant" ? esc(ME.unit) : "Lễ tân"}<small>${esc(b.name)}${ME.role === "tenant" && ME.floor ? " · tầng " + esc(ME.floor) : ""}</small></div>${ME.role === "tenant" ? '<span class="sp"></span>' : searchBox("Tìm doanh nghiệp, khách, số nội bộ") + '<span class="sp"></span>'}
+    $("#app").innerHTML = `<div class="fd"><header class="fdh"><div>${LOGO}</div>${HOME}<div class="pl">${ME.role === "tenant" ? esc(ME.unit) : "Lễ tân"}<small>${esc(b.name)}${ME.role === "tenant" && ME.floor ? " · tầng " + esc(ME.floor) : ""}</small></div>${ME.role === "tenant" ? '<span class="sp"></span>' : searchBox("Tìm doanh nghiệp, khách, số nội bộ") + '<span class="sp"></span>'}
       <div class="ck num"><span id="ck"></span><small>${today()}</small></div>${usrBtn()}</header><main>${nav.length ? `<div class="tabs" style="margin-bottom:16px">${nav.map(p => { const x = NAV.find(y => y[0] === p); return `<a class="btn ${p === cur ? "n" : ""}" href="${href(p)}" data-go="${p}">${ic(x[2])}${p === "front-desk" ? "Quầy lễ tân" : x[1]}</a>`; }).join("")}</div>` : ""}<div id="pg"></div></main></div>`;
     const tick = () => { const c = $("#ck"); if (c) c.textContent = hm(now()); }; tick(); clearInterval(frame.t); frame.t = setInterval(tick, 5000);
   }
