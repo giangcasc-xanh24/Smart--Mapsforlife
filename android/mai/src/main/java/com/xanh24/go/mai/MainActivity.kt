@@ -384,6 +384,8 @@ class MainActivity : Activity() {
         Place.find(this) { l -> emit(JSONObject().put("t", "geo").apply { if (l == null) put("err", "none") else put("lat", l.latitude).put("lng", l.longitude) }) }
     }
 
+    fun onBattery(level: Int, say: Boolean = true) = emit(JSONObject().put("t", "batt").put("level", level).put("say", say))
+
     private var sheet = false // đang mở bản đồ, ví… đè lên màn Mai: nút Quay lại của máy thì đóng trang đó
     private var keep = false // đang dẫn đường: giữ màn sáng
     private var untrack: (() -> Unit)? = null

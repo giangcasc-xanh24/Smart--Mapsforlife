@@ -110,7 +110,10 @@
     })();
   }
   async function answer(t) { st("speak"); D.body.classList.add("ans"); show(esc(t), t.length > 160); await speak(t); }
-  function rest() { if (CALL) return; if (SH) SH.hidden = false; mic(false); st(W.MaiMusic && MaiMusic.playing() ? "play" : "idle"); send({k: "wake", on: true}); notes(); }
+  /* Máy sắp hết pin (EarService báo): nói một lần, thẻ nhắc còn đó tới khi cắm sạc. Đang nói chuyện thì nói xong mới nhắc. */
+  var BAT = 0, BATSAY = false;
+  function low() { BATSAY = false; notes(); hear({kind: "", text: a(cap(P()) + " ơi, máy sắp hết pin rồi, còn " + BAT + " phần trăm. " + cap(P()) + " cắm sạc giúp " + I() + " nhé")}); }
+  function rest() { if (CALL) return; if (BATSAY) return low(); if (SH) SH.hidden = false; mic(false); st(W.MaiMusic && MaiMusic.playing() ? "play" : "idle"); send({k: "wake", on: true}); notes(); }
   function halt() { GEN++; if (W.MaiSpeak) MaiSpeak.stop(); send({k: "stop", drop: true}); rest(); }
 
   /* Cuộc gọi với người nhà (web/js/x24-call.js): từ lúc đổ chuông tới khi tắt máy thì nhả micro, tắt nhạc, Mai im; xong lại chờ "Mai ơi" */
@@ -343,7 +346,8 @@
     return null;
   }
   function notes() {
-    var e = $("#note"); if (!CARE) { e.innerHTML = ""; return; }
+    var e = $("#note"); if (BAT) { e.innerHTML = '<div class="nt e"><p>Máy còn ' + BAT + "% pin. " + esc(cap(P())) + " cắm sạc giúp Mai nhé" + (ME.pron ? " ạ" : "") + "</p></div>"; return; }
+    if (!CARE) { e.innerHTML = ""; return; }
     var hot = {emergency: 0, silent: 1, msg: 2}, l = (CARE.notes || []).slice().sort(function (x, y) { return (hot[x.kind] == null ? 9 : hot[x.kind]) - (hot[y.kind] == null ? 9 : hot[y.kind]); }), n = l[0], h = new Date().getHours();
     if (n && n.kind === "msg" && locked() && !fresh()) { // chưa nhận ra giọng chủ nhân: chỉ báo có tin, không hiện, không đọc nội dung
       e.innerHTML = '<div class="nt"><p>' + esc(cap(P())) + " có " + l.length + ' tin nhắn mới</p><div class="btns"><button class="pri" data-mine="1">Mở tin nhắn</button></div></div>';
@@ -578,6 +582,7 @@
     if (m.t === "info") { var was = N.geoOk && N.gps, src = N.srcOk; Object.assign(N, m); if (N.geoOk && N.gps && !was && AGAIN && TOKEN && !CALL && (ST === "idle" || ST === "speak")) return retry(); if (N.srcOk && src === false && UPD && UPD.go) { UPD.go = false; return setting("update"); } if (ST === "idle" && TOKEN) { hello(); notes(); } return; }
     if (m.t === "pos") return push(m);
     if (m.t === "saved") { if (saved) saved(!!m.ok); return; }
+    if (m.t === "batt") { BAT = m.level; BATSAY = !!(m.level && m.say); if (TOKEN && !CALL && /^(idle|play)$/.test(ST)) { if (BATSAY) low(); else notes(); } return; }
     if (m.t === "back") return unsheet();
     if (m.t === "geo") { if (geoWait) geoWait(m); return; }
     if (m.t === "nav") { modal("<h2>Máy chưa có ứng dụng bản đồ. Nhờ con cháu cài Google Maps giúp nhé.</h2><button data-x=1>Đóng</button>"); return; }
