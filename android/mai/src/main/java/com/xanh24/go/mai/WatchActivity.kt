@@ -187,7 +187,7 @@ class WatchActivity : Activity() {
 
     private fun listen(g: Int, first: Boolean) {
         line?.text = a(p.replaceFirstChar { it.uppercase() } + " nói đi"); buzz(60)
-        stt = Stt(this, { t -> if (g == busy) line?.text = t }) { text, err ->
+        stt = Stt(this, null, { t -> if (g == busy) line?.text = t }) { text, err ->
             stt = null
             if (g == busy) when {
                 err == "mic" -> { askPermissions(); say(g, a("Đồng hồ chưa cho Mai dùng micro, bấm Cho phép giúp $i")) { quiet() } }

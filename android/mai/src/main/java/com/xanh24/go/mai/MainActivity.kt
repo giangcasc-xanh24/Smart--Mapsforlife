@@ -51,6 +51,7 @@ import java.util.Locale
  */
 class MainActivity : Activity() {
     private lateinit var prefs: Prefs
+    private val voice by lazy { Voice(this) }
     private lateinit var root: FrameLayout
     private val ui = Handler(Looper.getMainLooper())
     private var web: WebView? = null
@@ -219,6 +220,7 @@ class MainActivity : Activity() {
             .put("vol", Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 10f / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).coerceAtLeast(1))
             .put("canCall", Phone.can(this)).put("wakeOk", EarService.micOk(this) && Ear.available(this))
             .put("overlay", Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this)).put("owner", owner).put("pin", prefs.pin)
+            .put("voiceCan", Voice.available(this)).put("voice", voice.on)
     }
 
     private fun onPage(m: JSONObject) {
@@ -228,17 +230,31 @@ class MainActivity : Activity() {
                     .put("kind", if (resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"))
                 if (wakePending) { wakePending = false; emit(JSONObject().put("t", "wake")) }
             }
-            "key" -> { prefs.key = m.optString("key"); if (prefs.key.isEmpty()) EarService.quit(this) }
+            "key" -> { prefs.key = m.optString("key"); if (prefs.key.isEmpty()) { EarService.quit(this); voice.wipe() } }
             "wake" -> EarService.want(this, m.optBoolean("on"))
             "incall" -> { inCall = m.optBoolean("on"); keepOn() }
             "listen" -> {
                 EarService.want(this, false)
                 stt?.stop(true)
-                stt = Stt(this, { t -> emit(JSONObject().put("t", "partial").put("text", t)) }) { text, err ->
+                var one: Stt? = null
+                one = Stt(this, if (voice.on) voice else null, { t -> emit(JSONObject().put("t", "partial").put("text", t)) }) { text, err ->
                     stt = null
-                    emit(if (err.isEmpty()) JSONObject().put("t", "final").put("text", text) else JSONObject().put("t", "err").put("code", err))
-                }.also { it.start() }
+                    emit(if (err.isEmpty()) JSONObject().put("t", "final").put("text", text).put("who", one?.who.orEmpty()) else JSONObject().put("t", "err").put("code", err))
+                }
+                stt = one; one.start()
             }
+            "vbegin" -> voice.begin()
+            "vtake" -> { // ghi một câu đọc mẫu, rút dấu giọng ngay trên máy rồi bỏ đoạn ghi
+                EarService.want(this, false)
+                stt?.stop(true)
+                var r = "short"
+                val one = Stt(this, null, {}) { _, err -> stt = null; if (err != "cancel") emit(JSONObject().put("t", "vtake").put("why", err.ifEmpty { r })) }
+                one.onPcm = { r = voice.take(it) }
+                stt = one; one.start()
+            }
+            "vsave" -> { val ok = voice.save(m.optString("code")); emit(info("info")); emit(JSONObject().put("t", "vsave").put("ok", ok)) }
+            "vwipe" -> { if (voice.check(m.optString("code")) == 0) voice.wipe(); emit(info("info")) }
+            "code" -> emit(JSONObject().put("t", "code").put("r", voice.check(m.optString("code"))))
             "stop" -> { val drop = m.optBoolean("drop"); if (drop) tts?.stop(); stt?.stop(drop) }
             "tts" -> if (ttsOk) tts?.speak(m.optString("text").take(3500), TextToSpeech.QUEUE_FLUSH, null, "mai")
             "vol" -> {
