@@ -73,6 +73,16 @@ with app.app_context():
     r = H.act("chỉ đường về nhà", None, None)
     check(r and not r.get("home"), "chưa đăng nhập: không hiện ô lưu")
 
+# kết quả thật của máy tìm địa chỉ (25/12): quán ở đúng số nhà, chỗ trùng tên một phần
+geocode.search = lambda s, t, **k: [
+    {"name": "Nhà Hàng New York Sports Bar", "address": "38 Phố Bà Triệu, Tổ dân phố Lý Thường Kiệt, Hà Nội", "lat": 21.02364, "lng": 105.85086}] if "Triệu" in t else [
+    {"name": "Công an phường Ngọc Hà (Cơ sở 4)", "address": "252 Phố Kim Mã, Vạn Phúc, Hà Nội", "lat": 21.03179, "lng": 105.82333}] if "Kim" in t else [
+    {"name": "25 Ngõ 80 Phố Trịnh Xá", "address": "Trịnh Xá, Bắc Ninh", "lat": 21.11455, "lng": 105.93326}, {"name": "Trước số 7 Thôn Đoài 20", "address": "Đê Vân Phúc, Hà Nội", "lat": 21.15, "lng": 105.57}]
+check(H.find("38 Bà Triệu") == (21.02364, 105.85086, True), "đúng số nhà dù tên trả về là tên quán, người nói bỏ chữ phố")
+check(H.find("số 12 phố Kim Mã, phường Kim Mã")[2] is False, "đúng phố, khác số nhà: chỉ ghim tạm")
+check(H.find("số 25 ngõ 80 Chùa Láng") is None and H.find("số 7 thôn Đoài, xã Đông Anh") is None, "chỗ trùng tên một phần: bỏ")
+geocode.search = fake
+
 # API
 check(c.get("/api/public/home").status_code == 401 and c.put("/api/public/home", json={"address": "38 Bà Triệu"}).status_code == 401, "API: phải đăng nhập")
 check(c.get("/api/public/home", headers=U).get_json()["home"]["exact"] and c.get("/api/public/home", headers=V).get_json()["home"] is None, "API: ai chỉ thấy nhà người ấy")
