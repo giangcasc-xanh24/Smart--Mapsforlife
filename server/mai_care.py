@@ -382,11 +382,11 @@ def say_status(r):
 # ------------------------------------------------------------------ nối vào ô chat của Mai (x24_guest._ask_general)
 _REL = r"(bố|ba|mẹ|má|ông( nội| ngoại)?|bà( nội| ngoại)?|cụ|bác|cô|chú)"
 _OWN = r"( (tôi|mình|em|anh|chị|cháu|con|nhà mình|nhà em))?"
-_ASKST = re.compile(r"(tình hình|thế nào|sao rồi|ra sao|có khoẻ|có khỏe|khoẻ không|khỏe không|khoẻ chưa|có nói chuyện|có trò chuyện|có nhắn|có phản hồi|có ổn|ổn không|hỏi thăm)")
+_ASKST = re.compile(r"(tình hình|tình trạng|kiểm tra|cập nhật|có sao không|có gì (?:mới|lạ|bất thường)|thế nào|sao rồi|ra sao|có khoẻ|có khỏe|khoẻ không|khỏe không|khoẻ chưa|có nói chuyện|có trò chuyện|có nhắn|có phản hồi|có ổn|ổn không|hỏi thăm)")
 _SETUP = re.compile(r"nhờ mai chăm sóc|(nhờ|muốn|bật|cài|nhận|đăng ký|để|giúp|lập).{0,30}(mai|tài khoản|tính năng|chế độ).{0,40}(chăm|trông|để ý|bầu bạn|trò chuyện|theo dõi).{0,30}(bố|mẹ|ông|bà|cụ|người thân|người già|người cao tuổi|người lớn tuổi)"
                     r"|(lập|tạo|mở) tài khoản.{0,20}cho (bố|mẹ|ông|bà|cụ|người thân|người già)|(chế độ|tính năng) (mai )?(chăm sóc )?(người thân|người già|người cao tuổi|bố mẹ|ông bà)")
 _HOWTO = re.compile(r" (cách|tư vấn|hướng dẫn|làm sao|làm thế nào|bị|sau mổ|nên|thực đơn|bao nhiêu) ")
-_FILL = re.compile(r"(mai ơi|hôm nay|hôm qua|sáng nay|chiều nay|tối nay|mấy hôm nay|mấy ngày nay|dạo này|bây giờ|gần đây|tuần này|lúc này|rồi|với mai|nhỉ|nhé|vậy|ạ|không|chưa|có|đang|đã|của|ở nhà|sức khoẻ|cho|tôi|mình|em|anh|chị|cháu|con|nhà|mai|thì|là|giúp|biết|kể|xem|hỏi|về|được|nói|gì)")
+_FILL = re.compile(r"(mai ơi|hiện tại|hiện giờ|theo dõi|một chút|coi|thử|giùm|hộ|báo|muốn|cần|hãy|sáng|trưa|chiều|tối|nay|đi|với|còn|luôn|hôm nay|hôm qua|sáng nay|chiều nay|tối nay|mấy hôm nay|mấy ngày nay|dạo này|bây giờ|gần đây|tuần này|lúc này|rồi|với mai|nhỉ|nhé|vậy|ạ|không|chưa|có|đang|đã|của|ở nhà|sức khoẻ|cho|tôi|mình|em|anh|chị|cháu|con|nhà|mai|thì|là|giúp|biết|kể|xem|hỏi|về|được|nói|gì)")
 _CONNECT = re.compile(r"(kết bạn|kết nối (với )?(bạn|người (dùng|khác|quen|thân))|quét (mã|qr) (để )?kết (bạn|nối)|thêm bạn|trò chuyện (riêng|nhóm|chung)|tạo nhóm|lập nhóm|chat nhóm|nhắn tin (cho|với) (bạn|người)|tìm bạn (trên|trong) xanh24)")
 # "mời bạn bè trong danh bạ", "mời Lan tham gia Xanh24"; "mời bạn đi ăn" thì không phải
 _INVITE = re.compile(r" (?:(?:mời|rủ|kết bạn|kết nối|thêm bạn|gửi lời mời)(?: \S+){0,7} danh bạ|danh bạ(?: \S+){0,4} (?:mời|kết bạn|kết nối|gửi lời mời)|(?:mở|truy cập|vào|lấy|chọn)(?: \S+){0,3} danh bạ(?: của)?(?: (?:tôi|mình|điện thoại|máy|bác|ông|bà))"
@@ -397,12 +397,17 @@ _SYMS = re.compile(r"(đau (?:lưng|đầu|khớp|gối|bụng|ngực|chân|tay|
 _SPACE = lambda s: " " + re.sub(r"[^\wÀ-ỹ%/ ]+", " ", str(s or "").lower().replace("khỏe", "khoẻ")) + " "
 
 
+# không phải người thân đang được chăm: "ba món", "bố trí", "bố vợ", "mẹ bạn tôi"
+_NOTREL = re.compile(r" (?:bố (?:cục|trí|cáo|thí)|(?:bố|ba|mẹ|má|ông|bà) (?:vợ|chồng|nuôi|bạn|của bạn|xã|chủ|hàng xóm)|ba(?= (?:món|người|ngày|tháng|năm|tuần|giờ|cái|chiếc|con (?!trai|gái)|lần|nghìn|triệu|trăm|mươi|bữa|suất|vé|phòng|tầng|đêm|bộ|loại)))(?= )")
+
+
 def _which(raw, rows):
     """Câu nói tới người thân nào: theo tên, theo cách gọi, hoặc người duy nhất."""
     for r in rows:
         if re.search(rf" {re.escape(_short(r['elder_id']).lower())} ", raw):
             return r
     alias = {"ba": "bố", "má": "mẹ"}
+    raw = _NOTREL.sub(" ", raw)
     m = re.search(rf" {_REL} ", raw)
     if m:
         w = m.group(1).split(" ")[0]
@@ -458,6 +463,9 @@ def handle(question, uid, hist=None):
         if r and len(re.sub(rf"(?<= ){_FILL.pattern}(?= )", " ", _ASKST.sub(" ", rest)).split()) <= 1:
             return ans(say_status(r), "tab")
     if _SETUP.search(raw) and not _HOWTO.search(raw):
+        r = _which(raw, rows) if rows else None
+        if r:
+            return ans(f"Anh/chị đã lập phần chăm sóc cho {r['rel']} ({_nm(r['elder_id'])}) rồi ạ. {say_status(r)} Muốn thêm người khác thì mở mục Người thân & bạn bè nhé.", "tab")
         if mai_elder.state(question)["mode"] == "elder":
             return None
         return ans("Mai nhận lời ạ. Anh/chị lập giúp người thân một tài khoản, họ quét mã trên máy mình và bấm đồng ý là Mai bắt đầu bầu bạn, để ý sức khoẻ, và báo lại khi có chuyện hoặc lâu không thấy trả lời. "
@@ -479,6 +487,15 @@ def elder_state(st, uid, person=None):
     return st
 
 
+def carer_state(st, uid, question, hist=None):
+    """Chủ tài khoản đang nói tới người thân đã nhờ Mai chăm (câu này hoặc 2 câu trước) → AI được xem số liệu thật của người đó."""
+    if st.get("mode") in ("elder", "carer"):
+        return st
+    rows = caring(uid)
+    said = [question] + [h.get("q") for h in (hist or [])[-2:] if isinstance(h, dict)]
+    return dict(st, mode="carer") if rows and any(_which(_SPACE(x), rows) for x in said if x) else st
+
+
 def prompt(uid, st):
     """Đoạn thêm vào câu lệnh: Mai biết ai nhờ mình chăm, lời dặn, và (với người thân) ý chính về người được chăm."""
     if not uid or not enabled():
@@ -491,9 +508,10 @@ def prompt(uid, st):
         out += (". Hỏi thăm tự nhiên mỗi lần một ý (ăn ngủ, đau mỏi, thuốc theo đơn, hôm nay làm gì). Đừng đọc lại lời dặn, đừng nói như giám sát. "
                 "Nếu được hỏi thì nói thật: người thân chỉ nhận ý chính về sức khoẻ, tâm trạng và chuyện nguy cấp, không nhận nguyên văn, và tắt được trong mục Người thân.")
     if st.get("mode") == "carer":
-        mine = [r for r in caring(uid) if r["status"] == "active" and r["share"]]
+        mine = caring(uid)
         if mine:
-            out += "\nĐIỀU MAI BIẾT VỀ NGƯỜI THÂN CỦA HỌ (số liệu thật, không suy diễn thêm): " + " | ".join(f"{r['rel']} {_nm(r['elder_id'])}: {say_status(r)}" for r in mine)
+            out += ("\nNGƯỜI THÂN HỌ ĐÃ NHỜ MAI CHĂM (tài khoản đã lập rồi; số liệu thật, không suy diễn thêm): " + " | ".join(f"{r['rel']} {_nm(r['elder_id'])}: {say_status(r)}" for r in mine)
+                    + "\nHỏi về đúng những người này thì trả lời từ số liệu trên. Đừng nói Mai không xem được, đừng khuyên lập tài khoản hay quét mã lại (trừ khi số liệu ghi là chưa đồng ý).")
     return out
 
 
