@@ -24,6 +24,8 @@ import java.util.zip.ZipInputStream
 class Ear(private val ctx: Context, private val onWake: () -> Unit) {
     @Volatile private var on = false
     @Volatile var sens = 3
+    /** Đang tắt màn hình và chạy bằng pin: phòng yên thì nghỉ (Quiet). */
+    @Volatile var saving = false
     private var worker: Thread? = null
 
     @Synchronized fun start() {
@@ -58,11 +60,16 @@ class Ear(private val ctx: Context, private val onWake: () -> Unit) {
                 val match = WakeMatch(sens)
                 val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                 val buf = ShortArray(RATE / 10) // 0,1 giây
+                val quiet = Quiet()
+                val before = ArrayDeque<ShortArray>()
                 rec.startRecording()
                 while (on && !fired) {
                     val n = rec.read(buf, 0, buf.size)
                     if (n < 0) throw IllegalStateException("đọc micro lỗi $n")
                     if (n == 0 || am.mode != AudioManager.MODE_NORMAL) continue // đang có cuộc gọi: không nghe
+                    val loud = quiet.heard(Quiet.level(buf, n))
+                    if (saving && !loud) { before.addLast(buf.copyOf(n)); if (before.size > Quiet.PRE) before.removeFirst(); continue }
+                    while (before.isNotEmpty()) before.removeFirst().let { asr.acceptWaveForm(it, it.size) }
                     fired = if (asr.acceptWaveForm(buf, n)) {
                         val j = JSONObject(asr.result)
                         match.final(j.optString("text"), wakeConf(j.optJSONArray("result")))

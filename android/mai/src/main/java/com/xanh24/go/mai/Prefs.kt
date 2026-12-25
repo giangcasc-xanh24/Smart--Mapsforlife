@@ -25,6 +25,11 @@ class Prefs(ctx: Context) {
         get() = p.getInt("sens", 3)
         set(v) = p.edit().putInt("sens", v.coerceIn(1, 5)).apply()
 
+    /** Nghe "Mai ơi" cả khi điện thoại tắt màn hình (điện thoại thường). Tắt đi thì chỉ nghe lúc màn sáng hoặc đang cắm sạc. */
+    var always: Boolean
+        get() = p.getBoolean("always", true)
+        set(v) = p.edit().putBoolean("always", v).apply()
+
     var updateAt: Long
         get() = p.getLong("update_at", 0)
         set(v) = p.edit().putLong("update_at", v).apply()
