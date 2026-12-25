@@ -158,4 +158,28 @@ check("muted loop playsinline" in g and "X24Auth.set(TOKEN)" in g and "/claim" i
 check("function resumable" in g and "j.live" in g and "Trợ lý riêng của" in g and "Chuyển sang trợ lý riêng" in g,
       "vai của Mai: web/điện thoại là trợ lý riêng, chỉ phiên đang gắn kiosk mới là lễ tân toà nhà")
 
+# --- đang ở trong app Android Xanh24 Go! (26/12/2026): không mời cài app nữa, hiểu cả khi máy nghe "màn hình" thành "mặt hình"
+import mai_music
+UA = lambda v: {"User-Agent": f"Mozilla/5.0 (Linux; Android 14; wv) Xanh24GoApp/{v}"}
+tk = c.post("/api/public/guest/start", json={}).json["token"]
+def hoi(q, ua=None, **k): return c.post(f"/api/public/guest/{tk}/ask", json=dict(k, q=q), headers=ua or {}).json
+for q in ("Giảm độ sáng mặt hình", "giảm độ sáng màn hình đi", "Tối bớt màn hình đi", "tăng độ sáng mặt hình"):
+    check((mai_music.handle(q, scr=2) or {}).get("music", {}).get("cmd") == "bright", "chỉnh độ sáng: " + q)
+check(mai_music.light("soạn bài về mặt hình học", 2) is None, "câu khác có chữ gần giống thì không chỉnh độ sáng")
+r = hoi("Giảm độ sáng mặt hình", UA("0.3.0.128"), scr=2, mv=1)
+check(r["music"]["to"] == "dim" and "app" not in r["text"].lower(), "trong app: giảm độ sáng thật, không nhắc cài app")
+r = hoi("Giảm độ sáng màn hình", UA("0.1.0.120"), scr=1, mv=1)
+check(not r.get("music") and "Cập nhật" in r["text"], "app bản đầu chưa chỉnh được: mời cập nhật, không mời cài")
+calls.clear(); hoi("Xanh24 có gì hay cho người mới dùng vậy", UA("0.4.0.1"))
+sent = json.dumps(calls[-1], ensure_ascii=False)
+check("ĐANG Ở TRONG APP ANDROID" in sent and "khách chưa đăng nhập" in sent, "AI biết người dùng đang ở trong app, kể cả khi chưa đăng nhập")
+calls.clear(); hoi("Xanh24 có gì hay cho người mới dùng nhỉ")
+check("ĐANG Ở TRONG APP ANDROID" not in json.dumps(calls[-1], ensure_ascii=False), "mở bằng trình duyệt thì không")
+o = G._no_install({"links": [{"label": "App Android Xanh24 Go!", "url": "/tien-ich"}, {"label": "App Xanh24 Go! Cho ông bà", "url": "/tien-ich"}],
+                   "choices": [{"label": "Cài app Android", "ask": "Cách cài app Xanh24 Go!"}, {"label": "Mở nhạc êm", "ask": "Mở nhạc êm ru ngủ"}]})
+check([x["label"] for x in o["links"] + o["choices"]] == ["App Xanh24 Go! Cho ông bà", "Mở nhạc êm"], "bỏ nút mời cài app, giữ nút khác")
+r = c.get("/mai-nghe"); h = r.get_data(as_text=True)
+check(r.status_code == 200 and "/js/x24-auth" not in h and 'credentials: "omit"' in h and "lock: 1" in h, "màn hỏi Mai lúc máy khoá không gửi tài khoản")
+check("mở khoá" in hoi("Giảm độ sáng màn hình", UA("0.4.0.1"), lock=1)["text"], "máy đang khoá: nói rõ là chưa chỉnh được độ sáng")
+
 print(f"OK {ok} kiểm tra")

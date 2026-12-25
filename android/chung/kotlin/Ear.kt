@@ -1,4 +1,4 @@
-package com.xanh24.go.mai
+package com.xanh24.go.chung
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -19,9 +19,10 @@ import java.util.zip.ZipInputStream
 
 /**
  * Tai của Mai: chờ câu "Mai ơi" ngay trên máy. Tiếng nói chỉ đi qua bộ nhớ của app rồi bỏ, không ghi ra tệp, không gửi lên mạng.
- * Mô hình tiếng Việt (assets/vi.zip) được giải nén một lần vào bộ nhớ riêng của app.
+ * Dùng chung cho "Xanh24 Go!" và "Cho ông bà". [pack] trả về thư mục mô hình tiếng Việt: app Cho ông bà giải nén từ assets/vi.zip (fromAssets),
+ * app Xanh24 Go! tải về lúc người dùng bật.
  */
-class Ear(private val ctx: Context, private val onWake: () -> Unit) {
+class Ear(private val ctx: Context, private val pack: () -> File?, private val onWake: () -> Unit) {
     @Volatile private var on = false
     @Volatile var sens = 3
     /** Đang tắt màn hình và chạy bằng pin: phòng yên thì nghỉ (Quiet). */
@@ -45,7 +46,7 @@ class Ear(private val ctx: Context, private val onWake: () -> Unit) {
     @SuppressLint("MissingPermission") // nơi gọi đã kiểm tra quyền micro
     private fun loop() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-        val model = model(ctx) ?: return
+        val model = model(pack) ?: return
         val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(RATE / 5)
         while (on) {
             var rec: AudioRecord? = null
@@ -103,18 +104,18 @@ class Ear(private val ctx: Context, private val onWake: () -> Unit) {
 
         fun available(ctx: Context) = runCatching { ctx.assets.open("vi.zip").close() }.isSuccess
 
-        @Synchronized private fun model(ctx: Context): Model? {
+        @Synchronized private fun model(pack: () -> File?): Model? {
             model?.let { return it }
             return try {
                 LibVosk.setLogLevel(LogLevel.WARNINGS)
-                Model(unpack(ctx).absolutePath).also { model = it }
+                pack()?.let { Model(it.absolutePath) }?.also { model = it }
             } catch (e: Throwable) {
                 Log.e("Mai", "model: $e"); null
             }
         }
 
         /** Giải nén mô hình, bỏ thư mục ngoài cùng trong tệp zip. Tệp "ok" ghi sau cùng: dở dang (hết pin, hết chỗ) thì làm lại từ đầu. */
-        private fun unpack(ctx: Context): File {
+        fun fromAssets(ctx: Context): File {
             val dir = File(ctx.noBackupFilesDir, "vosk-vi")
             val size = ctx.assets.openFd("vi.zip").use { it.length }.toString()
             val ok = File(dir, "ok")

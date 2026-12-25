@@ -1136,11 +1136,13 @@ function wakeUi() {
     onState: (s, note) => { const h = $("#vH"); if (h) h.textContent = s === "load" ? "" : note || ""; if (window.MaiMusic) MaiMusic.mic(s === "hear" || s === "busy" || s === "ask"); }});
   if ($("#qM")) $("#qM").addEventListener("click", ev => { if (MaiWake.on()) { ev.stopImmediatePropagation(); ev.preventDefault(); if (!BUSY) { speakStop(); MaiWake.listen(); } } }, true);
 }
+let SAYN = 0, SAYNEXT = null;
 function speakMsg(text, btn, after) {
   if (!window.MaiSpeak || !text) return after && after();
   if (THE) return X24App.say(text);
   if (window.MaiWake) MaiWake.pause("say", true); /* Mai đang đọc: không nghe lại chính giọng mình */
-  let ended = false; const end = () => { if (ended) return; ended = true; setTimeout(() => { if (window.MaiWake) MaiWake.pause("say", false); if (after) after(); }, 250); };
+  const my = ++SAYN; if (after) SAYNEXT = after; /* câu sau chen vào câu trước: chỉ câu cuối cùng đọc xong mới nghe tiếp */
+  let ended = false; const end = () => { if (ended) return; ended = true; setTimeout(() => { if (my !== SAYN) return; if (window.MaiWake) MaiWake.pause("say", false); const f = SAYNEXT; SAYNEXT = null; if (f) f(); }, 250); };
   const lang = (CHAT && CHAT.lang) || "vi";
   const mark = on => { document.querySelectorAll(".say.on").forEach(b => b.classList.remove("on")); const b = btn && btn.isConnected ? btn : null; if (b && on) b.classList.add("on"); };
   const sp = MaiSpeak.say(text, lang, {onStart: () => mark(true), onEnd: () => { mark(false); end(); }, onNoVoice: () => {

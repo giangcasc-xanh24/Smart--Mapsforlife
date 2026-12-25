@@ -1,5 +1,6 @@
 package com.xanh24.go.mai
 
+import com.xanh24.go.chung.WakeMatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,4 +1,4 @@
-package com.xanh24.go.mai
+package com.xanh24.go.chung
 
 /**
  * Lúc máy tắt màn hình: phòng đang yên thì không chạy bộ nhận tiếng cho đỡ tốn pin, có tiếng động mới chạy. Không dính Android, để kiểm tra được.

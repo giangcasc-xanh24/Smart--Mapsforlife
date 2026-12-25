@@ -409,7 +409,7 @@ def think(question, lang="vi", hist=None, person=None, pf=None, near=None, geo=N
         if it:
             return {"kind": "answer", "text": (it.get("a_en") if lang == "en" and it.get("a_en") else it["a"]), "links": [],
                     "intent": it.get("t") or "", "model": "kho", "kb": it["id"]}
-    inapp = bool((person or {}).get("note"))  # đang ở trong app: câu trả lời chỉ đúng cho app, không dùng và không ghi kho chung
+    inapp = bool((person or {}).get("note")) or bool((person or {}).get("go") and re.search(r"\b(app|ứng dụng|cài|tải|màn hình|sáng|mai ơi)\b", question, re.I))  # đang ở trong app: câu trả lời chỉ đúng cho app, không dùng và không ghi kho chung
     if not hist and not card and not near and not care and not inapp and len(question) <= sb_mai.MAX_Q:
         # Kho hỏi–đáp: câu cùng nghĩa đã được Mai trả lời trước đó (không phải dữ liệu sống) → trả lại ngay, không gọi AI
         hit = mai_qa.lookup(mai_qa.GENERAL, question, lang)

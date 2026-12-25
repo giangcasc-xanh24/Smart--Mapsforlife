@@ -245,6 +245,15 @@ def guest_page(token=None):
     return r
 
 
+@xg.route("/mai-nghe")
+def lock_page():
+    """Màn hỏi Mai lúc điện thoại đang khoá (app Android Xanh24 Go!): không gửi tài khoản, chỉ hỏi chuyện chung."""
+    r = send_from_directory(os.path.join(os.path.dirname(WEB), "mai-nghe"), "index.html")
+    r.headers["X-Robots-Tag"] = "noindex"
+    r.headers["Cache-Control"] = "no-cache"
+    return r
+
+
 # ------------------------------------------------------------------ kiosk → phiên khách
 @xg.route("/api/public/guest/handoff", methods=["POST"])
 def handoff():
@@ -345,7 +354,7 @@ def ask(token):
     if not enabled():
         return jsonify(ok=False, error="Chưa bật mục Khách"), 404
     r = _row(token)
-    uid = _account()
+    uid = None if (request.get_json(silent=True) or {}).get("lock") else _account()  # máy đang khoá: coi như khách lạ
     if not r or not _can_read(r, uid):
         return jsonify(ok=False, error="Cuộc trò chuyện đã hết hạn"), 403
     if not _rate_ok("gask|" + _ip(), limit=15):
@@ -379,6 +388,10 @@ def ask(token):
             out = dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
     else:
         out = sb_mai.weather(r["building"], question, lang) or dict(sb_mai.answer(r["building"], question, lang), ok=True, ads=[], places=[], units=[])
+    if d.get("lock"):
+        import mai_music
+        if mai_music.light(mai_music._raw(question), 2):
+            out = {"kind": "music", "text": "Máy đang khoá nên Mai chưa chỉnh được độ sáng. Bạn mở khoá rồi bảo lại Mai nhé.", "by": "mau"}
     if (out.get("music") or {}).get("items") and not d.get("mv"):  # trang mở từ trước khi có trình phát: đừng nói là đang mở nhạc
         out["text"] = "Dạ, trang này đang là bản cũ nên chưa phát được nhạc. Mình đóng trang rồi mở lại, sau đó bảo Mai mở nhạc lần nữa nhé ạ."
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
@@ -421,6 +434,33 @@ IN_APP = ("\nNGƯỜI DÙNG ĐANG Ở TRONG APP \"Xanh24 Go! Cho ông bà\", đ�
           "Muốn lưu địa chỉ nhà thì họ chỉ cần nói: Nhập địa chỉ nhà. Muốn về nhà thì nói: Chỉ đường về nhà.")
 
 
+def _go_ver():
+    """Đang mở trong app Android Xanh24 Go! (WebView tự ghi tên app) thì trả về (số chính, số phụ), không thì None."""
+    m = re.search(r"Xanh24GoApp/(\d+)\.(\d+)", request.headers.get("User-Agent") or "")
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def _in_go(ver):
+    return (f"\nNGƯỜI DÙNG ĐANG Ở TRONG APP ANDROID \"Xanh24 Go!\" (bản {ver[0]}.{ver[1]}), đã cài xong. TUYỆT ĐỐI KHÔNG mời cài, tải app Xanh24 Go! hay bảo mở app; không nói \"trên web\", "
+            "không chọn trang K20, K12. Hỏi app có gì thì kể cách dùng ngay trong app. "
+            + ("Độ sáng màn hình Mai chỉnh được thật: họ chỉ cần nói \"giảm độ sáng màn hình\", \"tăng độ sáng\", \"để độ sáng 30 phần trăm\". " if ver >= (0, 2)
+               else "Bản này cũ, chưa chỉnh được độ sáng, chưa nghe nhạc khi sang app khác: mời họ CẬP NHẬT app (đóng app mở lại rồi bấm Cập nhật, hoặc tab Tiện ích). ")
+            + ("Gọi \"Mai ơi\" được cả khi app đã đóng, màn hình tắt, sau khi bật nút Bật gọi Mai ơi dưới ô chat. App tự cập nhật lúc 3 giờ sáng." if ver >= (0, 4) else ""))
+
+
+_APP_LINK = ("App Android Xanh24 Go!", "Cài ứng dụng Xanh24 Go!")
+_APP_ASK = re.compile(r"\b(cài|tải|cách tải|cài đặt)\b.{0,20}\b(app|ứng dụng|xanh24 go)", re.I)
+
+
+def _no_install(out):
+    """Đang ở trong app rồi: bỏ nút mời cài app."""
+    if out.get("links"):
+        out["links"] = [x for x in out["links"] if not (isinstance(x, dict) and x.get("label") in _APP_LINK)]
+    if out.get("choices"):
+        out["choices"] = [x for x in out["choices"] if not _APP_ASK.search(f"{x.get('label')} {x.get('ask')}" if isinstance(x, dict) else str(x))]
+    return out
+
+
 def _ask_general(question, lang, hist, geo=None, uid=None, playing=False, in_app=False, scr=0):
     """Trợ lý riêng trên web: đọc hồ sơ chủ tài khoản MỖI câu (tên, giới tính, tuổi) để xưng hô và tư vấn hợp người."""
     import mai_person
@@ -450,6 +490,11 @@ def _ask_general(question, lang, hist, geo=None, uid=None, playing=False, in_app
     person = mai_elder.person_for(person, care)
     if in_app and person and lang != "en":
         person = dict(person, note=IN_APP)
+    go = None if in_app else _go_ver()
+    if go:
+        if go < (0, 2):
+            scr = 0  # app bản cũ chưa có phần chỉnh độ sáng: mời cập nhật, đừng mời cài
+        person = dict(person or {"name": "", "full_name": "", "gender": "", "age": None, "pronoun": "", "call": "", "elder": False}, go=_in_go(go))
     # nguy cấp đang xảy ra → câu an toàn + nút gọi 115 ngay, trước AI, lối tắt và bộ lọc từ xấu
     out = mai_elder.emergency(question, lang, (person or {}).get("pronoun"))
     if not out:
@@ -482,6 +527,8 @@ def _ask_general(question, lang, hist, geo=None, uid=None, playing=False, in_app
         print(f"  (mai care: {type(e).__name__}: {e})")
     if out and out.get("text"):
         out["text"] = mai_person.personalize(out["text"], person)
+    if out and go:
+        _no_install(out)
     if out and care["mode"] == "elder":
         out["eld"] = care["pron"] or "bác"  # trang: chữ to hơn, lời mời nước gọi đúng ngôi
         if care["quiet"]:

@@ -69,6 +69,15 @@ object Charge {
 
     private fun notes(c: Context) = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
+    /** Thông báo thường, không kêu: app cần người dùng chạm vào một lần. */
+    fun note(c: Context, id: Int, title: String, text: String, open: PendingIntent? = null) {
+        if (Build.VERSION.SDK_INT >= 26) notes(c).createNotificationChannel(NotificationChannel("app", "Việc của ứng dụng", NotificationManager.IMPORTANCE_LOW))
+        @Suppress("DEPRECATION")
+        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, "app") else Notification.Builder(c)
+        val go = open ?: PendingIntent.getActivity(c, id, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        runCatching { notes(c).notify(id, b.setSmallIcon(R.drawable.ic_mai).setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true).setContentIntent(go).build()) }
+    }
+
     /** App không ở trước mặt: thông báo của máy, và đọc thành tiếng khi máy không để im lặng. */
     fun tell(c: Context, level: Int, done: () -> Unit = {}) {
         val n = notes(c)

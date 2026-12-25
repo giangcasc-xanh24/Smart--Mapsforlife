@@ -1,5 +1,6 @@
 package com.xanh24.go.mai
 
+import com.xanh24.go.chung.Ear
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -74,7 +75,7 @@ class EarService : Service() {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
-        ear = Ear(this) { ui.post { woke() } }
+        ear = Ear(this, { Ear.fromAssets(this) }) { ui.post { woke() } }
         self = this
         ui.postDelayed(poll, RING_MS)
         registerReceiver(power, IntentFilter().apply {
