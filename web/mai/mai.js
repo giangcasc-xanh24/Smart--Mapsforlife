@@ -32,9 +32,9 @@
   }
 
   /** anon: hỏi như khách lạ, không kèm mã đăng nhập, nên máy chủ không có gì riêng của ông bà để lộ. */
-  function api(path, body, method, anon) {
+  function api(path, body, method, anon, tok) {
     var o = {method: method || (body ? "POST" : "GET"), headers: {}, cache: "no-store"};
-    if (TOKEN && !anon) o.headers.Authorization = "Bearer " + TOKEN;
+    if (tok || (TOKEN && !anon)) o.headers.Authorization = "Bearer " + (tok || TOKEN);
     if (body) { o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(body); }
     if (W.AbortSignal && AbortSignal.timeout) o.signal = AbortSignal.timeout(75000);
     return fetch(path, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
@@ -284,13 +284,43 @@
   var saveKey = function (k) { KEY = k; send({k: "key", key: k}); if (!port) ls("x24_mai_key", k || null); };
   var pollT = 0;
   function pairAgain() { GEN++; W.X24_TOKEN = TOKEN = ""; CHAT = null; CARE = null; ls("x24_mai_chat", null); send({k: "wake", on: false}); if (W.MaiSpeak) MaiSpeak.stop(); saveKey(""); pair(); }
+  var PAIR = "";
+  function pairCode() {
+    return api("/api/public/mai-app/pair", {kind: N.kind || (Math.min(screen.width, screen.height) >= 600 ? "tablet" : "phone"), model: N.model || "", v: N.v || ""}).then(function (j) { saveKey(j.key); PAIR = j.code; return j; });
+  }
   function pair() {
     clearTimeout(pollT); full("<h1>Đang lấy mã…</h1>", true);
-    api("/api/public/mai-app/pair", {kind: N.kind || (Math.min(screen.width, screen.height) >= 600 ? "tablet" : "phone"), model: N.model || "", v: N.v || ""}).then(function (j) {
-      saveKey(j.key);
-      full('<div class="qr">' + (j.qr ? qrSvg(j.qr) : "") + "</div><h1>Nhờ con cháu quét mã này</h1><p>Dùng camera điện thoại của con cháu, đăng nhập Xanh24 rồi chọn người dùng máy này. Chỉ làm một lần.</p><p>Hoặc mở xanh24.com, mục Người thân &amp; bạn bè, chọn Gắn máy và nhập:</p><div class=\"cd6\">" + j.code.slice(0, 3) + " " + j.code.slice(3) + "</div>");
+    pairCode().then(function (j) {
+      full('<h1>Gắn máy này với tài khoản Xanh24</h1><button class="pri" id="lgB">Đăng nhập trên máy này</button><p>Hoặc dùng điện thoại khác: quét mã QR, hoặc vào xanh24.com, mục Người thân &amp; bạn bè, chọn Gắn máy rồi nhập số</p><div class="cd6">' + j.code.slice(0, 3) + " " + j.code.slice(3) + '</div><div class="qr">' + (j.qr ? qrSvg(j.qr) : "") + "</div><p>Chỉ làm một lần. Đăng nhập trên trang web thôi thì app chưa vào được.</p>");
+      $("#lgB").onclick = function () { signIn(); };
       poll();
     }).catch(function (e) { full("<h1>" + (e.status === 404 ? "Tính năng này chưa mở" : "Chưa kết nối được") + "</h1><p>" + esc(e.status ? e.message : "Kiểm tra Wi-Fi rồi thử lại nhé.") + '</p><button class="pri" id="rt">Thử lại</button>' + (port ? '<button data-set="wifi">Mở Wi-Fi</button>' : ""), true); $("#rt").onclick = pair; });
+  }
+  /* Chỉ có một điện thoại thì không tự quét mã của chính nó được: đăng nhập ngay ở đây.
+     Mã đăng nhập chỉ dùng để gắn máy rồi bỏ, máy giữ mã riêng của máy như khi quét QR. */
+  function signIn(up) {
+    var tk = ""; clearTimeout(pollT);
+    var f = function (label, name, more) { return "<label>" + label + '<input name="' + name + '" required ' + more + "></label>"; };
+    full("<h1>" + (up ? "Tạo tài khoản Xanh24" : "Đăng nhập Xanh24") + '</h1><form id="lgF">' + f("Tên đăng nhập", "username", 'autocomplete="username" autocapitalize="none" maxlength="40"') +
+      (up ? f("Số điện thoại", "phone", 'type="tel" autocomplete="tel"') + f("Email", "email", 'type="email" autocomplete="email"') : "") +
+      f("Mật khẩu", "password", (up ? 'minlength="8" autocomplete="new-password" placeholder="Chữ hoa, chữ thường, số"' : 'autocomplete="current-password"') + ' type="password"') +
+      '<p class="er" id="lgE" role="alert"></p><button class="pri" id="lgO">' + (up ? "Tạo tài khoản" : "Đăng nhập") + '</button></form><button id="lgU">' + (up ? "Đã có tài khoản" : "Chưa có tài khoản") + '</button><button id="lgX">Quay lại</button>' + (up ? "" : "<p>Quên mật khẩu thì vào xanh24.com để đặt lại.</p>"), true);
+    $("#lgU").onclick = function () { signIn(!up); }; $("#lgX").onclick = pair;
+    $("#lgF").onsubmit = function (ev) {
+      ev.preventDefault(); var d = {}, o = $("#lgO"); [].forEach.call(ev.target.elements, function (x) { if (x.name) d[x.name] = x.value; }); d.username = d.username.trim().toLowerCase(); if (!up) d.section = "user";
+      o.disabled = true; $("#lgE").textContent = "";
+      (tk ? claimBy(tk) : api(up ? "/api/cms/register" : "/api/cms/login", d, "POST", true).then(function (j) { return claimBy(tk = j.token); }))
+        .catch(function (e) { if ($("#lgE")) { o.disabled = false; $("#lgE").textContent = e.status ? e.message : "Mạng yếu, thử lại nhé."; } });
+    };
+  }
+  function claimBy(tok) {
+    var look = function () { return api("/api/public/mai-app/claim/" + PAIR, null, "GET", true, tok); };
+    return look().catch(function (e) { if (e.status !== 410) throw e; return pairCode().then(look); }).then(function (j) { // gõ lâu quá 10 phút thì lấy mã mới
+      var take = function (id) { return api("/api/public/mai-app/claim/" + PAIR, {care: id}, "POST", true, tok).then(helloSrv).then(enter); };
+      if (!j.people.length) return take(0);
+      full("<h1>Ai dùng máy này?</h1>" + j.people.map(function (p) { return '<button class="pri" data-w="' + p.id + '">' + esc(p.name) + "</button>"; }).join("") + '<button data-w="0">Chính tôi (' + esc(j.me) + ')</button><p class="er" id="lgE" role="alert"></p>', true);
+      [].forEach.call(D.querySelectorAll("#full [data-w]"), function (b) { b.onclick = function () { b.disabled = true; take(+b.dataset.w).catch(function (e) { b.disabled = false; if (e.status === 410) return pair(); if ($("#lgE")) $("#lgE").textContent = e.status ? e.message : "Mạng yếu, thử lại nhé."; }); }; });
+    });
   }
   function poll() { clearTimeout(pollT); pollT = setTimeout(function () { helloSrv().then(function (j) { if (j.status === "waiting") poll(); else enter(j); }).catch(poll); }, 3000); }
   function helloSrv() { return api("/api/public/mai-app/hello", {key: KEY, v: N.v || "", vc: 0}); }

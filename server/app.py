@@ -556,7 +556,7 @@ def static_files(p):
         abort(404)
     max_age = 3600 if p.startswith(("vendor/", "assets/")) else 0
     resp = send_from_directory(root, p, max_age=max_age)
-    if p.lower().endswith(EDGE_EXT):
+    if p.lower().endswith(EDGE_EXT) or p.startswith("vendor/mai-nghe/"):
         # Tệp tĩnh: CDN của Vercel giữ bản sao (khoá đệm theo từng bản triển khai → triển khai mới là có bản mới ngay). Trước đây
         # mỗi ảnh / js / css đều gọi vào hàm Python; lúc máy chủ vừa thức dậy, trang phải chờ tới 6–9 giây mới đủ hình.
         # Trình duyệt vẫn hỏi lại như cũ (max-age=0), chỉ là CDN trả lời thay máy chủ.

@@ -376,6 +376,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 <div id="mod"></div>
 <script src="/js/x24-auth.js"></script>
 <script src="/js/mai-voice.js"></script>
+<script src="/js/mai-wake.js"></script>
 <script src="/js/x24-pay.js"></script>
 <script src="/js/mai-speak.js"></script>
 <script src="/js/mai-care.js"></script>
@@ -1047,7 +1048,7 @@ function chatView() {
   const body = msgs.map((m, i) => { const s = bubble(m, prev, i); prev = m.src; return s; }).join("") + thirstView() + (back ? `<div class="msg a" id="hello"${TIPS.hello ? "" : " hidden"}>${esc(TIPS.hello)}</div>` : "");
   $("#view").innerHTML = `<div id="log">${body || `<div class="msg a">${isBld() ? "Xin chào, mình là Mai. Bạn cần hỏi gì về toà nhà, dịch vụ hay các điểm ăn uống, sự kiện quanh đây? Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé." : `Xin chào${USER ? " " + esc((USER.full_name || USER.username).split(" ").slice(-1)[0]) : ""}, mình là Mai của Xanh24. Mình giúp bạn tìm sự kiện, phim, địa điểm ở Hà Nội và đưa quảng cáo lên Xanh24 Go!. <span id="hello">${esc(TIPS.hello || "Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé.")}</span>${rememberLine()}`}</div>`}</div>
     <div class="bar">${cupMenu() || `<div class="chips">${sugHtml()}</div>`}
-    <form class="inp" id="fQ"><textarea id="qI" rows="1" maxlength="3000" placeholder="Nhập câu hỏi cho Mai…" aria-label="Nhập câu hỏi cho Mai" autocomplete="off" enterkeyhint="send"></textarea>${window.MaiSpeak ? `<button type="button" class="spk${readOn() ? " on" : ""}" id="qS" aria-pressed="${readOn()}" aria-label="Mai tự đọc câu trả lời" title="Mai tự đọc câu trả lời">${readOn() ? IC.spk : IC.spkOff}</button>` : ""}<button class="mic" id="qM" hidden aria-label="Hỏi Mai bằng giọng nói">${IC.mic}</button><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form><div class="vhint" id="vH" role="status" aria-live="polite"></div></div>`;
+    <form class="inp" id="fQ"><textarea id="qI" rows="1" maxlength="3000" placeholder="Nhập câu hỏi cho Mai…" aria-label="Nhập câu hỏi cho Mai" autocomplete="off" enterkeyhint="send"></textarea>${window.MaiSpeak ? `<button type="button" class="spk${readOn() ? " on" : ""}" id="qS" aria-pressed="${readOn()}" aria-label="Mai tự đọc câu trả lời" title="Mai tự đọc câu trả lời">${readOn() ? IC.spk : IC.spkOff}</button>` : ""}<button class="mic" id="qM" hidden aria-label="Hỏi Mai bằng giọng nói">${IC.mic}</button><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form><div class="vhint" id="vH" role="status" aria-live="polite"></div><div class="wkr"><button id="qW" hidden></button></div></div>`;
   sugBind(); tips();
   $("#log").addEventListener("click", ev => { const a = ev.target.closest("a,button"), w = a && a.closest("[data-m]");  /* lượt bấm thẻ bán hàng → KPI của Mai */
     if (w && w.dataset.m && CHAT) fbSend(w.dataset.m, {click: w.dataset.c}); }, true);
@@ -1086,6 +1087,7 @@ function chatView() {
   // Hỏi bằng giọng nói: nói xong tự gửi (xem /js/mai-voice.js)
   if (window.MaiVoice) MaiVoice.attach({btn: $("#qM"), input: $("#qI"), lang: () => (CHAT && CHAT.lang) || "vi", onText: t => ask(t),
     onState: (s, note) => { const h = $("#vH"); if (h) h.textContent = note || ""; if (window.MaiMusic) MaiMusic.mic(s === "listen" || s === "busy"); }});
+  wakeUi();
   const lg = $("#log"); lg.scrollTop = lg.scrollHeight;
   const lm = msgs[msgs.length - 1], qs = lg.querySelectorAll(".msg.q");  /* tin, danh sách bài dài hơn khung: để câu trả lời của Mai ở đầu khung, không trôi xuống cuối */
   if (lm && (lm.news || (lm.music && lm.music.items)) && qs.length) lg.scrollTop = qs[qs.length - 1].offsetTop - lg.offsetTop + qs[qs.length - 1].offsetHeight;
@@ -1101,17 +1103,32 @@ function ensureChat() {
 const READ = "x24_mai_read";
 function readOn() { return ls(READ) !== "0"; }
 function speakStop() { if (window.MaiSpeak) MaiSpeak.stop(); document.querySelectorAll(".say.on").forEach(b => b.classList.remove("on")); }
-function speakMsg(text, btn) {
-  if (!window.MaiSpeak || !text) return;
+/* Gọi "Mai ơi" rồi hỏi, không bấm nút (xem /js/mai-wake.js). VOICE: câu đang hỏi là câu nói → Mai trả lời xong thì nghe tiếp để hỏi thêm. */
+let VOICE = false;
+try { VOICE = !!sessionStorage.getItem("x24_by_voice"); sessionStorage.removeItem("x24_by_voice"); } catch (e) {}
+const speakOut = t => new Promise(ok => { const p = MaiSpeak.say(t, "vi", {onEnd: ok}); if (p && p.then) p.then(r => { if (r === false) ok(); }, ok); });
+function wakeUi() {
+  if (!window.MaiWake || !$("#qW")) return;
+  MaiWake.attach({btn: $("#qW"), onText: t => { if (BUSY) return MaiWake.done(true); VOICE = true; if (TAB !== "chat") { TAB = "chat"; render(); } ask(t); },
+    say: window.MaiSpeak && readOn() ? speakOut : null,
+    onState: (s, note) => { const h = $("#vH"); if (h) h.textContent = s === "load" ? "" : note || ""; if (window.MaiMusic) MaiMusic.mic(s === "hear" || s === "busy" || s === "ask"); }});
+  if ($("#qM")) $("#qM").addEventListener("click", ev => { if (MaiWake.on()) { ev.stopImmediatePropagation(); ev.preventDefault(); if (!BUSY) { speakStop(); MaiWake.listen(); } } }, true);
+}
+function speakMsg(text, btn, after) {
+  if (!window.MaiSpeak || !text) return after && after();
+  if (window.MaiWake) MaiWake.pause("say", true); /* Mai đang đọc: không nghe lại chính giọng mình */
+  let ended = false; const end = () => { if (ended) return; ended = true; setTimeout(() => { if (window.MaiWake) MaiWake.pause("say", false); if (after) after(); }, 250); };
   const lang = (CHAT && CHAT.lang) || "vi";
   const mark = on => { document.querySelectorAll(".say.on").forEach(b => b.classList.remove("on")); const b = btn && btn.isConnected ? btn : null; if (b && on) b.classList.add("on"); };
-  MaiSpeak.say(text, lang, {onStart: () => mark(true), onEnd: () => mark(false), onNoVoice: () => {
+  const sp = MaiSpeak.say(text, lang, {onStart: () => mark(true), onEnd: () => { mark(false); end(); }, onNoVoice: () => {
     const h = $("#vH"); if (h) h.textContent = lang === "en" ? "This browser has no English voice to read aloud." : "Trình duyệt này chưa có giọng đọc tiếng Việt. Thử mở bằng Microsoft Edge hoặc điện thoại."; }});
+  if (sp && sp.then) sp.then(r => { if (r === false) end(); }, end);
 }
 function ask(text) {
   text = String(text || "").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 3000);
   if (!text || BUSY) return;
   BUSY = true;
+  const byVoice = VOICE; VOICE = false; if (window.MaiWake) MaiWake.pause("ask", true);
   if (window.MaiSpeak) MaiSpeak.prime(); // đang trong lúc khách bấm: mở khoá phát tiếng (iPhone), dừng câu đang đọc
   const lg = $("#log"); document.body.classList.add("talk"); document.body.classList.remove("back"); { const h = $("#hello"); if (h && h.classList.contains("msg")) h.remove(); }
   if (!(CHAT && CHAT.msgs && CHAT.msgs.length)) lg.innerHTML = "";
@@ -1129,7 +1146,9 @@ function ask(text) {
     .catch(e => { CHAT && (CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: e.message || "Mai chưa trả lời được, bạn thử lại nhé.", units: [], src: "web"}])); })
     .finally(() => { BUSY = false; chatView();
       const last = (CHAT && CHAT.msgs || []).slice(-1)[0];
-      if (readOn() && last && last.a && last.q === text) speakMsg(last.a, [...document.querySelectorAll("[data-say]")].pop());
+      const next = byVoice && window.MaiWake ? () => MaiWake.done(!!(window.MaiMusic && MaiMusic.playing())) : null;
+      if (readOn() && last && last.a && last.q === text) speakMsg(last.a, [...document.querySelectorAll("[data-say]")].pop(), next); else if (next) setTimeout(next, 0);
+      if (window.MaiWake) MaiWake.pause("ask", false);
       if (!USER && !(window.MaiMusic && MaiMusic.playing())) inviteCheck(); });
 }
 

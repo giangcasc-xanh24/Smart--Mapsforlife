@@ -1,5 +1,6 @@
 # Xanh24 Go! Kiosk: build APK, ký bằng khoá phát hành (GitHub Secrets), đăng lên kho bản phát hành riêng tư.
 # - Mọi nhánh: build để kiểm tra code biên dịch được. KHÔNG tải APK lên làm artifact (repo công khai).
+#   Riêng "Mai cho ông bà" là app ai cũng tải được ở xanh24.com/tien-ich nên bản phát hành nằm ở GitHub Releases (không giới hạn lượt tải).
 # - Nhánh main (hoặc chạy tay): nếu đủ secrets thì ký, tải lên bucket riêng tư Supabase và đăng ký bản phát hành
 #   kênh "pilot". Admin đưa lên "stable" ở /admin → Đội màn hình. Màn hình tự cập nhật hằng ngày (2–4 giờ sáng).
 name: Xanh24 Go! Kiosk APK
@@ -12,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write  # tạo GitHub Release cho app Mai; các bước khác chỉ đọc
 
 concurrency:
   group: go-kiosk-${{ github.ref }}
@@ -95,7 +96,7 @@ jobs:
           fi
           find app/build/outputs/apk mai/build/outputs/apk -name '*.apk' -exec ls -la {} \;
           # Kho bản phát hành (Supabase gói miễn phí) từ chối tệp trên 50 MB: báo ngay ở PR, đừng đợi tới lúc đăng
-          BIG=$(find app/build/outputs/apk mai/build/outputs/apk -path '*/release/*' -name '*.apk' -size +52428800c)
+          BIG=$(find app/build/outputs/apk -path '*/release/*' -name '*.apk' -size +52428800c)
           [ -z "$BIG" ] || { echo "::error::APK quá 50 MB, kho không nhận: $BIG"; exit 1; }
 
       - name: Đăng bản phát hành (chỉ nhánh main)
@@ -105,6 +106,7 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           RELEASE_BUCKET: ${{ vars.XANH24_RELEASE_BUCKET || 'kiosk-releases' }}
           RELEASE_TOKEN: ${{ secrets.XANH24_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           RELEASE_API: ${{ vars.X24_SERVER_URL || 'https://www.xanh24.com' }}
         run: |
           set -euo pipefail
@@ -131,14 +133,21 @@ jobs:
             SHA=$(sha256sum "$APK" | cut -d' ' -f1)
             SIZE=$(stat -c %s "$APK")
             SIGNER=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
-            OBJ="$APP/${VC}.apk"
-            curl -fsS -X POST "$SUPABASE_URL/storage/v1/object/$RELEASE_BUCKET/$OBJ" \
-              -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" -H "apikey: $SUPABASE_SERVICE_KEY" \
-              -H "Content-Type: application/vnd.android.package-archive" -H "x-upsert: false" \
-              --data-binary @"$APK" > /dev/null
-            jq -n --arg app "$APP" --arg vn "$VN" --argjson vc "$VC" --arg sha "$SHA" --arg signer "$SIGNER" --argjson size "$SIZE" --arg path "$OBJ" \
+            OBJ="$APP/${VC}.apk"; STORE=supabase
+            if [ "$APP" = "go-mai" ]; then
+              STORE=github; TAG="mai-$VN"; FILE="Mai-cho-ong-ba-$VN.apk"; cp "$APK" "$RUNNER_TEMP/$FILE"
+              gh release create "$TAG" "$RUNNER_TEMP/$FILE" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+                --title "Mai cho ông bà $VN" --notes "App Android cho người lớn tuổi. Cách cài: https://www.xanh24.com/tien-ich"
+              OBJ="$GITHUB_REPOSITORY/releases/download/$TAG/$FILE"
+            else
+              curl -fsS -X POST "$SUPABASE_URL/storage/v1/object/$RELEASE_BUCKET/$OBJ" \
+                -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" -H "apikey: $SUPABASE_SERVICE_KEY" \
+                -H "Content-Type: application/vnd.android.package-archive" -H "x-upsert: false" \
+                --data-binary @"$APK" > /dev/null
+            fi
+            jq -n --arg app "$APP" --arg vn "$VN" --argjson vc "$VC" --arg sha "$SHA" --arg signer "$SIGNER" --argjson size "$SIZE" --arg path "$OBJ" --arg store "$STORE" \
               --arg notes "commit ${GITHUB_SHA::7}" \
-              '{app:$app, version_code:$vc, version_name:$vn, sha256:$sha, signer_sha256:$signer, size:$size, path:$path, channel:"pilot", notes:$notes}' \
+              '{app:$app, version_code:$vc, version_name:$vn, sha256:$sha, signer_sha256:$signer, size:$size, path:$path, storage:$store, channel:"pilot", notes:$notes}' \
               | curl -fsS -X POST "$RELEASE_API/api/admin/releases" -H "Authorization: Bearer $RELEASE_TOKEN" \
                   -H "Content-Type: application/json" --data-binary @- > /dev/null
             echo "::notice::Đã đăng $APP $VN (kênh thử nghiệm)."

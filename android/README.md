@@ -53,10 +53,10 @@ Chỉ ghép được loại LED. Không dùng thư viện native nên chạy c�
 - **Nhận giọng chủ nhân** (`Voice.kt`, tự chọn bật lúc cài máy): so giọng ngay trên máy bằng CAM++ thu gọn (`assets/voice.ort`, tạo bằng `android/tools/voice_model.py`) và `onnxruntime-mobile`. Dấu giọng và mã số chỉ nằm trong bộ nhớ riêng của app, gỡ máy là xoá. Khi bật, app tự ghi câu hỏi và gửi `/api/public/mai/stt` thay vì dùng bộ nhận giọng của máy.
   Giọng lạ: trang hỏi Mai như khách không đăng nhập, nên máy chủ không có gì riêng để lộ; dấu hiệu nguy cấp vẫn báo người nhà. Đúng giọng mà hỏi việc tiền bạc, hồ sơ sức khoẻ thì hỏi thêm mã số.
   Đo 25/12/2026 trên bộ ghi âm VIVOS (65 người, tiếng sạch, cùng buổi ghi, người lạ cùng giới): câu 1,5 đến 2,5 giây từ chối nhầm và nhận nhầm đều quanh 1 đến 2%; phòng ồn từ chối nhầm 2 đến 6%. Chưa đo người già, người cùng nhà, máy thật. Không chống được giọng phát lại từ máy ghi âm.
-  Kho bản phát hành (Supabase gói miễn phí) nhận tệp tối đa 50 MB; APK đang khoảng 50,2 triệu byte trên 52,4, thêm gì nặng thì phải tính lại.
+  Bản phát hành của app này nằm ở GitHub Releases (ai cũng tải được, không giới hạn lượt), không ở kho Supabase như app màn hình.
 - **Gọi thoại, gọi video với người nhà** qua mạng, không cần SIM: trang dùng `web/js/x24-call.js` (docs/GOI_THOAI_VIDEO.md). Nói "gọi video cho Lan" là nối máy luôn. Có người gọi tới thì trang hỏi `/api/public/mai-app/ring` 8 giây một lần; app ở phía sau thì `EarService` hỏi thay rồi hiện Mai lên, hoặc hiện thông báo có chuông.
   Điện thoại thường đang tắt màn và không cắm sạc thì Android cho máy ngủ, nên có thể không đổ chuông. Máy riêng cho Mai thì luôn đổ chuông khi có mạng.
-- Gắn máy: app hiện mã QR và 6 số, con cháu quét rồi chọn người dùng; máy giữ một khoá riêng thay cho đăng nhập. Gỡ máy ở mục Người thân & bạn bè là khoá hết tác dụng.
+- Gắn máy: bấm "Đăng nhập trên máy này" trong app, hoặc con cháu quét mã QR / nhập 6 số đang hiện rồi chọn người dùng; máy giữ một khoá riêng thay cho đăng nhập. Gỡ máy ở mục Người thân & bạn bè là khoá hết tác dụng.
 - **Máy riêng cho Mai**: Mai là màn hình chính, màn luôn mở, ban đêm tự tối. Khoá hẳn ứng dụng khác: Device Owner `adb shell dpm set-device-owner com.xanh24.go.mai/.AdminReceiver`, hoặc trong Cài đặt của Mai chọn "Khoá các ứng dụng khác" (ghim màn hình, bật lại máy thì phải mở Mai lại).
 - Đồng hồ: bật gỡ lỗi qua Wi-Fi trên đồng hồ, `adb connect <IP>` rồi `adb install Xanh24-…apk`. Bản đầu chạm để nói, chưa phát hiện ngã.
 

@@ -34,6 +34,9 @@ PROFILES = ("lcd", "led", "sb")
 # + Xanh24 Go! SB: kiosk cảm ứng cho toà nhà văn phòng (Smart Building, server/sb.py)
 APPS = {"go-kiosk": "Xanh24 Go! Kiosk", "go-kiosk-led": "Xanh24 Go! Kiosk LED", "go-sb": "Xanh24 Go! SB", "go-mai": "Mai cho ông bà"}
 # go-mai (server/mai_app.py) chỉ dùng chung kho bản phát hành; gắn máy bằng QR của con cháu, không nằm trong Đội màn hình
+# App cho người dùng, tải công khai ở /tien-ich (Giang 25/12/2026). App màn hình chỉ nằm ở /download sau mã PIN.
+PUBLIC_APPS = {"go-mai": "mai-cho-ong-ba"}
+GITHUB_PATH = r"giangcasc-xanh24/Smart--Mapsforlife/releases/download/[A-Za-z0-9._-]{1,60}/[A-Za-z0-9._-]{1,80}\.apk"
 APP_PROFILE = {"go-kiosk": "lcd", "go-kiosk-led": "led", "go-sb": "sb"}
 PAIR_TTL = 600          # mã ghép nối sống 10 phút
 CLOCK_SKEW = 300        # lệch giờ tối đa giữa máy và máy chủ
@@ -927,10 +930,12 @@ def fleet_logs(uid):
 
 
 # ------------------------------------------------------------------ kho bản phát hành APK (riêng tư) + tự cập nhật
-# Hai nơi lưu file APK:
+# Nơi lưu file APK:
 #   supabase: bucket riêng tư trên Supabase Storage (SUPABASE_URL, SUPABASE_SERVICE_KEY, XANH24_RELEASE_BUCKET).
 #             CI tải file lên bucket rồi gọi POST /api/admin/releases để đăng ký. Máy chủ chỉ phát link ký sống 10 phút (trang /download: xem _direct_url),
 #             nên không vướng giới hạn 4,5 MB của Vercel và link không dùng lại được.
+#   github:   GitHub Releases của kho mã công khai, chỉ cho app ai cũng tải được (go-mai). Supabase gói miễn phí chỉ cho 5 GB lượt tải mỗi tháng,
+#             vượt là chặn cả dự án, tức khoảng 100 lượt tải app 50 MB; GitHub Releases không giới hạn băng thông.
 #   local:    thư mục XANH24_DATA_DIR/releases trên máy chủ thuê; tải lên trực tiếp (multipart, trường "apk").
 # Kênh: "pilot" (vài màn thử trước) và "stable" (mọi màn). Màn kênh pilot nhận cả bản pilot lẫn stable.
 CHANNELS = ("pilot", "stable")
@@ -959,6 +964,8 @@ def release_url(r):
     if r["storage"] == "local":
         exp = now() + URL_TTL
         return f"/api/releases/file/{r['id']}?exp={exp}&sig={_local_sig(r['id'], exp)}"
+    if r["storage"] == "github":
+        return "https://github.com/" + r["path"]
     if r["storage"] == "supabase":
         import urllib.parse
         import urllib.request
@@ -1049,6 +1056,10 @@ def release_register():
             size = int(d.get("size") or 0)
         except (TypeError, ValueError):
             size = 0
+        if d.get("storage") == "github":
+            storage = "github"
+            if app not in PUBLIC_APPS or not re.fullmatch(GITHUB_PATH, path):
+                return _err("Đường dẫn GitHub Releases không hợp lệ")
         if not re.fullmatch(r"[A-Za-z0-9._/-]{3,200}", path) or ".." in path:
             return _err("Đường dẫn tệp trên kho không hợp lệ")
         if not re.fullmatch(r"[0-9a-f]{64}", sha):
@@ -1205,6 +1216,8 @@ def download_page_items():
     try:
         out = []
         for app, title in APPS.items():
+            if app in PUBLIC_APPS:  # ai cũng tải được ở trang Tiện ích, không lẫn với app màn hình
+                continue
             stable = latest_release("stable", 0, app)
             pilot = latest_release("pilot", stable["version_code"] if stable else 0, app)
             fname = title.replace("!", "").replace(" ", "-")
@@ -1280,3 +1293,51 @@ def download_release(rid):
         import urllib.parse
         url += ("&" if "?" in url else "?") + "download=" + urllib.parse.quote(f"{site['file']}_{r['version_name']}.apk")
     return redirect(url, 302)
+
+
+# ------------------------------------------------------------------ trang Tiện ích: app cho mọi người, không cần PIN
+def public_release(app):
+    """Bản chính thức mới nhất; chưa có bản chính thức nào thì lấy bản thử nghiệm để mọi người vẫn tải được."""
+    if app == "go-mai":
+        import mai_app
+        if not mai_app.enabled():
+            return None
+    if not enabled():
+        return None
+    return latest_release("stable", 0, app) or latest_release("pilot", 0, app)
+
+
+@device_v1.route("/tien-ich")
+@device_v1.route("/tien-ich/")
+def utilities_page():
+    from app import LEGACY_WEB_DIR
+    from flask import send_from_directory
+    return send_from_directory(os.path.join(LEGACY_WEB_DIR, "tien-ich"), "index.html")
+
+
+@device_v1.route("/api/public/tien-ich")
+def utilities_list():
+    out = []
+    for app, slug in PUBLIC_APPS.items():
+        try:
+            r = public_release(app)
+        except Exception as e:  # noqa
+            print(f"  (tiện ích: không đọc được bản phát hành: {type(e).__name__})")
+            r = None
+        if r:
+            out.append({"id": slug, "title": APPS[app], "version": r["version_name"], "size": r["size"], "at": r["created_at"],
+                        "trial": r["channel"] != "stable", "url": f"/tien-ich/tai/{slug}.apk"})
+    return jsonify(items=out)
+
+
+@device_v1.route("/tien-ich/tai/<slug>.apk")
+def utilities_download(slug):
+    from flask import redirect
+    app = next((a for a, s in PUBLIC_APPS.items() if s == slug), None)
+    r = public_release(app) if app else None
+    url = release_url(r) if r else None
+    if not url:
+        return _err("Chưa có bản tải về, bạn quay lại sau nhé", 404)
+    resp = redirect(url, 302)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp

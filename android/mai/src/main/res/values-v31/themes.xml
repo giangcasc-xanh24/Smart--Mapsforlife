@@ -1,0 +1,7 @@
+<resources>
+    <style name="MaiTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/chao</item>
+        <item name="android:windowSwipeToDismiss">false</item>
+        <item name="android:windowSplashScreenBackground">@color/chao</item>
+    </style>
+</resources>

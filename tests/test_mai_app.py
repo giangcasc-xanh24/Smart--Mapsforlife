@@ -106,6 +106,10 @@ check(care("/state", tok=tok)[1]["login"] is False, "mã đăng nhập cũ của
 _, p3 = call("/pair", {"kind": "phone"})
 check(call("/claim/" + p3["code"], {"care": 0}, tok=call("/hello", {"key": p2["key"]})[1]["token"])[0] == 403, "máy của ông bà không tự gắn thêm máy khác")
 check(call("/claim/" + p3["code"], {"care": 0}, la)[1]["wait"] is False and call("/hello", {"key": p3["key"]})[1]["name"] == "Người Lạ", "gắn máy cho chính mình")
+_, p3b = call("/pair", {"kind": "phone"})
+lt = c.post("/api/cms/login", json={"username": "nguoila", "password": "Matkhau2026", "section": "user"}).get_json()["token"]
+check(call("/hello", {"key": p3b["key"]})[1]["status"] == "waiting", "đăng nhập trên web thôi thì máy chưa được gắn")
+check(call("/claim/" + p3b["code"], tok=lt)[1]["people"] == [] and call("/claim/" + p3b["code"], {"care": 0}, lt)[1]["ok"] and call("/hello", {"key": p3b["key"]})[1]["status"] == "active", "đăng nhập ngay trong app là vào được, không cần quét")
 _, p4 = call("/pair", {})
 db.ex("UPDATE x24_mai_devices SET expires_at=1 WHERE status='waiting'")
 check(call("/hello", {"key": p4["key"]})[1]["status"] == "gone" and call("/claim/" + p4["code"], tok=lan)[0] == 410, "mã quá 10 phút thì hết hạn")
@@ -124,8 +128,28 @@ db.ex("UPDATE dv_releases SET channel='stable'")
 u = call("/hello", {"key": p2["key"], "vc": 1100})[1]["update"]
 check(u["version_code"] == 1200 and u["url"] and "update" not in call("/hello", {"key": p2["key"], "vc": 1200})[1], "đưa lên chính thức thì máy nhận")
 
+print("6b. Trang Tiện ích: ai cũng tải được, không cần PIN")
+GH = "giangcasc-xanh24/Smart--Mapsforlife/releases/download/mai-0.4.0.201/Mai-cho-ong-ba-0.4.0.201.apk"
+os.environ["XANH24_RELEASE_TOKEN"] = "t" * 40
+def reg(**k):
+    return c.post("/api/admin/releases", headers={"Authorization": "Bearer " + "t" * 40}, json={"app": "go-mai", "version_code": 1201, "version_name": "0.4.0.201", "sha256": "b" * 64, "size": 50, "path": GH, "storage": "github", **k})
+check(reg(app="go-sb").status_code == 400, "app màn hình không được đưa lên kho công khai")
+check(reg(path="ai-do/khac/releases/download/x/y.apk").status_code == 400, "không nhận link của kho khác")
+check(reg().status_code == 200, "CI đăng ký bản trên GitHub Releases")
+j = c.get("/api/public/tien-ich").get_json()["items"]
+check(len(j) == 1 and j[0]["version"] == "0.1.0.200" and not j[0]["trial"], "ưu tiên bản chính thức")
+db.ex("UPDATE dv_releases SET channel='pilot'")
+j = c.get("/api/public/tien-ich").get_json()["items"][0]
+check(j["trial"] and j["version"] == "0.4.0.201", "chưa có bản chính thức thì đưa bản thử nghiệm, có ghi rõ")
+r = c.get(j["url"])
+check(r.status_code == 302 and r.headers["Location"] == "https://github.com/" + GH, "bấm tải là về đúng tệp")
+check(c.get("/tien-ich/tai/go-sb.apk").status_code == 404 and c.get("/tien-ich").status_code == 200, "chỉ có app công khai")
+import device_v1
+check(not [x for x in device_v1.download_page_items() if x["id"].startswith("go-mai")], "trang /download chỉ còn app màn hình")
+
 print("7. Tắt tính năng")
 os.environ["XANH24_MAI_APP"] = "0"
+check(c.get("/api/public/tien-ich").get_json()["items"] == [], "tắt thì trang Tiện ích không còn app")
 check(call("/pair", {})[0] == 404 and care("/state", tok=lan)[1]["app"] is False, "chưa bật thì không có gì thay đổi")
 sql = open(os.path.join(ROOT, "server/migrations_main/0025_mai_app.sql"), encoding="utf-8").read()
 check("FORCE ROW LEVEL SECURITY" in sql, "tệp SQL khoá bảng")
