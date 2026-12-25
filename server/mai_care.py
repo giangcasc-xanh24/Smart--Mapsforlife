@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, jsonify, request
 
+import x24_push
 from db import connect, ex, now, q
 
 care_bp = Blueprint("mai_care", __name__)
@@ -99,11 +100,11 @@ def init_care(log=print):
         return False
     conn = connect()
     try:
-        for stmt in SCHEMA.split(";"):
+        for stmt in (SCHEMA + ";" + x24_push.SCHEMA).split(";"):
             if stmt.strip():
                 conn.execute(stmt.strip())
         from film_comments import secure
-        secure(conn, TABLES)
+        secure(conn, TABLES + ("x24_push",))
         conn.commit()
     finally:
         conn.close()
@@ -223,8 +224,23 @@ def _token(uid):
 
 def _note(to_uid, kind, text, care_id=0, from_uid=0, mails=()):
     mails = [m for m in dict.fromkeys(str(x or "").strip().lower() for x in mails) if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", m)][:5]
-    return ex("INSERT INTO x24_care_notes(care_id,to_uid,from_uid,kind,text,mails,mail_status,created_at) VALUES(?,?,?,?,?,?,?,?)",
-              (care_id, to_uid, from_uid, kind, _text(text, 1000), json.dumps(mails), "pending" if mails else "", now()))
+    nid = ex("INSERT INTO x24_care_notes(care_id,to_uid,from_uid,kind,text,mails,mail_status,created_at) VALUES(?,?,?,?,?,?,?,?)",
+             (care_id, to_uid, from_uid, kind, _text(text, 1000), json.dumps(mails), "pending" if mails else "", now()))
+    x24_push.send([(to_uid, _note_push(kind, from_uid))])
+    return nid
+
+
+TAB_URL = "/guest/?tab=kn"
+_NOTE_PUSH = {"emergency": ("KHẨN: Mai báo tin về người thân", "Chạm để xem ngay và gọi điện cho người thân."),
+              "silent": ("Mai chưa thấy người thân phản hồi", "Chạm để xem và gọi hỏi thăm."),
+              "tired": ("Mai báo tin về người thân", "Chạm để xem hôm nay người thân thế nào.")}
+
+
+def _note_push(kind, from_uid=0):
+    """Không đưa nội dung lên màn hình khoá: chỉ nói có tin và của ai."""
+    who = _nm(from_uid) if from_uid else ""
+    t, b = _NOTE_PUSH.get(kind) or ((who, "Có lời nhắn gửi bạn qua Mai. Chạm để xem.") if kind == "msg" and who else ("Người thân & bạn bè", "Có tin mới cho bạn. Chạm để xem."))
+    return {"t": t, "b": b, "u": TAB_URL, "g": f"note-{kind}", "hot": kind in ("emergency", "silent")}
 
 
 def flush(to_uid=None, limit=20):
@@ -677,6 +693,7 @@ def create_friend():
     if q("SELECT 1 FROM x24_care WHERE carer_id=? AND elder_id=? AND status<>'ended'", (uid, fid), one=True):
         raise Bad("Mai đã nhận chăm người này rồi", 409)
     cid = _insert(uid, fid, _settings(d), "invited", 0)
+    x24_push.send([(fid, {"t": _nm(uid), "b": "Muốn nhờ Mai chăm sóc bạn. Chạm để xem lời mời.", "u": TAB_URL, "g": "ask"})])
     return jsonify(ok=True, id=cid), 201
 
 
@@ -880,6 +897,7 @@ def friend_ask():
                 _befriend(uid, r["id"])
             elif not f or f["status"] == "gone":
                 _befriend(uid, r["id"], "pending")
+                x24_push.send([(r["id"], {"t": _nm(uid), "b": "Muốn kết bạn với bạn trên Xanh24.", "u": TAB_URL, "g": "friend"})])
             break
     return jsonify(ok=True, text="Nếu số này có tài khoản Xanh24, họ sẽ thấy lời mời kết bạn của bạn trong mục Người thân & bạn bè.")
 
@@ -975,6 +993,81 @@ def room_get(rid):
                           "tel": m["uid"] == 0 and " 115" in m["text"], "warn": bool(m["uid"] and m["uid"] != uid and _SCAM.search(m["text"]))} for m in rows])
 
 
+def _room_note(r, uid, n, sender):
+    """Lời báo có tin nhắn mới: ai nhắn, ở đâu, mấy tin; không kèm nội dung."""
+    who = _nm(sender) if sender else "Mai"
+    one = "Gửi bạn một tin nhắn" if r["duo"] and sender else f"{who} vừa nhắn trong nhóm" if not r["duo"] else "Mai vừa nhắn"
+    return {"t": who if r["duo"] and sender else _room_name(r, uid), "b": (f"Có {n} tin nhắn mới" if n > 1 else one) + ". Chạm để đọc.",
+            "u": f"{TAB_URL}&room={r['id']}", "g": f"room-{r['id']}", "room": r["id"]}
+
+
+def _push_room(r, sender):
+    if not x24_push.on():
+        return
+    x24_push.send([(m["uid"], _room_note(r, m["uid"], m["n"], sender)) for m in q(
+        "SELECT m.uid, COUNT(*) AS n FROM x24_room_members m JOIN x24_room_msgs x ON x.room_id=m.room_id AND x.id>COALESCE(m.last_read,0) AND x.uid<>m.uid "
+        "WHERE m.room_id=? AND m.left_at IS NULL AND m.uid<>? AND EXISTS(SELECT 1 FROM x24_push p WHERE p.uid=m.uid) GROUP BY m.uid", (r["id"], sender))])
+
+
+@care_bp.route("/api/public/care/unread")
+def unread():
+    """Trang nào của xanh24.com cũng hỏi định kỳ khi đang mở: số tin chưa đọc + tin mới nhất để hiện thông báo. Gọn hơn /state nhiều."""
+    import x24_guest
+    if not enabled():
+        return jsonify(ok=True, on=False)
+    uid = x24_guest._account()
+    if not uid:
+        return jsonify(ok=True, on=True, login=False)
+    rooms = q("SELECT m.room_id, COUNT(*) AS n, MAX(x.id) AS last FROM x24_room_members m JOIN x24_room_msgs x ON x.room_id=m.room_id AND x.id>COALESCE(m.last_read,0) AND x.uid<>m.uid "
+              "WHERE m.uid=? AND m.left_at IS NULL GROUP BY m.room_id ORDER BY MAX(x.id) DESC", (uid,))
+    notes = q("SELECT id, kind, from_uid FROM x24_care_notes WHERE to_uid=? AND seen_at IS NULL ORDER BY id DESC LIMIT 20", (uid,))
+    asks = q("SELECT id, carer_id FROM x24_care WHERE elder_id=? AND status='invited' AND made=0 ORDER BY id DESC", (uid,))
+    fr = q("SELECT id, by_id, updated_at FROM x24_friends WHERE (a_id=? OR b_id=?) AND status='pending' AND by_id<>? ORDER BY updated_at DESC", (uid, uid, uid))
+    top = []
+    for m in rooms[:3]:
+        r = q("SELECT * FROM x24_rooms WHERE id=?", (m["room_id"],), one=True)
+        last = q("SELECT uid FROM x24_room_msgs WHERE id=?", (m["last"],), one=True)
+        top.append(dict(_room_note(r, uid, m["n"], last["uid"]), key=f"r{m['room_id']}", v=m["last"]))
+    hot = next((n for n in notes if n["kind"] == "emergency"), None) or (notes[0] if notes else None)
+    if hot:
+        top.insert(0, dict(_note_push(hot["kind"], hot["from_uid"]), key="n", v=hot["id"]))
+    if asks:
+        top.append({"t": _nm(asks[0]["carer_id"]), "b": "Muốn nhờ Mai chăm sóc bạn. Chạm để xem lời mời.", "u": TAB_URL, "g": "ask", "key": "a", "v": asks[0]["id"]})
+    if fr:
+        top.append({"t": _nm(fr[0]["by_id"]), "b": "Muốn kết bạn với bạn trên Xanh24.", "u": TAB_URL, "g": "friend", "key": "f", "v": fr[0]["updated_at"] or 0})
+    return jsonify(ok=True, on=True, login=True, uid=uid, n=sum(m["n"] for m in rooms) + len(notes) + len(asks) + len(fr), top=top)
+
+
+# ------------------------------------------------------------------ bật / tắt thông báo đẩy trên từng máy
+@care_bp.route("/api/public/care/push", methods=["GET", "POST"])
+def push():
+    if request.method == "GET":
+        return jsonify(ok=True, on=enabled() and x24_push.on(), key=x24_push.public_key() if enabled() and x24_push.on() else "")
+    uid = _uid()
+    _limit(f"push|{uid}", 20)
+    if not x24_push.on():
+        raise Bad("Thông báo đang tạm tắt", 404)
+    if not x24_push.save(uid, _body(), request.headers.get("User-Agent")):
+        raise Bad("Trình duyệt này chưa nhận được thông báo. Bạn thử bằng Chrome nhé.")
+    return jsonify(ok=True)
+
+
+@care_bp.route("/api/public/care/push/off", methods=["POST"])
+def push_off():
+    if enabled():
+        x24_push.drop(_body().get("endpoint"))
+    return jsonify(ok=True)
+
+
+@care_bp.route("/api/public/care/push/test", methods=["POST"])
+def push_test():
+    """Gửi thử tới chính máy vừa bật."""
+    uid = _uid()
+    _limit(f"ptest|{uid}", 5)
+    n = x24_push.send([(uid, {"t": "Đã bật thông báo", "b": "Có tin nhắn của người thân, bạn bè, Xanh24 Go! báo bạn ở đây.", "u": TAB_URL, "g": "test"})], only=str(_body().get("endpoint") or "")[:1000] or "-")
+    return jsonify(ok=True, n=n)
+
+
 CALL_MAI = re.compile(r"(^|[\s,.!?@])(?:mai ơi|@mai|hỏi mai|nhờ mai)(?=$|[\s,.!?:])", re.I)
 
 
@@ -995,6 +1088,7 @@ def room_msg(rid):
     mid = ex("INSERT INTO x24_room_msgs(room_id,uid,text,created_at) VALUES(?,?,?,?)", (rid, uid, text, t))
     ex("UPDATE x24_rooms SET updated_at=? WHERE id=?", (t, rid))
     seen(uid)
+    _push_room(r, uid)
     return jsonify(ok=True, id=mid, mai=bool(r["mai"] and CALL_MAI.search(text)))
 
 
