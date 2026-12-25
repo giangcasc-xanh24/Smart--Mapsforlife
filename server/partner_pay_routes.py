@@ -13,6 +13,8 @@ from flask import Response, g, jsonify, redirect, request
 import partner_logic as pl
 import partner_payments as pp
 from partner_payments.base import GatewayError, PaymentRequest
+from partner_payments.sepay import BIDV_BIN
+from partner_payments.vietqr import resolve_bin
 from partner_payments.vnpay import VNPay
 
 
@@ -106,9 +108,18 @@ def register(app, ctx, h):
                    qr_url=info.get("qr_url", ""), qr_payload=info.get("qr_payload", ""), pay_url="", deeplink="",
                    bank_name=info.get("bank_name", "BIDV"), account_number=info.get("va_number", ""),
                    account_holder=info.get("account_holder", ""), expires_at=info.get("expired_at", ""))
-        if info.get("qr_payload"):  # trình duyệt tự vẽ QR (không phụ thuộc ảnh ngoài)
-            import go_qr
-            out["qr"] = {"m": go_qr.encode(info["qr_payload"], max_len=300)}
+        return pay_extra(out, resolve_bin(out["bank_name"]) or BIDV_BIN, out["account_number"], out["account_holder"])
+
+    def pay_extra(out, bin_, account, holder):
+        """Cho trình duyệt tự vẽ / lưu ảnh QR và mở thẳng app ngân hàng, ví (bank_apps, web/js/x24-pay.js)."""
+        import go_qr
+        from bank_apps import pay_fields
+        if out.get("qr_payload"):
+            try:
+                out["qr"] = {"m": go_qr.encode(out["qr_payload"], max_len=300)}
+            except ValueError as e:  # vẫn trả đơn: khách còn ảnh QR và thông tin chuyển khoản
+                h.log("pay_qr", e)
+        out["dl"] = pay_fields(bin_, account, out["amount_vnd"], out["transfer_content"], holder)
         return out
 
     @app.route("/api/partner/payment-methods", endpoint=f"mod_{KEY}_pay_methods")
@@ -121,28 +132,31 @@ def register(app, ctx, h):
             return h.db_failure("pay_methods", e)
         return jsonify(items=items)
 
-    @app.route("/api/partner/orders/<oid>/pay", methods=["POST"], endpoint=f"mod_{KEY}_order_pay")
-    @h.partner_required
-    def order_pay(oid):
-        method = str(h.body().get("method") or "")
+    class PayErr(Exception):
+        def __init__(self, msg, code):
+            super().__init__(msg)
+            self.code = code
+
+    def start_pay(oid, method, owner=None):
+        """Lấy cách trả tiền của một đơn đang chờ. owner: chủ đơn khi người mở không phải chủ đơn (người thân trả hộ)."""
         try:
             with h.tx() as cur:
-                order = h.own_order(cur, oid, lock=True)
+                order = h.own_order(cur, oid, lock=True, owner=owner)
                 if not order:
-                    return h.err("Không tìm thấy đơn", 404)
+                    raise PayErr("Không tìm thấy đơn", 404)
                 if order["status"] != "pending_payment":
-                    return h.err("Đơn không ở trạng thái chờ thanh toán", 409)
+                    raise PayErr("Đơn không ở trạng thái chờ thanh toán", 409)
                 gw = gws(cur).get(method)
                 if not gw:
-                    return h.err("Phương thức thanh toán chưa được bật", 400)
+                    raise PayErr("Phương thức thanh toán chưa được bật", 400)
                 if method == "sepay_va":  # VA còn hạn của đơn này → dùng lại, không xin VA mới mỗi lần bấm
                     reuse = sepay_pending(cur, order["id"])
                     if reuse:
-                        return jsonify(**sepay_out(order, reuse))
+                        return sepay_out(order, reuse)
                 if method != "vietqr":
                     cur.execute("SELECT count(*) FROM partner.payments WHERE order_id=%s AND status='pending'", (order["id"],))
                     if cur.fetchone()[0] >= 10:
-                        return h.err("Quá nhiều lần thử thanh toán, vui lòng chọn chuyển khoản hoặc liên hệ quản trị", 429)
+                        raise PayErr("Quá nhiều lần thử thanh toán, vui lòng chọn chuyển khoản hoặc liên hệ quản trị", 429)
                 txn = f"{order['code']}{uuid.uuid4().hex[:8].upper()}"
                 root = base_url()
                 link = gw.create_payment(PaymentRequest(
@@ -154,22 +168,59 @@ def register(app, ctx, h):
                     cur.execute("INSERT INTO partner.payments(order_id, provider, provider_txn_id, amount_vnd, status, raw) "
                                 "VALUES (%s,%s,%s,%s,'pending',%s::jsonb)", (order["id"], method, link.txn_ref, order["amount_vnd"],
                                                                             json.dumps({"sepay": info})))
-                    return jsonify(**sepay_out(order, info))
+                    return sepay_out(order, info)
                 if method != "vietqr":
                     cur.execute("INSERT INTO partner.payments(order_id, provider, provider_txn_id, amount_vnd, status) VALUES (%s,%s,%s,%s,'pending')",
                                 (order["id"], method, txn, order["amount_vnd"]))
+        except PayErr:
+            raise
         except GatewayError as e:
             h.log("order_pay", e)
-            return h.err("Cổng thanh toán đang lỗi, vui lòng thử lại hoặc chọn chuyển khoản", 502)
-        except Exception as e:
-            return h.db_failure("order_pay", e)
+            raise PayErr("Cổng thanh toán đang lỗi, vui lòng thử lại hoặc chọn chuyển khoản", 502)
         out = dict(ok=True, provider=method, pay_url=link.pay_url, qr_url=link.qr_url, qr_payload=link.qr_payload,
                    deeplink=link.deeplink, amount_vnd=order["amount_vnd"], transfer_content=order["code"])
+        if method == "vietqr":
+            out.update(bank_name=gw.bank_name, account_number=gw.account, account_holder=gw.holder)
+            pay_extra(out, gw.bin, gw.account, gw.holder)
         if method == "vnpayqr":  # trình duyệt tự vẽ QR từ ma trận (không gửi chuỗi QR ra dịch vụ ngoài)
             import go_qr
             out["qr"] = {"m": go_qr.encode(link.qr_payload, max_len=300)}
             out["store"] = link.extra.get("store", "")
-        return jsonify(**out)
+        return out
+
+    @app.route("/api/partner/orders/<oid>/pay", methods=["POST"], endpoint=f"mod_{KEY}_order_pay")
+    @h.partner_required
+    def order_pay(oid):
+        try:
+            return jsonify(**start_pay(oid, str(h.body().get("method") or "")))
+        except PayErr as e:
+            return h.err(str(e), e.code)
+        except Exception as e:
+            return h.db_failure("order_pay", e)
+
+    def order_for_family(owner, oid, qr=True):
+        """Đơn quảng cáo cho người thân trả hộ (pay_ask): chỉ chuyển khoản ngân hàng, không trả ghi chú hay nội dung chiến dịch."""
+        with h.tx() as cur:
+            order = h.own_order(cur, oid, owner=owner)
+            names = list(gws(cur)) if order and qr else []
+        if not order:
+            return None
+        st = "pending" if order["status"] == "pending_payment" else "off" if order["status"] in ("cancelled", "refunded") else "paid"
+        out = {"code": order["code"], "amount_vnd": order["amount_vnd"], "status": st}
+        if st == "pending":
+            for m in [m for m in ("sepay_va", "vietqr") if m in names]:
+                try:
+                    r = start_pay(oid, m, owner)
+                except PayErr as e:
+                    if e.code == 409:  # vừa được trả hoặc huỷ
+                        return order_for_family(owner, oid, False)
+                    continue
+                out.update({k: r.get(k) for k in ("transfer_content", "qr", "dl", "expires_at") if r.get(k)},
+                           bank={"bank_name": r.get("bank_name", ""), "account_no": r.get("account_number", ""), "holder": r.get("account_holder", "")})
+                break
+        return out
+
+    app.config["X24_ORDER_PAY"] = order_for_family
 
     def process(n):
         try:

@@ -779,7 +779,7 @@ function wpay(mid) {
   return `<div class="wpay"><div class="wqr">${p.qr && p.qr.m ? qrSvg(p.qr.m) : ""}</div><div><b>${nX(p.amount_vnd)}đ → ${nX(p.xu_amount)} Xu mua${p.bonus_xu ? ` + ${nX(p.bonus_xu)} thưởng` : ""}</b>
     <small>Bấm <b>Thanh toán ngay</b> để mở app ngân hàng / ví trên máy (có sẵn số tiền và nội dung), hoặc quét mã QR. Chuyển tay thì ghi đúng nội dung:</small><code>${esc(p.transfer_content || p.code)}</code>
     ${p.bank ? `<small>${esc(p.bank.bank_name)} · ${esc(p.bank.account_no)}${p.bank.holder ? " · " + esc(p.bank.holder) : ""}</small>` : ""}
-    <small>Xu được cộng khi Xanh24 nhận được tiền.</small><div class="ac"><button class="wpn" data-wpn="${esc(mid)}">💳 Thanh toán ngay</button><button data-wdl="${esc(mid)}">⬇️ Lưu ảnh QR</button><button data-wchk="${esc(mid)}">Kiểm tra</button><button data-wx="${esc(mid)}">Đóng</button></div></div></div>`;
+    <small>Xu được cộng khi Xanh24 nhận được tiền.</small><div class="ac"><button class="wpn" data-wpn="${esc(mid)}">💳 Thanh toán ngay</button><button data-wdl="${esc(mid)}">⬇️ Tải ảnh QR</button><button data-wask="${esc(mid)}">👪 Nhờ người thân trả hộ</button><button data-wchk="${esc(mid)}">Kiểm tra</button><button data-wx="${esc(mid)}">Đóng</button></div></div></div>`;
 }
 /* Tải ảnh QR về máy: vẽ lại mã (viền trắng đủ rộng để app ngân hàng đọc) + số tiền, nội dung, tài khoản nhận → file PNG.
    Khách mở app ngân hàng → quét QR từ ảnh trong thư viện. */
@@ -1079,6 +1079,7 @@ function chatView() {
     const smp = ev.target.closest("[data-shmp]"); if (smp) { ev.preventDefault(); return shModel(smp.dataset.shmp); }
     const sp = ev.target.closest("[data-shpick]"); if (sp) { ev.preventDefault(); return shPick(sp.dataset.shpick, true); }
     const sn = ev.target.closest("[data-shno]"); if (sn) { ev.preventDefault(); return shPick(sn.dataset.shno, false); }
+    const wak = ev.target.closest("[data-wask]"); if (wak) { ev.preventDefault(); const p = (WP[wak.dataset.wask] || {}).pay; if (p && window.X24Pay) X24Pay.askFamily({...p, ask: {kind: "xu", ref: p.code}}); return; }
     const wpn = ev.target.closest("[data-wpn]"); if (wpn) { ev.preventDefault(); return wPayNow(wpn.dataset.wpn); }
     const sr = ev.target.closest("[data-shr]"); if (sr) { ev.preventDefault(); const st = SHQ[sr.dataset.shr]; return st && shopRun(sr.dataset.shr, st.job); }
     const wc = ev.target.closest("[data-wchk]"); if (wc) { ev.preventDefault(); return wCheck(wc.dataset.wchk); }

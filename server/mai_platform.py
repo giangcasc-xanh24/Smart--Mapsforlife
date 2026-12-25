@@ -56,6 +56,7 @@ CATALOG = [
      "lưu số liên lạc khẩn cấp, được báo trong ứng dụng và qua email khi có dấu hiệu nguy cấp hoặc lâu không thấy phản hồi (Mai không tự gọi điện, nhắn SMS). "
      "Kết bạn bằng QR, số điện thoại, hoặc mời từ danh bạ: người dùng tự chọn người trong danh bạ (Mai không đọc cả danh bạ), Mai soạn sẵn tin nhắn mời kèm link để họ bấm gửi; Chrome trên Android mở được danh bạ, iPhone thì gửi link mời qua Zalo, tin nhắn. "
      "trò chuyện riêng (Mai không đọc) hoặc chung có Mai tham dự. "
+     "Nhờ người thân, bạn bè trả hộ: ở màn thanh toán đơn quảng cáo hoặc nạp Xu, bấm Nhờ người thân trả hộ rồi chọn người; người đó mở tin nhắn là có mã QR, bấm mở app ngân hàng để trả. "
      "Gọi thoại, gọi video miễn phí giữa hai người đã kết bạn (cần mạng Internet, tính dung lượng 3G/4G): bấm nút gọi trong cuộc trò chuyện riêng, hoặc bảo Mai 'gọi video cho' kèm tên; chưa gọi được theo nhóm và không gọi ra số điện thoại thường. "
      "Có tin nhắn mới thì hiện số đỏ và thẻ báo khi đang mở Xanh24; bấm Bật thông báo trong mục này thì điện thoại báo cả khi không mở trang (iPhone cần thêm Xanh24 Go! vào Màn hình chính trước)."),
     ("K17", "App Xanh24 Go! Cho ông bà", "/tien-ich", _on("mai_app"),

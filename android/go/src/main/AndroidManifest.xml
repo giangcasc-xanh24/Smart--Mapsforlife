@@ -35,6 +35,10 @@
 
     <queries>
         <package android:name="com.zing.mp3" />
+        <!-- Ví điện tử: mở để quét ảnh QR thanh toán (server/bank_apps.py WALLETS) -->
+        <package android:name="com.mservice.momotransfer" />
+        <package android:name="vn.com.vng.zalopay" />
+        <package android:name="com.bplus.vtpay" />
         <package android:name="com.google.android.gms" />
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>

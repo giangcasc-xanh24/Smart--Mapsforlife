@@ -836,6 +836,20 @@ def topup_qr(provider, pay, amount, code):
             "dl": pay_fields(pay["bin"], pay["account_no"], amount, code, pay.get("holder", ""))}  # "Thanh toán ngay": mở app ngân hàng tự điền
 
 
+def topup_view(uid, code, qr=True):
+    """Đơn nạp của đúng chủ đơn, cho người thân mở để trả hộ (pay_ask). None: không có đơn."""
+    r = q("SELECT code, amount_vnd, xu_amount, status FROM xu_topups WHERE code=? AND account_id=?", (str(code or "").upper(), uid), one=True)
+    if not r:
+        return None
+    out = {"code": r["code"], "amount_vnd": r["amount_vnd"], "xu_amount": r["xu_amount"],
+           "status": {"PENDING": "pending", "PAID": "paid"}.get(r["status"], "off")}
+    if qr and out["status"] == "pending":
+        prov, pay = pay_channel()
+        if prov:
+            out.update(topup_qr(prov, pay, r["amount_vnd"], r["code"]))
+    return out
+
+
 def settle_topup(code, amount_vnd, txn_id, actor):
     """Luồng 1, bước 4–6: tiền về đã xác thực → PAID + cộng Xu mua trong MỘT transaction. Gửi trùng → 'duplicate'.
     Trả 'ok' | 'duplicate' | 'not_found' | 'bad_amount' | 'bad_status'."""
