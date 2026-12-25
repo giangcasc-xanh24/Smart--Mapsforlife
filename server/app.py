@@ -441,7 +441,7 @@ def map_page():
     if WEB_DIR != LEGACY_WEB_DIR:
         response.direct_passthrough = False
         html = response.get_data(as_text=True)
-        html = html.replace("</head>", '<link rel="stylesheet" href="/cms/map-login.css">\n'
+        html = html.replace("</head>", '<link rel="stylesheet" href="/cms/map-login.css">\n<script src="/js/x24-app.js"></script>\n'
                             '<script src="/js/x24-auth.js"></script>\n<script src="/cms/map-login.js" defer></script>\n'
                             '<script src="/js/x24-ads.js" defer></script>\n</head>', 1)  # vùng quảng cáo web (bản đồ)
         response.set_data(html)

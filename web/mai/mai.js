@@ -206,6 +206,13 @@
   function moreMenu() {
     modal('<h2>Tiện ích Xanh24</h2><button class="pri" data-ask="Chỉ đường về nhà">Chỉ đường về nhà</button><button data-ask="Nhập địa chỉ nhà">Địa chỉ nhà</button>' + [["/guest/", "Nhắn chữ với Mai"], ["/events/", "Sự kiện quanh đây"], ["/phim", "Phim hài X24"], ["/dashboard/user", "Trang cá nhân"]].map(function (x) { return '<button data-pg="' + x[0] + '">' + x[1] + "</button>"; }).join("") + '<button data-ask="Mời Mai cốc nước">Mời Mai cốc nước</button><button data-x="1">Đóng</button>');
   }
+  /* Bản đồ đang mở mà máy chưa cho xem vị trí: hộp to ở giữa, đè lên bản đồ, một nút bấm là tới đúng chỗ bật */
+  var GX = false;
+  function geoBox(err) {
+    if (!SH || (err !== "perm" && err !== "off")) return;
+    var go = err === "off" || GX;
+    modal("<h2>" + (err === "off" ? "Máy đang tắt vị trí" : "Cho phép xem vị trí") + "</h2><p>Bản đồ cần biết " + P() + " đang ở đâu để chỉ đường.</p><p>" + (err === "off" ? "Bấm nút dưới, gạt bật vị trí lên, rồi quay lại đây." : go ? "Bấm nút dưới, chọn Quyền, chọn Vị trí, chọn Cho phép, rồi quay lại đây." : "Bấm nút dưới, rồi chọn Cho phép.") + '</p><button class="pri" data-gx="' + (err === "off" ? "gps" : go ? "app" : "ask") + '">' + (err === "off" ? "Bật vị trí" : "Cho phép vị trí") + '</button><button data-gx="no">Để sau</button>');
+  }
   /* Vị trí cho trang con: app mới theo dõi liên tục, app cũ thì hỏi lại từng lần */
   var WT = {}, wn = 0, polling = false;
   function push(m) { POS = {lat: +(+m.lat).toFixed(6), lng: +(+m.lng).toFixed(6), acc: m.acc, head: m.head, spd: m.spd, at: Date.now()}; Object.keys(WT).forEach(function (k) { try { WT[k].cb(POS); } catch (e) {} }); }
@@ -215,8 +222,8 @@
     if (polling) return; polling = true; POS = null;
     where().then(function (m) {
       polling = false; var ks = Object.keys(WT); if (!ks.length) return;
-      if (m.err) ks.forEach(function (k) { if (WT[k].err) WT[k].err(m.err === "perm" ? 1 : 2); }); else push(m);
-      if (m.err !== "perm") setTimeout(function () { if (Object.keys(WT).length) track(); }, m.err ? 5000 : 2500);
+      if (m.err) { ks.forEach(function (k) { if (WT[k].err) WT[k].err(m.err === "perm" ? 1 : 2); }); geoBox(m.err); } else push(m);
+      if (m.err !== "perm" && m.err !== "off") setTimeout(function () { if (Object.keys(WT).length) track(); }, m.err ? 5000 : 2500);
     });
   }
   function link(u) {
@@ -310,13 +317,15 @@
     };
     return w.err ? noPlace(w.err, redo) : redo(live);
   }
+  function inMap(s) { return s.lat > 20.4 && s.lat < 21.5 && s.lng > 104.9 && s.lng < 106.4; } // vùng bản đồ Xanh24 (Hà Nội)
+  function mapUrl(s) { return "/?mode=web&pt=" + s.lat + "," + s.lng + "&name=" + encodeURIComponent(s.name) + "&dir=" + (s.mode || "driving"); }
   async function path(s, live) {
     var i = SPOTS.indexOf(s), others = SPOTS.filter(function (x) { return x !== s; });
     if (s.lat == null) { // Mai gợi ý theo tên, không có toạ độ: bản đồ Xanh24 tự tìm theo tên
       sheet(s.x24 || "/?mode=web&locate=1&dir=driving&find=" + encodeURIComponent(s.name + (s.address ? ", " + s.address : "")), "Bản đồ"); return answer(a(cap(I()) + " mở bản đồ tới " + s.name + " rồi")); }
     if (!N.geoOk && !here()) { await answer(a(cap(I()) + " tìm thấy " + s.name + ". Để chỉ đường, " + P() + " bấm Cho phép vị trí nhé")); if (!live()) return; N.geoAsked = true; }
     st("busy"); show("<b class=big>Đang tìm đường…</b>"); var w = await where(); if (!live()) return;
-    var nav = '<button class="pri" data-nav="' + i + '">Mở bản đồ dẫn đường</button><button data-ride="' + i + '">Gọi Grab</button>';
+    var nav = '<button class="pri" data-nav="' + i + '">Bắt đầu đi</button><button data-ride="' + i + '">Gọi Grab</button>';
     if (w.err) { $("#more").innerHTML = cards(SPOTS); return noPlace(w.err, function (l2) { return path(s, l2); }); }
     var get = function (mode) { return api("/api/public/route?mode=" + mode + "&from=" + w.lng + "," + w.lat + "&to=" + s.lng + "," + s.lat); };
     var mode = "foot", r = await get(mode); if (!live()) return;
@@ -324,12 +333,12 @@
     s.mode = mode;
     var real = r.source === "osrm", st2 = real ? (r.steps || []).filter(function (x) { return x.text; }) : [], min = Math.max(1, Math.round(r.duration / 60));
     var sum = (mode === "foot" ? "Đi bộ " : "Đi xe ") + (real ? "" : "ước chừng ") + far(r.distance) + ", khoảng " + (min < 90 ? min + " phút" : (min / 60).toFixed(1).replace(".", ",") + " tiếng");
-    $("#more").innerHTML = '<div class="btns">' + nav + "</div>" + (s.address ? '<p class="wn">' + esc(s.address) + "</p>" : "") +
+    $("#more").innerHTML = '<div class="btns go2">' + nav + "</div>" + (inMap(s) ? '<iframe id="mapf" title="Bản đồ đường đi" src="' + esc(mapUrl(s) + "&mini=1&from=" + w.lat + "," + w.lng) + '"></iframe>' : "") + (s.address ? '<p class="wn">' + esc(s.address) + "</p>" : "") +
       (st2.length ? '<ol class="wy">' + st2.slice(0, 40).map(function (x) { return "<li>" + esc(x.text) + (x.distance >= 10 ? "<small>" + esc(far(x.distance)) + "</small>" : "") + "</li>"; }).join("") + "</ol>" : "") +
       (others.length ? '<p class="wn">Không phải chỗ này?</p>' + SPOTS.map(function (x, k) { return x === s ? "" : '<div class="btns"><button data-way="' + k + '">' + esc(x.name) + "</button></div>"; }).join("") : "");
     var first = st2.filter(function (x) { return x.text !== "Đến nơi"; }).slice(0, 3).map(function (x) { return x.text + (x.distance >= 10 ? ", đi " + far(x.distance) : ""); }).join(". ");
     LAST = Date.now(); st("speak"); D.body.classList.add("ans"); show("<b class=big>" + esc(s.name) + "</b>" + esc(sum)); // lời đọc dài hơn chữ trên màn, để nút bản đồ luôn nhìn thấy
-    await speak(a("Tới " + s.name + ". " + sum + ". " + (first ? first + ". " : "") + cap(P()) + " bấm Mở bản đồ dẫn đường để " + I() + " chỉ từng chỗ rẽ, hoặc bấm Gọi Grab nhé"));
+    await speak(a("Tới " + s.name + ". " + sum + ". " + (first ? first + ". " : "") + cap(P()) + " bấm Bắt đầu đi để " + I() + " chỉ từng chỗ rẽ, hoặc bấm Gọi Grab nhé"));
     if (live()) LAST = Date.now() + 600000; // để đường đi trên màn hình lâu hơn, ông bà còn xem lại
   }
 
@@ -580,7 +589,7 @@
   function native(m) {
     if (m.t === "init") { var had = !!N.t; N = m; if (!had) begin(m.key || ""); return; }
     if (m.t === "wake") { if (CALL) return; hangBox(); if (SH) { if (NAV) SH.hidden = true; else unsheet(); } if (!TOKEN) { PEND = true; return; } if ($("#mod").innerHTML) close(); LAST = Date.now(); return talk(pick(ME.pron ? ["Dạ, " + I() + " nghe đây ạ", "Dạ, Mai đây ạ", "Dạ, " + P() + " gọi " + I() + " ạ"] : ["Mai nghe đây", "Mai đây"])); }
-    if (m.t === "info") { var was = N.geoOk && N.gps, src = N.srcOk; Object.assign(N, m); if (N.geoOk && N.gps && !was && AGAIN && TOKEN && !CALL && (ST === "idle" || ST === "speak")) return retry(); if (N.srcOk && src === false && UPD && UPD.go) { UPD.go = false; return setting("update"); } if (ST === "idle" && TOKEN) { hello(); notes(); } return; }
+    if (m.t === "info") { var was = N.geoOk && N.gps, src = N.srcOk; Object.assign(N, m); if (N.geoOk && N.gps && !was && SH && Object.keys(WT).length) { if ($("#mod [data-gx]")) close(); track(); } if (N.geoOk && N.gps && !was && AGAIN && TOKEN && !CALL && (ST === "idle" || ST === "speak")) return retry(); if (N.srcOk && src === false && UPD && UPD.go) { UPD.go = false; return setting("update"); } if (ST === "idle" && TOKEN) { hello(); notes(); } return; }
     if (m.t === "pos") return push(m);
     if (m.t === "saved") { if (saved) saved(!!m.ok); return; }
     if (m.t === "batt") { BAT = m.level; BATSAY = !!(m.level && m.say); if (TOKEN && !CALL) { if (BATSAY && /^(idle|play)$/.test(ST)) low(); else notes(); } return; }
@@ -606,9 +615,10 @@
     if (d.set) return setting(d.set);
     if (d.way) { var sp = SPOTS[+d.way]; return sp && solo(function (l) { return path(sp, l); }); }
     if (d.nav) { var sn = SPOTS[+d.nav]; if (!sn) return;
-      if (!(sn.lat > 20.4 && sn.lat < 21.5 && sn.lng > 104.9 && sn.lng < 106.4)) return send({k: "nav", lat: sn.lat, lng: sn.lng, mode: sn.mode, url: sn.route || ""}); // ngoài vùng bản đồ Xanh24 (Hà Nội)
-      return sheet("/?mode=web&pt=" + sn.lat + "," + sn.lng + "&name=" + encodeURIComponent(sn.name) + "&dir=" + (sn.mode || "driving") + "&locate=1", "Bản đồ"); }
+      if (!inMap(sn)) return send({k: "nav", lat: sn.lat, lng: sn.lng, mode: sn.mode, url: sn.route || ""}); // ngoài vùng bản đồ Xanh24 (Hà Nội)
+      return sheet(mapUrl(sn) + "&locate=1&go=1", "Đi tới " + sn.name); }
     if (d.ride) { var sr = SPOTS[+d.ride]; return sr && grab(sr); }
+    if (d.gx) { close(); if (d.gx === "ask") { GX = true; return track(); } return d.gx === "no" ? undefined : setting(d.gx); }
     if (d.shx) return unsheet();
     if (d.pg) { close(); return d.pg === "/events/" || d.pg === "/phim" ? sheet(d.pg, b.textContent) : mineSheet(d.pg, b.textContent); }
     if (d.geo) return geoGo(d.geo);

@@ -20,6 +20,8 @@ if (params.get('mode') === 'web') { store.del('x24_device'); store.del('x24_kios
 if (params.get('mode') === 'kiosk') store.set('x24_kiosk', '1');
 const DEVICE = params.get('device') || store.get('x24_device') || '';
 const KIOSK = params.get('mode') !== 'web' && (params.get('mode') === 'kiosk' || !!DEVICE || store.get('x24_kiosk') === '1');
+const MINI = /[?&]mini=1\b/.test(location.search); // bản đồ nhỏ nằm trong câu trả lời của Mai ở app: chỉ có bản đồ và đường đi
+if (MINI) document.documentElement.classList.add('mini'); else if (window.X24App && /[?&](pt|poi|find)=/.test(location.search)) document.documentElement.classList.add('in-way');
 const MOBILE = () => window.innerWidth < 700;
 const LITE = params.get('lite') === '1' || (params.get('lite') !== '0' && (store.get('x24_lite') === '1' || !!(window.X24Android) || KIOSK));
 
@@ -129,7 +131,7 @@ async function boot() {
 
   // Gọi khởi tạo bản đồ sau khi DOM giao diện đã chuẩn bị xong
   initMap();
-  startGeo();
+  if (!MINI) startGeo();
   if (params.get('poi')) {
     const id = +params.get('poi'), dir = params.get('dir');
     if (dir && params.get('locate') === '1' && !fromP) {
@@ -140,19 +142,48 @@ async function boot() {
   }
   else if (params.get('pt')) {
     const [la, ln] = params.get('pt').split(',').map(Number);
-    if (la && ln) {
-      const id = pickAt({ lat: la, lng: ln }, { name: params.get('name') || '' });
-      const dir = params.get('dir');
-      if (dir && params.get('locate') === '1' && !fromP) {
-        pendingAutoRoute = { id, mode: dir };
-        toast(`${icon('locate', 18)} ${LANG === 'vi' ? 'Đang lấy vị trí hiện tại để vẽ đường…' : 'Getting your current location for directions…'}`, 0, 'auto-route-locate');
-      } else if (dir) startRoute(id, dir);
-    }
+    if (la && ln) openAt({ lat: la, lng: ln, name: params.get('name') || '' }, fromP);
   }
+  else if (params.get('find')) openFind(params.get('find').slice(0, 120), fromP);
+  else if (params.get('q')) { $('#q').value = params.get('q').slice(0, 120); $('#q').dispatchEvent(new Event('input', { bubbles: true })); }
   else if (params.get('ward')) openWard(params.get('ward'));
   if (KIOSK) initKiosk();
   registerSW();
   track('session_start', { kiosk: KIOSK });
+}
+
+function openAt(it, fromP) {
+  const id = pickAt({ lat: it.lat, lng: it.lng }, { name: it.name || '', address: it.address || '' }), dir = params.get('dir');
+  if (dir && params.get('locate') === '1' && !fromP && S.origin?.kind !== 'gps') {
+    pendingAutoRoute = { id, mode: dir };
+    toast(`${icon('locate', 18)} ${LANG === 'vi' ? 'Đang lấy vị trí hiện tại để vẽ đường…' : 'Getting your current location for directions…'}`, 0, 'auto-route-locate');
+  } else if (dir) startRoute(id, dir);
+}
+/* ?find=tên chỗ: Mai gợi ý theo tên, chưa có toạ độ → tự tìm trên bản đồ Xanh24 rồi chỉ đường như thường */
+async function openFind(q, fromP) {
+  const n = norm(q.split(',')[0]), own = S.pois.find(p => norm(p.name) === n) || (n.length > 7 && S.pois.find(p => norm(p.name).includes(n)));
+  if (own) return openAt(own, fromP);
+  let l = [];
+  for (const k of [q, q.split(',')[0]]) {
+    try { l = (await api(`/api/public/geocode?q=${encodeURIComponent(k)}&lat=${S.origin.lat.toFixed(4)}&lng=${S.origin.lng.toFixed(4)}&lang=${LANG}`)).items || []; } catch (e) { }
+    if (l.length || !q.includes(',')) break;
+  }
+  if (l.length) return openAt(l[0], fromP);
+  document.documentElement.classList.remove('in-way');
+  $('#q').value = q; $('#q').dispatchEvent(new Event('input', { bubbles: true }));
+  toast(`${LANG === 'vi' ? 'Bản đồ Xanh24 chưa có chỗ này.' : 'Not on the Xanh24 map yet.'} <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener" style="color:inherit;font-weight:700">${LANG === 'vi' ? 'Tìm trên Google Maps' : 'Search Google Maps'}</a>`, 12000);
+}
+const mapLoaded = () => S.mapReady ? Promise.resolve() : new Promise(ok => map.once('load', () => setTimeout(ok)));
+let stopNav = null, went = false;
+async function navGo() {
+  const v = S.stack[S.stack.length - 1], p = v?.v === 'route' && (S.detail[v.id] || S.poiMap[v.id]), r = S.route; if (!p || !r?.geometry || stopNav) return;
+  stopNav = () => { };
+  let startNav; try { ({ startNav } = await import(/* @vite-ignore */ location.origin + '/js/x24-nav.js')); } catch (e) { stopNav = null; return toast(LANG === 'vi' ? 'Mạng yếu, bạn thử lại nhé' : 'Please try again'); }
+  if (S.route !== r) { stopNav = null; return; }
+  track('nav_start', { poi_id: v.id, mode: v.mode });
+  const get = (from) => api(`/api/public/route?mode=${v.mode}&lang=${LANG}&from=${from.lng},${from.lat}&to=${p.lng},${p.lat}`);
+  const draw = (x) => map.getSource('route').setData({ type: 'FeatureCollection', features: [{ ...r.features[0], geometry: x.geometry }] });
+  stopNav = startNav({ map, route: r, mode: v.mode, name: p.name, reroute: get, draw, onExit: () => { stopNav = null; startRoute(v.id, v.mode); } });
 }
 
 function updateTitle() {
@@ -270,6 +301,7 @@ function geomBounds(g) {
   add(g.coordinates); return b;
 }
 function mapPadding() {
+  if (MINI) return { top: 44, bottom: 24, left: 34, right: 34 };
   if (MOBILE()) { const h = $('#panel').getBoundingClientRect().height; return { top: 70, bottom: Math.min(h + 30, window.innerHeight * .6), left: 30, right: 30 }; }
   return { top: 60, bottom: 60, left: 60, right: 90 };
 }
@@ -350,7 +382,7 @@ function resolveOrigin() {
     if (L && IN_AREA(L)) return { lat: L.lat, lng: L.lng, acc: L.acc, label: yh, kind: 'kiosk', src: L.src };
     return null;
   }
-  if (L && IN_AREA(L)) return { lat: L.lat, lng: L.lng, acc: L.acc, label: t('here'), kind: 'gps', src: L.src };
+  if (L && (IN_AREA(L) || params.get('locate') === '1')) return { lat: L.lat, lng: L.lng, acc: L.acc, label: t('here'), kind: 'gps', src: L.src };
   return null;
 }
 function applyOrigin() {
@@ -399,7 +431,7 @@ function startGeo() {
       if (err.code === 1 && !KIOSK && !S.geoWarned) {
         S.geoWarned = true;
         if (pendingAutoRoute) hideToast('auto-route-locate');
-        toast(`${icon('locate', 18)} ${LANG === 'vi' ? 'Hãy cho phép truy cập vị trí để tự động vẽ đường từ đúng chỗ bạn đứng' : 'Allow location access to automatically draw directions from where you are'}`, 7000);
+        geoHelp();
       }
     }, opts);
   } catch (e) { }
@@ -650,7 +682,7 @@ const VIEWS = {
 
         <small>
           ${LANG === 'vi'
-            ? 'Đặt chuyến tới bệnh viện'
+            ? 'Điểm đến điền sẵn'
             : 'Book a ride to this destination'}
         </small>
       </div>
@@ -778,6 +810,8 @@ const VIEWS = {
             </div>
           </div>
         </div>
+
+        ${r && r.mode === v.mode && r.source === 'osrm' && !KIOSK && (navigator.geolocation || window.X24App) ? `<button class="btn navgo" data-act="nav">${icon('locate', 22)} ${LANG === 'vi' ? 'Bắt đầu đi, Mai chỉ từng chỗ rẽ' : 'Start voice navigation'}</button>` : ''}
 
         <div class="route-top">
 
@@ -1055,6 +1089,7 @@ function clearRoute() {
 }
 async function startRoute(id, mode = 'foot') {
   const p = S.detail[id] || S.poiMap[id]; if (!p) return;
+  await mapLoaded();
   S.route = null;
   const cur = S.stack[S.stack.length - 1];
   if (cur?.v === 'route') { cur.mode = mode; render(); } else go({ v: 'route', id, mode });
@@ -1079,8 +1114,9 @@ async function startRoute(id, mode = 'foot') {
   r.mode = mode; S.route = r;
   map.getSource('route').setData({ type: 'FeatureCollection', features: r.features });
   const b = new maplibregl.LngLatBounds(); r.features.forEach(f => f.geometry.coordinates.forEach(c => b.extend(c))); b.extend([S.origin.lng, S.origin.lat]);
-  map.fitBounds(b, { padding: mapPadding(), maxZoom: 17, duration: 800 });
+  map.fitBounds(b, { padding: mapPadding(), maxZoom: 17, duration: MINI ? 0 : 800 });
   render();
+  if (params.get('go') === '1' && !went && r.source === 'osrm') { went = true; navGo(); } // app: bấm "Bắt đầu đi" là dẫn đường luôn
 }
 // ---------------------------------------------------------------- Xe buýt (dữ liệu mở OpenStreetMap qua Overpass) + Metro
 const OVERPASS_URLS = () => S.settings.transit?.overpass || ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
@@ -1361,6 +1397,7 @@ function initUI() {
     else if (a === 'scope') { S.scope = b.dataset.s; applyWardSel(S.scope === 'ward'); render(); }
     else if (a === 'route') startRoute(id, 'foot');
     else if (a === 'mode') { const v = S.stack[S.stack.length - 1]; startRoute(v.id, b.dataset.m); }
+    else if (a === 'nav') navGo();
     else if (a === 'ride') rideModal(b.dataset.p, id);
     else if (a === 'share') shareModal(id);
     else if (a === 'rvstar') { const dr = rvDraft(id); dr.comment = $('#rvText')?.value ?? dr.comment; dr.stars = +b.dataset.n; paintReviews(id); }
@@ -1447,13 +1484,22 @@ function toggleLayers() {
     applyOverlays(); pop.hidden = true; toggleLayers();
   };
 }
+/* Chưa được phép xem vị trí: hộp thoại đứng yên giữa màn, nói rõ phải bấm gì. Trong app thì app tự hiện hộp xin quyền của máy. */
+async function geoHelp() {
+  if (KIOSK || window.X24App) return;
+  let st = ''; try { st = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) { }
+  const vi = LANG === 'vi', off = st === 'denied', ios = /iPhone|iPad/.test(navigator.userAgent);
+  const how = ios ? 'Mở Cài đặt của máy, chọn Quyền riêng tư, Dịch vụ định vị, chọn trình duyệt đang dùng rồi chọn “Khi dùng ứng dụng”.' : 'Bấm biểu tượng bên trái địa chỉ trang ở trên cùng, chọn Quyền, bật Vị trí.';
+  modal(`<div class="mh"><h3>${vi ? 'Cho phép xem vị trí' : 'Allow location'}</h3><button class="round" data-close>${icon('close')}</button></div><div class="mb"><p>${vi ? (off ? `Trình duyệt đang chặn vị trí nên bản đồ chưa vẽ được đường từ chỗ bạn đứng. ${how} Xong thì bấm Thử lại.` : 'Bản đồ cần biết bạn đang ở đâu để vẽ đường. Bấm nút dưới đây rồi chọn Cho phép.') : 'The map needs your location to draw directions. Allow it in your browser, then try again.'}</p><button class="btn navgo" id="geoTry">${icon('locate', 20)} ${vi ? (off ? 'Thử lại' : 'Cho phép vị trí') : 'Try again'}</button></div>`);
+  $('#geoTry').onclick = () => { closeModal(); locateMe(); };
+}
 function locateMe() {
   if (KIOSK || !navigator.geolocation) { applyOrigin(); map.flyTo({ center: [S.origin.lng, S.origin.lat], zoom: 16, padding: mapPadding() }); return; }
   navigator.geolocation.getCurrentPosition((pos) => {
     onFix(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'browser');
     if (!IN_AREA(S.live)) toast(LANG === 'vi' ? 'Bạn đang ở ngoài khu vực bản đồ Hà Nội — dùng điểm xuất phát mặc định' : 'You are outside the map area');
     map.flyTo({ center: [S.origin.lng, S.origin.lat], zoom: 16, padding: mapPadding() });
-  }, () => { toast(LANG === 'vi' ? 'Không lấy được vị trí — hãy cho phép truy cập vị trí' : 'Location unavailable'); map.flyTo({ center: [S.origin.lng, S.origin.lat], zoom: 15 }); }, { enableHighAccuracy: true, timeout: 8000 });
+  }, (e) => { if (e.code === 1) geoHelp(); else toast(LANG === 'vi' ? 'Chưa bắt được vị trí, bạn ra chỗ thoáng rồi bấm lại nhé' : 'Location unavailable'); map.flyTo({ center: [S.origin.lng, S.origin.lat], zoom: 15 }); }, { enableHighAccuracy: true, timeout: 15000 });
 }
 function resetApp() {
   closeModal(); clearRoute(); S.catFilter = null; S.selPoi = null;
