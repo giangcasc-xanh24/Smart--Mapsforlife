@@ -231,13 +231,18 @@ def cron():
 
 
 # ------------------------------------------------------------------ kể cho khách
-_ASK = _pair(W + r"(?:tin tức|tin (?:mới|thời sự|trong nước|thế giới|chính trị|nóng|hôm nay|sáng nay|tối nay|sức khoẻ|sức khỏe|văn hoá|văn hóa|y tế|vui|gì mới|khác|nữa|về)|thời sự|bản tin|đọc báo|điểm báo|báo (?:hôm nay|sáng nay|viết gì|có gì)|"
+_ASK = _pair(W + r"(?:tin tức|tin (?:mới|nổi bật|quan trọng|đáng chú ý|thời sự|trong nước|thế giới|chính trị|nóng|hôm nay|sáng nay|tối nay|sức khoẻ|sức khỏe|văn hoá|văn hóa|y tế|vui|gì mới|khác|nữa|về)|thời sự|bản tin|đọc báo|điểm báo|báo (?:hôm nay|sáng nay|viết gì|có gì)|"
              r"(?:có|kể|đọc|nghe|xem|biết)(?: \w+){0,3} tin(?: gì| nào| mới)?|(?:hôm nay|dạo này|tình hình)(?: \w+){0,3} (?:đất nước|trong nước|thế giới)(?: \w+){0,2} có gì|tình hình (?:thế giới|trong nước|đất nước|thời sự))" + E)
 _NO = re.compile(W + r"(?:tin nhắn|nhắn tin|tin tưởng|niềm tin|thông tin|đăng tin|tin đồn|tin học|tin giả|tin cậy|đáng tin|lòng tin|tuyển dụng|viết|soạn|sự kiện|lịch chiếu|phim|công nghệ thông tin|mua báo|quảng cáo|báo giá|báo cáo|không tin|có tin (?:không|được|tôi|mai|cháu|lời)|tin lời)" + E)
 _CAT = [("the-gioi", r"thế giới|quốc tế|nước ngoài"), ("chinh-tri", r"chính trị|quốc hội|chính phủ|đối ngoại|lãnh đạo"), ("suc-khoe", r"sức khoẻ|sức khỏe|y tế|bệnh viện|dịch bệnh"),
         ("van-hoa", r"văn hoá|văn hóa|văn nghệ|nghệ thuật|di sản"), ("nguoi-tot", r"vui|tử tế|người tốt|việc tốt|ấm lòng"), ("xa-hoi", r"xã hội|đời sống|lương hưu|bảo hiểm|trợ cấp")]
 _CATP = [(c, _pair(W + "(?:" + p + ")" + E)) for c, p in _CAT]
 _FILL = set("tin tuc thoi su moi nhat hom nay sang nay toi qua dem doc nghe ke cho toi minh bac ong ba cu chau con mai oi co gi khong nao ve nhe nha di a voi mot vai may cai trong nuoc bao nong khac nua biet xem muon duoc cap nhat tinh hinh dat ban diem noi chuyen the ngay tuan vua roi dang ra sao va la hay giup dum the gioi quoc te chinh tri suc khoe van hoa vui xa hoi doi song y te viet nam anh chi co chu em nhu nao da mới".split())
+
+
+# cách nhờ kể, không phải chủ đề: "tổng hợp tin tức mới" (Giang 25/12) từng bị hiểu là hỏi tin về "tổng hợp"
+_HOW = re.compile(r"\b(?:tong hop|tom tat|tom luoc|tom gon|liet ke|diem qua|diem lai|cung cap|gui|noi bat|quan trong|dang chu y|dang quan tam|chu yeu|tin chinh|tat ca|toan bo|moi thu|nhanh|gon|ngan gon|chi tiet|day du|hot|lien quan|24h)\b")
+_MORE = re.compile(r"^(?:mai ơi |dạ |ừ |ờ |vâng |rồi )*(?:mai )?(?:(?:kể|đọc|nói|nghe)(?: cho \w+)?(?: nghe)? )?(?:tiếp|nữa|thêm)(?: (?:đi|nào|nhé|nha|ạ|mai|cháu|con|em|nữa|tục|tin))*$")
 
 
 def rows(cat="", limit=60, h=48):
@@ -262,14 +267,19 @@ def wants(question):
 
 def handle(question, hist=None, lang="vi"):
     """Kể 3 tin khi khách hỏi thời sự; nhớ các tin đã kể trong cuộc trò chuyện để không lặp. None khi không phải việc này."""
-    if not enabled() or lang == "en" or not wants(question):
+    if not enabled() or lang == "en":
         return None
     raw = _raw(question)
+    if not wants(question):
+        last = next((str(h.get("q") or "") for h in reversed(hist or []) if isinstance(h, dict) and not _MORE.match(_raw(h.get("q")))), "")
+        if not (_MORE.match(raw) and wants(last)):
+            return None
+        raw = "tin khác"  # đang nghe tin, bảo "kể tiếp đi"
     cat = next((c for c, p in _CATP if _hit(p, raw)), "")
     told = " ".join(str(h.get("a") or "") for h in hist or [] if isinstance(h, dict))
     rs = [r for r in rows() if r["say"] not in told]
     # hỏi về một chuyện cụ thể: "tin về lương hưu"
-    keys = [w for w in re.findall(r"\w+", strip(raw)) if w not in _FILL and len(w) > 1]
+    keys = [w for w in re.findall(r"\w+", _HOW.sub(" ", strip(raw))) if w not in _FILL and len(w) > 1]
     lead, sel = "", []
     if keys:
         phrase = " ".join(keys)
