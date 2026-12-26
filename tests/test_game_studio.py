@@ -315,6 +315,7 @@ run("UPDATE games SET status='rejected'"); run("DELETE FROM game_meta WHERE k LI
 gid = one("SELECT id FROM games WHERE slug='don-nha'")["id"]
 G_ = lambda: one("SELECT status s, levels l, code c, error e FROM games WHERE id=?", gid)
 run("UPDATE games SET status='live', live_at=1, levels=30, code='', error='' WHERE id=?", gid)
+check(W_("count").json["n"] == 1, "tới hạn thêm ván thì máy chơi thử được gọi, dù không có game nào khác đang chờ")
 j = W_("next").json["job"]
 check(j and (j["from"], j["levels"], j["grow"]) == (31, 50, True) and G_()["s"] == "live" and c.get("/games/don-nha").status_code == 200, "game đang mở có 30 ván thì thử thêm ván 31 đến 50, khách vẫn chơi được")
 check(W_("next").json["job"] is None, "đang thử thì không giao lần hai")

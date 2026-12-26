@@ -964,7 +964,7 @@ def worker_count():
     set_meta("worker_at", now())
     import game_play
     busy = q("SELECT COUNT(*) n FROM games WHERE status IN ('build','fix','look','deep','check','deepcheck')", (), one=True)["n"] if cfg()["on"] else 0      # AI đang viết: máy chơi thử nán lại đợi
-    return jsonify(n=q("SELECT COUNT(*) n FROM games WHERE " + WAITING, (now() - STALE,), one=True)["n"], busy=busy, ver=game_play.kit_ver())
+    return jsonify(n=q("SELECT COUNT(*) n FROM games WHERE " + WAITING, (now() - STALE,), one=True)["n"] + (1 if due_growth() else 0), busy=busy, ver=game_play.kit_ver())
 
 
 @gstudio.route("/api/public/games-studio/worker/next", methods=["POST"])
