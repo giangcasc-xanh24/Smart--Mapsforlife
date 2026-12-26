@@ -2,6 +2,7 @@
 Chế độ thử: GO_MAIL_MODE=outbox → ghi tệp .eml vào $XANH24_DATA_DIR/go-mail-outbox thay vì gửi.
 Thư được xếp hàng trong partner.mail_queue cùng giao dịch với thay đổi gây ra nó, rồi gửi bằng flush()."""
 import html
+import mimetypes
 import os
 import secrets
 import smtplib
@@ -50,7 +51,7 @@ def compose(title, paragraphs, button=None, buttons=(), footer=FOOTER):
     return text, _html(title, paragraphs, button, buttons, footer)
 
 
-def _message(to, subject, text, html_body):
+def _message(to, subject, text, html_body, files=()):
     m = EmailMessage()
     m["From"] = _env("SMTP_FROM") or formataddr(("Xanh24 Go!", "go@localhost"))
     m["To"] = to
@@ -58,12 +59,15 @@ def _message(to, subject, text, html_body):
     m.set_content(text)
     if html_body:
         m.add_alternative(html_body, subtype="html")
+    for name, data in files:
+        kind = (mimetypes.guess_type(name)[0] or "application/octet-stream").split("/", 1)
+        m.add_attachment(data, maintype=kind[0], subtype=kind[1], filename=name)
     return m
 
 
-def deliver(to, subject, text, html_body=None):
-    """Gửi một thư. Ném OSError/SMTPException nếu lỗi."""
-    m = _message(to, subject, text, html_body)
+def deliver(to, subject, text, html_body=None, files=()):
+    """Gửi một thư, files: [(tên tệp, bytes)] đính kèm. Ném OSError/SMTPException nếu lỗi."""
+    m = _message(to, subject, text, html_body, files)
     if os.environ.get("GO_MAIL_MODE") == "outbox":
         folder = Path(os.environ.get("XANH24_DATA_DIR", ".")) / "go-mail-outbox"
         folder.mkdir(parents=True, exist_ok=True)
