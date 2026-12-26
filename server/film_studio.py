@@ -154,7 +154,8 @@ BANNED = re.compile(r"\b(đảng|chính phủ|thủ tướng|chủ tịch nướ
                     r"facebook|google|grab|shopee|lazada|tiki|chatgpt|siri|alexa|tedx?|đm|vãi|địt|đĩ)\b", re.I)
 # mô tả đúng hình người xem thấy (ảnh gốc của Linh, tools/film/stage/linh), để lời thoại không nói về thứ không có trong khung hình
 PLACES = {"san-khau": "Linh áo trắng trên sân khấu đèn màu, nói thẳng với khán giả", "pho-co": "Linh áo trắng giữa ánh đèn màu mờ phía sau: quán xá, phố xá, tụ tập bạn bè", "van-phong": "Linh áo xanh ở văn phòng Xanh24, đang nghe điện thoại: hợp chuyện gọi điện, công sở, gọi về nhà",
-          "bien": "Linh áo xanh đi dạo bãi biển ban ngày: du lịch, nghỉ lễ, đi chơi", "hoang-hon": "bãi biển lúc chiều muộn, nắng vàng", "dem": "Linh áo trắng, đèn đêm phía sau"}
+          "hanh-lang": "Linh áo xanh ở hành lang toà nhà, có cây xanh, ngoảnh lại nói chuyện: gặp người quen, buôn chuyện, hàng xóm, chung cư",
+          "san-truong": "Linh áo xanh cầm máy tính bảng giữa sân trường: sinh viên, đi học, thi cử, ký túc xá, công nghệ", "bien": "Linh áo xanh ở bãi biển ban ngày: du lịch, nghỉ lễ, đi chơi", "hoang-hon": "bãi biển lúc chiều muộn, nắng vàng", "dem": "Linh áo trắng, đèn đêm phía sau"}
 # Kiểu kể: giao lần lượt cho từng tập để cả ngày không ra một khuôn
 FORMS = ["Độc thoại sân khấu: Linh kể một chuyện hôm qua, Mai chen đúng lúc", "Hỏi nhanh đáp gọn: Linh hỏi dồn, Mai trả lời một câu mỗi lần, câu sau vô lý hơn câu trước",
          "Hiểu lầm: hai người nói về hai chuyện khác nhau tới câu chốt mới lộ", "Đếm ngược hoặc danh sách ba điều, điều cuối lật ngược hai điều đầu",
@@ -805,7 +806,7 @@ def _worker(fn):
     return w
 
 
-STAGE = 3   # bản dựng mới nhất: 2 = tiếng cười thật (24/12/2026), 3 = Linh dựng từ ảnh gốc (27/12/2026). Khớp sound.VERSION của máy dựng; 0 = dựng lại hỏng, giữ bản cũ
+STAGE = 4   # bản dựng mới nhất: 2 = tiếng cười thật (24/12/2026), 3 = Linh dựng từ ảnh gốc, 4 = môi, nụ cười tự nhiên và thêm bối cảnh (27/12/2026). Khớp sound.VERSION của máy dựng; 0 = dựng lại hỏng, giữ bản cũ
 OLD_STAGE = f"(yt_id='' AND yt_state='' AND script_id IS NOT NULL AND files LIKE '%\"v\"%' AND files NOT LIKE '%\"sv\": {STAGE}%' AND files NOT LIKE '%\"sv\": 0%')"
 WAITING = "status='approved' OR (status='rendering' AND claimed_at<?)"
 
