@@ -143,9 +143,9 @@ liar = lambda body, timeout=30: {"stop_reason": "end_turn", "content": [{"type":
 sb_mai._claude = liar
 before = c.get("/api/public/home", headers=U).get_json()["home"]
 for s in (SAID, "Mai chỉ đường cho anh về nhà riêng", "Em tìm đường về nhà riêng cho anh", "Vậy mai nhập dữ liệu nhà riêng vào cho anh", "xoá địa chỉ nhà", "chỗ tôi ở là nhà cạnh hồ, nhớ nhé"):
-    j = ask(s, str=1).get_json()
+    j = ask(s, str=1, me=1).get_json()
     check(j["text"] == G.NOT_ME and not j.get("spots") and not j.get("home"), f"giọng chưa nhận ra, '{s[:40]}': nói thật và mời nhập mã số")
-check(ask("chỉ đường về nhà", str=2).get_json()["text"] == G.NOT_SURE, "chưa kịp so giọng: nói là chưa kịp, không nói là giọng khác")
+check(ask("chỉ đường về nhà", str=2, me=1).get_json()["text"] == G.NOT_SURE, "chưa kịp so giọng: nói là chưa kịp, không nói là giọng khác")
 check(c.get("/api/public/home", headers=U).get_json()["home"] == before, "giọng chưa nhận ra: địa chỉ đã lưu không bị sửa, xoá")
 j = ask("chỗ tôi ở là nhà cạnh hồ, nhớ nhé").get_json()
 check("đã lưu xong" not in j["text"] and before["address"] in j["text"], "AI nói đã lưu mà không lưu: thay bằng địa chỉ đang lưu thật")
@@ -166,6 +166,17 @@ with app.app_context():
 # kết quả thật của máy tìm (26/12): bản đồ không có "Ngõ Ngô Sĩ Liên", phường Văn Miếu chưa có trong ranh giới của Xanh24
 NSL = [{"name": "Ngõ 34 Ngô Sĩ Liên", "address": "Yên Thế, Hà Nội", "lat": 21.0280249, "lng": 105.838968}, {"name": "Nhà máy nước Ngô Sĩ Liên", "address": "Văn Miếu - Quốc Tử Giám, Hà Nội", "lat": 21.0252415, "lng": 105.8381885},
        {"name": "Phố Ngô Sĩ Liên", "address": "Khu công nghiệp Khai Quang, Vĩnh Yên", "lat": 21.3120756, "lng": 105.6242635}, {"name": "WinMart+", "address": "11 Phố Ngô Sĩ Liên, Yên Thế, Hà Nội", "lat": 21.0275159, "lng": 105.8389173}]
+# ảnh Giang gửi 26/12 16:12: khung chat tải từ bản cũ, Mai mời bấm nút mà trang không có nút
+j = ask("chỉ đường về nhà", str=1).get_json()
+check(j["text"] == G.OLD_PAGE and "nút" not in j["text"], "trang bản cũ: không mời bấm nút không có")
+j = ask("chỉ đường về nhà", str=1, me=1).get_json()
+check(j["odd"] and c.get(f"/api/public/guest/{tok}", headers=U).get_json()["msgs"][-1].get("odd"), "tải lại trang: vẫn còn nút Đúng là tôi")
+with app.app_context():
+    H._put(vid, "số 9, Ngõ Ngô, Sĩ Liên, Phường Văn Miếu Quốc Tử Giám, Hà Nội", 21.02, 105.83, True)
+    r = H.act("Sửa lại ngõ ngô sĩ liên viết liền", None, vid); h = H.get(vid)
+    check(h["address"] == "số 9, Ngõ Ngô Sĩ Liên, Phường Văn Miếu Quốc Tử Giám, Hà Nội" and h["lat"] == 21.02 and h["exact"] == 1 and "đã sửa" in r["text"], "'sửa lại ... viết liền': bỏ dấu phẩy thừa, giữ chỗ ghim")
+    check(H.act("viết lại đoạn văn này cho liền", None, vid) is None, "nhờ viết văn: không sửa địa chỉ")
+    check("Ngõ Ngô Sĩ Liên" in H.act("Em đã lưu địa chỉ nhà anh chưa?", None, vid)["text"], "'đã lưu địa chỉ nhà anh chưa': đọc địa chỉ đang lưu")
 geocode.search = lambda s, t, **k: NSL
 with app.app_context():
     a9 = "Số 9 Ngõ Ngô Sĩ Liên Phường Văn Miếu Quốc tử Giám Hà Nội"
