@@ -159,4 +159,13 @@
   var slots = function () { [].forEach.call(document.querySelectorAll('[data-x24me]'), function (e) { API.mount(e, { menu: e.dataset.x24me === 'menu' }); }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', slots); else slots();
   A.onChange(load); load();
+
+  /* Đang chờ tiền của một đơn (js/x24-pay.js) mà trang bị tải lại lúc khách ở app ngân hàng: hỏi lại và báo ở trang đang mở */
+  var resume = function () {
+    var on = /[?&]x24_pay=/.test(location.search); try { on = on || !!localStorage.getItem('x24_pay_wait'); } catch (e) { /* bỏ qua */ }
+    if (!on || window.top !== window) return;
+    if (window.X24Pay) return window.X24Pay.resume();
+    var s = document.createElement('script'); s.src = '/js/x24-pay.js'; s.onload = function () { window.X24Pay.resume(); }; document.head.appendChild(s);
+  };
+  if (document.readyState === 'complete') resume(); else window.addEventListener('load', resume);
 })();
