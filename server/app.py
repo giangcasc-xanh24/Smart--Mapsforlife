@@ -57,6 +57,7 @@ from film_youtube import fyt as film_youtube_bp  # noqa: E402
 from film_tiktok import ftt as film_tiktok_bp  # noqa: E402
 from mai_cards import mc as mai_cards_bp  # noqa: E402
 from x24_events import init_events, xev  # noqa: E402
+from seo import head as seo_head, seo as seo_bp  # noqa: E402
 from x24_events_auto import init_auto, xea  # noqa: E402
 from x24_cinema import init_cinema, xcin  # noqa: E402
 from x24_guest import init_guest, xg  # noqa: E402
@@ -154,6 +155,7 @@ app.register_blueprint(poi_reviews_bp)
 import ad_review  # noqa: E402
 app.register_blueprint(ad_review.adr)
 app.register_blueprint(xev)
+app.register_blueprint(seo_bp)
 app.register_blueprint(xea)
 app.register_blueprint(xcin)
 app.register_blueprint(xg)
@@ -469,6 +471,8 @@ def map_page():
     if WEB_DIR != LEGACY_WEB_DIR:
         response.direct_passthrough = False
         html = response.get_data(as_text=True)
+        desc = "Bản đồ Hà Nội của Xanh24 Go!: tìm địa điểm, quán ăn, chỉ đường và gọi xe."
+        html = html.replace("</head>", f'<meta name="description" content="{desc}">\n' + seo_head("/ban-do", "Bản đồ Hà Nội · Xanh24 Go!", desc) + "\n</head>", 1)
         html = html.replace("</head>", '<link rel="stylesheet" href="/cms/map-login.css">\n<script src="/js/x24-app.js"></script>\n'
                             '<script src="/js/x24-auth.js"></script>\n<script src="/js/x24-ride.js"></script>\n<script src="/cms/map-login.js" defer></script>\n'
                             '<script src="/js/x24-ads.js" defer></script>\n</head>', 1)  # vùng quảng cáo web (bản đồ)
