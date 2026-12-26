@@ -35,7 +35,8 @@ H = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"username": "a
 
 # ------------------------------------------------------------------ giá & ghi nhận
 check(abs(U.cost("claude-opus-5-5", {"input_tokens": 1_000_000, "output_tokens": 1_000_000}) - 24.0) < 1e-9, "giá Opus 5.5: $4 vào + $20 ra / 1 triệu token")
-check(abs(U.cost("claude-haiku-5-5", {"input_tokens": 1_000_000}) - 0.10) < 1e-9, "giá Haiku 5.5 $0.10 / 1 triệu token vào")
+check(abs(U.cost("claude-haiku-5-5", {"input_tokens": 100_000}) - 0.01) < 1e-9 and abs(U.cost("claude-haiku-5-5", {"input_tokens": 1_000_000}) - 0.50) < 1e-9,
+      "giá Haiku 5.5 $0.10 / 1 triệu token vào, lời nhắc trên 100.000 token giá gấp 5")
 check(abs(U.cost("claude-opus-5-5", {"cache_read_input_tokens": 1_000_000, "server_tool_use": {"web_search_requests": 3}}) - 0.23) < 1e-9,
       "đọc cache $0.20/triệu + tìm web $10/1000 lượt")
 check(U.price_of("claude-opus-5-5-xyz") == U.PRICES["claude-opus-5-5"] and U.price_of("claude-opus-5") == U.PRICES["claude-opus-5"],

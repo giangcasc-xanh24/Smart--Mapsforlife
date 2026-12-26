@@ -2010,6 +2010,8 @@ def create_app():
         init_console(log=lambda m: print(m))  # Trung tâm điều hành toà nhà (bảng cs_*) chỉ khi XANH24_CONSOLE=1
         init_xu(log=lambda m: print(m))  # Túi Xu Go! (bảng xu_*) chỉ khi XANH24_XU=1
         with app.app_context():
+            import xu_recon
+            xu_recon.apply_limits_dec2026(log=lambda m: print(m))  # một lần: hạn mức nạp Xu, ngân sách AI
             seed_all(log=lambda m: print(m))
             seed_plans()
             import web_ads
