@@ -15,32 +15,34 @@ function font(z,G=g){G.font=`800 ${z}px B,"Noto Color Emoji"`}
 function txt(s,x,y,sz,f,st,lw,al='center',G=g){font(sz,G);G.textAlign=al;G.textBaseline='middle';G.lineJoin='round';if(st){G.strokeStyle=st;G.lineWidth=lw;G.strokeText(s,x,y)}G.fillStyle=f;G.fillText(s,x,y)}
 function fit(s,z,w){font(z);while(z>22&&g.measureText(s).width>w){z-=2;font(z)}return z}
 // ===== bối cảnh: mỗi nơi dùng một ảnh gốc của Linh, chỉnh màu theo giờ trong ngày
-const SHOT={'san-khau':['san-khau'],'dem':['san-khau','brightness(.92) saturate(1.05)'],'pho-co':['san-khau','sepia(.12)'],'van-phong':['van-phong'],'bien':['bien'],'hoang-hon':['bien','sepia(.38) saturate(1.35) hue-rotate(-12deg) brightness(.93)']};
+const SHOT={'san-khau':['san-khau'],'dem':['san-khau','brightness(.92) saturate(1.05)'],'pho-co':['san-khau','sepia(.12)'],'van-phong':['van-phong'],'hanh-lang':['hanh-lang'],'san-truong':['san-truong'],'bien':['bien'],'hoang-hon':['bien','sepia(.38) saturate(1.35) hue-rotate(-12deg) brightness(.93)']};
 const LK={};let PL='',PK=null,PF='';
 // dấu hiệu chương trình ở mọi cảnh không nhìn thấy biển đèn: người xem lướt tới giây nào cũng biết là X24 Comedy
 function bug(){const h=P?62:54,w=h*4.55,x=W*.045,y=P?H*.06:H*.05;g.save();g.globalAlpha=.94;rr(x,y,w,h,h*.3,'rgba(12,8,14,.72)');g.lineWidth=3;g.strokeStyle='#7dffc0';g.stroke();txt('X24',x+h*.36,y+h*.55,h*.7,'#d6ffea',null,0,'left');txt('COMEDY',x+h*1.72,y+h*.55,h*.7,'#ffe3b0',null,0,'left');g.restore()}
-// ===== Linh: kho khung hình 256 tư thế đầu (vòng khép kín) x 8 trạng thái: 0-4 miệng ngậm tới há, 5-6 miệng tròn, 7 cười to. Mắt nhắm nằm ở trạng thái 1 (lim dim) và 2 (nhắm)
-const NP=256;
-// tư thế, miệng, mắt của khung hình f; dùng chung cho lượt tải ảnh và lượt vẽ
-function act(f,k){const t=f/30,E=n=>TL.env[f+n]||0,T=TL.tr;let i=0;while(i<T.length-1&&t>=T[i+1].s-.05)i++;const l=T[i],talk=l.w=='L'&&t>=l.s-.05&&t<=l.e+.05,laugh=t>l.e+.12&&/C/.test(l.r)&&l.w!='L'&&t<l.e+1.5;
- // mỗi khung hình đi đúng 1 bước khi nghe, 2 bước khi nói: bước lẻ làm chuyển động bị khựng
- const p=TL.nod[f]%NP;let m=0;
- if(laugh)m=7;else if(talk){const e=cl((E(-1)*.25+E(0)*.5+E(1)*.25)/.17);m=e<.1?0:e<.3?1:e<.52?2:e<.8?3:4;if(m>=1&&m<4&&Math.floor(f/5)*7%11<3)m=m<3?5:6}
- const q=(t+.4+(i%3)*.5)%3.9,eye=laugh?-1:q<.07||q>.17&&q<.25?1:q<=.17?2:0;return{p,m,eye}}
+// ===== Linh: kho khung hình 256 tư thế đầu (vòng khép kín) x 11 trạng thái: 0-6 miệng khép hờ tới mở, 7-8 cười, 9-10 dải mắt lim dim và nhắm
+const NP=256,WAY=[[0,1,2,3,4,5,6],[0,1,2,7,8]];   // hai đường đi của nét mặt: nói và cười; chỉ đổi đường khi miệng đã gần khép
+// tính trước nét mặt của cả tập. x = vị trí (số lẻ) trên đường đi, mỗi khung hình chỉ nhích một chút nên môi, má không bao giờ giật. Nhịp đã được anh Giang duyệt 27/12/2026 (chuẩn nét mặt ghi ở linh_kho.py), đừng đổi khi thêm ảnh mới
+function plan(){const n=Math.ceil(TL.T*30)+9,out=[];let x=0,w=0,v=0;for(let f=0;f<n;f++){const t=f/30,T=TL.tr;let i=0;while(i<T.length-1&&t>=T[i+1].s-.05)i++;const l=T[i],talk=l.w=='L'&&t>=l.s-.1&&t<=l.e+.05,laugh=t>l.e+.1&&/C/.test(l.r)&&l.w!='L'&&t<l.e+1.3;
+ let to=0;if(laugh)to=4;else if(talk){const m=n=>{let e=0,q=0;for(let k=-n;k<=n;k++){const a=n+1-Math.abs(k);e+=a*(TL.env[f+k]||0);q+=a}return e/q},e=m(2);to=5.4*cl((e+1.5*(e-m(9)))/.17)}
+ const want=laugh?1:0;if(want!=w){if(x<=2)w=want;else to=1.8}
+ const cap=w?.2:.85;v=mix(v,Math.max(-cap,Math.min(cap,(to-x)*.5)),.7);x=cl(x+v,0,WAY[w].length-1);
+ const q=(t+.4+(i%3)*.5)%4.1,eye=w&&x>2?0:q<.07||q>.2&&q<.3?9:q<=.2?10:0,a=Math.floor(x),k=x-a;out.push({p:f%NP,a:WAY[w][a],b:k>.04?WAY[w][a+1]:-1,k,eye})}return out}
 const kf=(k,m,p)=>`kho/${k}/${String(m*NP+p+1).padStart(4,'0')}.jpg`;
-let FM=null,FE=null;const O=new OffscreenCanvas(8,8),OG=O.getContext('2d'),EY=new OffscreenCanvas(8,8),EG=EY.getContext('2d');
+let FM=null,FN=null,FK=0,FE=null;const O=new OffscreenCanvas(8,8),OG=O.getContext('2d'),EY=new OffscreenCanvas(8,8),EG=EY.getContext('2d');
 // ghép mặt đang cử động vào ảnh gốc → tấm ảnh đầy đủ của Linh ở khung hình này
-function compose(){const k=PK,[x,y]=k.box;if(O.width!=k.w||O.height!=k.h){O.width=k.w;O.height=k.h}OG.drawImage(k.im,0,0);OG.drawImage(FM,x,y);
+function compose(){const k=PK,[x,y]=k.box;if(O.width!=k.w||O.height!=k.h){O.width=k.w;O.height=k.h}OG.drawImage(k.im,0,0);OG.drawImage(FM,x,y);if(FN){OG.globalAlpha=FK;OG.drawImage(FN,x,y);OG.globalAlpha=1}
  if(FE){const[ex,ey,ew,eh]=k.eye,q=eh*.3;if(EY.width!=ew||EY.height!=eh){EY.width=ew;EY.height=eh}EG.globalCompositeOperation='source-over';EG.clearRect(0,0,ew,eh);EG.drawImage(FE,-ex,-ey);EG.globalCompositeOperation='destination-in';
   let a=EG.createLinearGradient(0,0,0,eh);a.addColorStop(0,'#0000');a.addColorStop(q/eh,'#000');a.addColorStop(1-q/eh,'#000');a.addColorStop(1,'#0000');EG.fillStyle=a;EG.fillRect(0,0,ew,eh);
   a=EG.createLinearGradient(0,0,ew,0);a.addColorStop(0,'#0000');a.addColorStop(q/ew,'#000');a.addColorStop(1-q/ew,'#000');a.addColorStop(1,'#0000');EG.fillStyle=a;EG.fillRect(0,0,ew,eh);OG.drawImage(EY,x+ex,y+ey)}}
 // nền mờ lấy từ dải trên đầu Linh trong chính ảnh đó (không có người), lót phía sau khi ảnh không phủ hết khung
 function haze(w,h){const k=PK;return layer(['haze',PL,w,h].join(),w,h,G=>{const a=new OffscreenCanvas(54,Math.round(54*h/w)),A=a.getContext('2d'),n=k.top*.8;A.filter=PF+' blur(3px)';A.drawImage(k.im,0,0,k.w,n,-6,-6,a.width+12,a.height+12);G.imageSmoothingQuality='high';G.filter='blur(60px)';G.drawImage(a,-120,-120,w+240,h+240);G.filter='none';G.fillStyle='rgba(8,14,12,.2)';G.fillRect(0,0,w,h)})}
+// khung ngang, ảnh có nền dải ngang (trời, biển): kéo dài mép trái, mép phải ra hai bên thành nền liền với ảnh thật
+function side(a,b,r,y,h){if(b-a<=160)return;const k=PK,o=layer(['side',PL,r].join(),64,270,G=>{G.filter=PF+' blur(5px)';G.drawImage(k.im,r?k.w*.985:0,0,k.w*.015,k.h,-20,-6,104,282)});g.imageSmoothingQuality='high';g.drawImage(o,8,0,48,270,a,y,b-a,h)}
 const FT=new OffscreenCanvas(8,8),FG=FT.getContext('2d');
 // đặt ảnh Linh vào khung (X,Y,w,h): khuôn mặt ở (fx,fy) tính từ góc khung, s = tỉ lệ; mép ảnh nào hở thì tan vào nền mờ
-function linh(X,Y,w,h,fx,fy,s){const k=PK,x0=fx-k.face[0]*s,x=k.w*s>=w?cl(x0,w-k.w*s,0):x0,y=fy-k.face[1]*s,x1=x+k.w*s,y1=y+k.h*s;g.save();g.beginPath();g.rect(X,Y,w,h);g.clip();g.translate(X,Y);g.imageSmoothingQuality='high';
+function linh(X,Y,w,h,fx,fy,s){const k=PK,x0=fx-k.face[0]*s,x=k.w*s>=w?cl(x0,w-k.w*s,0):x0,y=k.h*s>=h?cl(fy-k.face[1]*s,h-k.h*s,P?1e9:0):fy-k.face[1]*s,x1=x+k.w*s,y1=y+k.h*s;g.save();g.beginPath();g.rect(X,Y,w,h);g.clip();g.translate(X,Y);g.imageSmoothingQuality='high';
  const L=x>1,R=x1<w-1,U=y>1,D=y1<h-1;if(!(L||R||U||D)){g.filter=PF;g.drawImage(O,x,y,k.w*s,k.h*s);g.filter='none'}
- else{g.drawImage(haze(w,h),0,0);if(FT.width!=w||FT.height!=h){FT.width=w;FT.height=h}FG.globalCompositeOperation='source-over';FG.clearRect(0,0,w,h);FG.filter=PF;FG.imageSmoothingQuality='high';FG.drawImage(O,x,y,k.w*s,k.h*s);FG.filter='none';FG.globalCompositeOperation='destination-out';
+ else{g.drawImage(haze(w,h),0,0);if(!P&&k.side){side(0,x+160,0,y,k.h*s);side(x1-160,w,1,y,k.h*s)}if(FT.width!=w||FT.height!=h){FT.width=w;FT.height=h}FG.globalCompositeOperation='source-over';FG.clearRect(0,0,w,h);FG.filter=PF;FG.imageSmoothingQuality='high';FG.drawImage(O,x,y,k.w*s,k.h*s);FG.filter='none';FG.globalCompositeOperation='destination-out';
   const f=(a,b,c,d)=>{const q=FG.createLinearGradient(a,b,c,d);for(let i=0;i<=6;i++)q.addColorStop(i/6,`rgba(0,0,0,${1-es(i/6)})`);FG.fillStyle=q;FG.fillRect(0,0,w,h)},n=150;if(L)f(x,0,x+n,0);if(R)f(x1,0,x1-n,0);if(U)f(0,y,0,y+n);if(D)f(0,y1,0,y1-n);g.drawImage(FT,0,0)}g.restore()}
 // ===== Mai trong màn hình kiosk
 function kiosk(x,y,w,t,talk){const h=w*16/9;g.save();el(x+w/2,y+h+42,w*.7,20,'rgba(0,0,0,.4)');rr(x-16,y-16,w+32,h+32,26,lg(y,y+h,['#3b4652','#12171c']));g.save();g.beginPath();g.roundRect(x,y,w,h,14);g.clip();g.drawImage(MI,x,y,w,h);g.restore();g.shadowColor='#3dffa0';g.shadowBlur=talk?34:12;g.strokeStyle=`rgba(90,255,170,${talk?.75+.25*S(t*9):.4})`;g.lineWidth=6;g.beginPath();g.roundRect(x-13,y-13,w+26,h+26,24);g.stroke();g.restore()}
@@ -65,7 +67,7 @@ function draw(f){const t=f/30,T=TL.tr;let i=0;while(i<T.length-1&&t>=T[i+1].s-.0
  if(TL.noMai&&mode=='two')mode='linh';compose();const k=PK,cam=[1,1.12,1.05,1.2][(i+seg)%4]*drift,hx=S(t*.9)*5+S(t*.37)*7,hy=S(t*.7+1)*5;   // máy quay cầm tay, rung rất nhẹ
  if(mode=='linh'){
   if(P){const s0=Math.max(W/k.w,H/k.h);
-   if(l.k){const s=Math.max(W*1.04/k.w,.40*H/(k.face[1]-k.top+k.chin-k.face[1]))*(1+.03*es(u/4))*(1+.08*dr);linh(0,0,W,H,W/2+hx,Math.max(H*.33+(k.face[1]-k.top)*s,H*.5)+hy,s)}   // chừa đầu khung cho bảng minh hoạ
+   if(l.k){const s=Math.max(W*1.04/k.w,.40*H/(k.face[1]-k.top+k.chin-k.face[1]))*(1+.03*es(u/4))*(1+.08*dr);linh(0,0,W,H,W/2+hx,Math.max(H*.3+(k.face[1]-k.top)*s,H*.46)+hy,s)}   // chừa đầu khung cho bảng minh hoạ
    else{const s=s0*1.03*(k.zoom||1)*cam,y0=k.y?k.y*H:k.face[1]*s0;linh(0,0,W,H,W/2+hx,Math.min(y0,H*.44)+hy,s)}}
   else{const s=H*1.02/k.h*(k.wide||1)*cam;linh(0,0,W,H,W*(l.k||l.w=='N'?.32:.46)+hx,H*.42+hy,s)}}
  else if(mode=='mai'){const z=[1.02,1.12,1.06][(i+seg)%3]*drift;if(P)mai(0,0,W,H,W*.62,H*.36,W/720*z);else{g.drawImage(haze(W,H),0,0);kiosk(W*(l.k?.58:.38),H*.06,H*.48,t,on)}}
@@ -88,9 +90,9 @@ function draw(f){const t=f/30,T=TL.tr;let i=0;while(i<T.length-1&&t>=T[i+1].s-.0
 function maiFrame(f){const t=f/30;let base=0;for(const l of TL.tr){if(l.w=='M'&&t>=l.s&&t<=l.e){const k=Math.floor((base+(t-l.s))*30)%336;return 49+(k<168?k:335-k)}if(l.w=='M'&&t>l.e)base+=l.e-l.s}const k=f%120;return 236+(k<60?k:119-k)}
 async function init(tl,job){TL=tl;J=job;P=job.w<job.h;W=c.width=job.w;H=c.height=job.h;const L=async s=>{const i=new Image();i.src=s;await i.decode();return i};
 for(const p of new Set([J.place,...tl.tr.map(l=>l.p).filter(Boolean)])){const n=SHOT[p][0];if(!LK[n])LK[n]={...await(await fetch(`linh/${n}.json`)).json(),im:await L(`linh/${n}.webp`)}}
- TL.nod=[0];for(let f=1;f<TL.T*30+9;f++)TL.nod[f]=TL.nod[f-1]+(TL.tr.some(l=>l.w=='L'&&f/30>=l.s-.05&&f/30<=l.e+.05)?2:1);
+ TL.face=plan();
  for(const l of tl.tr)if(l.k&&l.k.img)l.k.im=await L('tap/'+l.k.img);await document.fonts.load('800 50px B','Aăđế');await document.fonts.load('800 50px B','Abc')}
 const IMG=new Map();async function pic(u){let i=IMG.get(u);if(!i){i=new Image();i.src=u;await i.decode();IMG.set(u,i);if(IMG.size>40)IMG.delete(IMG.keys().next().value)}return i}
-async function shot(f,q=.92){const t=f/30;let l=TL.tr[0];for(const x of TL.tr)if(t>=x.s-.05)l=x;PL=l.p||J.place;PK=LK[SHOT[PL][0]];PF=SHOT[PL][1]||'none';const n=SHOT[PL][0],a=act(f);
- [MI,FM,FE]=await Promise.all([pic(`mai/${String(maiFrame(f)).padStart(3,'0')}.jpg`),pic(kf(n,a.m,a.p)),a.eye<0||a.eye==0&&(a.m==0||a.m>2)?null:pic(kf(n,a.eye,a.p))]);draw(f);return c.toDataURL('image/jpeg',q)}
+async function shot(f,q=.92){const t=f/30;let l=TL.tr[0];for(const x of TL.tr)if(t>=x.s-.05)l=x;PL=l.p||J.place;PK=LK[SHOT[PL][0]];PF=SHOT[PL][1]||'none';const n=SHOT[PL][0],a=TL.face[f];FK=a.k;
+ [MI,FM,FN,FE]=await Promise.all([pic(`mai/${String(maiFrame(f)).padStart(3,'0')}.jpg`),pic(kf(n,a.a,a.p)),a.b<0?null:pic(kf(n,a.b,a.p)),a.eye?pic(kf(n,a.eye,a.p)):null]);draw(f);return c.toDataURL('image/jpeg',q)}
 </script>

@@ -7,7 +7,7 @@ import subprocess
 import numpy as np
 
 SR = 44100
-VERSION = 3   # tăng số này (cùng STAGE ở server/film_studio.py) khi tiếng hoặc hình đổi đáng kể: tập chưa lên YouTube được dựng lại
+VERSION = 4   # tăng số này (cùng STAGE ở server/film_studio.py) khi tiếng hoặc hình đổi đáng kể: tập chưa lên YouTube được dựng lại
 HERE = os.path.dirname(os.path.abspath(__file__))
 _cache = {}
 
