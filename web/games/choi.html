@@ -55,10 +55,10 @@ iframe{position:fixed;inset:env(safe-area-inset-top) 0 env(safe-area-inset-botto
     var back = encodeURIComponent(location.pathname);
     if (!G.login) return void ask('<h2>Đăng nhập để dùng Xu</h2><p>Vật phẩm này giá ' + num(price) + ' Xu. Đăng nhập thì tiến độ chơi cũng được lưu trên mọi máy.</p><a data-a="l" href="/events/?login=1&next=' + back + '">Đăng nhập</a><button type="button" class="w" data-a="n">Để sau</button>', function (a, o) { if (a === 'n') { o.remove(); done(); } });
     if (G.bal < price) return void ask('<h2>Chưa đủ Xu</h2><p>Vật phẩm giá ' + num(price) + ' Xu, bạn đang có ' + num(G.bal) + ' Xu dùng được trong Games. Xu tặng chỉ để mời Mai.</p><a href="/tui-xu" target="_blank" rel="noopener" data-a="t">Mở Túi Xu</a><button type="button" class="w" data-a="n">Chơi tiếp không cần</button>', function (a, o) { o.remove(); done(); if (a === 't') G.stale = 1; });
-    ask('<h2>Dùng ' + num(price) + ' Xu?</h2><div class="p"><img src="/games/art/i/xu.webp" alt="">' + num(price) + ' Xu</div><p>Bạn đang có ' + num(G.bal) + ' Xu. Xu đã dùng không hoàn lại.</p><button type="button" data-a="y">Dùng ' + num(price) + ' Xu</button><button type="button" class="w" data-a="n">Thôi</button>', function (a, o, b) {
+    ask('<h2>' + (m.name ? (m.keep ? 'Mua ' : 'Dùng ') + esc(String(m.name).slice(0, 40)) + '?' : 'Dùng ' + num(price) + ' Xu?') + '</h2><div class="p"><img src="/games/art/i/xu.webp" alt="">' + num(price) + ' Xu</div><p>Bạn đang có ' + num(G.bal) + ' Xu. ' + (m.keep ? 'Mua một lần, dùng mãi trong game này. ' : '') + 'Xu đã dùng không hoàn lại.</p><button type="button" data-a="y">Dùng ' + num(price) + ' Xu</button><button type="button" class="w" data-a="n">Thôi</button>', function (a, o, b) {
       if (a === 'n') { o.remove(); return done(); }
       b.disabled = true; b.textContent = 'Đang xử lý…';
-      call('/spend', { item: m.item, level: m.level, idem: idem, price: price }).then(function (r) {
+      call('/spend', { item: m.item, level: m.level, idem: idem, price: price, keep: m.keep ? 1 : 0 }).then(function (r) {
         if (r.ok) { G.bal = r.bal; o.remove(); return done(r); }
         o.remove(); ask('<h2>Chưa dùng được</h2><p>' + esc(r.error || 'Có lỗi, bạn thử lại nhé') + '</p><button type="button" class="g" data-a="n">Đóng</button>', function (x, p) { p.remove(); done(); });
       });
@@ -80,6 +80,7 @@ iframe{position:fixed;inset:env(safe-area-inset-top) 0 env(safe-area-inset-botto
     if (!r.ok) return void ask('<h2>Không mở được game</h2><p>' + esc(r.error || 'Bạn thử lại sau nhé') + '</p><button type="button" class="g" data-a="x">Về mục Games</button>', exit);
     G = r; document.title = r.title + ' · Xanh24 Games'; $('#tst').hidden = !r.test;
     var l = local(), a = r.save, st = function (x) { return x && x.st ? Object.keys(x.st).length : 0; }; G.save = a && st(a) >= st(l) ? a : l || a || {};    // chơi khi chưa đăng nhập xong rồi mới đăng nhập: giữ bản đi xa hơn
+    (r.bought || []).forEach(function (k) { (G.save.own = G.save.own || {})[k] = 1; });    // trang bị đã mua theo tài khoản, không theo máy
     fr = document.createElement('iframe'); fr.title = r.title; fr.setAttribute('sandbox', 'allow-scripts'); fr.allow = 'autoplay'; fr.src = '/games/khung/' + slug + qs; document.body.prepend(fr);
   });
 })();

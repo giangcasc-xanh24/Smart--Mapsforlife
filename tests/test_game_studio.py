@@ -53,6 +53,7 @@ check(c.get("/games/khung/go-ket?" + q_).status_code == 404, "mã ký của game
 f = c.get("/games/khung/don-nha?" + q_)
 csp = f.headers["Content-Security-Policy"]
 check(f.status_code == 200 and "sandbox allow-scripts;" in csp and "connect-src 'none'" in csp and "allow-same-origin" not in csp, "khung game cách ly, không gọi mạng được")
+check(re.search(r'/games/kit.js\?v=[0-9a-f]{10}"', f.text), "khung và hình có dấu phiên bản, máy người chơi không dùng bản cũ")
 check(b"X24Kit.start(" in c.get(re.search(r'src="(/games/ma/[^"]+)"', f.text)[1]).data, "khung nạp đúng mã game")
 check(c.get("/games/kit.js").status_code == 200 and c.get("/games/art/baloo2.woff2").headers["Access-Control-Allow-Origin"] == "*", "tệp khung và phông chữ mở được từ khung cách ly")
 g = c.get("/api/games/don-nha?" + q_).json
@@ -61,7 +62,7 @@ check(g["test"] and g["levels"] == 5 and g["prices"]["bua"] == 15 and c.post("/a
 # ---- AI giả
 import datetime as D, random
 AI, calls = {}, []
-GOOD = "```js\n(function(){X24Kit.start({id:'x',name:'Y',scene:'phong',sprites:['i/gau'],how:'Bấm nhé',levels:[{},{},{},{},{}],play:function(){return{}}});})();\n```"
+GOOD = "```js\n(function(){X24Kit.start({id:'x',name:'Y',scene:'phong',sprites:['i/gau'],how:'Bấm nhé',levels:[{},{},{},{},{}],steps:[{ic:'i/gau',t:'Bấm'}],play:function(){return{guide:function(){return null}}}});})();\n```"
 def fake(body, timeout=110):
     u = body["messages"][0]["content"]; txt = u if isinstance(u, str) else " ".join(x.get("text", "") for x in u)
     calls.append(txt[:60])
@@ -112,8 +113,12 @@ check(len({r["mech"] for r in pk}) == 5, "5 game chọn không trùng kiểu ch�
 # ---- lập trình, lỗi, sửa
 check(S.lint("X24Kit.start({}); fetch('x')") and S.lint("X24Kit.start({}); a.innerHTML=1") and S.lint("X24Kit.start({sprites:['i/khong_co']})") and S.lint("X24Kit.start({how:'Quay thưởng nhé'})"), "mã gọi mạng, đụng trang, thiếu hình, lời cấm đều bị chặn")
 with app.app_context():
-    bad = {s_: S.lint(S._read(s_ + ".js")) for s_ in S.PRICE}
-check(not any(bad.values()), f"5 game làm tay đạt bộ kiểm tra mã {bad}")
+    bad = {s_: S.lint(S._read(s_ + ".js")) for s_ in S.PRICE if s_ != "tra-da"}      # Trà Đá đã bị anh Giang loại vì không có hướng dẫn
+check(not any(bad.values()), f"4 game làm tay còn dùng đạt bộ kiểm tra mã {bad}")
+check("hướng dẫn" in " ".join(S.lint(S._read("tra-da.js"))) and "hướng dẫn" not in " ".join(S.lint(S.code_of(GOOD))), "game thiếu hướng dẫn hai ván đầu bị trả lại")
+check(S.clean_prices([{"id": "a1"}, {"id": "b1"}], {"id": "tiep"}, [{"id": "ao"}, {"id": "a1"}, {"id": "mu"}]) == {"a1": 15, "b1": 10, "tiep": 20, "ao": 60, "mu": 40}, "trang bị mua một lần có giá riêng, không đè giá vật phẩm")
+src = {s_: S._read(s_ + ".js") for s_ in S.PRICE if s_ != "tra-da"}
+check(all(set(re.findall(r"(?:\{|cont: \{) ?id: '([a-z_]+)'", src[k])) - {"tiep"} == set(S.PRICE[k]) - {"tiep"} for k in src), "món nào bán trong game cũng có giá trên máy chủ")
 AI["code"] = ["```js\nX24Kit.start({}); window.open('x')\n```"]
 s = steps(1)
 g1 = one("SELECT * FROM games WHERE title=?", s[0]["game"])
@@ -189,6 +194,7 @@ check(sp(UA, "b1b1b1b1b1").json["bal"] == 705 and wal() == {"m": 700, "t": 5, "q
 check(sp(UA, "b1b1b1b1b1").json["replay"] and wal()["t"] == 5, "gửi trùng không trừ hai lần")
 check(sp(UA, "c1c1c1c1c1", price=5).status_code == 409 and wal()["t"] == 5, "giá khách thấy khác giá máy chủ → không trừ")
 check(sp(UA, "c2c2c2c2c2").json["bal"] == 695 and wal() == {"m": 695, "t": 0, "q": 1000}, "hết Xu thưởng thì sang Xu nạp")
+check(sp(UA, "c3c3c3c3c3", keep=1).json["price"] == 0 and wal()["m"] == 695 and c.get("/api/games/tra-da", headers=UA).json["bought"] == ["mat"], "trang bị đã mua thì nhớ theo tài khoản, không thu tiền lần hai")
 check(sp(UA, "d1d1d1d1d1", item="la").status_code == 400, "món không có giá thì không bán")
 c.put("/api/admin/games/cfg", headers=ADMIN, json={"xu_cap": 25})
 check(sp(UA, "e1e1e1e1e1").status_code == 429 and wal()["m"] == 695, "có trần Xu mỗi ngày")
@@ -280,4 +286,20 @@ with app.app_context():
     check(S.work_step() is None, "hết ngân sách AI thì nghỉ, không lỗi")
 check(c.get("/api/public/games-studio/cron").status_code == 403 and c.get("/api/public/games-studio/cron", headers={"Authorization": "Bearer cron-test-key"}).json["ok"], "cron cần khoá")
 check(put(hand["id"], action="hide").json["item"]["status"] == "hidden" and c.get("/games/tra-da").status_code == 404, "ẩn thì khách không mở được nữa")
+
+# ---- bản làm tay mới thay bản cũ đúng một lần
+with app.app_context():
+    d0 = json.load(open(os.path.join(S.ROOT, "server", "game_seed.json"), encoding="utf-8"))
+    st = {"don-nha": ("deepcheck", 30, ""), "go-ket": ("check", 5, "AI viết dở"), "o-an-quan": ("rejected", 5, ""), "chay-bo": ("live", 30, "")}
+    for k, (a_, l_, m_) in st.items():
+        db.ex("UPDATE games SET status=?, levels=?, code=?, feedback='Hướng dẫn 2 ván đầu', error='lỗi cũ', shots='{}' WHERE slug=?", (a_, l_, m_, k))
+    S.set_meta("hand_rev", 1); S.seed(log=lambda m: None)
+    g_ = {k: db.q("SELECT * FROM games WHERE slug=?", (k,), one=True) for k in st}
+    check([g_[k]["status"] for k in st] == ["deepcheck", "test", "rejected", "live"], "game đã duyệt thì chơi lại 30 ván, game chờ thì về Game test, game đã loại hoặc đang mở thì giữ nguyên")
+    check(not g_["go-ket"]["code"] and not g_["go-ket"]["error"] and "ghi_tau" in g_["go-ket"]["prices"] and g_["go-ket"]["feedback"] and "go-ket-r2-v3" in g_["go-ket"]["shots"] and g_["chay-bo"]["shots"] == "{}", "bản mới có ảnh, giá trang bị, giữ lời anh dặn")
+    db.ex("UPDATE games SET code='sau này' WHERE slug='go-ket'"); S.seed(log=lambda m: None)
+    check(db.q("SELECT code c FROM games WHERE slug='go-ket'", (), one=True)["c"] == "sau này", "chỉ thay một lần")
+    db.ex("UPDATE games SET code='' WHERE slug='go-ket'")
+r_ = put(one("SELECT id FROM games WHERE slug='go-ket'")["id"], action="approve", feedback="Thêm bản đồ mới")
+check(r_.json["item"]["status"] == "deep" and "X24Kit.start(" in one("SELECT code FROM games WHERE slug='go-ket'")["code"], "duyệt kèm lời dặn thì AI làm tiếp trên bản làm tay")
 print(f"OK {ok} mục")

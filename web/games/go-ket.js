@@ -1,10 +1,11 @@
-/* Gỡ Rối Phố Cổ: bấm vào xe để xe chạy thẳng ra khỏi bãi. Xe bị chặn thì húc nhẹ và mất một tim.
+/* Gỡ Rối Phố Cổ: bãi xe nằm hai bên đường tàu. Bấm vào xe để xe chạy thẳng ra khỏi bãi, bị chặn thì húc nhẹ và mất một tim.
+ * Từ ván 3 tàu hoả chạy ngang bãi theo giờ: chuông reo là phải chờ, xe nào muốn băng đường ray phải canh lúc tàu chưa tới.
  * Đề được xếp ngược (xe ra sau cùng đặt trước) nên lúc nào cũng có đường ra. */
 (function () {
   'use strict';
-  var C2 = ['oto_do', 'oto_xanh', 'taxi', 'oto_tim', 'oto_la', 'xe_may', 'xe_ga', 'xich_lo'], C3 = ['bus', 'bus_xanh', 'tai'], D = [[1, 0], [0, 1], [-1, 0], [0, -1]], PX = 91.95, PY = 77.98, SP = [];
+  var C2 = ['oto_do', 'oto_xanh', 'taxi', 'oto_tim', 'oto_la', 'xe_may', 'xe_ga', 'xich_lo'], C3 = ['bus', 'bus_xanh', 'tai'], D = [[1, 0], [0, 1], [-1, 0], [0, -1]], PX = 97.3, PY = 90.2, RAIL = .5, SP = ['v/tau_dau_0', 'v/tau_dau_2', 'v/tau_toa_0', 'v/tau_toa_2'];
   C2.concat(C3).forEach(function (n) { for (var d = 0; d < 4; d++) SP.push('v/' + n + '_' + d); });
-  var LV = [{ n: 6 }, { n: 10 }, { n: 14, time: 60 }, { n: 17, time: 65 }, { n: 20, time: 70 }]; for (var i = 6; i <= 30; i++) LV.push({ n: Math.min(22, 13 + i % 5 * 2 + Math.floor(i / 8)), time: 62 + (i % 5) * 5 - Math.floor(i / 6) * 3, hard: i > 10 ? 2 : 1 });
+  var LV = [{ n: 6 }, { n: 9 }, { n: 12, time: 75, train: 13 }, { n: 15, time: 80, train: 12 }, { n: 17, time: 85, train: 11 }]; for (var i = 6; i <= 30; i++) LV.push({ n: Math.min(20, 12 + i % 5 * 2 + Math.floor(i / 10)), time: 80 + (i % 5) * 5 - Math.floor(i / 6) * 3, train: 12 - Math.floor(i / 8), hard: i % 3 ? 1 : 2 });
   var W = 6, HH = 8;
   function cells(v) { var a = []; for (var k = 0; k < v.len; k++) a.push([v.x + (v.d % 2 ? 0 : k), v.y + (v.d % 2 ? k : 0)]); return a; }
   function ahead(v) { var a = [], d = D[v.d], c = cells(v), h = v.d === 0 || v.d === 1 ? c[c.length - 1] : c[0], x = h[0] + d[0], y = h[1] + d[1]; while (x >= 0 && y >= 0 && x < W && y < HH) { a.push([x, y]); x += d[0]; y += d[1]; } return a; }
@@ -15,7 +16,7 @@
     for (var t = 0; t < 40; t++) {
       var vs = [], miss = 0;
       while (vs.length < L.n && miss < 240) {
-        var len = G.rnd() < .26 ? 3 : 2, d = G.int(0, 3), v = { len: len, d: d, x: G.int(0, W - (d % 2 ? 1 : len)), y: G.int(0, HH - (d % 2 ? len : 1)) }, g = grid(vs);
+        var len = G.rnd() < .26 ? 3 : 2, d = G.int(0, 3), v = { len: len, d: d, x: G.int(0, W - (d % 2 ? 1 : len)), y: G.int(0, HH - (d % 2 ? len : 1)) }, g = grid(vs); if (d % 2 && v.y < 4 && v.y + len > 4) v.y = G.rnd() < .5 ? 4 - len : 4;
         if (cells(v).some(function (c) { return g[c[0] + ',' + c[1]]; }) || ahead(v).some(function (c) { return g[c[0] + ',' + c[1]]; })) { miss++; continue; }
         var own = {}; cells(v).forEach(function (c) { own[c[0] + ',' + c[1]] = 1; }); var bl = vs.filter(function (u) { return ahead(u).some(function (c) { return own[c[0] + ',' + c[1]]; }); }).length; if (!bl && vs.length > 2 && G.rnd() < .72 && miss < 160) { miss++; continue; }
         v.art = (len === 3 ? G.pickOf(C3) : G.pickOf(C2)); vs.push(v); miss = 0;
@@ -26,40 +27,51 @@
   }
   X24Kit.start({
     id: 'go-ket', name: 'Gỡ Rối Phố Cổ', title: 't/go_ket', scene: 'pho', cover: 'pho_bia', sprites: SP.concat(['i/tim', 'i/xe', 'i/dong_ho']), levels: LV,
-    how: 'Bấm vào xe đang có đường trống phía trước để xe chạy ra. Bấm nhầm xe bị chặn là mất tim.',
+    how: 'Bấm vào xe đang có đường trống phía trước để xe chạy ra. Bấm nhầm xe bị chặn là mất tim. Chuông reo thì chờ tàu qua.',
+    steps: [{ ic: 'i/xe', t: 'Bấm vào xe, xe chạy thẳng theo mũi tên trên nóc' }, { ic: 'i/tim', t: 'Xe bị chặn phía trước mà bấm là mất một tim' }, { ic: 'i/chuong', t: 'Chuông reo là tàu sắp tới, xe băng đường ray phải chờ' }],
+    shop: [{ id: 'bo_dam', name: 'Bộ đàm gỡ xe', icon: 'i/tim', desc: 'Mỗi ván có thêm 1 tim' }, { id: 'dong_ho_ga', name: 'Đồng hồ nhà ga', icon: 'i/dong_ho', desc: 'Ván tính giờ được thêm 20 giây' }, { id: 'ghi_tau', name: 'Cần gạt ghi', icon: 'i/chuong', desc: 'Tàu chạy thưa hơn một nửa' }],
     boosters: [{ id: 'cau', name: 'Cẩu xe', icon: 'i/set', desc: 'Cẩu một xe đang bị chặn đi luôn' }, { id: 'goi', name: 'Chỉ xe', icon: 'i/bong_den', desc: 'Chỉ ra những xe chạy được' }, { id: 'tim', name: 'Thêm tim', icon: 'i/tim', desc: 'Cộng một tim' }],
     cont: { id: 'tiep', name: 'Thêm 2 tim', icon: 'i/tim', desc: 'Sắp thông đường rồi! Lấy thêm 2 tim và 30 giây để gỡ nốt nhé.' },
     play: function (G, L, n) {
-      var vs = make(L, G), hearts = 3, time = L.time || 0, wrong = 0, crane = false, hint = 0, all = vs.length;
+      var vs = make(L, G), hearts = G.own('bo_dam') ? 4 : 3, time = L.time ? L.time + (G.own('dong_ho_ga') ? 20 : 0) : 0, gapT = (L.train || 0) * (G.own('ghi_tau') ? 1.6 : 1), tr = { t: gapT * .75, dir: 0, x: null }, combo = 0, ct = 0, bell = 0, wrong = 0, crane = false, hint = 0, all = vs.length;
       vs.forEach(function (v) { v.ox = v.oy = 0; v.s = 0; G.tween(v, { s: 1 }, .35, 'back', null, Math.random() * .3); });
-      var px = function (x) { return 360 + (x - 3) * PX; }, py = function (y) { return G.H / 2 - (y - 4 - 1) * PY; };
-      var ctr = function (v) { return { x: px(v.x + (v.d % 2 ? .5 : v.len / 2)) + v.ox, y: py(v.y + (v.d % 2 ? v.len / 2 : .5)) + v.oy }; };
+      var px = function (x) { return 360 + (x - 3) * PX; }, py = function (y, up) { return G.H / 2 - (y - 4 + (up ? RAIL : -RAIL)) * PY; };
+      var ctr = function (v) { return { x: px(v.x + (v.d % 2 ? .5 : v.len / 2)) + v.ox, y: py(v.y + (v.d % 2 ? v.len / 2 : .5), v.y > 3) + v.oy }; };
       var leftN = function () { return vs.filter(function (v) { return !v.out; }).length; };
+      var cross = function (v) { return v.d === 1 && v.y < 4 || v.d === 3 && v.y > 3; }, danger = function () { return L.train && (tr.x != null || tr.t < .9); };
       function leave(v) {
-        v.out = true; G.snd('go'); var d = D[v.d], p = ctr(v), done = function () { v.gone = true; };
-        if (!d[0]) { var ry = py(d[1] > 0 ? 8.62 : -.62), dist = Math.abs(ry - p.y) / PY; G.tween(v, { oy: v.oy + ry - p.y }, .12 + dist * .06, 'in', function () { v.d = p.x > 360 ? 0 : 2; G.tween(v, { ox: v.ox + (v.d ? -1 : 1) * 620 }, .55, 'in', done); }); }
+        if (cross(v) && danger()) { v.bump = 1; G.snd('horn'); G.event('cho'); var w = ctr(v); G.say(w.x, w.y - 40, 'Chờ tàu qua đã!', { size: 40, col: '#FFD23F' }); G.tween(v, { oy: -D[v.d][1] * 12 }, .1, 'out', function () { G.tween(v, { oy: 0 }, .2, 'back', function () { v.bump = 0; }); }); return; }
+        combo = ct > 0 ? combo + 1 : 1; ct = 2.2; if (combo > 2) { var w2 = ctr(v); G.say(w2.x, w2.y - 50, 'Thông ' + combo + ' xe liền!', { size: 36 + Math.min(combo, 8) * 3, col: '#FFD23F' }); if (L.time) time += 1; }
+        var q0 = ctr(v); G.burst(q0.x - D[v.d][0] * 60, q0.y + D[v.d][1] * 60, ['#fff', '#D8DEE8'], 7); v.out = true; G.snd('go'); var d = D[v.d], p = ctr(v), done = function () { v.gone = true; };
+        if (!d[0]) { var ry = G.H / 2 - d[1] * 5.32 * PY, dist = Math.abs(ry - p.y) / PY; G.tween(v, { oy: v.oy + ry - p.y }, .14 + dist * .055, 'in', function () { v.d = p.x > 360 ? 0 : 2; G.tween(v, { ox: v.ox + (v.d ? -1 : 1) * 620 }, .55, 'in', done); }); }
         else G.tween(v, { ox: v.ox + d[0] * 760 }, .75, 'in', done);
         if (!leftN()) G.wait(.7, function () { G.win(wrong === 0 ? 3 : wrong < 3 ? 2 : 1); });
       }
       function tap(v) {
         if (v.out || v.bump) return; if (crane) { crane = false; v.out = true; G.snd('pop', 6); G.tween(v, { oy: v.oy - 900, s: 1.25 }, .7, 'in', function () { v.gone = true; }); if (!leftN()) G.wait(.6, function () { G.win(2); }); return; }
-        var b = blocker(v, vs); if (!b) return leave(v); var d = D[v.d], m = b.k + .22; v.bump = 1; G.snd('bump'); G.event('nham');
+        var b = blocker(v, vs); if (!b) return leave(v); var d = D[v.d], m = b.k + .22 + (cross(v) && (b.v.y > 3) !== (v.y > 3) ? 2 * RAIL : 0); combo = 0; v.bump = 1; G.snd('bump'); G.event('nham');
         G.tween(v, { ox: d[0] * m * PX, oy: -d[1] * m * PY }, .1 + b.k * .04, 'in', function () { G.shake(9); G.snd('horn'); var q = ctr(b.v); G.say(q.x, q.y - 40, 'Bíp bíp!', { size: 38, col: '#FFD23F' }); G.tween(b.v, { ox: d[0] * 9, oy: -d[1] * 9 }, .06, 'out', function () { G.tween(b.v, { ox: 0, oy: 0 }, .16); }); G.tween(v, { ox: 0, oy: 0 }, .25, 'out', function () { v.bump = 0; }); wrong++; if (--hearts <= 0) { hearts = 0; G.lose('Kẹt cứng rồi!'); } });
       }
       return {
-        update: function (dt) { hint -= dt; if (L.time) { time -= dt; if (time <= 0) { time = 0; G.lose('Hết giờ mất rồi!'); } } var h = [{ ic: 'i/tim', v: hearts, warn: hearts < 2 }, { ic: 'i/xe', v: leftN() + '/' + all }]; if (L.time) h.push({ ic: 'i/dong_ho', v: Math.ceil(time) + 's', warn: time < 12 }); G.hud(h); },
+        update: function (dt) { hint -= dt; ct -= dt;
+          if (L.train) { if (tr.x == null) { var o = tr.t; tr.t -= dt; if (tr.t < 3.2) { bell -= dt; if (bell <= 0) { bell = .5; G.snd('bell'); } if (o >= 3.2) G.say(360, G.H / 2 - 74, 'Tàu sắp tới!', { size: 50, col: '#FFD23F' }); } if (tr.t <= 0) { tr.x = tr.dir ? 1100 : -380; G.snd('train'); } }
+            else { tr.x += (tr.dir ? -1 : 1) * 1150 * dt; G.shake(3); if (tr.dir ? tr.x < -1500 : tr.x > 2220) { tr.x = null; tr.t = gapT; tr.dir = 1 - tr.dir; } } }
+          if (L.time) { time -= dt; if (time <= 0) { time = 0; G.lose('Hết giờ mất rồi!'); } } var h = [{ ic: 'i/tim', v: hearts, warn: hearts < 2 }, { ic: 'i/xe', v: leftN() + '/' + all }]; if (L.time) h.push({ ic: 'i/dong_ho', v: Math.ceil(time) + 's', warn: time < 12 }); G.hud(h); },
         draw: function (c) {
-          G.scene(); vs.filter(function (v) { return !v.gone; }).sort(function (a, b) { return ctr(a).y - ctr(b).y; }).forEach(function (v) {
-            var p = ctr(v), w = v.len * 88, on = (hint > 0 && !v.out && !blocker(v, vs)) || (n === 1 && G.t > .7 && all === leftN() && !blocker(v, vs)), y = on ? -Math.abs(Math.sin(G.t * 6)) * 12 : 0;
-            c.fillStyle = 'rgba(20,28,50,.26)'; c.beginPath(); if (v.d % 2) c.roundRect(p.x - 36, p.y - v.len * 36, 78, v.len * 72 + 8, 22); else c.roundRect(p.x - w / 2 + 6, p.y - 12, w - 6, 46, 20); c.fill();
-            if (on) { c.strokeStyle = '#FFD23F'; c.lineWidth = 7; c.stroke(); } G.img('v/' + v.art + '_' + v.d, p.x, p.y - 14 + y, 303 * v.s); arrow(c, p.x, p.y - 34 + y, v.d, v.s, crane);
+          G.scene(); if (L.train && (tr.x != null || tr.t < 3.2)) { var bl = Math.floor(G.t * 6) % 2; c.fillStyle = 'rgba(229,56,59,' + (bl ? .34 : .16) + ')'; c.fillRect(0, G.H / 2 - 34, 720, 68); [[24, -94], [694, 42]].forEach(function (q, k) { c.fillStyle = (bl + k) % 2 ? 'rgba(255,60,50,.55)' : 'rgba(255,210,60,.35)'; c.beginPath(); c.arc(q[0], G.H / 2 + q[1], 34, 0, 7); c.fill(); }); }
+          vs.filter(function (v) { return !v.gone; }).sort(function (a, b) { return ctr(a).y - ctr(b).y; }).forEach(function (v) {
+            var p = ctr(v), w = v.len * 93, on = (hint > 0 && !v.out && !blocker(v, vs)), y = on ? -Math.abs(Math.sin(G.t * 6)) * 12 : 0;
+            c.fillStyle = 'rgba(40,36,70,.2)'; c.beginPath(); if (v.d % 2) c.roundRect(p.x - 38, p.y - v.len * 40 + 6, 84, v.len * 82, 26); else c.roundRect(p.x - w / 2 + 8, p.y - 26, w - 8, 68, 24); c.fill();
+            if (on) { c.strokeStyle = '#FFD23F'; c.lineWidth = 7; c.stroke(); } G.img('v/' + v.art + '_' + v.d, p.x, p.y + y, G.size('v/' + v.art + '_' + v.d).width / 448 * 331 * v.s); arrow(c, p.x, p.y - 12 + y, v.d, v.s, crane);
           });
+          if (tr.x != null) for (var k = 4; k >= 0; k--) { var tx = tr.x + (tr.dir ? 1 : -1) * k * 262; if (tx > -200 && tx < 920) { c.fillStyle = 'rgba(40,36,70,.25)'; c.fillRect(tx - 124, G.H / 2 - 20, 252, 62); G.img('v/' + (k ? 'tau_toa' : 'tau_dau') + (tr.dir ? '_2' : '_0'), tx, G.H / 2 - 4 + Math.sin(G.t * 30 + k) * 1.2, 264); } }
           if (crane) G.text('Bấm vào xe muốn cẩu', 360, G.bot - 24, 40, '#FFD23F', '#4A1590');
         },
-        down: function (x, y) { var b = null, bd = 1e9; vs.forEach(function (v) { if (v.out) return; var hw = (v.d % 2 ? 1 : v.len) * PX / 2, hh = (v.d % 2 ? v.len : 1) * PY / 2, p = ctr(v), dx = Math.max(0, Math.abs(x - p.x) - hw), dy = Math.max(0, Math.abs(y - p.y + 8) - hh), d = Math.hypot(dx, dy); if (d < bd) { bd = d; b = v; } }); if (b && bd < 22) tap(b); },
+        down: function (x, y) { var b = null, bd = 1e9; vs.forEach(function (v) { if (v.out) return; var hw = (v.d % 2 ? 1 : v.len) * PX / 2, hh = (v.d % 2 ? v.len : 1) * PY / 2, p = ctr(v), dx = Math.max(0, Math.abs(x - p.x) - hw), dy = Math.max(0, Math.abs(y - p.y + 4) - hh), d = Math.hypot(dx, dy); if (d < bd) { bd = d; b = v; } }); if (b && bd < 22) tap(b); },
         use: function (id) { if (id === 'tim') { hearts++; G.say(150, G.top + 40, '+1 tim', { col: '#FF7FA8', size: 54 }); } if (id === 'goi') hint = 5; if (id === 'cau') { crane = true; } return true; },
+        guide: function () { if (crane) return null; var f = vs.filter(function (v) { return !v.out && !v.bump && !blocker(v, vs) && !(cross(v) && danger()); })[0]; if (!f) return null; var p = ctr(f); return { x: p.x + 6, y: p.y + 4, text: all === leftN() ? 'Trước mũi xe này không vướng gì. Bấm vào xe để xe chạy ra!' : n === 1 ? 'Đường mở rồi, tới lượt xe này!' : 'Nhìn mũi tên trên nóc, chọn xe có đường trống' }; },
         cont: function () { hearts = 2; if (L.time) time += 30; },
-        bot: function () { if (G.busy()) return; var f = vs.filter(function (v) { return !v.out && !blocker(v, vs); })[0]; if (f) tap(f); }
+        bot: function () { if (G.busy()) return; var f = vs.filter(function (v) { return !v.out && !v.bump && !blocker(v, vs) && !(cross(v) && danger()); })[0]; if (f) tap(f); }
       };
     }
   });

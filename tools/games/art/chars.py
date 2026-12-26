@@ -76,4 +76,4 @@ ITEMS={n+m:(lambda n=n,m=m:person(**dict(P[n],mood=MOOD[m],arms='wave' if m=='_v
 if __name__=='__main__':
     os.makedirs('out/c',exist_ok=True)
     for n in sys.argv[2:] or list(ITEMS):
-        reset(288,384,int(sys.argv[1])); ITEMS[n](); studio(); cam((.7,-8,2.6),(0,0,1.56),2.98); shoot(f'out/c/{n}.png')
+        reset(540,720,int(sys.argv[1])); ITEMS[n](); studio(); cam((.7,-8,2.6),(0,0,1.56),2.98); shoot(f'out/c/{n}.png')

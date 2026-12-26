@@ -4,7 +4,7 @@
   'use strict';
   var T = ['i/gau', 'i/bong', 'i/qua_do', 'i/xe', 'i/sach', 'i/cay', 'i/coc', 'i/vit', 'i/dong_ho', 'i/khoi', 'i/thong', 'i/may_anh', 'i/hoa', 'i/den_long', 'i/banh_chung', 'i/non_la'];
   var LV = [
-    { r: 2, types: 4, tri: 5, free: 5, time: 75 }, { r: 3, types: 6, tri: 9, free: 5, time: 110 }, { r: 3, types: 8, tri: 11, free: 4, time: 125 },
+    { r: 4, one: 1, types: 3, tri: 4, free: 4, time: 90 }, { r: 3, types: 6, tri: 9, free: 5, time: 110 }, { r: 3, types: 8, tri: 11, free: 4, time: 125 },
     { r: 4, types: 10, tri: 15, free: 4, time: 160 }, { r: 4, types: 12, tri: 18, free: 3, time: 190 }];
   for (var i = 6; i <= 30; i++) LV.push({ r: i % 5 === 1 ? 3 : i % 3 ? 4 : 5, types: Math.min(16, 9 + Math.floor(i / 3)), tri: (i % 5 === 1 ? 12 : i % 3 ? 17 : 21) + Math.floor(i / 10), free: i % 4 ? 4 : 3, time: (i % 5 === 1 ? 118 : i % 3 ? 170 : 215) - Math.floor(i / 6) * 4 });
 
@@ -30,7 +30,7 @@
   }
   function make(L, G) {
     for (var t = 0; t < 60; t++) {
-      var types = G.shuffle(T.map(function (_, i) { return i; })).slice(0, L.types), items = [], sh = L.r * 2, s = []; for (var i = 0; i < L.tri; i++) for (var j = 0; j < 3; j++) items.push(types[i % L.types]);
+      var types = G.shuffle(T.map(function (_, i) { return i; })).slice(0, L.types), items = [], sh = L.r * (L.one ? 1 : 2), s = []; for (var i = 0; i < L.tri; i++) for (var j = 0; j < 3; j++) items.push(types[i % L.types]);
       items = G.shuffle(items); for (i = 0; i < sh; i++) s.push([[null, null, null]]); var slots = []; for (i = 0; i < sh; i++) for (j = 0; j < 3; j++) slots.push([i, j]); slots = G.shuffle(slots).slice(0, sh * 3 - L.free);
       slots.forEach(function (p) { if (items.length) s[p[0]][0][p[1]] = items.pop(); }); var q = 0; while (items.length) { var g = s[q++ % sh]; var l = [null, null, null]; for (j = 0; j < 3 && items.length; j++) if (G.rnd() < .82) l[j] = items.pop(); if (!none(l)) g.push(l); }
       if (s.some(function (g) { return g.some(full3) || (none(g[0]) && g.length > 1); })) continue; if (solve(s, G.rnd, 8, L.tri * 7)) return s;
@@ -39,16 +39,19 @@
   }
 
   X24Kit.start({
-    id: 'don-nha', name: 'Nhà Nhỏ Ngăn Nắp', title: 't/don_nha', scene: 'phong', sprites: T.concat(['s/ke']), levels: LV,
+    id: 'don-nha', name: 'Nhà Nhỏ Ngăn Nắp', title: 't/don_nha', scene: 'phong_choi', cover: 'phong', sprites: T, levels: LV,
     how: 'Kéo đồ sang ngăn khác. Đủ 3 món giống nhau là dọn xong một chồng.',
+    steps: [{ ic: 'i/gau', t: 'Giữ một món rồi kéo sang ngăn khác còn chỗ trống' }, { ic: 'i/bong', t: 'Đủ 3 món giống nhau trong một ngăn là dọn xong' }, { ic: 'i/qua_do', t: 'Món mờ ở hàng sau sẽ bước lên khi hàng trước trống' }],
+    shop: [{ id: 'dong_ho', name: 'Đồng hồ cát lớn', icon: 'i/dong_cat', desc: 'Mỗi ván có thêm 20 giây' }, { id: 'den_ke', name: 'Đèn soi kệ', icon: 'i/bong_den', desc: 'Nhìn rõ màu những món ở hàng sau' }],
     boosters: [{ id: 'bua', name: 'Gom bộ ba', icon: 'i/bua', desc: 'Dọn ngay một bộ ba bất kỳ' }, { id: 'tron', name: 'Đảo chỗ', icon: 'i/tron', desc: 'Xáo lại mọi món đang có' }, { id: 'gio', name: 'Thêm 30 giây', icon: 'i/dong_cat', desc: 'Cộng 30 giây' }],
     cont: { id: 'tiep', name: 'Thêm 40 giây', icon: 'i/dong_ho', desc: 'Sắp gọn rồi! Thêm 40 giây để dọn nốt nhé.' },
     play: function (G, L, n) {
-      var s = make(L, G), left = L.tri, time = L.time, drag = null, combo = 0, ct = 0, pos = {}, sol = null, tipT = 0;
-      var SW = 344, SH = 178, x0 = 12, area = function () { var h = L.r * (SH + 10); return G.top + Math.max(6, (G.bot - G.top - h) / 2 - (G.H > 1400 ? 10 : 0)); };
-      var shelf = function (g) { return { x: x0 + (g % 2) * (SW + 8), y: area() + Math.floor(g / 2) * (SH + 10) }; }, slot = function (g, i) { var p = shelf(g); return { x: p.x + 66 + i * 106, y: p.y + SH - 24 }; };
+      var s = make(L, G), left = L.tri, time = L.time + (G.own('dong_ho') ? 20 : 0), lit = G.own('den_ke'), drag = null, combo = 0, ct = 0, pos = {}, sol = null, tipT = 0;
+      var one = !!L.one, SW = one ? 560 : 342, GAP = one ? 18 : L.r > 4 ? 10 : 14, x0 = one ? 80 : 12, SH, fitH = function () { SH = Math.min(one ? 224 : 210, (G.bot - G.top - 14) / L.r - GAP); }, area = function () { return G.top + Math.max(8, (G.bot - G.top - L.r * (SH + GAP)) / 2); }, IW = one ? 132 : 102, ST = one ? 172 : 106; fitH();
+      var shelf = function (g) { return one ? { x: x0, y: area() + g * (SH + GAP) } : { x: x0 + (g % 2) * (SW + 12), y: area() + Math.floor(g / 2) * (SH + GAP) }; }, slot = function (g, i) { var p = shelf(g); return { x: p.x + SW / 2 + (i - 1) * ST, y: p.y + SH - 30 }; };
+      var wd = function (v) { return Math.min(IW, (SH - 58) / G.ratio(T[v])); };   // đồ cao thì thu lại cho vừa ngăn
       var S = function (g, i) { return pos[g + '-' + i] || (pos[g + '-' + i] = { dx: 0, dy: 0, s: 1 }); };
-      function near(x, y, free) { var b = null, bd = 1e9; for (var g = 0; g < s.length; g++) for (var i = 0; i < 3; i++) { if ((front(s[g])[i] == null) !== free) continue; var p = slot(g, i), d = Math.hypot(p.x - x, (p.y - 52 - y) * .9); if (d < bd) { bd = d; b = [g, i]; } } return bd < (free ? 112 : 74) ? b : null; }
+      function near(x, y, free) { var b = null, bd = 1e9; for (var g = 0; g < s.length; g++) for (var i = 0; i < 3; i++) { if ((front(s[g])[i] == null) !== free) continue; var p = slot(g, i), d = Math.hypot(p.x - x, (p.y - 52 - y) * .9); if (d < bd) { bd = d; b = [g, i]; } } return bd < (free ? ST * 1.05 : ST * .72) ? b : null; }
       function cleared(g, k) { left -= k; combo = ct > 0 ? combo + 1 : 1; ct = 4; var p = slot(g, 1); G.burst(p.x, p.y - 50, ['#FFC928', '#FF7FA8', '#6CC7FF'], 20); G.snd('pop', combo); G.say(p.x, p.y - 80, combo > 1 ? 'Liền ' + combo + '!' : 'Gọn!', { size: 40 + Math.min(combo, 6) * 6, col: combo > 2 ? '#FFD23F' : '#fff' }); if (combo > 1) time += 1;
         for (var i = 0; i < 3; i++) { var q = S(g, i); q.s = .4; q.dy = -10; G.tween(q, { s: 1, dy: 0 }, .32, 'back'); } if (left <= 0) G.win(time > L.time * .4 ? 3 : time > L.time * .18 ? 2 : 1); }
       function go(a, i, b, j) { var f = slot(a, i), t = slot(b, j), before = s[b].length, k; var had = front(s[b]).slice(); had[j] = front(s[a])[i]; var fin = full3(had); k = put(s, a, i, b, j); G.snd('drop'); if (!fin) { var q = S(b, j); if (G.bot_) { q.dx = f.x - t.x; q.dy = f.y - t.y; G.tween(q, { dx: 0, dy: 0 }, .1); } else { q.s = .8; G.tween(q, { s: 1 }, .2, 'back'); } } if (k) cleared(fin ? b : a, k); sol = null; }
@@ -56,14 +59,17 @@
       return {
         update: function (dt) { ct -= dt; tipT += dt; if (!drag || !G.bot_) time -= dt; if (time <= 0) { time = 0; G.lose('Hết giờ mất rồi!'); } G.hud([{ ic: 'i/dong_ho', v: Math.floor(time / 60) + ':' + ('0' + Math.floor(time % 60)).slice(-2), warn: time < 15 }, { ic: 'i/qua_do', v: 'Còn ' + left }]); },
         draw: function (c) {
-          G.scene(); c.fillStyle = 'rgba(43,58,130,.34)'; c.fillRect(0, 0, 720, G.H);
-          for (var g = 0; g < s.length; g++) { var p = shelf(g); G.img('s/ke', p.x + SW / 2, p.y + SH / 2, SW); var bk = s[g][1]; for (var i = 0; i < 3; i++) if (bk && bk[i] != null) { var q = slot(g, i); G.img(T[bk[i]], q.x + 6, q.y - 13, 84, { base: true, dark: true }); } }
-          for (g = 0; g < s.length; g++) for (i = 0; i < 3; i++) { var v = front(s[g])[i]; if (v == null || (drag && drag.g === g && drag.i === i)) continue; q = slot(g, i); var o = S(g, i), w = 100 * o.s; G.shadow(q.x + o.dx, q.y + 1 + o.dy, 84 * o.s, .2); G.img(T[v], q.x + o.dx, q.y + o.dy + 3, w, { base: true }); }
-          if (drag) { var t = near(drag.x, drag.y - 36, true); if (t) { q = slot(t[0], t[1]); c.strokeStyle = '#FFD23F'; c.lineWidth = 6; c.setLineDash([12, 9]); c.beginPath(); c.roundRect(q.x - 50, q.y - 112, 100, 116, 18); c.stroke(); c.setLineDash([]); } G.img(T[front(s[drag.g])[drag.i]], drag.x, drag.y - 36, 124, { rot: Math.sin(G.t * 9) * .05 }); }
-          else if (n === 1 && left === L.tri && tipT > .6) { if (!sol) sol = solve(s, G.rng(5), 10, 60); var m = sol && sol[0]; if (m) { var a = slot(m[0], m[1]), b = slot(m[2], m[3]), u = (G.t % 1.7) / 1.7, e = u < .7 ? 1 - Math.pow(1 - u / .7, 2) : 1; c.globalAlpha = u > .85 ? .3 : 1; hand(c, a.x + (b.x - a.x) * e, a.y - 46 + (b.y - a.y) * e); c.globalAlpha = 1; } }
+          G.scene('phong_choi', L.r + '|' + SH, function (z) { for (var g = 0; g < s.length; g++) { var p = shelf(g); z.save(); z.translate(p.x, p.y); ke(z, SW, SH); z.restore(); } });
+          for (var g = 0; g < s.length; g++) { var bk = s[g][1]; for (var i = 0; i < 3; i++) if (bk && bk[i] != null) { var q = slot(g, i); G.img(T[bk[i]], q.x + 5, q.y - 20, wd(bk[i]) * .86, lit ? { base: true, alpha: .72 } : { base: true, dark: true }); } }
+          for (g = 0; g < s.length; g++) for (i = 0; i < 3; i++) { var v = front(s[g])[i]; if (v == null || (drag && drag.g === g && drag.i === i)) continue; q = slot(g, i); var o = S(g, i), w = wd(v) * o.s; G.shadow(q.x + o.dx, q.y + 1 + o.dy, w * .86, .26); G.img(T[v], q.x + o.dx, q.y + o.dy + 3, w, { base: true }); }
+          if (drag) { var t = near(drag.x, drag.y - 36, true); if (t) { q = slot(t[0], t[1]); c.strokeStyle = '#FFD23F'; c.lineWidth = 6; c.setLineDash([12, 9]); c.beginPath(); c.roundRect(q.x - ST / 2 + 4, q.y - IW - 14, ST - 8, IW + 20, 20); c.stroke(); c.setLineDash([]); } G.img(T[front(s[drag.g])[drag.i]], drag.x, drag.y - 36, IW * 1.22, { rot: Math.sin(G.t * 9) * .05 }); }
         },
         down: function (x, y) { var t = near(x, y, false); if (t) { drag = { g: t[0], i: t[1], x: x, y: y }; G.snd('pick'); } }, move: function (x, y) { if (drag) { drag.x = x; drag.y = y; } },
         up: function () { if (!drag) return; var t = near(drag.x, drag.y - 36, true), d = drag; drag = null; if (t && !(t[0] === d.g)) go(d.g, d.i, t[0], t[1]); else if (t) { var v = s[d.g][0][d.i]; s[d.g][0][d.i] = null; s[d.g][0][t[1]] = v; G.snd('drop'); } },
+        resize: function () { fitH(); },
+        guide: function () { if (drag) { var h = front(s[drag.g])[drag.i]; for (var g = 0; g < s.length; g++) { var f = front(s[g]); if (g !== drag.g && f.indexOf(null) >= 0 && f.indexOf(h) >= 0) return { text: 'Thả vào chỗ trống cạnh món giống nó!' }; } return { text: 'Thả vào một chỗ trống' }; }
+          if (G.busy() || left <= 0) return null; if (!sol) sol = solve(s, G.rng(5), 10, 60); var m = sol && sol[0]; if (!m) return null; var a = slot(m[0], m[1]), b = slot(m[2], m[3]), v = front(s[m[0]])[m[1]], k = front(s[m[2]]).filter(function (x) { return x === v; }).length;
+          return { x: a.x, y: a.y - IW * .45, x2: b.x, y2: b.y - IW * .45, text: k === 2 ? 'Kéo món thứ ba sang là đủ bộ!' : k ? 'Gom các món giống nhau về một ngăn' : 'Kéo món này sang chỗ trống' }; },
         can: function () { return left > 0; },
         use: function (id) {
           if (id === 'gio') { time += 30; G.say(360, G.top + 40, '+30 giây', { col: '#FFD23F', size: 56 }); }
@@ -76,5 +82,12 @@
       };
     }
   });
-  function hand(c, x, y) { c.save(); c.translate(x, y); c.rotate(-.3); c.fillStyle = '#fff'; c.strokeStyle = '#4A1590'; c.lineWidth = 5; c.beginPath(); c.roundRect(-11, 0, 22, 56, 11); c.fill(); c.stroke(); c.beginPath(); c.roundRect(-24, 38, 56, 48, 20); c.fill(); c.stroke(); c.fillRect(-8, 30, 16, 24); c.restore(); }
+  /** Ngăn kệ gỗ trắng kem, vẽ nét theo độ phân giải máy. */
+  function ke(c, w, h) {
+    var g = function (y0, y1, a, b) { var q = c.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, a); q.addColorStop(1, b); return q; }, rr = function (x, y, ww, hh, r, f) { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, ww, hh, r); c.fill(); };
+    c.shadowColor = 'rgba(52,44,110,.38)'; c.shadowBlur = 16; c.shadowOffsetY = 8; rr(0, 0, w, h, 24, '#E8B77C'); c.shadowColor = 'transparent';
+    rr(0, 0, w, h, 24, g(0, h, '#FFE0B0', '#DD9F5C')); rr(3, 3, w - 6, h - 8, 22, g(0, h, '#FFEFD2', '#F1BF82')); rr(13, 13, w - 26, h - 40, 14, '#B98BD6'); rr(13, 13, w - 26, h - 40, 14, g(13, h - 27, '#8E7BD0', '#C9BBF2'));
+    c.save(); c.beginPath(); c.roundRect(13, 13, w - 26, h - 40, 14); c.clip(); c.fillStyle = g(13, 48, 'rgba(50,34,110,.45)', 'rgba(50,34,110,0)'); c.fillRect(13, 13, w - 26, 36); c.fillStyle = 'rgba(255,255,255,.1)'; for (var i = 0; i < 3; i++) { c.beginPath(); c.roundRect(w / 2 + (i - 1) * (w - 26) / 3 - (w - 26) / 6 + 6, 24, (w - 26) / 3 - 12, h, 14); c.fill(); } c.fillStyle = g(h - 62, h - 27, '#F7D3A0', '#FFE7C4'); c.beginPath(); c.moveTo(26, h - 56); c.lineTo(w - 26, h - 56); c.lineTo(w - 13, h - 26); c.lineTo(13, h - 26); c.fill(); c.restore();
+    rr(5, h - 30, w - 10, 24, 12, g(h - 30, h - 6, '#FFF3DC', '#F0B774')); c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.roundRect(18, h - 27, w - 36, 5, 3); c.fill(); c.beginPath(); c.roundRect(22, 6, w - 44, 4, 2); c.fill();
+  }
 })();

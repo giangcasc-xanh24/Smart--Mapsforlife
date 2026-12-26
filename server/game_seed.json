@@ -1,4 +1,11 @@
 {
+"rev": 2,
+"renew": [
+"don-nha",
+"go-ket",
+"o-an-quan",
+"chay-bo"
+],
 "scripts": [
 {
 "title": "Nhà Nhỏ Ngăn Nắp",
@@ -1015,8 +1022,8 @@
 "n": 1,
 "win": true,
 "stars": 3,
-"sec": 2.4,
-"fps": 48,
+"sec": 1.6,
+"fps": 59,
 "why": ""
 },
 {
@@ -1024,15 +1031,15 @@
 "win": true,
 "stars": 3,
 "sec": 4.8,
-"fps": 50,
+"fps": 60,
 "why": ""
 },
 {
 "n": 3,
 "win": true,
 "stars": 3,
-"sec": 6.2,
-"fps": 45,
+"sec": 8.4,
+"fps": 60,
 "why": ""
 },
 {
@@ -1040,79 +1047,79 @@
 "win": true,
 "stars": 3,
 "sec": 8.9,
-"fps": 43,
+"fps": 60,
 "why": ""
 },
 {
 "n": 5,
 "win": true,
 "stars": 3,
-"sec": 11.1,
-"fps": 42,
+"sec": 11.6,
+"fps": 59,
 "why": ""
 }
 ],
 "pass1": 1,
 "weak": {
-"fps": 50,
-"jank": 0,
-"work": 3.6
+"fps": 57,
+"jank": 0.4,
+"work": 4.5
 },
-"smooth": 93
+"smooth": 99
 }
 },
 "go-ket": {
-"how": "Bấm vào xe đang có đường trống phía trước để xe chạy ra. Bấm nhầm xe bị chặn là mất tim.",
+"how": "Bấm vào xe đang có đường trống phía trước để xe chạy ra. Bấm nhầm xe bị chặn là mất tim. Chuông reo thì chờ tàu qua.",
 "qc": {
 "levels": [
 {
 "n": 1,
 "win": true,
 "stars": 3,
-"sec": 5.9,
-"fps": 52,
+"sec": 5.5,
+"fps": 60,
 "why": ""
 },
 {
 "n": 2,
 "win": true,
 "stars": 3,
-"sec": 9.2,
-"fps": 49,
+"sec": 8.6,
+"fps": 60,
 "why": ""
 },
 {
 "n": 3,
 "win": true,
 "stars": 3,
-"sec": 12.7,
-"fps": 45,
+"sec": 12.8,
+"fps": 60,
 "why": ""
 },
 {
 "n": 4,
 "win": true,
 "stars": 3,
-"sec": 15.3,
-"fps": 49,
+"sec": 14.2,
+"fps": 60,
 "why": ""
 },
 {
 "n": 5,
 "win": true,
 "stars": 3,
-"sec": 17.1,
-"fps": 56,
+"sec": 14.8,
+"fps": 60,
 "why": ""
 }
 ],
 "pass1": 1,
 "weak": {
-"fps": 37,
+"fps": 56,
 "jank": 0,
-"work": 4.1
+"work": 2.8
 },
-"smooth": 82
+"smooth": 98
 }
 },
 "chay-bo": {
@@ -1124,15 +1131,15 @@
 "win": true,
 "stars": 2,
 "sec": 26.3,
-"fps": 48,
+"fps": 60,
 "why": ""
 },
 {
 "n": 2,
 "win": true,
 "stars": 2,
-"sec": 33.8,
-"fps": 55,
+"sec": 33.9,
+"fps": 60,
 "why": ""
 },
 {
@@ -1140,7 +1147,7 @@
 "win": true,
 "stars": 3,
 "sec": 39.9,
-"fps": 58,
+"fps": 60,
 "why": ""
 },
 {
@@ -1156,17 +1163,17 @@
 "win": true,
 "stars": 3,
 "sec": 50.5,
-"fps": 59,
+"fps": 60,
 "why": ""
 }
 ],
 "pass1": 1,
 "weak": {
-"fps": 54,
-"jank": 0,
-"work": 7.5
+"fps": 48,
+"jank": 0.8,
+"work": 10.4
 },
-"smooth": 97
+"smooth": 91
 }
 },
 "o-an-quan": {
@@ -1177,50 +1184,50 @@
 "n": 1,
 "win": true,
 "stars": 3,
-"sec": 5.5,
-"fps": 52,
+"sec": 9.2,
+"fps": 60,
 "why": ""
 },
 {
 "n": 2,
 "win": true,
 "stars": 3,
-"sec": 8.6,
-"fps": 52,
+"sec": 9.2,
+"fps": 60,
 "why": ""
 },
 {
 "n": 3,
 "win": true,
 "stars": 3,
-"sec": 5.6,
-"fps": 52,
+"sec": 4.6,
+"fps": 60,
 "why": ""
 },
 {
 "n": 4,
 "win": true,
 "stars": 3,
-"sec": 5.6,
-"fps": 51,
+"sec": 6,
+"fps": 60,
 "why": ""
 },
 {
 "n": 5,
 "win": true,
-"stars": 1,
-"sec": 8.7,
-"fps": 54,
+"stars": 2,
+"sec": 7.3,
+"fps": 60,
 "why": ""
 }
 ],
 "pass1": 1,
 "weak": {
-"fps": 54,
-"jank": 1.3,
-"work": 7.3
+"fps": 56,
+"jank": 1.4,
+"work": 5.4
 },
-"smooth": 95
+"smooth": 97
 }
 },
 "tra-da": {
