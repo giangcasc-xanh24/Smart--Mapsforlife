@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0"><script>
+const T={don_nha:[['Nhà Nhỏ',['#FFF08A','#FFC21A','#FF9A00']],['Ngăn Nắp',['#F1DEFF','#C08BFF','#8A48F0']]],go_ket:[['Gỡ Rối',['#FFF08A','#FFC21A','#FF9A00']],['Phố Cổ',['#FFC2A8','#FF6A4D','#E5342B']]],chay_bo:[['Chạy Bộ',['#FFF08A','#FFC21A','#FF9A00']],['Hồ Gươm',['#C4FFD9','#3DD67F','#12A150']]],o_an_quan:[['Ô Ăn Quan',['#FFF08A','#FFC21A','#FF9A00']],['Ghế Đá',['#D3F1FF','#5CC2FF','#1C86E8']]],tra_da:[['Quán Trà Đá',['#FFF08A','#FFC21A','#FF9A00']],['Cô Ba',['#FFD9E8','#FF86B1','#F0427F']]]};
+async function go(n){const f=new FontFace('B','url(fonts/Baloo2-ExtraBold.ttf)');await f.load();document.fonts.add(f);
+ const c=document.createElement('canvas');c.width=1100;c.height=760;const x=c.getContext('2d');x.textAlign='center';x.textBaseline='alphabetic';x.lineJoin='round';x.lineCap='round';
+ const L=T[n],S=L.map(([s])=>{x.font='100px B';return Math.min(270,Math.floor(94000/x.measureText(s).width))});const Y=[290,290+Math.max(200,S[1]*.98)];
+ const each=(f)=>L.forEach(([s,g],i)=>{x.font=S[i]+'px B';x.save();x.translate(550,Y[i]);x.rotate(-.025);f(s,g,S[i],i);x.restore()});
+ each((s,g,z)=>{x.strokeStyle='#fff';x.lineWidth=z*.3;x.strokeText(s,0,z*.05);x.strokeText(s,0,0)});
+ each((s,g,z)=>{for(let k=9;k>=0;k--){x.strokeStyle=k>1?'#35107A':'#5A1FB5';x.lineWidth=z*.23;x.strokeText(s,0,k*z*.0065)}});
+ each((s,g,z)=>{for(let k=6;k>0;k--){x.fillStyle=g[2];x.strokeStyle=g[2];x.lineWidth=z*.045;x.strokeText(s,0,k*z*.007);x.fillText(s,0,k*z*.007)}
+  const G=x.createLinearGradient(0,-z*.75,0,z*.08);G.addColorStop(0,g[0]);G.addColorStop(.5,g[1]);G.addColorStop(1,g[2]);x.strokeStyle=G;x.lineWidth=z*.045;x.strokeText(s,0,0);x.fillStyle=G;x.fillText(s,0,0);
+  // vệt bóng: phần trong chữ trừ chữ dời xuống
+  const t=document.createElement('canvas');t.width=1100;t.height=760;const y=t.getContext('2d');y.font=x.font;y.textAlign='center';y.lineJoin='round';y.translate(550,400);y.fillStyle='#fff';y.fillText(s,0,0);y.globalCompositeOperation='destination-out';y.fillText(s,z*.012,z*.045);y.lineWidth=z*.02;y.strokeStyle='#000';y.globalCompositeOperation='destination-out';y.strokeText(s,0,0);x.globalAlpha=.85;x.drawImage(t,-550,-400);x.globalAlpha=1});
+ const d=x.getImageData(0,0,1100,760).data;let a=1100,b=760,e=0,h=0;for(let i=3;i<d.length;i+=4)if(d[i]>8){const p=(i-3)/4,u=p%1100,v=p/1100|0;a=Math.min(a,u);e=Math.max(e,u);b=Math.min(b,v);h=Math.max(h,v)}
+ const o=document.createElement('canvas');o.width=e-a+1;o.height=h-b+1;o.getContext('2d').drawImage(c,-a,-b);return o.toDataURL()}
+</script>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#008B3E">
 <title>Tiện ích · Xanh24 Go!</title>
-<meta name="description" content="Công cụ và ứng dụng của Xanh24 Go!: quét mã QR, Túi Xu, bản đồ, app Xanh24 Go! cho mọi người và app Cho ông bà. Miễn phí.">
+<meta name="description" content="Trò chơi, công cụ và ứng dụng của Xanh24 Go!: quét mã QR, Túi Xu, bản đồ, app Xanh24 Go! cho mọi người và app Cho ông bà. Miễn phí.">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/x24-ui.css">
@@ -17,6 +17,8 @@ h1{font-size:clamp(1.55rem,4vw,2.3rem);line-height:1.2;margin:0 0 16px;font-weig
 .tl a{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-weight:600;font-size:.88rem;line-height:1.3;border-radius:18px;padding:10px 4px}
 .tl a:hover{background:var(--soft)}.tl span{display:grid;place-items:center;width:58px;height:58px;border-radius:18px;background:var(--gs);color:var(--g)}.tl a.o span{background:var(--ors);color:var(--or)}
 .tl svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gh{display:flex;justify-content:space-between;align-items:center;gap:12px}.gh a{color:var(--g);font-weight:700;min-height:44px;display:inline-flex;align-items:center;margin-top:26px}
+[hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--g2);outline-offset:2px}
 .ut+.ut{margin-top:22px}
 .ut{display:grid;grid-template-columns:minmax(260px,400px) 1fr;border:1px solid var(--li);border-radius:26px;overflow:hidden;box-shadow:var(--sh)}
@@ -52,6 +54,7 @@ h1{font-size:clamp(1.55rem,4vw,2.3rem);line-height:1.2;margin:0 0 16px;font-weig
 <main><div class="wrap">
   <h1>Tiện ích</h1>
   <nav class="tl" aria-label="Công cụ">
+    <a href="/games" class="o"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 4.9 6l-.6 3a2.4 2.4 0 0 1-4.3.9L15.5 16h-7L7 17.9a2.4 2.4 0 0 1-4.3-.9l-.6-3A5 5 0 0 1 7 8zM8 10.5v3M6.5 12h3M15.5 11.2v.1M17.5 13v.1"/></svg></span>Games</a>
     <a href="/scan/" class="o"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg></span>Quét mã QR</a>
     <a href="/scan/#ma-cua-toi"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3M20 14v6h-6"/></svg></span>Mã của tôi</a>
     <a href="/tui-xu" class="o"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/></svg></span>Túi Xu</a>
@@ -62,6 +65,7 @@ h1{font-size:clamp(1.55rem,4vw,2.3rem);line-height:1.2;margin:0 0 16px;font-weig
     <a href="/lien-he"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/><path d="M9 12h.01M13 12h.01M17 12h.01"/></svg></span>Liên hệ</a>
     <a href="/dashboard/user#saved" class="o"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg></span>Đã lưu</a>
   </nav>
+  <section id="games" hidden><div class="gh"><h2 class="h2">Games</h2><a href="/games">Xem tất cả</a></div><div class="gm row" id="gmL"></div></section>
   <h2 class="h2">Ứng dụng tải về</h2>
   <section class="ut" id="xanh24-go">
     <div class="pic"><img src="/assets/go-app/chao.webp" alt="Mai mở bản đồ trên tay, chỉ vào ảnh địa điểm, sự kiện và ẩm thực" width="864" height="1080"></div>
@@ -142,6 +146,8 @@ fetch('/api/public/tien-ich', {cache: 'no-store'}).then(r => r.ok ? r.json() : P
   note.textContent = ios ? t.ios : t.ok;
 })).catch(() => each(el => { $('[data-note]', el).textContent = 'Chưa tải được thông tin, bạn kiểm tra mạng rồi mở lại trang nhé.'; }));
 </script>
+<script src="/js/x24-games.js"></script>
+<script>X24Games.load().then(function (d) { if (!d.items.length) return; document.getElementById('gmL').innerHTML = X24Games.cards(d.items.slice(0, 10)); document.getElementById('games').hidden = false; }).catch(function () {});</script>
 <script src="/js/x24-tabbar.js" defer></script>
 </body>
 </html>

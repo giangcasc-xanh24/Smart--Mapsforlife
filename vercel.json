@@ -30,6 +30,12 @@
       "path": "/api/public/studio/cron",
       "requestMethod": "GET"
     },
+    "game-studio": {
+      "schedule": "3-59/10 * * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/public/games-studio/cron",
+      "requestMethod": "GET"
+    },
     "film-comments": {
       "schedule": "5-59/10 * * * *",
       "timezone": "Asia/Ho_Chi_Minh",
