@@ -50,6 +50,9 @@ R = K._raw
 for s, want in {"to lên": "up", "cho to lên một chút": "up", "nhỏ lại chút": "down", "to quá": "down", "bài khác đi": "next", "mở bài khác": "next", "tắt nhạc đi cháu": "stop", "thôi không nghe nữa": "stop", "nghe tiếp": "play",
                 "tạm dừng": "pause", "hẹn giờ 20 phút": "timer", "nghe thêm nửa tiếng": "timer", "âm lượng 40": "vol"}.items():
     check((K.command(R(s), True) or {}).get("cmd") == want, f"đang nghe, «{s}» → {want}")
+for s in ("Em bật video phun màn hình", "bật video full màn hình", "phủ màn hình", "mở phun mặt hình lên", "toàn màn hình"):
+    check((K.command(R(s), True) or {}).get("cmd") == "full", f"đang xem, «{s}» → toàn màn hình")
+check(not any((K.command(R(s), True) or {}).get("cmd") == "full" for s in ("phun thuốc muỗi", "màn hình bị vỡ", "phun nước màn hình ngoài trời ở đâu")), "không bắt nhầm chuyện phun và màn hình")
 check(K.command(R("to lên"), False) is None and K.command(R("bài khác"), False) is None and K.command(R("tắt nhạc"), False), "không mở nhạc thì câu cụt để Mai trả lời như thường")
 check(not any(K.command(R(s), True) for s in ("mẹ tôi ốm", "bao giờ mới dừng thuốc", "tôi đau chân quá", "bớt đau rồi", "chân bác to quá không đi được")), "đang nghe nhạc vẫn không bắt nhầm chuyện sức khoẻ")
 
