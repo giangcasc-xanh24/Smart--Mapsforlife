@@ -37,9 +37,17 @@ async function test(browser, base, slug, levels, shotDir) {
   try { ({ page, errs } = await open(browser, base, slug)); await page.waitForTimeout(500); await shot(page, 'home'); add(errs); out.info = await page.evaluate(() => window.__x24.info || {}); await page.close(); }
   catch (e) { add([`không mở được game: ${String(e.message).split('\n')[0]}`]); if (errs) add(errs); if (page) await page.close().catch(() => {}); return out; }
   const snap = n => levels <= 5 ? n % 2 : n === 1 || n % 10 === 0;       // ảnh ván 1, 3, 5; bản đủ ván thì 1, 10, 20, 30
+  /** Ảnh ván lấy ở đầu ván, đúng lúc người chơi nhìn thấy bàn chơi đầy đủ. Chụp lúc bot đang chơi nhanh thì hay trúng cuối ván, bàn đã trống, AI chấm oan. */
+  const early = async n => {
+    const { page, errs } = await open(browser, base, slug);
+    try {
+      await page.evaluate(n => { const st = {}; for (let i = 1; i < n; i++) st[i] = 3; postMessage({ x24g: 1, k: 'init', s: { save: { lv: n, st, hd: 1 }, bal: 0, prices: {}, max: 99 } }, '*'); }, n);
+      await page.waitForTimeout(500); await page.click('#km .go:not(.tb)', { timeout: 4000 }); await page.waitForTimeout(2800); await shot(page, 'v' + n); add(errs); return 1;
+    } catch (e) { return 0; } finally { await page.close().catch(() => {}); }
+  };
   let bad = 0;
   for (let n = 1; n <= levels && bad < 4; n++) {      // hỏng 4 ván là đủ biết chưa đạt, khỏi thử nốt
-    let r = null, mid = 0, tries = 0;
+    let r = null, mid = shotDir && snap(n) ? await early(n).catch(() => 0) : 0, tries = 0;
     do { r = null; tries++; try {        // đấu với máy có lúc thua: cho chơi lại tối đa 3 lần như người thật
       ({ page, errs } = await open(browser, base, slug, `?bot=1&lv=${n}&fast=3`));
       const f0 = await page.evaluate(() => window.__x24.frames || 0), t0 = Date.now();

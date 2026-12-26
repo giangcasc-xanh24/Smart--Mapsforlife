@@ -1,13 +1,14 @@
 {
 "rev": 3,
 "renew": {
-"don-nha": 2,
+"don-nha": 3,
 "go-ket": 3,
 "o-an-quan": 3,
 "chay-bo": 3
 },
 "swap": [
-"chay-bo"
+"chay-bo",
+"don-nha"
 ],
 "scripts": [
 {

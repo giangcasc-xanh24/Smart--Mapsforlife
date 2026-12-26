@@ -641,7 +641,8 @@ def step_look(r):
         new = None      # ba lần không xem được ảnh thì để anh Giang tự nhìn
     look, n = new and new["look"], _int(qc.get("look_fix"), 0, 9)
     bar = look_bar()
-    if new and (look < bar or qc["broken"]) and n < (3 if game_kpi.strict() else 2) and _int(qc.get("fix"), 0, 99) < MAX_FIX:
+    # game làm tay (mã nằm trong repo): hình do người làm và anh Giang xem trực tiếp, điểm AI chỉ để tham khảo, không giao AI viết lại cả game
+    if new and code and (look < bar or qc["broken"]) and n < (3 if game_kpi.strict() else 2) and _int(qc.get("fix"), 0, 99) < MAX_FIX:
         best = _jl(meta(key), {})
         if look > _int(best.get("look"), 0, 100):
             set_meta(key, _dj({"look": look, "code": code, "shots": r["shots"], "qc": qc, "levels": r["levels"]}))
@@ -654,7 +655,7 @@ def step_look(r):
         code, look = best["code"], best["look"]
         qc = dict(best["qc"], fix=qc.get("fix", 0), look_fix=n)
         ex("UPDATE games SET shots=? WHERE id=?", (best["shots"], r["id"]))
-    if look is not None and look < c["min_look"] and not r["good"]:
+    if look is not None and look < c["min_look"] and code and not r["good"]:
         done = "failed"
     ex("UPDATE games SET code=?, qc=?, status=?, error=?, tries=0, updated_at=? WHERE id=?", (code, _dj(qc), done, f"Hình chỉ đạt {look} điểm sau {n} lần sửa, mức tối thiểu {c['min_look']}" if done == "failed" else "", now(), r["id"]))
     ex("DELETE FROM game_meta WHERE k=?", (key,))
