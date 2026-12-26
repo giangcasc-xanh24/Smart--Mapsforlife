@@ -1,10 +1,14 @@
 {
-"rev": 2,
-"renew": [
-"don-nha",
-"go-ket",
-"o-an-quan",
-"chay-bo"
+"rev": 3,
+"renew": {
+"don-nha": 3,
+"go-ket": 3,
+"o-an-quan": 3,
+"chay-bo": 3
+},
+"swap": [
+"chay-bo",
+"don-nha"
 ],
 "scripts": [
 {
@@ -1115,11 +1119,11 @@
 ],
 "pass1": 1,
 "weak": {
-"fps": 56,
-"jank": 0,
-"work": 2.8
+"fps": 57,
+"jank": 0.3,
+"work": 4
 },
-"smooth": 98
+"smooth": 99
 }
 },
 "chay-bo": {
@@ -1147,7 +1151,7 @@
 "win": true,
 "stars": 3,
 "sec": 39.9,
-"fps": 60,
+"fps": 59,
 "why": ""
 },
 {
@@ -1169,11 +1173,11 @@
 ],
 "pass1": 1,
 "weak": {
-"fps": 48,
-"jank": 0.8,
-"work": 10.4
+"fps": 46,
+"jank": 1.7,
+"work": 7.6
 },
-"smooth": 91
+"smooth": 88
 }
 },
 "o-an-quan": {
@@ -1184,7 +1188,7 @@
 "n": 1,
 "win": true,
 "stars": 3,
-"sec": 9.2,
+"sec": 6.8,
 "fps": 60,
 "why": ""
 },
@@ -1192,7 +1196,7 @@
 "n": 2,
 "win": true,
 "stars": 3,
-"sec": 9.2,
+"sec": 6,
 "fps": 60,
 "why": ""
 },
@@ -1200,7 +1204,7 @@
 "n": 3,
 "win": true,
 "stars": 3,
-"sec": 4.6,
+"sec": 5.1,
 "fps": 60,
 "why": ""
 },
@@ -1208,7 +1212,7 @@
 "n": 4,
 "win": true,
 "stars": 3,
-"sec": 6,
+"sec": 8.7,
 "fps": 60,
 "why": ""
 },
@@ -1216,18 +1220,18 @@
 "n": 5,
 "win": true,
 "stars": 2,
-"sec": 7.3,
+"sec": 7.6,
 "fps": 60,
 "why": ""
 }
 ],
 "pass1": 1,
 "weak": {
-"fps": 56,
-"jank": 1.4,
-"work": 5.4
+"fps": 50,
+"jank": 3.2,
+"work": 6.7
 },
-"smooth": 97
+"smooth": 90
 }
 },
 "tra-da": {

@@ -61,7 +61,8 @@
           G.scene(); if (L.train && (tr.x != null || tr.t < 3.2)) { var bl = Math.floor(G.t * 6) % 2; c.fillStyle = 'rgba(229,56,59,' + (bl ? .34 : .16) + ')'; c.fillRect(0, G.H / 2 - 34, 720, 68); [[24, -94], [694, 42]].forEach(function (q, k) { c.fillStyle = (bl + k) % 2 ? 'rgba(255,60,50,.55)' : 'rgba(255,210,60,.35)'; c.beginPath(); c.arc(q[0], G.H / 2 + q[1], 34, 0, 7); c.fill(); }); }
           vs.filter(function (v) { return !v.gone; }).sort(function (a, b) { return ctr(a).y - ctr(b).y; }).forEach(function (v) {
             var p = ctr(v), w = v.len * 93, on = (hint > 0 && !v.out && !blocker(v, vs)), y = on ? -Math.abs(Math.sin(G.t * 6)) * 12 : 0;
-            c.fillStyle = 'rgba(40,36,70,.2)'; c.beginPath(); if (v.d % 2) c.roundRect(p.x - 38, p.y - v.len * 40 + 6, 84, v.len * 82, 26); else c.roundRect(p.x - w / 2 + 8, p.y - 26, w - 8, 68, 24); c.fill();
+            var th = /^xe_/.test(v.art) ? 17 : v.art === 'xich_lo' ? 30 : 37, ln = v.len * 41 - (th < 37 ? 14 : 4);   // bóng đổ ôm theo dáng xe
+            c.fillStyle = 'rgba(28,30,44,.26)'; c.beginPath(); if (v.d % 2) c.roundRect(p.x - th + 7, p.y - ln + 9, th * 2, ln * 2, 18); else c.roundRect(p.x - ln * 1.08 + 5, p.y - th * .55 + 6, ln * 2.16, th * 1.5, 18); c.fill();
             if (on) { c.strokeStyle = '#FFD23F'; c.lineWidth = 7; c.stroke(); } G.img('v/' + v.art + '_' + v.d, p.x, p.y + y, G.size('v/' + v.art + '_' + v.d).width / 448 * 331 * v.s); arrow(c, p.x, p.y - 12 + y, v.d, v.s, crane);
           });
           if (tr.x != null) for (var k = 4; k >= 0; k--) { var tx = tr.x + (tr.dir ? 1 : -1) * k * 262; if (tx > -200 && tx < 920) { c.fillStyle = 'rgba(40,36,70,.25)'; c.fillRect(tx - 124, G.H / 2 - 20, 252, 62); G.img('v/' + (k ? 'tau_toa' : 'tau_dau') + (tr.dir ? '_2' : '_0'), tx, G.H / 2 - 4 + Math.sin(G.t * 30 + k) * 1.2, 264); } }
@@ -75,5 +76,8 @@
       };
     }
   });
-  function arrow(c, x, y, d, s, k) { c.save(); c.translate(x, y); c.rotate([0, -Math.PI / 2, Math.PI, Math.PI / 2][d]); c.scale(s, s); c.globalAlpha = .92; c.fillStyle = k ? '#FFD23F' : '#fff'; c.strokeStyle = 'rgba(30,25,80,.75)'; c.lineWidth = 5; c.lineJoin = 'round'; c.beginPath(); c.moveTo(-19, -7); c.lineTo(2, -7); c.lineTo(2, -18); c.lineTo(22, 0); c.lineTo(2, 18); c.lineTo(2, 7); c.lineTo(-19, 7); c.closePath(); c.stroke(); c.fill(); c.restore(); }
+  function arrow(c, x, y, d, s, k) {   // mũi tên như vạch sơn chỉ hướng
+    c.save(); c.translate(x, y); c.rotate([0, -Math.PI / 2, Math.PI, Math.PI / 2][d]); c.scale(s, s); c.lineJoin = c.lineCap = 'round'; c.beginPath(); c.moveTo(-15, 0); c.lineTo(13, 0); c.moveTo(2, -11); c.lineTo(14, 0); c.lineTo(2, 11);
+    c.strokeStyle = 'rgba(24,30,58,.85)'; c.lineWidth = 13; c.stroke(); c.strokeStyle = k ? '#FFD23F' : '#fff'; c.lineWidth = 6.5; c.stroke(); c.restore();
+  }
 })();

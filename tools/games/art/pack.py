@@ -27,3 +27,4 @@ for f in glob.glob('out/s/*.png'):
     im=Image.open(f); n=os.path.basename(f)[:-4]
     if n in('ke','quan'): continue
     save(im.convert('RGBA') if n in('ke','quay') else im.convert('RGB'),'s/'+n,84)
+for f in glob.glob('out/m/*.png'): im=crop(Image.open(f).convert('RGBA'),2); save(im,'m/'+os.path.basename(f)[:-4],82)

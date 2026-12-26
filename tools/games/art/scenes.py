@@ -46,41 +46,68 @@ def house(x,w,h,c,y,sh='2E7D5B'):
         if z<h-.3:
             for k in(-1,1): box((x+k*w*.23,y-.5,z),(w*.27,.08,.7),sh,.02); 
             box((x,y-.56,z-.45),(w*.86,.2,.07),'F2E6CF',.02)
-    box((x,y-.51,.5),(w*.62,.08,.95),'5C3A26',.02); box((x,y-.7,1.12),(w*.95,.5,.07),(RE,YE,BL,GR)[int(abs(x)*3)%4],.02,r=(18,0,0))
+    box((x,y-.51,.5),(w*.62,.08,.95),'5C3A26',.02); [box((x-w*.475+(j+.5)*w*.95/9,y-.7,1.12),(w*.95/9,.5,.07),(('C8443A','2F7A5B','3B6EA5','D08A2E')[int(abs(x)*3)%4],'F3EBDA')[j%2],.012,r=(18,0,0)) for j in range(9)]
 def bush(x,y,s=1,seed=1,fl=None):
     random.seed(seed)
     for i in range(6): a=i*2.4; q=0 if i==0 else .3; ball((x+q*math.cos(a)*s,y+q*math.sin(a)*s,.32*s),.3*s*random.uniform(.85,1.15),('3FA550','57BD63','2F8F46')[i%3],seg=20)
     if fl:
         for i in range(7): a=i*2.1; ball((x+.33*math.cos(a)*s,y+.3*math.sin(a)*s-.08,.55*s),.075*s,fl,seg=12)
+def san(c1,c2,scale=9,rough=.85,bump=.25,c3=None):
+    "mặt đường, gạch, sỏi: hai tông trộn theo hạt nhỏ và mảng lớn cho khỏi phẳng lì"
+    m=bpy.data.materials.new('san'); m.use_nodes=True; nt=m.node_tree; N=nt.nodes; L=nt.links.new; b=N.get('Principled BSDF'); g=N.new('ShaderNodeNewGeometry')
+    f=N.new('ShaderNodeTexNoise'); f.inputs['Scale'].default_value=scale*9; f.inputs['Detail'].default_value=3; h=N.new('ShaderNodeTexNoise'); h.inputs['Scale'].default_value=scale*.09; h.inputs['Detail'].default_value=2; [L(g.outputs['Position'],x.inputs['Vector']) for x in(f,h)]
+    ad=N.new('ShaderNodeMath'); ad.operation='ADD'; k=N.new('ShaderNodeMath'); k.operation='MULTIPLY'; k.inputs[1].default_value=.5; L(f.outputs[0],ad.inputs[0]); L(h.outputs[0],ad.inputs[1]); L(ad.outputs[0],k.inputs[0])
+    r=N.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].position=.38; r.color_ramp.elements[0].color=C(c1); r.color_ramp.elements[1].position=.62; r.color_ramp.elements[1].color=C(c2); L(k.outputs[0],r.inputs[0]); L(r.outputs[0],b.inputs['Base Color'])
+    bp=N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=bump; bp.inputs['Distance'].default_value=.02; L(f.outputs[0],bp.inputs['Height']); L(bp.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=rough; b.inputs['Coat Weight'].default_value=0; return m
+_O={}
+def o_nhanh(p,s,m,b=0):
+    "viên gạch, tà vẹt lặp lại hàng nghìn lần: dùng chung một lưới"
+    k=(s,m.name,b)
+    if k not in _O or _O[k][0] is not bpy.context.scene:
+        o=box((0,0,-9),s,m,b); bpy.context.view_layer.update(); me=bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); _O[k]=(bpy.context.scene,me)
+    o=bpy.data.objects.new('o',_O[k][1]); bpy.context.collection.objects.link(o); o.location=p
+def soi_ray(m,n,seed=3):
+    "đá dăm hai bên ray: một viên đá nhân bản cho nhẹ"
+    random.seed(seed); me=[]
+    for q in range(5):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=.05,location=(0,0,-9)); o=bpy.context.object; [setattr(v,'co',v.co*random.uniform(.7,1.25)) for v in o.data.vertices]; o.data.materials.append(m[q%len(m)]); me.append(o.data)
+    for i in range(n): o=bpy.data.objects.new('d',me[i%5]); bpy.context.collection.objects.link(o); o.location=(random.uniform(-4.3,4.3),random.uniform(-.43,.43),.035); o.rotation_euler=[random.uniform(0,6) for _ in'abc']; o.scale=[random.uniform(.7,1.25)]*3
+def cot_den(x,y,k): cyl((x,y,.9),.035,1.8,DK,b=0); limb((x,y,1.78),(x+k*.55,y,1.9),.026,DK); box((x+k*.6,y,1.89),(.3,.12,.05),DK,.02); box((x+k*.6,y,1.86),(.22,.08,.02),mat('FFF3C9',.3,.3,1.5),.005)
+def rao_tau(k):
+    "gác chắn: trụ, đèn đỏ đôi, cần chắn sọc đỏ trắng dựng dọc lề"
+    x,y=k*3.45,k*-.75; box((x,y,.2),(.3,.26,.4),'E9ECEF',.03); cyl((x,y,.7),.035,.9,'E9ECEF',b=0); box((x,y-.02,1.08),(.46,.08,.2),SM,.05)
+    for j in(-1,1): ball((x+j*.115,y-.07,1.08),.07,mat('D92A20',.2,.6,.5)); cyl((x+j*.115,y-.05,1.1),.09,.06,SM,r=(90,0,0),b=.01)
 def pho():
-    "phố nhìn từ trên: bãi gạch sáng có đường tàu cắt ngang giữa hai nửa bãi, nhà phố cổ phía sau"
-    world('CFE0FF',.55)
-    box((0,0,-.1),(16,26,.2),mat('5C6577',.8,0),0)
-    # hai nửa bãi đỗ, gạch sáng
+    "phố nhìn từ trên: mặt nhựa có vân, bãi đỗ lát đá có vạch kẻ ô, đường tàu rải đá dăm, vỉa hè gạch và bồn cỏ"
+    world('D5E3F7',.5); nhua=san('474C55','5B616B',9,.9,.35); da=san('C9C4B8','D9D4C8',7,.75,.15); vach=mat('F3F4F1',.6,.1); be=san('D8D5CC','E6E3DB',6,.8,.1)
+    box((0,0,-.1),(16,26,.2),nhua,0)
     for k in(-1,1):
-        box((0,k*2.5,.0),(6.34,4.3,.07),'FFFFFF',.03); box((0,k*2.5,.025),(6.14,4.1,.06),mat('E9DDC8',.7,0),.02)
-        for i in range(6):
-            for j in range(4): box((-2.5+i,k*2.5-1.5+j,.055),(.93,.93,.025),mat(('F3E9D6','EADCC2')[(i+j)%2],.6,.1),.03)
-    # đường tàu
-    box((0,0,.0),(16,.86,.06),mat('8C7B6B',.95,0,bump=.8),.02)
-    for i in range(-22,23): box((i*.36,0,.05),(.17,.74,.05),'6B4630',.012)
-    for k in(-.24,.24): box((0,k,.1),(16,.06,.06),mat('C9D2DD',.25,.5,metal=.6),.01)
-    for i in range(-3,4):
-        for k in(-1,1): box((i*1.15,k*5.25,.005),(.6,.09,.012),'FFFFFF',0)
-    # vỉa hè sau, nhà
-    box((0,7.15,.08),(16,2.3,.26),mat('E7D3B5',.7,.1),.05); box((0,6.02,.1),(16,.14,.3),'F7F1E6',.03)
+        box((0,k*2.5,.0),(6.44,4.4,.09),be,.04); box((0,k*2.5,.022),(6.16,4.12,.07),mat('A7A294',.9,0),0)      # bó vỉa thấp quanh bãi
+        for i in range(12):
+            for j in range(8): o_nhanh((-2.75+i*.5,k*2.5-1.75+j*.5,.05),(.488,.488,.022),da,.006)
+        for i in range(7):
+            for j in range(5): x,y=-3+i,k*2.5-2+j; o_nhanh((x,y,.0625),(.22,.028,.004),vach,0); o_nhanh((x,y,.0625),(.028,.22,.004),vach,0)      # dấu cộng ở góc ô đỗ
+    box((0,0,.0),(16,.92,.05),san('7D776F','9A938A',10,.95,.5),.02); soi_ray([mat(c,.9,0) for c in('8E877E','A69E93','78726B','B5ADA1','6B665F')],1500)
+    for i in range(-24,25): o_nhanh((i*.33,0,.055),(.15,.78,.07),mat(('8E8B86','99958F')[i%2],.85,0),.015)        # tà vẹt bê tông
+    for k in(-.25,.25): box((0,k,.1),(16,.085,.03),mat('6E4B3A',.6,.1),.005); box((0,k,.145),(16,.05,.07),mat('BFC7CF',.22,.4,metal=.9),.015); [o_nhanh((i*.33,k+q*.06,.105),(.06,.04,.03),mat('3A3F4B'),.006) for i in range(-13,14) for q in(-1,1)]
+    for i in range(-4,5):
+        for k in(-1,1): box((i*.95,k*5.25,.004),(.5,.055,.01),mat('F0EFE6',.7,0),0)
+    for k in(-1,1): [box((s*3.28,k*2.5,.004),(.035,4.5,.01),mat('E8B933',.7,0),0) for s in(-1,1)]
+    # vỉa hè sau và trước: gạch con sâu hai tông, bó vỉa đá, bồn cỏ
+    ga=[san('C98F6E','D9A382',6,.8,.12),san('BE8463','CF9876',6,.8,.12)]
+    for y0,y1,q in((6.12,8.4,1),(-8.6,-6.12,-1)):
+        box((0,(y0+y1)/2,.05),(16,y1-y0,.2),mat('A98468',.9,0),0); ny=int((y1-y0)/.31)+(q<0)*2
+        for i in range(30):
+            for j in range(ny): o_nhanh((-4.5+i*.31+(j%2)*.155,y0+.155+j*.31 if q>0 else y1-.155-j*.31,.15),(.298,.298,.03),ga[(i*7+j*3)%5<2],.008)
+    for k in(-1,1): [o_nhanh((-4.5+i*.75,k*6.03,.1),(.735,.17,.24),be,.03) for i in range(13)]
     x=-4.5
-    for i,(w,h,c) in enumerate(((1.5,2.5,'FFC94D'),(1.35,2.0,'FF9E80'),(1.6,2.8,'FFF0C9'),(1.35,2.2,'7FD1BE'),(1.5,2.7,'FFB74D'),(1.4,2.1,'F5E1C0'),(1.5,2.5,'F58F8F'))): house(x+w/2,w,h,c,8.0,('1F7F5C','2E6FB7')[i%2]); x+=w+.03
-    for i,x in enumerate((-3.35,-1.15,1.15,3.35)): bush(x,6.75,1.15,i+2,(PI,YE)[i%2])
-    for i in range(9): ball((-4+i,6.45,1.35-.18*math.sin((i%3)*1.5)),(.17,.17,.15),mat((RE,YE)[i%2],.3,.5,.6))
-    tube([(-4.4+i*.55,6.45,1.55-.16*abs(math.sin(i*1.05))) for i in range(17)],.018,'4A3B33')
-    # vỉa hè trước
-    box((0,-7.3,.08),(16,2.6,.26),mat('E7D3B5',.7,.1),.05); box((0,-6.02,.1),(16,.14,.3),'F7F1E6',.03)
-    for i,x in enumerate((-3.4,3.4)): bush(x,-6.7,1.3,i+20,(YE,PI)[i%2])
-    # đèn báo tàu hai đầu
-    for k in(-1,1):
-        cyl((k*3.45,k*-.75,.5),.05,1.0,WH,b=0); box((k*3.45,k*-.75,1.05),(.5,.14,.24),SM,.05); [ball((k*3.45+j*.12,k*-.75-.08,1.05),.075,mat('FF4B3A',.2,.5,1.2)) for j in(-1,1)]
-    sun(3.0,(34,16,-30),(1,.95,.85)); e=math.radians(68); cam((0,-20*math.cos(e),20*math.sin(e)),(0,0,0),7.4*1600/720)
+    for i,(w,h,c) in enumerate(((1.5,2.5,'E9B94E'),(1.35,2.0,'D98C6E'),(1.6,2.8,'EFE3C2'),(1.35,2.2,'86B8A6'),(1.5,2.7,'E3A552'),(1.4,2.1,'E8D7B4'),(1.5,2.5,'CF7F74'))): house(x+w/2,w,h,c,8.0,('1F6B4F','35618F')[i%2]); x+=w+.03
+    for i,x in enumerate((-3.0,0,3.0)):
+        box((x,6.72,.2),(1.5,.62,.16),be,.04); box((x,6.72,.27),(1.36,.48,.06),san('4E9A46','6BB457',12,.95,.6),.02); bush(x-.32,6.74,.8,i+2,PI); bush(x+.34,6.7,.7,i+9,YE)
+    for x,k in((-1.5,1),(1.5,-1)): cot_den(x,6.35,k)
+    for x in(-3.1,3.1): box((x,-7.0,.2),(2.0,1.2,.16),be,.05); box((x,-7.0,.27),(1.84,1.04,.06),san('4E9A46','6BB457',12,.95,.6),.02); bush(x-.4,-6.9,1.1,int(x)+20,YE); bush(x+.45,-7.1,.9,int(x)+31,PI)
+    for k in(-1,1): rao_tau(k)
+    sun(3.2,(36,20,-32),(1,.95,.86)); e=math.radians(68); cam((0,-20*math.cos(e),20*math.sin(e)),(0,0,0),7.4*1600/720)
 def towr(p,s):
     with G(p,(0,0,0),s):
         ball((0,0,-.15),(2.6,1.3,.45),'5FA84A'); w='D8CDB4'
@@ -118,6 +145,46 @@ def ho(ch=0):
         for k in(-1,1): cyl((k*4.0,y,1.2),.06,2.4,DK,b=0); ball((k*4.0,y,2.5),.2,mat('FFF3C4',.3,.3,1.0))
     at(bench,(-4.35,4.5,.05),70,.8)
     sun(3.0,(52,-16,-30)); cam((0,-6.4,3.1),(0,8,2.55),lens=26.4)
+def go():
+    "gỗ mật ong có vân; lòng ô càng sâu càng sáng ngà, mép ô bo mềm bằng nút Bevel nên không còn đường kẻ"
+    m=bpy.data.materials.new('go'); m.use_nodes=True; nt=m.node_tree; N=nt.nodes; L=nt.links.new; b=N.get('Principled BSDF')
+    ge=N.new('ShaderNodeNewGeometry'); mp=N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value=(.5,3.4,1.2); L(ge.outputs['Position'],mp.inputs['Vector'])
+    no=N.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=1.7; no.inputs['Detail'].default_value=5; no.inputs['Distortion'].default_value=1.1; L(mp.outputs[0],no.inputs['Vector'])
+    r=N.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].position=.32; r.color_ramp.elements[0].color=C('CB8848'); r.color_ramp.elements[1].position=.7; r.color_ramp.elements[1].color=C('E6AE6C'); L(no.outputs[0],r.inputs[0])
+    r2=N.new('ShaderNodeValToRGB'); r2.color_ramp.elements[0].position=.32; r2.color_ramp.elements[0].color=C('F1D3A2'); r2.color_ramp.elements[1].position=.7; r2.color_ramp.elements[1].color=C('FAE6C2'); L(no.outputs[0],r2.inputs[0])
+    sp=N.new('ShaderNodeSeparateXYZ'); L(ge.outputs['Position'],sp.inputs[0]); mr=N.new('ShaderNodeMapRange'); mr.interpolation_type='SMOOTHSTEP'; mr.inputs[1].default_value=.27; mr.inputs[2].default_value=.12; L(sp.outputs[2],mr.inputs[0])
+    up=N.new('ShaderNodeSeparateXYZ'); L(ge.outputs['Normal'],up.inputs[0]); gt=N.new('ShaderNodeMath'); gt.operation='GREATER_THAN'; gt.inputs[1].default_value=-.5
+    mx=N.new('ShaderNodeMix'); mx.data_type='RGBA'; L(mr.outputs[0],mx.inputs[0]); L(r.outputs[0],mx.inputs[6]); L(r2.outputs[0],mx.inputs[7]); L(mx.outputs[2],b.inputs['Base Color'])
+    be=N.new('ShaderNodeBevel'); be.samples=8; be.inputs[0].default_value=.055; L(be.outputs[0],b.inputs['Normal'])
+    b.inputs['Roughness'].default_value=.42; b.inputs['Coat Weight'].default_value=.3; b.inputs['Coat Roughness'].default_value=.25; return m
+def da_mai():
+    "mặt đá mài lốm đốm như ghế đá công viên"
+    m=bpy.data.materials.new('da'); m.use_nodes=True; nt=m.node_tree; N=nt.nodes; L=nt.links.new; b=N.get('Principled BSDF'); tc=N.new('ShaderNodeTexCoord'); v=N.new('ShaderNodeTexVoronoi'); v.inputs['Scale'].default_value=11; L(tc.outputs['Object'],v.inputs['Vector'])
+    r=N.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].position=.17; r.color_ramp.elements[0].color=(1,1,1,1); r.color_ramp.elements[1].position=.24; r.color_ramp.elements[1].color=(0,0,0,1); L(v.outputs['Distance'],r.inputs[0])
+    h=N.new('ShaderNodeValToRGB'); h.color_ramp.interpolation='CONSTANT'; e=h.color_ramp.elements; e[0].color=C('B9C3C9'); e[1].position=.35; e[1].color=C('F7F4EC'); q=e.new(.7); q.color=C('D9B79A'); L(v.outputs['Color'],h.inputs[0])
+    mx=N.new('ShaderNodeMix'); mx.data_type='RGBA'; L(r.outputs[0],mx.inputs[0]); mx.inputs[6].default_value=C('DAD8CF'); L(h.outputs[0],mx.inputs[7]); L(mx.outputs[2],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.4; b.inputs['Coat Weight'].default_value=.3; return m
+def ban():
+    "bàn ô ăn quan khoét từ một khúc gỗ liền: hai đầu tròn, mười ô lòng chảo, hai ô quan nửa bầu dục"
+    def dat(P,d,z,bv,m): o=shape(P,d,m,bv,p=(0,0,z),r=(0,0,0)); return o
+    def hoa(cu):
+        import bmesh
+        bpy.context.view_layer.update(); me=bpy.data.meshes.new_from_object(cu.evaluated_get(bpy.context.evaluated_depsgraph_get())); o=bpy.data.objects.new('b',me); bpy.context.collection.objects.link(o); o.matrix_world=cu.matrix_world.copy(); bpy.data.objects.remove(cu)
+        bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-4); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); return o
+    def tron(cx,cy,w,h,r,n=10): return [(cx+sx*(w/2-r)+r*math.cos(a+k*math.pi/2/n),cy+sy*(h/2-r)+r*math.sin(a+k*math.pi/2/n)) for sx,sy,a in((1,1,0),(-1,1,math.pi/2),(-1,-1,math.pi),(1,-1,1.5*math.pi)) for k in range(n+1)]
+    g=go(); E=lambda k,x0,a,b,n=40:[(k*(x0+a*math.sin(t)),b*math.cos(t)) for t in[i*math.pi/n for i in range(n+1)]]
+    vien=E(1,2.6,.86,1.86)+E(-1,2.6,.86,1.86)[::-1]
+    o=hoa(dat(vien,.16,.14,.08,g)); cs=[]
+    for i in range(5):
+        for j in(-1,1): cs.append(hoa(dat(tron(-2+i,j*.83,.62,1.24,.2),.12,.27,.13,g)))
+    for k in(-1,1): P=E(k,2.74,.42,1.3); cs.append(hoa(dat(P if k<0 else P[::-1],.12,.27,.13,g)))
+    for c in cs: m=o.modifiers.new('k','BOOLEAN'); m.object=c; m.operation='DIFFERENCE'; m.solver='EXACT'; c.hide_render=True
+    fin(o,g)
+    try: bpy.context.view_layer.objects.active=o; o.select_set(True); bpy.ops.object.shade_auto_smooth(angle=.6)
+    except Exception: pass
+def do_trang():
+    "cốc trà đá, vài bông hoa rụng cho mặt bàn đỡ trống"
+    at(trada,(-2.62,-3.3,-.1),0,.62); at(lambda:shape(tron5(),.05,'FF9BB8',.05,p=(0,0,.05),r=(0,0,0),s=.26),(2.45,-2.95,-.1)); at(lambda:shape(tron5(),.05,'FFC1D3',.05,p=(0,0,.05),r=(0,0,30),s=.2),(2.9,-3.6,-.1)); [ball(p,.06,YE,seg=16) for p in((2.45,-2.95,.03),(2.9,-3.6,.03))]
+def tron5(): return [((.62+.38*abs(math.cos(2.5*t)))*math.cos(t),(.62+.38*abs(math.cos(2.5*t)))*math.sin(t)) for t in[i*math.pi/40 for i in range(80)]]
 BW=[]
 def ghe_da(cv=0):
     "bàn đá nhìn chéo từ trên: ô cao rộng, viền đồng, sỏi to dễ đếm"
@@ -126,15 +193,8 @@ def ghe_da(cv=0):
     box((0,6.6,-1.45),(40,2.6,.08),mat('F0DDB9',.8,0),.02)
     for x in(-3.6,3.6): cyl((x,8.4,.6),.07,4.0,DK,b=0); ball((x,8.4,2.7),.3,mat('FFF3C4',.3,.3,1.2))
     for i,x in enumerate((-4.6,4.7)): bush(x,5.2,2.0,i+4,(PI,YE)[i%2])
-    m=mat('8FA3B5',.55,.25); box((0,-.9,-.35),(9.4,8.2,.5),m,.22); box((0,-.9,-.09),(8.9,7.7,.05),mat('A9BBCB',.5,.3),.02)
-    # khung bàn cờ gỗ
-    fr=mat('9C5B2E',.35,.6); ho=mat('F6E2BC',.5,.3)
-    cu=box((0,0,.0),(5.3,3.7,.26),fr,.1)
-    for k in(-1,1): o=cyl((k*2.62,0,.0),1.85,.26,fr,b=.05,v=72); o.scale=(.43,1,1)
-    for k in(-1,1): o=cyl((k*2.62,0,.09),1.68,.12,mat('E9A53A',.4,.5),b=.03,v=72); o.scale=(.4,1,1)
-    box((0,0,.1),(5.14,3.4,.14),fr,.02)
-    for i in range(5):
-        for j in(-1,1): box((-2+i,j*.83,.14),(.9,1.52,.1),ho if (i+(j>0))%2 else mat('FFF0D2',.5,.3),.09)
+    box((0,-.9,-.35),(9.4,8.2,.5),da_mai(),.24)
+    ban(); do_trang()
     sun(2.7,(40,14,-30),(1,.95,.85)); light((0,-7,8),(0,0,0),6,160)
     cam((0,-7.2,13.2),(0,1.02,.0),lens=34)
     bpy.context.view_layer.update()
