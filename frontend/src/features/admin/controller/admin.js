@@ -1986,7 +1986,7 @@ PAGES.aicost = async () => {
 
 // ---------------------------------------------------------------- Xưởng game AI (server/game_studio.py)
 const GAME_TABS = [['', 'KPI'], ['kich-ban', 'Kịch bản'], ['dang-lam', 'Đang làm'], ['test', 'Game test'], ['hoan-thien', 'Hoàn thiện'], ['da-ra-mat', 'Games'], ['bai-hoc', 'Bài học'], ['cai-dat', 'Cài đặt']];
-const GAME_ST = { build: ['AI đang chờ lập trình', ''], check: ['Chờ máy chơi thử', ''], fix: ['AI đang sửa', 'amber'], look: ['Chờ AI xem hình', ''], test: ['Chờ anh duyệt', 'amber'], deep: ['Đang phát triển 30 ván', 'blue'], deepcheck: ['Máy đang chơi thử 30 ván', 'blue'], ready: ['Xong, chờ ra mắt', 'green'], live: ['Đang mở cho khách', 'green'], hidden: ['Đang ẩn', ''], failed: ['Không đạt', 'red'], rejected: ['Anh đã loại', ''] };
+const GAME_ST = { build: ['AI đang chờ lập trình', ''], check: ['Chờ máy chơi thử', ''], fix: ['AI đang sửa', 'amber'], look: ['Chờ AI xem hình', ''], test: ['Chờ anh duyệt', 'amber'], deep: ['Đang phát triển 50 ván', 'blue'], deepcheck: ['Máy đang chơi thử 50 ván', 'blue'], ready: ['Xong, chờ ra mắt', 'green'], live: ['Đang mở cho khách', 'green'], hidden: ['Đang ẩn', ''], failed: ['Không đạt', 'red'], rejected: ['Anh đã loại', ''] };
 async function gameKpi(P, head) {
   const k = await api('/api/admin/games/kpi'), days = k.days, sel = days.find(x => x.day === A.gameK) || days[days.length - 1], prev = days[days.indexOf(sel) - 1], live = sel.day === k.today, S = sel.s || {}, w = k.week, vn = (s) => s.slice(8) + '/' + s.slice(5, 7);
   const bc = (b) => b == null ? '#8A97A8' : b >= k.growth ? '#1F9D6B' : b >= k.floor ? '#B97410' : '#D64545', bt = (b) => b == null ? '—' : (b > 0 ? '+' : '') + filmNum(b) + '%', wk = Math.min(100, 100 * w.done / w.target);
@@ -2040,7 +2040,7 @@ PAGES.games = async (arg = '') => {
     return;
   }
 
-  const LIST = { 'dang-lam': ['moi', 'Hiện không có game nào đang làm'], test: ['test', 'Chưa có game nào chờ duyệt. Game mới vào đây sau khi máy chơi thử qua đủ 5 ván.'], 'hoan-thien': ['sau', 'Duyệt một game ở Game test để phát triển đủ 30 ván'], 'da-ra-mat': ['games', 'Chưa có game nào ra mắt'] }[arg];
+  const LIST = { 'dang-lam': ['moi', 'Hiện không có game nào đang làm'], test: ['test', 'Chưa có game nào chờ duyệt. Game mới vào đây sau khi máy chơi thử qua đủ 5 ván.'], 'hoan-thien': ['sau', 'Duyệt một game ở Game test để phát triển đủ 50 ván'], 'da-ra-mat': ['games', 'Chưa có game nào ra mắt'] }[arg];
   if (LIST) {
     const [r, bad] = await Promise.all([api('/api/admin/games/list?tab=' + LIST[0]), arg === 'dang-lam' ? api('/api/admin/games/list?tab=bo') : null]);
     const card = (x) => { const lv = x.qc.levels || [], ok = lv.filter(l => l.win).length, s = GAME_ST[x.status]; return `<div class="card" data-gid="${x.id}"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;background:#2B2360;border-radius:14px 14px 0 0;overflow:hidden">${Object.entries(x.shots).slice(0, 4).map(([k, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${k === 'home' ? 'Màn mở đầu' : 'Ván ' + k.slice(1)}" loading="lazy" style="width:100%;aspect-ratio:390/844;object-fit:cover;display:block"></a>`).join('')}</div><div class="card-b">
@@ -2058,11 +2058,11 @@ PAGES.games = async (arg = '') => {
       if (a === 'play') return gamePlay(x);
       if (a === 'prices') return gamePrices(x, put, again);
       const body = { action: a };
-      if (a === 'approve') { const t = await confirmBox('Duyệt ' + x.title, 'Xưởng phát triển đủ 30 ván, máy chơi thử lại từ đầu. Xong thì game sang mục Hoàn thiện để anh ra mắt.', { okText: 'Duyệt', input: 'Anh muốn thêm gì ở bản hoàn thiện? (không bắt buộc)' }); if (t === null) return; body.feedback = t === true ? '' : t; }
+      if (a === 'approve') { const t = await confirmBox('Duyệt ' + x.title, 'Xưởng phát triển đủ 50 ván, máy chơi thử lại từ đầu. Xong thì game sang mục Hoàn thiện để anh ra mắt.', { okText: 'Duyệt', input: 'Anh muốn thêm gì ở bản hoàn thiện? (không bắt buộc)' }); if (t === null) return; body.feedback = t === true ? '' : t; }
       if (a === 'revise') { const t = await confirmBox('Yêu cầu sửa ' + x.title, 'Anh ghi rõ chỗ chưa ưng. AI sửa, máy chơi thử lại rồi game quay về Game test.', { okText: 'Gửi cho AI', input: 'VD: ván 3 khó quá, xe to hơn một chút…' }); if (t === null) return; body.feedback = t === true ? '' : t; }
       if (a === 'reject') { const t = await confirmBox('Loại ' + x.title, 'Anh chưa ưng chỗ nào? AI đọc lời này để rút kinh nghiệm.', { okText: 'Loại', danger: true, input: 'VD: giống game cũ quá, hình rối…' }); if (t === null) return; body.feedback = t === true ? '' : t; }
       if (a === 'launch' && await confirmBox('Ra mắt ' + x.title, `Game hiện ngay ở xanh24.com/games và tab Tiện ích cho mọi người${c.xu_on && d.xu && Object.keys(x.prices).length ? ', vật phẩm trừ Xu thật' : ''}. Trò chơi điện tử trên mạng cần giấy phép hoặc thông báo phát hành theo Nghị định 147/2024, anh nhớ kiểm tra trước với pháp chế.`, { okText: 'Ra mắt' }) === null) return;
-      b.disabled = true; if (await put(url, body, { approve: 'Đã duyệt, xưởng bắt đầu làm bản 30 ván', revise: 'Đã gửi cho AI', reject: 'Đã loại', launch: 'Game đã ra mắt', hide: 'Đã ẩn' }[a])) again(); else b.disabled = false;
+      b.disabled = true; if (await put(url, body, { approve: 'Đã duyệt, xưởng bắt đầu làm bản 50 ván', revise: 'Đã gửi cho AI', reject: 'Đã loại', launch: 'Game đã ra mắt', hide: 'Đã ẩn' }[a])) again(); else b.disabled = false;
     }; });
     return;
   }

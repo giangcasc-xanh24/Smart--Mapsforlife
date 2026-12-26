@@ -30,7 +30,7 @@ async function open(browser, base, slug, qs) {
 }
 
 /** Chơi thử `levels` ván. Trả về {ok, levels:[{n, win, stars, sec, fps, why}], errors, shots:{home, v1, v3, v5}} */
-async function test(browser, base, slug, levels, shotDir) {
+async function test(browser, base, slug, levels, shotDir, from) {
   const out = { ok: false, levels: [], errors: [], shots: {} }, add = a => a.forEach(e => { if (!out.errors.includes(e) && out.errors.length < 12) out.errors.push(e); });
   const shot = async (page, k) => { if (!shotDir) return; const f = path.join(shotDir, `${slug}-${k}.jpg`); await page.screenshot({ path: f, type: 'jpeg', quality: 82 }); out.shots[k] = f; };
   let page, errs;
@@ -46,7 +46,7 @@ async function test(browser, base, slug, levels, shotDir) {
     } catch (e) { return 0; } finally { await page.close().catch(() => {}); }
   };
   let bad = 0;
-  for (let n = 1; n <= levels && bad < 4; n++) {      // hỏng 4 ván là đủ biết chưa đạt, khỏi thử nốt
+  for (let n = from || 1; n <= levels && bad < 4; n++) {      // hỏng 4 ván là đủ biết chưa đạt, khỏi thử nốt
     let r = null, mid = shotDir && snap(n) ? await early(n).catch(() => 0) : 0, tries = 0;
     do { r = null; tries++; try {        // đấu với máy có lúc thua: cho chơi lại tối đa 3 lần như người thật
       ({ page, errs } = await open(browser, base, slug, `?bot=1&lv=${n}&fast=3`));
@@ -67,7 +67,7 @@ async function test(browser, base, slug, levels, shotDir) {
     if (!r || !r.win) bad++;
     if (page) await page.close().catch(() => {});
   }
-  if (!out.errors.length && bad < 4) try { out.weak = await weak(browser, base, slug, levels); } catch (e) { console.log('Đo máy yếu:', String(e.message).split('\n')[0]); }
+  if (!from && !out.errors.length && bad < 4) try { out.weak = await weak(browser, base, slug, levels); } catch (e) { console.log('Đo máy yếu:', String(e.message).split('\n')[0]); }
   out.ok = !out.errors.length && out.levels.every(l => l.win);
   return out;
 }

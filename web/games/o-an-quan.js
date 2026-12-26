@@ -3,7 +3,15 @@
 (function () {
   'use strict';
   var O = {"o":[[150.2,953.7],[255.1,953.7],[360.0,953.7],[464.9,953.7],[569.8,953.7],[661.4,877.4],[557.8,805.5],[458.9,805.5],[360.0,805.5],[261.1,805.5],[162.2,805.5],[58.6,877.4]],"goc":[[77.7,1043.8],[642.3,1043.8],[609.2,730.5],[110.8,730.5]]}, FOE = [['sinh_vien', 'Bạn Tí', 0, .75], ['chi_ke', 'Chị Hoa', 1, .4], ['ba_cu', 'Bà Năm', 1, .12], ['ong_cu', 'Cụ Bảy', 2, .1], ['kien_tuong', 'Kiện tướng Tư', 3, .06]];
-  var LV = FOE.map(function (f) { return { c: f[0], name: f[1], deep: f[2], slip: f[3] }; }); for (var i = 6; i <= 30; i++) { var f = FOE[i % 5]; LV.push({ c: f[0], name: f[1] + ' (tái đấu)', deep: Math.min(4, 2 + Math.floor(i / 9)), slip: Math.max(.02, .12 - i * .004) }); }
+  var LV = FOE.map(function (f) { return { c: f[0], name: f[1], deep: f[2], slip: f[3] }; }); 
+  // the: thế cờ bày sẵn, hai bên cân nhau nhưng quân không đều; hon: phải thắng cách biệt; sau: đối thủ đi trước
+  for (var i = 6; i <= 300; i++) {
+    var f = FOE[i % 5], L0 = { c: f[0], name: f[1] + ' (tái đấu)', deep: i > 30 ? 3 : Math.min(4, 2 + Math.floor(i / 9)), slip: Math.max(.05, .16 - i * .003) };
+    if (i > 10 && i % 3 === 0) { L0.the = i; L0.deep = Math.min(L0.deep, 2); L0.note = 'thế cờ lạ, quân mỗi ô một khác, tìm nước mở đầu cho khéo!'; }
+    if (i > 15 && i % 4 === 1) { L0.hon = Math.min(6, 2 + Math.floor(i / 25)); L0.note = 'phải thắng hơn ít nhất ' + L0.hon + ' điểm!'; }
+    if (i > 25 && i % 7 === 4 && !L0.the) { L0.sau = 1; L0.note = 'đối thủ đi trước, thủ cho chắc rồi mới ăn!'; }
+    LV.push(L0);
+  }
   var S0 = function () { var a = []; for (var i = 0; i < 12; i++) a.push(i % 6 === 5 ? 0 : 5); return { a: a, q: [1, 1], s: [0, 0] }; }, cp = function (s) { return { a: s.a.slice(), q: s.q.slice(), s: s.s.slice() }; };
   var qi = function (i) { return i === 5 ? 0 : i === 11 ? 1 : -1; }, has = function (s, i) { return s.a[i] > 0 || (qi(i) >= 0 && s.q[qi(i)] > 0); }, own = function (w) { return w ? [6, 7, 8, 9, 10] : [0, 1, 2, 3, 4]; };
   /** Đi một nước; ev nhận từng việc để diễn hình: ['lay', ô], ['rai', ô], ['an', ô, điểm] */
@@ -21,23 +29,28 @@
   function val(s, me, w, deep) { if (over(s) || deep <= 0) return s.s[me] - s.s[1 - me]; var t0 = cp(s); feed(t0, w); var bs = w === me ? -1e9 : 1e9; moves(t0, w).forEach(function (k) { var t = cp(t0); run(t, w, k[0], k[1]); last(t); var v = val(t, me, 1 - w, deep - 1); bs = w === me ? Math.max(bs, v) : Math.min(bs, v); }); return bs; }
 
   X24Kit.start({
-    id: 'o-an-quan', name: 'Ô Ăn Quan Ghế Đá', title: 't/o_an_quan', scene: 'ghe_da', cover: 'ghe_da_bia', levels: LV,
+    id: 'o-an-quan', music: 'que', name: 'Ô Ăn Quan Ghế Đá', title: 't/o_an_quan', scene: 'ghe_da', cover: 'ghe_da_bia', levels: LV,
     sprites: ['i/soi_do', 'i/soi_xanh', 'i/soi_vang', 'i/soi_la', 'i/soi_trang', 'i/soi_quan'].concat([].concat.apply([], FOE.map(function (f) { return ['c/' + f[0], 'c/' + f[0] + '_vui', 'c/' + f[0] + '_buon']; }))),
     how: 'Chọn một ô ở hàng dưới rồi chọn hướng rải quân. Ăn được nhiều điểm hơn đối thủ là thắng.',
     steps: [{ ic: 'i/soi_do', t: 'Chọn một ô ở hàng dưới, rải mỗi ô kế tiếp một viên' }, { ic: 'i/soi_vang', t: 'Rải hết mà gặp một ô trống thì ăn cả ô ngay sau ô trống đó' }, { ic: 'i/soi_quan', t: 'Viên lớn ở hai đầu là quan, ăn được là 10 điểm' }],
     shop: [{ id: 'so_tay', name: 'Sổ tay cao thủ', icon: 'i/sach', desc: 'Luôn hiện trước số điểm ăn được mỗi hướng' }, { id: 'nghi_lai', name: 'Quyền nghĩ lại', icon: 'i/tron', desc: 'Mỗi ván được đi lại một nước, không tốn Xu' }],
     boosters: [{ id: 'goi', name: 'Mách nước', icon: 'i/bong_den', desc: 'Chỉ nước đi tốt nhất lúc này' }, { id: 'lui', name: 'Đi lại', icon: 'i/tron', desc: 'Quay lại trước nước vừa đi của bạn' }],
     play: function (G, L, n) {
-      var s = S0(), v = cp(s), turn = 0, sel = -1, ev = null, et = 0, mood = '', mt = 0, tip = null, back = null, hot = {}, lines = { hi: ['Mời bạn đi trước!', 'Đánh cờ cho vui nhé!', 'Ván này căng đây!'], good: ['Ha ha, ăn được rồi!', 'Xin nhé!'], bad: ['Ôi, mất quân rồi!', 'Bạn cao tay đấy!'] }, bub = lines.hi[n % 3], bt = 3, held = 0, dv = 1, free = G.own('nghi_lai') ? 1 : 0, why = null, wt = 0, trail = -1, pv = {}, see = n < 3 || G.own('so_tay');
+      function mot() { var s = S0(); if (L.the) { for (var t0 = 0; t0 < 5; t0++) s.a[t0] = 1; for (t0 = 0; t0 < 20; t0++) { var k0 = G.int(0, 4); if (s.a[k0] < 10) s.a[k0]++; else t0--; } for (t0 = 0; t0 < 5; t0++) s.a[t0 + 6] = s.a[t0]; } return s; }
+      /** Ván bày sẵn có thể nghiêng hẳn về một bên: chơi thử nhanh tới hết, nếu mình thua đậm thì bày lại, tối đa vài lần. */
+      function hop_ly(s0) { var s = cp(s0), w = 0, guard = 0; while (!over(s) && guard++ < 60) { var m = best(s, w, 1, G.rnd); if (!m) break; run(s, w, m[0], m[1]); last(s); w = 1 - w; } return s.s[0] - s.s[1] >= 0; }
+      var s = mot(), tr = 0; while (L.the && !hop_ly(s) && tr++ < 14) s = mot();
+      var v = cp(s), turn = 0, sel = -1, ev = null, et = 0, mood = '', mt = 0, tip = null, back = null, hot = {}, lines = { hi: ['Mời bạn đi trước!', 'Đánh cờ cho vui nhé!', 'Ván này căng đây!'], good: ['Ha ha, ăn được rồi!', 'Xin nhé!'], bad: ['Ôi, mất quân rồi!', 'Bạn cao tay đấy!'] }, bub = lines.hi[n % 3], bt = 3, held = 0, dv = 1, free = G.own('nghi_lai') ? 1 : 0, why = null, wt = 0, trail = -1, pv = {}, see = n < 3 || G.own('so_tay');
       var pt = function (i) { var p = O.o[i]; return { x: p[0], y: p[1] + G.oy }; }, spd = function () { return G.bot_ ? .02 : n < 3 ? .3 : .2; };
       function gain(i, d) { var k = i + '|' + d; if (pv.s !== s || pv.k0 !== s.a.join() + s.q.join()) pv = { s: s, k0: s.a.join() + s.q.join() }; if (pv[k] == null) { var t = cp(s); run(t, 0, i, d); pv[k] = t.s[0] - s.s[0]; } return pv[k]; }
       function undo() { if (!back) return false; s = back; v = cp(s); back = null; sel = -1; pv = {}; G.toast('Đã quay lại trước nước vừa rồi'); return true; }
       function go(w, i, d) { sel = -1; trail = -1; why = null; tip = null; if (w === 0) back = cp(s); var e = []; run(s, w, i, d, e); ev = e; et = 0; dv = w; held = 0; }
       function after() {
-        last(s); v = cp(s); if (over(s)) { G.wait(G.bot_ ? .1 : 1.1, function () { var d = s.s[0] - s.s[1]; if (d > 0) { mood = '_buon'; G.win(d > 20 ? 3 : d > 8 ? 2 : 1); } else { mood = '_vui'; G.lose(d ? L.name + ' thắng ' + s.s[1] + ' – ' + s.s[0] : 'Hoà rồi, đấu lại nhé!'); } }); turn = -1; return; }
+        last(s); v = cp(s); if (over(s)) { G.wait(G.bot_ ? .1 : 1.1, function () { var d = s.s[0] - s.s[1]; if (d > 0 && d >= (L.hon || 0)) { mood = '_buon'; G.win(d > 20 ? 3 : d > 8 ? 2 : 1); } else { mood = '_vui'; G.lose(d > 0 ? 'Mới hơn ' + d + ' điểm, cần hơn ' + L.hon : d ? L.name + ' thắng ' + s.s[1] + ' – ' + s.s[0] : 'Hoà rồi, đấu lại nhé!'); } }); turn = -1; return; }
         turn = 1 - turn; if (feed(s, turn)) { v = cp(s); G.toast((turn ? L.name : 'Bạn') + ' hết quân, rải thêm 5 quân từ điểm của mình'); }
         if (turn === 1) G.wait(G.bot_ ? .05 : .9, function () { var m = Math.random() < L.slip ? G.pickOf(moves(s, 1)) : best(s, 1, L.deep, Math.random); go(1, m[0], m[1]); });
       }
+      if (L.sau) { turn = 1; G.wait(G.bot_ ? .1 : 1.2, function () { turn = 0; after(); }); }
       function stepEv() {
         var e = ev.shift(); if (!e) { ev = null; trail = -1; after(); return; } var p = pt(e[1]); hot[e[1]] = .3; trail = e[1];
         if (e[0] === 'lay') { v.a[e[1]] = 0; held = e[2]; G.snd('pick'); } if (e[0] === 'rai') { v.a[e[1]]++; held--; G.snd('drop'); }
@@ -58,9 +71,9 @@
         draw: function (c) {
           var b = pt(7), ty = O.goc[0][1] + G.oy, wob = Math.sin(G.t * 2) * 3; G.scene(); c.save(); c.beginPath(); c.rect(0, 0, 720, O.goc[2][1] + G.oy - 88); c.clip(); G.img('c/' + L.c + mood, 360, O.goc[2][1] + G.oy + 22 + wob, 330, { base: true }); c.restore();
           if (bt > 0) { var by = O.goc[2][1] + G.oy - 350; c.font = '700 30px "Baloo 2",sans-serif'; var w = c.measureText(bub).width + 50; G.panel(Math.min(700 - w, 470), by, w, 62, '#fff', 28); G.text(bub, Math.min(700 - w, 470) + w / 2, by + 33, 30, '#4A1590'); }
-          own(0).forEach(function (i) { if (turn === 0 && !ev && v.a[i]) { var p = pt(i), on = i === sel; cell(c, i, on ? 'rgba(255,194,26,.8)' : 'rgba(255,214,84,' + (.34 + .16 * Math.sin(G.t * 4)) + ')'); } }); if (trail >= 0 && qi(trail) < 0) cell(c, trail, 'rgba(255,140,40,.55)'); for (var i = 11; i >= 0; i--) heap(c, i);
+          own(0).forEach(function (i) { if (turn === 0 && !ev && v.a[i]) { var p = pt(i), on = i === sel; cell(c, i, on ? 'rgba(255,194,26,.8)' : 'rgba(255,214,84,' + (.5 + .2 * Math.sin(G.t * 4)) + ')'); } }); if (trail >= 0 && qi(trail) < 0) cell(c, trail, 'rgba(255,140,40,.55)'); for (var i = 11; i >= 0; i--) heap(c, i);
           if (free && back && turn === 0 && !ev && sel < 0) { G.panel(250, ty + 116, 220, 66, '#7B3FE4', 30); G.text('Đi lại nước này', 360, ty + 151, 28, '#fff'); }
-          var msg = wt > 0 && why ? why : held > 0 && ev ? (dv ? L.name : 'Bạn') + ' đang rải, còn ' + held + ' viên' : turn === 0 && !ev ? sel < 0 ? 'Tới lượt bạn, chọn một ô sáng' : '' : turn === 1 && !ev ? L.name + ' đang nghĩ…' : ''; if (msg) { c.font = '700 30px "Baloo 2",sans-serif'; var mw = Math.min(690, c.measureText(msg).width + 54), fs = mw > 689 ? 25 : 30; c.fillStyle = 'rgba(58,30,120,.88)'; c.beginPath(); c.roundRect(360 - mw / 2, ty + 34, mw, 58, 29); c.fill(); G.text(msg, 360, ty + 65, fs, wt > 0 && why ? '#FFD23F' : '#fff'); }
+          var msg = wt > 0 && why ? why : held > 0 && ev ? (dv ? L.name : 'Bạn') + ' đang rải, còn ' + held + ' viên' : turn === 0 && !ev ? sel < 0 && n > 2 ? L.hon ? 'Tới lượt bạn, cần hơn ' + L.hon + ' điểm' : 'Tới lượt bạn, chọn một ô sáng' : '' : turn === 1 && !ev ? L.name + ' đang nghĩ…' : ''; if (msg) { c.font = '700 30px "Baloo 2",sans-serif'; var mw = Math.min(690, c.measureText(msg).width + 54), fs = mw > 689 ? 25 : 30; c.fillStyle = 'rgba(58,30,120,.88)'; c.beginPath(); c.roundRect(360 - mw / 2, ty + 34, mw, 58, 29); c.fill(); G.text(msg, 360, ty + 65, fs, wt > 0 && why ? '#FFD23F' : '#fff'); }
           if (sel >= 0) btn(sel).forEach(function (q) { var h = tip && tip[0] === sel && tip[1] === q.d, s = h ? 1 + Math.sin(G.t * 7) * .07 : 1; c.save(); c.translate(q.x, q.y); c.scale(s, s); G.panel(-62, -50, 124, 100, h ? '#FFC21A' : '#1D9A4B', 32); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(q.d * 34, 0); c.lineTo(q.d * -4, -30); c.lineTo(q.d * -4, -12); c.lineTo(q.d * -34, -12); c.lineTo(q.d * -34, 12); c.lineTo(q.d * -4, 12); c.lineTo(q.d * -4, 30); c.fill(); c.restore(); if (see) { var gn = gain(sel, q.d); G.text(gn ? 'Ăn ' + gn + ' điểm' : 'Chưa ăn', q.x, q.y + 78, 30, gn ? '#FFD23F' : '#fff', '#4A1590'); } });
         },
         down: function (x, y) { if (turn !== 0 || ev) return; if (sel >= 0) { var b = btn(sel).filter(function (q) { return Math.abs(x - q.x) < 72 && Math.abs(y - q.y) < 66; })[0]; if (b) return go(0, sel, b.d); } else if (free && back && Math.abs(x - 360) < 112 && Math.abs(y - (O.goc[0][1] + G.oy + 149)) < 36) { free = 0; undo(); return; } var k = -1; own(0).forEach(function (i) { var p = pt(i); if (Math.abs(x - p.x) < 52 && Math.abs(y - p.y) < 86 && v.a[i]) k = i; }); if (k >= 0) { G.snd('tap'); sel = k; } else sel = -1; },

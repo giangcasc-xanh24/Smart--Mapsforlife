@@ -33,10 +33,10 @@ async function upload(f) {
     const s = await serve({ [job.slug]: job.code }), b = await chromium.launch(), shots = {};
     let r;
     if (ref === null) try { const m = 'don-nha', s0 = await serve({ [m]: fs.readFileSync(path.join(__dirname, '../../web/games', m + '.js'), 'utf8') }); try { ref = ((await weak(b, s0.base, m, 5)) || {}).fps || 0; } finally { s0.close(); } console.log('Máy yếu giả lập, game mẫu:', ref, 'khung hình/giây'); } catch (e) { ref = 0; }
-    try { r = await test(b, s.base, job.slug, job.levels, dir); } finally { await b.close().catch(() => {}); s.close(); }
+    try { r = await test(b, s.base, job.slug, job.levels, job.grow ? null : dir, job.grow ? job.from : 0); } finally { await b.close().catch(() => {}); s.close(); }
     for (const k of Object.keys(r.shots)) try { shots[k] = await upload(r.shots[k]); } catch (e) { console.log('Ảnh', k, e.message); }
-    const d = await post('done', { id: job.id, levels: r.levels, errors: r.errors, weak: r.weak && ref ? Object.assign({ ref }, r.weak) : null, info: r.info || {}, shots });
-    console.log(`${job.title}: ${r.ok ? 'đạt' : 'chưa đạt'}, ${r.levels.filter(l => l.win).length}/${job.levels} ván → ${d.status}`); r.errors.forEach(e => console.log('   ', e)); n++;
+    const d = await post('done', { id: job.id, grow: !!job.grow, from: job.from, to: job.levels, levels: r.levels, errors: r.errors, weak: r.weak && ref ? Object.assign({ ref }, r.weak) : null, info: r.info || {}, shots });
+    console.log(`${job.title}${job.grow ? ' (mở thêm ván ' + job.from + '-' + job.levels + ')' : ''}: ${r.ok ? 'đạt' : 'chưa đạt'}, ${r.levels.filter(l => l.win).length}/${r.levels.length} ván → ${d.status}`); r.errors.forEach(e => console.log('   ', e)); n++;
   }
   console.log(`Đã chơi thử ${n} game`);
 })().catch(e => { console.error(e.message); process.exit(1); });
