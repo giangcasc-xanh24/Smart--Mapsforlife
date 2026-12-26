@@ -5,7 +5,15 @@
 var DIR = "/vendor/x24-ai/", V = "?v=1", boot = null, SES = {};
 importScripts(DIR + "ort.wasm.min.js" + V);
 
-function get(n) { return fetch(DIR + n + V).then(function (r) { if (!r.ok) throw new Error("tai " + r.status); return r.arrayBuffer(); }); }
+/** Tệp AI 11 MB: giữ hẳn trên máy (đổi V là tải bản mới), để câu nói đầu tiên sau khi mở app kịp so giọng. Tên kho không bắt đầu bằng "x24-" vì sw.js dọn các kho tên ấy. */
+function get(n) {
+  var url = DIR + n + V, open = self.caches ? caches.open("mai-giong-1").catch(function () { return null; }) : Promise.resolve(null);
+  return open.then(function (c) {
+    return (c ? c.match(url) : Promise.resolve(null)).catch(function () { return null; }).then(function (hit) {
+      return hit || fetch(url).then(function (r) { if (!r.ok) throw new Error("tai " + r.status); if (c) c.put(url, r.clone()).catch(function () {}); return r; });
+    });
+  }).then(function (r) { return r.arrayBuffer(); });
+}
 function start() {
   if (!boot) boot = get("ort.wasm.gz.bin").then(function (b) { return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); }).then(function (w) {
     ort.env.wasm.numThreads = 1; ort.env.wasm.wasmBinary = w; ort.env.wasm.wasmPaths = {mjs: new URL(DIR + "ort-wasm-simd-threaded.mjs", self.location.origin).href};

@@ -145,6 +145,7 @@ before = c.get("/api/public/home", headers=U).get_json()["home"]
 for s in (SAID, "Mai chỉ đường cho anh về nhà riêng", "Em tìm đường về nhà riêng cho anh", "Vậy mai nhập dữ liệu nhà riêng vào cho anh", "xoá địa chỉ nhà", "chỗ tôi ở là nhà cạnh hồ, nhớ nhé"):
     j = ask(s, str=1).get_json()
     check(j["text"] == G.NOT_ME and not j.get("spots") and not j.get("home"), f"giọng chưa nhận ra, '{s[:40]}': nói thật và mời nhập mã số")
+check(ask("chỉ đường về nhà", str=2).get_json()["text"] == G.NOT_SURE, "chưa kịp so giọng: nói là chưa kịp, không nói là giọng khác")
 check(c.get("/api/public/home", headers=U).get_json()["home"] == before, "giọng chưa nhận ra: địa chỉ đã lưu không bị sửa, xoá")
 j = ask("chỗ tôi ở là nhà cạnh hồ, nhớ nhé").get_json()
 check("đã lưu xong" not in j["text"] and before["address"] in j["text"], "AI nói đã lưu mà không lưu: thay bằng địa chỉ đang lưu thật")
