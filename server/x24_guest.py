@@ -450,7 +450,7 @@ def _in_go(ver):
             "không chọn trang K20, K12. " + NO_LOCK + "Hỏi app có gì thì kể cách dùng ngay trong app. "
             + ("Độ sáng màn hình Mai chỉnh được thật: họ chỉ cần nói \"giảm độ sáng màn hình\", \"tăng độ sáng\", \"để độ sáng 30 phần trăm\". " if ver >= (0, 2)
                else "Bản này cũ, chưa chỉnh được độ sáng, chưa nghe nhạc khi sang app khác: mời họ CẬP NHẬT app (đóng app mở lại rồi bấm Cập nhật, hoặc tab Tiện ích). ")
-            + ("Gọi \"Mai ơi\" được cả khi app đã đóng, màn hình tắt, sau khi bật nút Bật gọi Mai ơi dưới ô chat. App tự cập nhật lúc 3 giờ sáng. " if ver >= (0, 4) else "")
+            + ("Gọi \"Mai ơi\" được cả khi app đã đóng, màn hình tắt, " + ("app tự bật sẵn, tắt bằng nút dưới ô chat. " if ver >= (0, 6) else "sau khi bật nút Bật gọi Mai ơi dưới ô chat. ") + "App tự cập nhật lúc 3 giờ sáng. " if ver >= (0, 4) else "")
             + ("Mai tắt được màn hình (khoá máy) khi họ nói đúng câu \"Tắt màn hình\"; lần đầu máy hỏi quyền một lần." if ver >= (0, 5)
                else "Bản này chưa tắt được màn hình: mời bấm nút nguồn, hoặc CẬP NHẬT app để Mai tắt giúp."))
 

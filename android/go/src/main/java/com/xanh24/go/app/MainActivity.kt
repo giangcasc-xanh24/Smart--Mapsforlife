@@ -21,7 +21,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
-import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
@@ -77,9 +76,6 @@ class MainActivity : Activity() {
     private var pageBusy = false                // Mai đang nói hoặc đang trả lời
     private var earLoad = -1                    // phần trăm bộ nghe đã tải
     private var waking = 0                      // số lần còn thử gọi trang mở tai nghe
-    private var guide = false                   // đang dẫn người dùng bật các quyền để gọi được lúc tắt màn hình
-    private val guided = HashSet<String>()
-    private var guideBox: AlertDialog? = null
     private val stage: Stage by lazy { Stage(this, { web?.evaluateJavascript(it, null) }, AdminReceiver::class.java, ::keepOn) }
     private val battery = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -109,7 +105,7 @@ class MainActivity : Activity() {
         }
         openWeb()
         val cb = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(n: Network) { ui.postDelayed({ if (failed) reload() }, 1500) }
+            override fun onAvailable(n: Network) { ui.postDelayed({ if (failed) reload() }, 1500); ui.postDelayed(earTry, 4_000) } // lần trước mất mạng, bộ nghe tải dở
         }
         runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).registerDefaultNetworkCallback(cb); netCb = cb }
         ui.postDelayed({ checkUpdate() }, 6_000)
@@ -139,7 +135,7 @@ class MainActivity : Activity() {
         EarService.start(this)
         stage.say() // quyền khoá máy có thể vừa bật tắt trong Cài đặt
         if (pushKey == null && !joining) pushSay() // vừa bật tắt thông báo trong Cài đặt
-        if (guide) guideSoon()
+        ui.removeCallbacks(earTry); ui.postDelayed(earTry, 2_500) // sau hình chào
         if (allowing) { allowing = false; if (canInstall()) toast("Xong rồi. Từ nay Xanh24 Go! tự cập nhật lúc 3 giờ sáng") }
         val r = update ?: return
         if (canInstall()) { update = null; runUpdate(r) }
@@ -150,8 +146,7 @@ class MainActivity : Activity() {
         val p = getSharedPreferences("go", MODE_PRIVATE)
         val n = p.getInt("opens", 0)
         if (n < 3) p.edit().putInt("opens", n + 1).apply()
-        if (n >= 2) ui.postDelayed({ offerEar() }, 9_000)
-        if (Build.VERSION.SDK_INT >= 33 && n == 1 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+        if (Build.VERSION.SDK_INT >= 33 && n == 1 && Push.allowed(this) == "ask" && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             ui.postDelayed({ if (front && media == null && geo == null) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTE_ASK) }, 4_000)
     }
 
@@ -222,7 +217,7 @@ class MainActivity : Activity() {
             WebViewCompat.addWebMessageListener(w, "X24GoPort", setOf(origin)) { _, m, _, mainFrame, _ ->
                 if (mainFrame) runCatching { JSONObject(m.data ?: "{}") }.getOrNull()?.let { onPage(it) }
             }
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1,ear:1,upd:2,push:1,lock:1${if (Build.VERSION.SDK_INT >= 29) ",img:1" else ""}};$SHARE_JS;$MIC_JS", setOf(origin))
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(w, "window.X24GoCan={bri:1,pip:1,zing:1,batt:1,ear:2,upd:2,push:1,lock:1${if (Build.VERSION.SDK_INT >= 29) ",img:1" else ""}};$SHARE_JS;$MIC_JS", setOf(origin))
         }
         root.addView(w, 0, FrameLayout.LayoutParams(-1, -1))
         web = w
@@ -318,8 +313,8 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {
         super.onRequestPermissionsResult(code, p, r)
         if (code == MEDIA_ASK) { media?.let { grant(it, false) }; media = null }
-        if (code == EAR_ASK) { if (EarService.micOk(this)) earOn() else { EarService.set(this, false); earSay("mic") } }
-        if (code == NOTE_ASK) { Push.asked(this); if (guide) guideSoon(); pushKey?.let { pushKey = null; if (Push.allowed(this) == "ok") pushOn(it) else pushSay() } }
+        if (code == EAR_ASK && p.isNotEmpty()) { if (Manifest.permission.POST_NOTIFICATIONS in p) Push.asked(this); if (EarService.micOk(this)) earOn() else { EarService.set(this, false); earSay("mic") } }
+        if (code == NOTE_ASK) { Push.asked(this); pushKey?.let { pushKey = null; if (Push.allowed(this) == "ok") pushOn(it) else pushSay() } }
         if (code == GEO_ASK) { geo?.let { (o, cb) -> cb.invoke(o, r.any { it == PackageManager.PERMISSION_GRANTED }, false) }; geo = null }
     }
 
@@ -395,7 +390,7 @@ class MainActivity : Activity() {
         if (m.has("busy")) { pageBusy = m.optBoolean("busy"); EarService.busy = pageMic || pageBusy }
         else if (!m.has("on")) earSay()
         else if (m.optBoolean("on")) earOn()
-        else { guide = false; EarService.set(this, false) }
+        else EarService.set(this, false)
     }
 
     /** Báo trạng thái cho trang (cả khung trò chuyện nằm trong trang): new chưa chọn, on, off, load NN, mic chưa có quyền, err tải lỗi. */
@@ -403,9 +398,15 @@ class MainActivity : Activity() {
         web?.evaluateJavascript("window.X24EarSay&&X24EarSay('$s')", null)
     }
 
+    private val earTry = Runnable { earAuto() }
+
     private fun earOn() {
         if (earLoad >= 0) return earSay()
-        if (!EarService.micOk(this)) return requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), EAR_ASK)
+        if (!EarService.micOk(this)) { // xin luôn quyền thông báo: Android bắt có thông báo khi micro mở lúc app đã đóng
+            val l = mutableListOf(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= 33 && Push.allowed(this) == "ask") l += Manifest.permission.POST_NOTIFICATIONS
+            return requestPermissions(l.toTypedArray(), EAR_ASK)
+        }
         if (EarPack.ready(this) != null) return earReady()
         earLoad = 0; earSay()
         Thread {
@@ -418,39 +419,25 @@ class MainActivity : Activity() {
         val first = !EarService.on(this)
         EarService.set(this, true)
         earSay()
-        if (first) { guide = true; guided.clear(); guideSoon() }
+        if (first && front) toast("Mai đang chờ nghe. Bạn gọi “Mai ơi” rồi hỏi nhé")
     }
 
-    private val guideStep = Runnable { guideNext() }
-    private fun guideSoon() { ui.removeCallbacks(guideStep); ui.postDelayed(guideStep, 700) }
-
-    /** Lần lượt: thông báo, tự hiện lên trên ứng dụng khác, không bị máy cho ngủ. Bỏ qua bước nào thì vẫn dùng được phần còn lại. */
-    private fun guideNext() {
-        if (!guide || !front || isDestroyed || guideBox?.isShowing == true) return
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && guided.add("note"))
-            return requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTE_ASK)
-        if (Build.VERSION.SDK_INT >= 29 && !Settings.canDrawOverlays(this) && guided.add("over")) {
-            guideBox = AlertDialog.Builder(this).setTitle("Để Mai tự hiện lên khi được gọi")
-                .setMessage("Ở màn hình sắp mở, bạn bật cho Xanh24 Go! quyền hiện trên ứng dụng khác. Nếu mục này bị mờ: vào Thông tin ứng dụng, chạm dấu ba chấm, chọn cho phép chế độ cài đặt bị hạn chế.")
-                .setPositiveButton("Mở cài đặt") { _, _ -> if (runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }.isFailure) guideSoon() }
-                .setNegativeButton("Bỏ qua") { _, _ -> guideSoon() }.setCancelable(false).show()
-            return
-        }
-        @SuppressLint("BatteryLife")
-        if (!(getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName) && guided.add("batt") &&
-            runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }.isSuccess) return
-        guide = false
-        toast("Xong rồi. Bạn tắt màn hình rồi gọi thử “Mai ơi” nhé")
+    /** Mở app là tự bật, như app Cho ông bà (Giang 26/12/2026): chỉ hỏi quyền của máy một lần, bộ nghe tự tải ngầm. Ai đã tự tắt hoặc từ chối micro thì thôi. */
+    private fun earAuto() {
+        if (!front || isDestroyed || earLoad >= 0 || media != null || geo != null || pushKey != null || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        if (EarService.chosen(this)) return offerOver()
+        earOn()
     }
 
-    /** Mời bật một lần, từ lần mở app thứ ba; sau đó người dùng tự bật tắt bằng nút trong ô chat Mai. */
-    private fun offerEar() {
+    /** Vừa gọi Mai lúc đang dùng ứng dụng khác mà Mai không tự hiện lên được: hỏi đúng một lần, ở lần mở app sau đó. */
+    private fun offerOver() {
         val p = getSharedPreferences("go", MODE_PRIVATE)
-        if (!front || EarService.chosen(this) || p.getBoolean("earAsk", false) || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
-        p.edit().putBoolean("earAsk", true).apply()
-        AlertDialog.Builder(this).setTitle("Gọi “Mai ơi” cả khi tắt màn hình?")
-            .setMessage("Bạn chỉ cần gọi “Mai ơi” là Mai thưa, kể cả lúc app đã đóng. Micro mở suốt để chờ câu gọi này, nhận ra ngay trên máy, không ghi lại và không gửi đi. Máy sẽ tốn pin hơn một chút, lần đầu tải khoảng 18 MB.")
-            .setPositiveButton("Bật") { _, _ -> earOn() }.setNegativeButton("Để sau", null).show()
+        if (waking > 0 || !EarService.on(this) || !p.getBoolean("overWant", false) || p.getBoolean("overAsk", false) || Settings.canDrawOverlays(this)) return
+        p.edit().putBoolean("overAsk", true).apply()
+        AlertDialog.Builder(this).setTitle("Để Mai tự hiện lên khi được gọi?")
+            .setMessage("Lúc bạn đang dùng ứng dụng khác, Mai chỉ hiện được thông báo. Bật quyền “hiện trên ứng dụng khác” cho Xanh24 Go! thì gọi là Mai lên ngay.")
+            .setPositiveButton("Mở cài đặt") { _, _ -> runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } }
+            .setNegativeButton("Bỏ qua", null).show()
     }
 
     /** Vừa nghe "Mai ơi": bảo trang mở ô chat và nghe câu hỏi. Trang chưa tải xong thì thử lại; trang không có ô chat thì sang trang Mai. */

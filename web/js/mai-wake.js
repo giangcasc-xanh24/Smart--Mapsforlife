@@ -274,7 +274,7 @@
   function attach(x) {
     if (!x.btn) return; style(); var first = !o; o = x; x.btn.type = "button"; x.btn.classList.add("wkb");
     if (!can()) { x.btn.hidden = true; return; }
-    x.btn.onclick = function () { if (!on) return ls() ? start() : consent(); if (st === "tap") { if (W.MaiSpeak) MaiSpeak.prime(); return worker || NAT ? wait() : start(); } if (st === "rest") return cut(); off(); if (o.onState) o.onState("off", "Đã tắt nghe “Mai ơi”"); };
+    x.btn.onclick = function () { if (!on) return ls() || (NAT && top_.X24GoCan.ear > 1) ? start() : consent(); /* app từ 0.6 tự bật, người đã tắt bấm lại là bật luôn */ if (st === "tap") { if (W.MaiSpeak) MaiSpeak.prime(); return worker || NAT ? wait() : start(); } if (st === "rest") return cut(); off(); if (o.onState) o.onState("off", "Đã tắt nghe “Mai ơi”"); };
     paint();
     if (!first) return;
     x.btn.hidden = true;
