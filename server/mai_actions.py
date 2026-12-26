@@ -474,7 +474,7 @@ def _place_card(x, geo):
 def _found(cards, note=""):
     c0 = cards[0]
     extra = f", cách bạn khoảng {_fmt_d(c0['dist'])}" if c0["dist"] is not None else ""
-    return {"kind": "answer", "links": [], "spots": cards,
+    return {"kind": "answer", "links": [], "spots": cards, "way": True,
             "text": f"{note}Mai tìm thấy {c0['name']}{(' – ' + c0['address'].removeprefix(c0['name'] + ', ')) if c0['address'] and c0['address'] != c0['name'] else ''}{extra}. "
                     f"Bạn bấm “Chỉ đường”, bản đồ sẽ lấy vị trí hiện tại và vẽ đường đi cho bạn."}
 

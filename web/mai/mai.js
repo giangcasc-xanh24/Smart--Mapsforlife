@@ -106,8 +106,9 @@
         if (!live()) return;
         if (j.text && !spots(j).length && !j.need_geo && W.MaiSpeak && MaiSpeak.prep) MaiSpeak.prep(j.text, "vi");
         await filled(); if (!live()) return; // nói nốt câu thưa rồi mới trả lời, không cắt ngang
-        if (j.need_geo || (spots(j).length && (j.go || WAY.test(qn)))) { await way(j, text, live); break; }
+        if (j.need_geo || (spots(j).length && (j.go || WAY.test(qn)))) { if (await way(j, text, live) !== true || !live()) break; text = ""; turn++; miss = 0; continue; } // chỉ đường xong nghe tiếp: "đúng rồi, gọi xe đi"
         D.body.classList.remove("way", "rich"); if (!me) RICH.forEach(function (k) { j[k] = null; }), j.cards = j.links = null; $("#more").innerHTML = extra(j); if (rich(j)) openRich(); if (W.MaiMusic) MaiMusic.asked(j); if (j.care_flush) api("/api/public/care/flush", {}).catch(function () {});
+        if (j.ride && j.ride.go) { SPOTS = [j.ride.to]; $("#more").innerHTML = '<div class="btns"><button class="pri" data-ride="0">Mở Grab</button></div>'; await answer(j.text); if (live()) grab(j.ride.to, j.ride.from); break; }
         if (!me) { $("#more").insertAdjacentHTML("beforeend", codeBtn()); if (!turn && !(j.tel && j.tel.length)) await answer(stranger()); if (!live()) return; }
         await answer(j.text || a(cap(I()) + " nghe rồi")); if (!live()) return;
         if (!me) j.shop_job = j.call = null;
@@ -242,10 +243,10 @@
     modal('<h2>Cần bản app mới để mở ứng dụng khác</h2><button class="pri" data-set="update">Cập nhật</button><button data-x="1">Đóng</button>');
   }
   var GRAB = null;
-  function grab(s) {
+  function grab(s, from) {
     (GRAB ? Promise.resolve(GRAB) : api("/api/public/bootstrap").then(function (b) { return GRAB = ((b.settings || {}).ride || {}).grab || {}; })).then(function (c) {
-      var f = String(c.app_url || "").split("{lat}").join(s.lat).split("{lng}").join(s.lng).split("{name}").join(encodeURIComponent(s.name)).split("{addr}").join(encodeURIComponent(s.address || s.name));
-      link(c.onelink ? c.onelink.split("{deeplink}").join(encodeURIComponent(f)) : c.web || "https://www.grab.com/vn/transport/");
+      var p = POS && Date.now() - POS.at < 180000 ? POS : null; // điểm đón: vị trí vừa lấy; cũ hơn thì để Grab tự lấy
+      link(c.app_url && W.X24Ride ? X24Ride.link({app: c.app_url, one: c.onelink}, s, from || p) : c.web || "https://www.grab.com/vn/transport/");
     }).catch(function () { hear({text: a("Mạng yếu, " + cap(P()) + " thử lại nhé")}); });
   }
   W.X24MaiApp = {
@@ -335,7 +336,7 @@
       sheet(s.x24 || "/?mode=web&locate=1&dir=driving&find=" + encodeURIComponent(s.name + (s.address ? ", " + s.address : "")), "Bản đồ"); return answer(a(cap(I()) + " mở bản đồ tới " + s.name + " rồi")); }
     if (!N.geoOk && !here()) { await answer(a(cap(I()) + " tìm thấy " + s.name + ". Để chỉ đường, " + P() + " bấm Cho phép vị trí nhé")); if (!live()) return; N.geoAsked = true; }
     st("busy"); show("<b class=big>Đang tìm đường…</b>"); var w = await where(); if (!live()) return;
-    var nav = '<button class="pri" data-nav="' + i + '">Bắt đầu đi</button><button data-ride="' + i + '">Gọi Grab</button>';
+    var nav = '<button class="pri" data-nav="' + i + '">Bắt đầu đi</button><button data-ride="' + i + '">Đúng rồi, gọi Grab</button>';
     if (w.err) { $("#more").innerHTML = cards(SPOTS); return noPlace(w.err, function (l2) { return path(s, l2); }); }
     var get = function (mode) { return api("/api/public/route?mode=" + mode + "&from=" + w.lng + "," + w.lat + "&to=" + s.lng + "," + s.lat); };
     var mode = s.dist > 1500 ? "driving" : "foot", r = await get(mode); if (!live()) return; // chim bay đã quá 1,5 km thì khỏi hỏi đường đi bộ
@@ -348,8 +349,9 @@
       (others.length ? '<p class="wn">Không phải chỗ này?</p>' + SPOTS.map(function (x, k) { return x === s ? "" : '<div class="btns"><button data-way="' + k + '">' + esc(x.name) + "</button></div>"; }).join("") : "");
     var first = st2.filter(function (x) { return x.text !== "Đến nơi"; }).slice(0, 3).map(function (x) { return x.text + (x.distance >= 10 ? ", đi " + far(x.distance) : ""); }).join(". ");
     LAST = Date.now(); st("speak"); D.body.classList.add("ans"); show("<b class=big>" + esc(s.name) + "</b>" + esc(sum)); // lời đọc dài hơn chữ trên màn, để nút bản đồ luôn nhìn thấy
-    await speak(a((s.approx ? "Bản đồ chưa có đúng số " + s.approx + ", " + I() + " dẫn tới gần đó. " : "") + "Tới " + s.name + ". " + sum + ". " + (first ? first + ". " : "") + cap(P()) + " bấm Bắt đầu đi để " + I() + " chỉ từng chỗ rẽ, hoặc bấm Gọi Grab nhé"));
+    await speak(a((s.approx ? "Bản đồ chưa có đúng số " + s.approx + ", " + I() + " dẫn tới gần đó. " : "") + "Tới " + s.name + ". " + sum + ". " + (first ? first + ". " : "") + cap(P()) + " bấm Bắt đầu đi để " + I() + " chỉ từng chỗ rẽ. Đúng đường chưa ạ? Muốn đi xe thì " + P() + " nói: Gọi xe, " + I() + " đưa sang Grab giúp"));
     if (live()) LAST = Date.now() + 600000; // để đường đi trên màn hình lâu hơn, ông bà còn xem lại
+    return true;
   }
 
   // ---------------------------------------------------------------- lời nhắn của con cháu, hỏi thăm trong ngày
@@ -671,7 +673,7 @@
     var v = $("#av"); if (D.hidden) { v.pause(); if (ST === "listen" || ST === "speak" || ST === "think") halt(); } else { v.play().catch(function () {}); if (TOKEN) care(); ringing(); } });
 
   function lib(src) { return new Promise(function (ok) { var s = D.createElement("script"); s.src = src; s.onload = s.onerror = ok; D.body.appendChild(s); }); }
-  lib("/js/mai-speak.js").then(function () { return lib("/js/mai-music.js"); }).then(function () { return lib("/js/x24-call.js"); }).then(function () {
+  lib("/js/mai-speak.js").then(function () { return lib("/js/mai-music.js"); }).then(function () { return lib("/js/x24-ride.js"); }).then(function () { return lib("/js/x24-call.js"); }).then(function () {
     if (port) return send({k: "init"});
     full("<h1>Xanh24 Go! Cho ông bà</h1><p>Trang này chạy trong app cài trên máy Android của ông bà. Trên trình duyệt, mời bạn trò chuyện với Mai ở trang chính.</p><button class=\"pri\" id=\"web\">Trò chuyện với Mai</button>", true); $("#web").onclick = function () { location.href = "/guest/"; };
   });
