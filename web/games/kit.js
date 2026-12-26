@@ -14,11 +14,11 @@
  */
 (function () {
   'use strict';
-  var Q = new URLSearchParams(location.search), BOT = Q.get('bot') === '1', FAST = BOT ? Math.max(1, +Q.get('fast') || 4) : 1;
+  var Q = new URLSearchParams(location.search), BOT = Q.get('bot') === '1', WEAK = Q.get('weak') === '1', FAST = BOT ? Math.max(1, +Q.get('fast') || 4) : 1;
   var A = window.X24_ART || '/games/art/', $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
   var def, cv, c, imgs = {}, darks = {}, S = { save: {}, bal: null, prices: {}, max: 99, test: false, login: false }, cur = null, G = null, n = 1, over = false, paused = true, last = 0, seq = 0, wait = {}, rid = 0;
-  window.__x24 = { errors: [], results: [], ready: false };
+  window.__x24 = { errors: [], results: [], ready: false, work: [], gap: [], fb: 0 };     // work: ms xử lý mỗi khung, gap: ms giữa hai khung, fb: số phản hồi (chuyển động, hiệu ứng, tiếng)
   addEventListener('error', function (e) { window.__x24.errors.push(String(e.message)); });
   addEventListener('unhandledrejection', function (e) { window.__x24.errors.push(String(e.reason)); });
 
@@ -66,11 +66,26 @@
     x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(48,66,120,.62)'; x.fillRect(0, 0, k.width, k.height); return (darks[name] = k);
   }
 
+  /** Ảnh đã thu sẵn đúng cỡ điểm ảnh của máy: vẽ lại mỗi khung gần như miễn phí và nét hơn thu ảnh lúc vẽ. Chỉ giữ cỡ dùng từ lần thứ ba, để hình đang phóng to thu nhỏ không làm đầy bộ nhớ. */
+  var fits = {}, nfit = 0, bg = {};
+  function fitted(name, dk, w) {
+    var px = Math.round(w * fit.d), key = name + (dk ? '*' : '|') + px, o = fits[key]; if (o && o.c) return o.c; if (px < 8 || px > 900) return null;
+    if (!o) { if (nfit > 260) { fits = {}; nfit = 0; } o = fits[key] = { n: 0 }; nfit++; } if (++o.n < 3) return null;
+    var im = dk ? dark(name) : pic(name), v = document.createElement('canvas'), x; if (!im || px > im.width * 1.6) return null; v.width = px; v.height = Math.max(1, Math.round(px * im.height / im.width)); x = v.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, v.width, v.height); return (o.c = v);
+  }
+  function backdrop(name) {
+    if (bg.k === name && bg.w === cv.width && bg.h === cv.height) return bg.c; var im = pic('s/' + name); if (!im) return null; var v = bg.c || document.createElement('canvas'), x; v.width = cv.width; v.height = cv.height; x = v.getContext('2d', { alpha: false }); x.imageSmoothingQuality = 'high';
+    x.drawImage(im, 0, (H - 1600) / 2 * fit.d, cv.width, 1600 * fit.d); bg = { k: name, w: cv.width, h: cv.height, c: v }; return v;
+  }
+  /** Máy yếu: ba giây liền dưới 42 khung hình mỗi giây thì hạ độ nét một nấc để giữ chuyển động mượt. */
+  var qual = 2, qn = 0, qt = 0;
+  function keepSmooth(gap) { if (BOT && !WEAK || gap > 250) { qn = qt = 0; return; } qn++; qt += gap; if (qt < (WEAK ? 900 : 3000)) return; if (1000 * qn / qt < 42 && qual > 1) { qual = Math.max(1, qual - .4); fits = {}; nfit = 0; fit(); } qn = qt = 0; }
+
   // ------------------------------------------------ hiệu ứng
   var fx = [], tw = [], shake = 0;
   var EASE = { out: function (t) { return 1 - Math.pow(1 - t, 3); }, io: function (t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }, back: function (t) { var s = 1.7; t -= 1; return t * t * ((s + 1) * t + s) + 1; }, lin: function (t) { return t; }, 'in': function (t) { return t * t; } };
-  function burst(x, y, col, k) { if (BOT) return; for (var i = 0; i < (k || 14); i++) { var a = Math.random() * 6.28, v = 120 + Math.random() * 320; fx.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, r: 5 + Math.random() * 9, t: 0, d: .5 + Math.random() * .4, col: Array.isArray(col) ? col[i % col.length] : col || '#FFC928', star: i % 2 }); } }
-  function say(x, y, s, o) { if (BOT) return; fx.push(Object.assign({ txt: s, x: x, y: y, vx: 0, vy: -70, t: 0, d: 1, size: 44, col: '#fff', out: '#4A1590' }, o || {})); }
+  function burst(x, y, col, k) { window.__x24.fb++; if (BOT) return; for (var i = 0; i < (k || 14); i++) { var a = Math.random() * 6.28, v = 120 + Math.random() * 320; fx.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, r: 5 + Math.random() * 9, t: 0, d: .5 + Math.random() * .4, col: Array.isArray(col) ? col[i % col.length] : col || '#FFC928', star: i % 2 }); } }
+  function say(x, y, s, o) { window.__x24.fb++; if (BOT) return; fx.push(Object.assign({ txt: s, x: x, y: y, vx: 0, vy: -70, t: 0, d: 1, size: 44, col: '#fff', out: '#4A1590' }, o || {})); }
   function star5(x, y, r) { c.beginPath(); for (var i = 0; i < 10; i++) { var a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .5 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fill(); }
   function drawFx(dt) {
     for (var i = fx.length - 1; i >= 0; i--) {
@@ -91,13 +106,13 @@
       W: 720, H: H, oy: (H - 1600) / 2, top: 128, bot: H - (def.boosters && def.boosters.length ? 176 : 30), t: 0, n: k, bot_: BOT, rnd: r, int: function (a, b) { return a + Math.floor(r() * (b - a + 1)); }, pickOf: function (a) { return a[Math.floor(r() * a.length)]; },
       shuffle: function (a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }, rng: rng,
       /** vẽ ảnh: tâm (x, y), rộng w (cao theo tỉ lệ); o: {rot, alpha, dark, flip, base: true = (x, y) là điểm giữa đáy} */
-      img: function (name, x, y, w, o) { o = o || {}; var im = o.dark ? dark(name) : pic(name); if (!im) return; var h = w * im.height / im.width; c.save(); c.translate(x, o.base ? y - h / 2 : y); if (o.rot) c.rotate(o.rot); if (o.flip) c.scale(-1, 1); if (o.sx || o.sy) c.scale(o.sx || 1, o.sy || 1); if (o.alpha != null) c.globalAlpha = o.alpha; c.drawImage(im, -w / 2, -h / 2, w, h); c.restore(); },
+      img: function (name, x, y, w, o) { o = o || {}; var im = o.dark ? dark(name) : pic(name); if (!im) return; var h = w * im.height / im.width; if (!o.rot && !(o.sx || o.sy)) im = fitted(name, o.dark, w) || im; c.save(); c.translate(x, o.base ? y - h / 2 : y); if (o.rot) c.rotate(o.rot); if (o.flip) c.scale(-1, 1); if (o.sx || o.sy) c.scale(o.sx || 1, o.sy || 1); if (o.alpha != null) c.globalAlpha = o.alpha; c.drawImage(im, -w / 2, -h / 2, w, h); c.restore(); },
       frame: function (name, i, cols, rows, x, y, w, o) { o = o || {}; var im = pic(name); if (!im) return; var fw = im.width / cols, fh = im.height / rows, h = w * fh / fw; c.save(); c.translate(x, o.base ? y - h / 2 : y); if (o.rot) c.rotate(o.rot); if (o.alpha != null) c.globalAlpha = o.alpha; c.drawImage(im, (i % cols) * fw, Math.floor(i / cols) * fh, fw, fh, -w / 2, -h / 2, w, h); c.restore(); },
-      scene: function (name) { var im = pic('s/' + (name || def.scene)); if (im) c.drawImage(im, 0, (H - 1600) / 2, 720, 1600); else { c.fillStyle = '#9CC4EE'; c.fillRect(0, 0, 720, H); } },
+      scene: function (name) { var im = backdrop(name || def.scene); if (im) c.drawImage(im, 0, 0, 720, H); else { c.fillStyle = '#9CC4EE'; c.fillRect(0, 0, 720, H); } },
       shadow: function (x, y, w, a) { c.fillStyle = 'rgba(20,30,60,' + (a || .22) + ')'; c.beginPath(); c.ellipse(x, y, w / 2, w / 7, 0, 0, 7); c.fill(); },
       panel: function (x, y, w, h, col, r) { c.fillStyle = 'rgba(20,25,60,.18)'; rr(x, y + 6, w, h, r || 24); c.fill(); c.fillStyle = col || '#fff'; rr(x, y, w, h, r || 24); c.fill(); },
       text: label, burst: burst, say: say, snd: snd, shake: function (k) { shake = Math.max(shake, k || 10); },
-      tween: function (o, to, d, ease, done, delay) { var from = {}; for (var k in to) from[k] = o[k]; tw.push({ o: o, from: from, to: to, t: -(delay || 0), d: d || .25, e: EASE[ease || 'out'], done: done, seq: my, kf: 0 }); },
+      tween: function (o, to, d, ease, done, delay) { var from = {}; for (var k in to) from[k] = o[k]; window.__x24.fb++; tw.push({ o: o, from: from, to: to, t: -(delay || 0), d: d || .25, e: EASE[ease || 'out'], done: done, seq: my, kf: 0 }); },
       wait: function (d, f) { tw.push({ o: {}, from: {}, to: {}, t: 0, d: d, e: EASE.lin, done: f, seq: my }); }, busy: function () { return tw.length > 0; },
       hud: hud, win: function (st) { if (my === seq) end(true, st); }, lose: function (why) { if (my === seq) end(false, 0, why); }, toast: toast, event: function (k, d) { post('ev', { name: k, d: d }); }
     };
@@ -108,7 +123,7 @@
   // ------------------------------------------------ màn hình
   var H = 1280, k = 1;
   function fit() {
-    var w = innerWidth, h = innerHeight; H = Math.max(1280, Math.min(1600, Math.round(720 * h / w))); k = Math.min(w / 720, h / H); var d = Math.min(2, devicePixelRatio || 1) * k;
+    var w = innerWidth, h = innerHeight; H = Math.max(1280, Math.min(1600, Math.round(720 * h / w))); k = Math.min(w / 720, h / H); var d = Math.min(qual, devicePixelRatio || 1) * k;
     var b = $('#kb'); b.style.width = 720 * k + 'px'; b.style.height = H * k + 'px'; b.style.fontSize = 24 * k + 'px'; cv.width = Math.round(720 * d); cv.height = Math.round(H * d); c.setTransform(d, 0, 0, d, 0, 0); fit.d = d;
     if (G) { G.H = H; G.oy = (H - 1600) / 2; G.bot = H - (def.boosters && def.boosters.length ? 176 : 30); if (cur && cur.resize) cur.resize(); }
   }
@@ -196,9 +211,10 @@
   }
   var botT = 0;
   function loop(t) {
-    requestAnimationFrame(loop); if (!cur) return; var dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (dt <= 0) return;
+    requestAnimationFrame(loop); if (!cur) return; var dt = Math.min(.05, (t - last) / 1000 || 0), gap = t - last, w0 = BOT ? performance.now() : 0; last = t; if (dt <= 0) return; if (!paused) keepSmooth(gap);
     if (!paused) for (var i = 0; i < FAST && cur; i++) { step(dt); if (BOT && !over && cur && cur.bot) { botT += dt; if (botT > .12) { botT = 0; cur.bot(); } } }
     c.setTransform(fit.d, 0, 0, fit.d, 0, 0); if (shake > .4) { c.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .86; } c.save(); cur.draw(c); c.restore(); drawFx(dt); window.__x24.frames = (window.__x24.frames || 0) + 1;
+    if (BOT && !over && window.__x24.frames > 8) { window.__x24.work.push(performance.now() - w0); window.__x24.gap.push(gap); }
   }
   function pt(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; }
 

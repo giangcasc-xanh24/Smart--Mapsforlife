@@ -75,10 +75,12 @@ def fake(body, timeout=110):
         o = {"games": [dict({k: 60 + int(i) % 30 for k in S.CK}, id=int(i), note="n") for i in re.findall(r"^\[(\d+)\]", txt, re.M)]}
     elif "Xếp hạng tất cả" in txt:
         o = {"rank": [{"id": int(i), "why": "hay"} for i in reversed(re.findall(r"^\[(\d+)\]", txt, re.M))]}
-    elif '"look":0' in txt:
-        o = {"look": AI.get("look", 80), "clear": AI.get("look", 80), "note": "ổn"}
+    elif '"broken":[]' in txt:
+        AI["imgs"] = sum(1 for x in u if x["type"] == "image")
+        o = dict({k: AI.get("look", 80) for k, *_ in S.LOOK}, broken=AI.get("broken", []), flaws=["Hai món dưới cùng chạm mép"])
     elif '"lessons"' in txt:
-        o = {"lessons": [{"text": "Ván một phải thắng được trong một phút", "why": "x"}]}
+        AI["les"] = txt
+        o = {"lessons": [{"kpi": "hook", "text": "Ván một phải thắng được trong một phút", "why": "x"}]}
     else:
         o = AI["code"].pop(0) if AI.get("code") else GOOD
     return {"content": [{"type": "text", "text": o if isinstance(o, str) else json.dumps(o, ensure_ascii=False)}], "stop_reason": "end_turn"}
@@ -94,6 +96,10 @@ def steps(n=60, stop=None):
             out.append(w)
             if stop and w["step"] == stop: break
     return out
+AI["look"] = 80
+s = steps(5)
+b5 = [x["qc"] for x in c.get("/api/admin/games/list?tab=test", headers=ADMIN).json["items"]]
+check([x["step"] for x in s] == ["base"] * 5 and all(x["look"] == 80 and x["neat"] == 80 and len(x["parts"]) == 6 and x["smooth"] >= 80 for x in b5), "5 game đầu được chấm bù 6 mặt hình và có điểm mượt, làm mốc cho ngày sau")
 s = steps(stop="final")
 check([x["step"] for x in s][0] == "lessons" and s[-1]["step"] == "final" and len(s[-1]["picked"]) == 5, "một ngày: bài học, nghĩ, chấm, chung kết, chọn 5")
 n = one("SELECT COUNT(*) n, SUM(CASE WHEN score>0 THEN 1 ELSE 0 END) s FROM game_scripts WHERE day=?", TODAY)
@@ -134,7 +140,7 @@ import io, urllib.request
 urllib.request.urlopen = lambda *a, **k: io.BytesIO(b"jpg")
 AI["look"] = 55
 s = steps(1)
-check(s[0]["look"] == 55 and one("SELECT status s FROM games WHERE id=?", j2["id"])["s"] == "fix", "hình dưới chuẩn → sửa hình một lần")
+check(s[0]["look"] == 55 and one("SELECT status s FROM games WHERE id=?", j2["id"])["s"] == "fix", "hình dưới chuẩn → trả lại sửa, nói rõ mặt yếu và lỗi")
 AI["look"] = 82
 steps(6)
 for _ in range(9):
@@ -143,11 +149,11 @@ for _ in range(9):
     c.post("/api/public/games-studio/worker/done", headers=W, json={"id": j["id"], "levels": LV(5), "errors": [], "info": INFO(5), "shots": SH})
 steps(9)
 check(one("SELECT COUNT(*) n FROM games WHERE status='test' AND code<>''")["n"] == 5, "5 game mới vào Game test sau khi máy chơi qua và soi hình")
-run("UPDATE games SET status='check', qc=?, error='x' WHERE id=?", json.dumps({"fix": 3}), j2["id"])
+run("UPDATE games SET status='check', qc=?, error='x' WHERE id=?", json.dumps({"fix": 5}), j2["id"])
 c.post("/api/public/games-studio/worker/next", headers=W)
 c.post("/api/public/games-studio/worker/done", headers=W, json={"id": j2["id"], "levels": LV(5, 2), "errors": [], "info": INFO(5), "shots": {}})
 steps(1)
-check(one("SELECT status s FROM games WHERE id=?", j2["id"])["s"] == "failed", "sửa quá 3 lần không đạt → bỏ")
+check(one("SELECT status s FROM games WHERE id=?", j2["id"])["s"] == "failed", "sửa quá 5 lần không đạt → bỏ")
 
 # ---- duyệt → làm sâu → ra mắt
 hand = next(x for x in t if x["slug"] == "tra-da")
@@ -161,7 +167,7 @@ check(one("SELECT status s, how h FROM games WHERE id=?", j["id"])["s"] == "read
 ai = one("SELECT * FROM games WHERE status='test' AND code<>'' LIMIT 1")
 put(ai["id"], action="approve", feedback="thêm mưa")
 check(steps(1)[0]["step"] == "deep" and one("SELECT status s, levels l, good g FROM games WHERE id=?", ai["id"]) == {"s": "deepcheck", "l": 30, "g": ai["code"]}, "game AI duyệt xong được viết tiếp thành 30 ván, bản cũ được giữ")
-run("UPDATE games SET status='fix', qc=? WHERE id=?", json.dumps({"fix": 3}), ai["id"]); steps(1)
+run("UPDATE games SET status='fix', qc=? WHERE id=?", json.dumps({"fix": 5}), ai["id"]); steps(1)
 r = one("SELECT status s, levels l, code c FROM games WHERE id=?", ai["id"])
 check(r == {"s": "test", "l": 5, "c": ai["code"]}, "làm sâu hỏng → quay về bản 5 ván đang tốt")
 check(not any(x[0] == "K20" for x in (lambda: [k for k in mai_platform.CATALOG if k[3] is None])()), "Mai chỉ nhắc Games khi có game")
@@ -202,7 +208,11 @@ check(one("SELECT COUNT(*) n FROM game_plays WHERE who LIKE 'g%'")["n"] == 1, "k
 
 # ---- KPI
 with app.app_context():
-    b, e = K.better({"players": 40, "top": 90, "minutes": 200}, {"players": 20, "top": 80, "minutes": 100})
+    check(sum(p[3] for p in K.PILLARS) == 100 and K.PILLARS[0][0] == "art" and K.PILLARS[0][3] == max(p[3] for p in K.PILLARS), "đồ hoạ và độ mượt là nhóm KPI nặng nhất, trọng số cộng đúng 100")
+    b, e, art = K.better({"look": 70, "smooth": 70, "neat": 70, "players": 400}, {"look": 70, "smooth": 70, "neat": 70, "players": 100})
+    check(art == 0 and b < 50, "hình đứng yên thì đông người chơi gấp 4 cũng không bù được")
+    check(K.better({"look": 80}, {"look": 70})[2] == 50 and K.better({"smooth": 97}, {"smooth": 97})[2] == 100, "đúng +50% khi phần thiếu giảm một phần ba; từ 95 điểm coi như đạt trần")
+    b, e, _ = K.better({"players": 40, "top": 90, "minutes": 200}, {"players": 20, "top": 80, "minutes": 100})
     check(b == 100 and e == {"top": 2.0, "players": 2.0, "minutes": 2.0}, "gấp đôi người chơi, điểm 80 lên 90 = tốt hơn đúng 100%")
     T = K.targets({"players": 20, "top": 80})
     check(T["players"] == 40 and T["top"] == 90 and T["ideas"] == 50 and T["made"] == 5, "mục tiêu ngày mai tự đặt theo kết quả hôm nay")
@@ -215,6 +225,55 @@ with app.app_context():
     check(K.week("2027-01-04")["target"] == 3, "đếm game hoàn thiện theo tuần")
 r = c.get("/api/admin/games/kpi", headers=ADMIN).json
 check(len(r["days"]) >= 2 and r["week"]["target"] == 3 and r["growth"] == 100, "trang KPI đủ số")
+# ---- siết đồ hoạ, siết bài học
+def mk(slug, qc=None, st="look", **k):
+    v = dict(dict(slug=slug, title=slug, how="Bấm", code="X24Kit.start({})/*" + slug + "*/", status=st, levels=5, shots=json.dumps(SH), qc=json.dumps(qc or {}), built_at=0, created_at=1, updated_at=1), **k)
+    with app.app_context():
+        db.ex(f"INSERT INTO games({','.join(v)}) VALUES({','.join('?' * len(v))})", tuple(v.values()))
+        return db.q("SELECT id FROM games WHERE slug=?", (slug,), one=True)["id"]
+G = lambda i: one("SELECT * FROM games WHERE id=?", i)
+run("UPDATE games SET status='hidden' WHERE status NOT IN ('live','hidden','rejected')")
+run("DELETE FROM game_meta WHERE k LIKE 'kpi:%'")
+with app.app_context():
+    S.set_meta("kpi:2027-01-04", json.dumps({"m": {"look": 82, "smooth": 80, "neat": 82}, "ok": 1, "final": 1}))
+    check(S.look_bar() == 88, "hôm trước hình 82 điểm thì chuẩn hôm nay là 88 (hơn 50%)")
+AI["look"] = 84; a = mk("dep-len")
+r = steps(1)[0]
+check(r["bar"] == 88 and G(a)["status"] == "fix" and "chuẩn hôm nay 88" in G(a)["error"] and "chạm mép" in G(a)["error"] and AI["imgs"] == 5, "84 điểm vẫn bị trả lại vì chưa hơn hôm trước đủ 50%; có gửi kèm ảnh mốc")
+AI["look"] = 74; run("UPDATE games SET status='look', code='X24Kit.start({})/*moi*/' WHERE id=?", a)
+steps(1); run("UPDATE games SET status='look', code='X24Kit.start({})/*moi2*/' WHERE id=?", a); steps(1)
+check(G(a)["status"] == "test" and "dep-len" in G(a)["code"] and json.loads(G(a)["qc"])["look"] == 84, "sửa xong lại xấu hơn thì lấy lại bản đẹp nhất")
+AI["look"] = 60; a = mk("xau")
+for _ in range(3):
+    steps(1); run("UPDATE games SET status='look' WHERE id=? AND status='fix'", a)
+check(G(a)["status"] == "failed", "sửa hai lần vẫn dưới mức tối thiểu thì loại, không đưa anh Giang duyệt")
+c.post("/api/admin/games/lessons", headers=ADMIN, json={"text": "Nút phải thật to, nằm thẳng hàng"})
+AI["look"], AI["broken"] = 92, [1]; a = mk("quen-bai"); steps(1)
+check(G(a)["status"] == "fix" and "Nút phải thật to" in G(a)["error"] and json.loads(G(a)["qc"])["kept"] < 100, "hình đẹp nhưng bỏ qua lời anh dặn thì vẫn bị trả lại")
+AI["broken"] = []; run("UPDATE games SET status='hidden' WHERE id=?", a)
+a = mk("giat", st="check"); j = c.post("/api/public/games-studio/worker/next", headers=W).json["job"]
+done = lambda wk, lv: c.post("/api/public/games-studio/worker/done", headers=W, json={"id": j["id"], "levels": lv, "errors": [], "info": INFO(5), "shots": SH, "weak": wk}).json["status"]
+check(done({"fps": 14, "jank": 90, "work": 30, "ref": 50}, LV(5)) == "fix" and "chưa mượt" in G(a)["error"], "giật trên máy yếu → trả về sửa")
+run("UPDATE games SET status='check' WHERE id=?", a); c.post("/api/public/games-studio/worker/next", headers=W)
+check(done({"fps": 14, "jank": 90, "work": 30, "ref": 14}, LV(5)) == "look" and json.loads(G(a)["qc"])["smooth"] >= 80, "máy chơi thử chậm thì quy về game mẫu, không oan cho game")
+run("UPDATE games SET status='check' WHERE id=?", a); c.post("/api/public/games-studio/worker/next", headers=W)
+check(done(None, [dict(x, fb=4) for x in LV(5)]) == "fix" and "cứng" in G(a)["error"], "ít chuyển động, ít phản hồi → trả về sửa")
+run("UPDATE games SET status='hidden' WHERE id=?", a)
+with app.app_context():
+    db.ex("INSERT INTO game_lessons(day,text,why,kpi,base,status,created_at,updated_at,updated_by) VALUES('2027-01-02','Bài cũ vô dụng về hình','x','look',82,'active',1,1,'AI')")
+    S.set_meta("kpi:2027-01-04", json.dumps({"m": {"look": 82, "smooth": 80, "neat": 82}, "each": {"look": 1.1, "smooth": 1.0, "neat": 1.2}, "ok": 0, "final": 1}))
+    check(K.missed("2027-01-04") == ["look", "neat", "smooth"] and K.strict() and "TỐI THIỂU 50%" in K.directive() and "siết chặt" in K.directive(), "hôm trước dưới 50% → hôm nay vào chế độ siết")
+    r = S.step_lessons(TODAY)
+    ls = db.q("SELECT text, kpi FROM game_lessons WHERE status='active' AND day=?", (TODAY,))
+    check(r["missed"] == ["look", "neat", "smooth"] and {"look", "neat", "smooth"} <= {x["kpi"] for x in ls} and "KHÔNG ĐẠT MỨC TỐI THIỂU" in AI["les"], "mỗi KPI hụt đều sinh ra một bài học, AI bỏ sót thì xưởng tự thêm")
+    check(r["dropped"] == 1 and db.q("SELECT status s FROM game_lessons WHERE text LIKE 'Bài cũ%'", (), one=True)["s"] == "weak" and "Bài cũ" in AI["les"], "bài học hai ngày không kéo được KPI thì bị thay")
+    check("Nút phải thật to" in S.lessons_text().split("BÀI HỌC")[1].split("\n")[1], "lời anh dặn luôn đứng đầu danh sách bài học")
+    S.set_meta("lessons_day", ""); f0 = S._ai; S._ai = lambda *a, **k: 1 / 0
+    for i in range(3):
+        try: S.work_step(); check(False, "phải báo lỗi")
+        except ZeroDivisionError: pass
+    S._ai = f0
+    check(S.meta("lessons_day") != TODAY and S.meta("lessons_try:" + TODAY) in ("3", 3), "chưa rút kinh nghiệm được thì thử lại, chưa nghĩ game mới")
 with app.app_context():
     S.set_meta("final_day", "")
     S.ai_spent = lambda: 999

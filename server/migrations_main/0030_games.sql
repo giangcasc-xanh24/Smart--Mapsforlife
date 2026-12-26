@@ -59,9 +59,14 @@ CREATE TABLE IF NOT EXISTS game_lessons(
   day TEXT DEFAULT '',
   text TEXT NOT NULL,
   why TEXT DEFAULT '',
+  kpi TEXT DEFAULT '',
+  base REAL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'active',
   created_at BIGINT, updated_at BIGINT, updated_by TEXT DEFAULT ''
 );
+-- Bảng tạo trước ngày 26/12/2026 chưa có hai cột này (ứng dụng cũng tự thêm).
+ALTER TABLE game_lessons ADD COLUMN IF NOT EXISTS kpi TEXT DEFAULT '';
+ALTER TABLE game_lessons ADD COLUMN IF NOT EXISTS base REAL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS game_meta(k TEXT PRIMARY KEY, v TEXT DEFAULT '', at BIGINT DEFAULT 0);
 ALTER TABLE game_scripts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE game_scripts FORCE ROW LEVEL SECURITY;
