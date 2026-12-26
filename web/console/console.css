@@ -10,10 +10,10 @@ a{color:var(--bl)}
 .i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 :focus-visible{outline:3px solid #7FB2FF;outline-offset:2px}
 .mu{color:var(--mu)}.sp{flex:1}.num{font-variant-numeric:tabular-nums}
-.logo{font-weight:800;font-size:24px;letter-spacing:-.03em;color:#fff;display:inline-flex;align-items:center;gap:7px;line-height:1.1}
-.logo{text-decoration:none}.home{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 0 11px;border-radius:999px;border:1.5px solid rgba(255,255,255,.55);background:rgba(11,31,75,.55);color:#fff;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}.home svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* logo chính thức có chữ xanh đậm nên luôn đặt trên nền trắng */
+.logo{font-size:24px;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:#fff;text-decoration:none}.logo img{height:.85em;width:auto;display:block}
+.home{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 0 11px;border-radius:999px;border:1.5px solid rgba(255,255,255,.55);background:rgba(11,31,75,.55);color:#fff;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}.home svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .lg .pic .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.sd .home{align-self:flex-start;margin:0 10px 14px}
-.logo em{font-style:normal;color:#3DDC84}.logo i{font-style:normal;font-size:.55em;background:var(--g2);color:#fff;border-radius:7px;padding:3px 7px;letter-spacing:0}
 
 /* nút, ô nhập, nhãn */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:11px;border:1px solid var(--li);background:#fff;font-weight:600;white-space:nowrap;text-decoration:none;color:var(--ink)}
@@ -37,7 +37,7 @@ textarea{min-height:92px!important;resize:vertical}
 .lg .pic{position:relative;background:var(--nv) url(/console/toa-nha.jpg) center 22%/cover;color:#fff;padding:44px 60px;display:flex;flex-direction:column}
 .lg .pic:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,31,75,.55) 0,rgba(11,31,75,.05) 26%,rgba(11,31,75,.6) 58%,rgba(11,31,75,.96) 82%)}
 .lg .pic>*{position:relative}
-.lg .pic .logo{font-size:36px}
+.lg .pic .logo{font-size:32px;min-height:54px;padding:0 18px}
 .lg .pic h1{font-size:clamp(28px,3vw,42px);line-height:1.2;font-weight:800;margin-top:auto;letter-spacing:-.02em}
 .lg .pic p{font-size:17px;margin:14px 0 20px;max-width:30em}
 .lg .pic ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}
@@ -59,7 +59,7 @@ textarea{min-height:92px!important;resize:vertical}
 /* khung quản trị */
 .sh{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
 .sd{background:var(--nv);color:#fff;padding:20px 12px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow:auto}
-.sd .logo{padding:0 10px}.sd .logo+small{padding:4px 10px 16px;color:#A9BBDD}
+.sd .logo{align-self:flex-start;margin:0 10px}.sd .logo+small{padding:4px 10px 16px;color:#A9BBDD}
 .sd nav{display:grid;gap:3px}
 .sd nav a{display:flex;gap:12px;align-items:center;color:#DCE6F8;text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:500}
 .sd nav a:hover{background:rgba(255,255,255,.08)}
@@ -150,7 +150,7 @@ dialog .ac{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-w
 
 @media(max-width:1180px){.k4,.big{grid-template-columns:1fr 1fr}.cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:900px){
- .lg{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.lg .pic{min-height:240px;padding:24px}.lg .pic ul,.lg .pic p{display:none}.lg .pic .logo{font-size:28px}.lg .pic:before{background:linear-gradient(180deg,rgba(11,31,75,.8),rgba(11,31,75,.35) 45%,rgba(11,31,75,.92))}
+ .lg{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.lg .pic{min-height:240px;padding:24px}.lg .pic ul,.lg .pic p{display:none}.lg .pic .logo{font-size:24px;min-height:44px;padding:0 14px}.lg .pic:before{background:linear-gradient(180deg,rgba(11,31,75,.8),rgba(11,31,75,.35) 45%,rgba(11,31,75,.92))}
  .sh{grid-template-columns:minmax(0,1fr)}.sd{position:fixed;inset:0 auto 0 0;width:270px;z-index:20;transform:translateX(-102%);transition:transform .2s;visibility:hidden}.sd.on{transform:none;visibility:visible;box-shadow:0 0 0 100vmax rgba(11,31,75,.5)}
  .mn{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--li);border-radius:11px;background:#fff;flex:none}
  .tp{padding:10px 14px;gap:10px;flex-wrap:wrap}.tp .srch{order:9;flex-basis:100%;max-width:none}.tp .usr span:last-child,.tp>.sp{display:none}.tp .bd{flex:1}.tp .bd>span:last-child{min-width:0}.tp .bd small{max-width:100%}.tp select{min-width:0;max-width:100%}

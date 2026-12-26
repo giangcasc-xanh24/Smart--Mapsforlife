@@ -19,8 +19,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 input{font:inherit;color:inherit}
 svg text{font-family:var(--sans)}
 .ic{width:1em;height:1em;flex:none;display:inline-block;vertical-align:middle}
-.logo{font-weight:800;letter-spacing:-.03em;white-space:nowrap;display:inline-flex;align-items:center;gap:.3em}.logo b{color:var(--or)}
-.logo .mk{width:1.15em;height:1.15em;border-radius:.32em;background:linear-gradient(135deg,var(--cy),#00A39A);display:inline-flex;align-items:center;justify-content:center;color:#fff}
+.logo{display:inline-flex;align-items:center;flex:none}.logo img{height:1em;width:auto;display:block}
 .mu{color:var(--mu)}
 #app{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
 /* ---------- đầu trang: chỉ logo + tên toà nhà + giờ */
@@ -581,13 +580,13 @@ body.std{--dk:calc(var(--u)*94)}
 </head>
 <body>
 <div id="app">
-  <header><div class="logo"><span class="mk" id="hMk"></span>Xanh24 <b>Go!</b></div><div class="sep"></div><div class="bn" id="hName">Smart Building</div>
+  <header><div class="logo"><img src="/assets/brand/logo-ngang.png" alt="Xanh24 Go!"></div><div class="sep"></div><div class="bn" id="hName">Smart Building</div>
     <button class="wxc" id="hWx" data-wx="1" aria-label="Thời tiết"></button><div class="clk"><b id="clk">--:--</b><span id="dt"></span></div></header>
   <main id="main"></main>
   <div id="foot"><button class="lang" id="lang"><span class="on">VI</span><span>EN</span></button><div id="spon"></div></div>
 </div>
 <div id="idle"><div class="stage" id="stage"></div>
-  <div class="top"><div class="logo"><span class="mk" id="iMk"></span>Xanh24 <b>Go!</b></div><div class="r"><span class="wxi" id="iWx"></span><b id="iClk">--:--</b><div id="iName"></div></div></div>
+  <div class="top"><div class="logo"><img src="/assets/brand/logo-ngang.png" alt="Xanh24 Go!"></div><div class="r"><span class="wxi" id="iWx"></span><b id="iClk">--:--</b><div id="iName"></div></div></div>
   <div class="dots" id="dots"></div>
   <div class="dock"><div class="maib" id="iMai"></div>
     <button class="touch" id="iTouch"><span class="sw"></span><span id="iTouchIc"></span><span data-t="touch"></span></button><div class="qrc" id="iQr"></div></div></div>
@@ -879,7 +878,6 @@ function apply(j, first) {
   D = j; maiPrefetch();
   document.title = "Xanh24 Go! SB · " + (D.building.short || D.building.name);
   $("#hName").textContent = bName();
-  $("#hMk").innerHTML = $("#iMk").innerHTML = ic("find");
   emergency();
   buildNav();
   buildIdle();

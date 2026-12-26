@@ -9,7 +9,7 @@
 :root{--or:#FF6B2B;--cy:#00B8A9;--bd:#e4e4e7;--mu:#71717a;--bg:#fafafa;--rd:#c4161c}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 Inter,"Be Vietnam Pro","Segoe UI",system-ui,sans-serif;background:var(--bg);color:#18181b}
 header{display:flex;align-items:center;gap:16px;padding:14px 24px;background:#0A0A0A;color:#fff}
-.logo{font-weight:800;font-size:20px;letter-spacing:-.03em}.logo b{color:var(--or)}
+.logo{display:flex;align-items:center;gap:12px;font-weight:600;font-size:14px}.logo img{height:18px;width:auto;box-sizing:content-box;padding:8px 12px;border-radius:10px;background:#fff}
 header select{font:inherit;padding:6px 10px;border-radius:8px}
 header .sp{flex:1}.role{background:#27272a;border-radius:99px;padding:4px 12px;font-size:12px}
 main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;padding:20px 24px;max-width:1500px;margin:auto}
@@ -39,7 +39,7 @@ label.ck{display:flex;gap:8px;align-items:center}
 </style>
 </head>
 <body>
-<header><div class="logo">Xanh24 <b>Go!</b> <span style="font-weight:600;font-size:14px;opacity:.8">Smart Building</span></div>
+<header><div class="logo"><img src="/assets/brand/logo-ngang.png" alt="Xanh24 Go!"> <span style="opacity:.8">Smart Building</span></div>
   <select id="bsel"></select><span class="sp"></span><span class="role" id="role"></span></header>
 <div id="root"></div>
 <script>
