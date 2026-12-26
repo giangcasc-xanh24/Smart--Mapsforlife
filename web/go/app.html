@@ -1580,13 +1580,13 @@ async function pay(){if(PAYING)return;if(S.bad){toast("Nội dung có số đi�
  PAYING=true;const f=$("flo"),sg=$("sgo");[f,sg].forEach(x=>x&&(x.disabled=true));
  try{const body=await buildBody();if(MAI_PRE)body.src="mai";const j=await API("/api/go/campaigns",{method:"POST",body});if(S.camp){const i=ST.camps.findIndex(x=>x.id===S.camp);if(i>-1){ST.camps.splice(i,1);save()}S.camp=null}Prof.act(T(S.tid),6);payModal(j.campaign)}
  catch(e){toast(e.message)}finally{PAYING=false;[f,sg].forEach(x=>x&&(x.disabled=false))}}
-async function payModal(c){let poll=0,gone=false;const oid=c.order.id;
+async function payModal(c){let stop=null,gone=false;const oid=c.order.id;
  const o=modal(`<h2 style="font-size:22px;margin-bottom:6px">Thanh toán đơn hàng</h2><p class="mu" style="margin-bottom:12px">${esc(c.name)}</p>
  <div class="sum"><div class="tt" style="margin:0 0 4px">${money(c.order.amount_vnd)}</div><div class="mu sm">Mã đơn <b style="color:var(--tx)">${esc(c.order.code)}</b>. Mỗi đơn có một mã QR riêng.</div></div>
  <div id="pmeth" class="rw2" style="margin-top:10px"></div><div id="pbox" style="text-align:center;margin:14px 0"><div class="mu">Đang tạo mã QR…</div></div>
  <div class="mu sm" id="pst">⏳ Đang chờ tiền về. Hệ thống tự cập nhật khi ngân hàng báo có.</div>
  <div class="rw2" style="margin-top:12px"><button class="btn g s" id="pcl">Để sau, xem trong Chiến dịch của tôi</button><button class="btn g s" id="pcc">Huỷ đơn</button></div>
- <p class="mu sm" style="margin-top:10px">Chưa duyệt nội dung hoặc không lên sóng được thì hoàn 100% về đúng tài khoản đã chuyển.</p>`,"sm2",()=>{gone=true;clearInterval(poll)});
+ <p class="mu sm" style="margin-top:10px">Chưa duyệt nội dung hoặc không lên sóng được thì hoàn 100% về đúng tài khoản đã chuyển.</p>`,"sm2",()=>{gone=true;if(stop)stop()});
  const box=()=>$("pbox"),stat=t=>{const x=$("pst");if(x)x.textContent=t};
  const vaSvg=q=>{const m=q.m,n=m.length;let d="";for(let y=0;y<n;y++){let x=0;while(x<n){if(m[y][x]==="1"){let e=x;while(e<n&&m[y][e]==="1")e++;d+=`M${x+4} ${y+4}h${e-x}v1h-${e-x}z`;x=e}else x++}}return `<svg viewBox="0 0 ${n+8} ${n+8}" shape-rendering="crispEdges" role="img" aria-label="Mã QR chuyển khoản" style="width:220px;height:220px;display:block"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`};
  /* Nút dưới mã QR: mở app ngân hàng / ví, gửi ảnh QR sang app khác, tải ảnh về máy (/js/x24-pay.js) */
@@ -1604,7 +1604,7 @@ async function payModal(c){let poll=0,gone=false;const oid=c.order.id;
  const other=ms.filter(m=>m.name!==bank);
  if(other.length){$("pmeth").innerHTML=ms.map(m=>`<button class="chp2${m.name===bank?" on":""}" data-m="${esc(m.name)}">${esc(m.label)}</button>`).join("");$("pmeth").onclick=async e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.m===bank){showBank();return}try{const r=await API("/api/partner/orders/"+oid+"/pay",{method:"POST",body:{method:b.dataset.m}});if(/^https:\/\//.test(r.pay_url||"")||/^momo:\/\//.test(r.pay_url||""))location.href=r.pay_url;else toast("Cổng không trả về liên kết thanh toán")}catch(er){toast(er.message)}}}
  if(ms.some(m=>m.name===bank))showBank();else box().innerHTML='<div class="sm" style="color:#ff9aa8">Chưa bật phương thức thanh toán nào. Liên hệ quản trị Xanh24.</div>';
- let n=0;poll=setInterval(async()=>{if(++n>360){clearInterval(poll);return}try{const j=await API("/api/go/campaigns/"+c.id,{quiet:true});if(j.campaign.order_status!=="pending_payment"){clearInterval(poll);closeModal();if(!["cancelled","refunded"].includes(j.campaign.order_status))paidModal(j.campaign);else go("projects")}}catch(e){}},4000);
+ if(gone)return;stop=X24Pay.watch(async()=>{const j=await API("/api/go/campaigns/"+c.id,{quiet:true});return j.campaign.order_status!=="pending_payment"&&j.campaign},x=>{X24Pay.close();closeModal();if(!["cancelled","refunded"].includes(x.order_status))paidModal(x);else go("projects")});
  $("pcl").onclick=()=>{closeModal();go("projects")};
  $("pcc").onclick=async()=>{if(!confirm("Huỷ đơn "+c.order.code+"? Đơn chưa thanh toán sẽ bị bỏ."))return;try{await API("/api/partner/orders/"+oid+"/cancel",{method:"POST",body:{}});closeModal();toast("Đã huỷ đơn");go("projects")}catch(e){toast(e.message)}}}
 function paidModal(c){const w=whenInfo(c);

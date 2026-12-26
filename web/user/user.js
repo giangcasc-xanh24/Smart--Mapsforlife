@@ -258,24 +258,33 @@ async function xuTopup(amount, btn) {
 async function xuTopupOpen(code, check) {
   try {
     const r = await api(`/api/xu/topup/${encodeURIComponent(code)}`);
-    if (r.status === 'PAID') { state.xuPay = null; await loadXu(); render(); return toast(`Đã cộng ${r.xu_amount} Xu Go! vào Túi Xu`); }
-    if (r.status !== 'PENDING') { state.xuPay = null; await loadXu(); render(); return toast('Đơn nạp đã huỷ'); }
+    if (r.status !== 'PENDING') return xuPayDone(r);
     state.xuPay = r; render(); if (!check) xuPayShow(); if (check) toast('Xanh24 chưa nhận được tiền. Bạn kiểm tra lại sau ít phút nhé.');
   } catch (error) { toast(error.message); }
 }
 /* Khung QR nằm phía trên danh sách đơn: cuộn tới để người dùng thấy đơn vừa mở. */
 function xuPayShow() { $('.xu-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); xuPayWatch(); }
-/* Đơn có số tài khoản riêng: hỏi trạng thái 5 giây một lần (tối đa 15 phút) khi khung QR còn mở, tiền về thì báo ngay. */
-let xuPayTimer = 0;
+/* Đơn có số tài khoản riêng: hỏi tiền về chưa cho tới khi xong (js/x24-pay.js). Mã đơn được nhớ lại, phòng khi máy tải lại trang lúc khách đang ở app ngân hàng. */
+const XU_WAIT = 'x24_xu_wait';
+let xuPayStop = null;
 function xuPayWatch() {
-  clearInterval(xuPayTimer);
-  const p = state.xuPay; if (!p || !p.auto) return;
-  let n = 0;
-  xuPayTimer = setInterval(async () => {
-    if (state.xuPay?.code !== p.code || ++n > 180) return clearInterval(xuPayTimer);
-    if (document.hidden) return;
-    try { const r = await api(`/api/xu/topup/${encodeURIComponent(p.code)}?st=1`); if (r.status !== 'PENDING' && state.xuPay?.code === p.code) { clearInterval(xuPayTimer); xuTopupOpen(p.code, true); } } catch { /* mạng chập chờn: lần sau hỏi lại */ }
-  }, 5000);
+  if (xuPayStop) xuPayStop();
+  const p = state.xuPay; if (!p || !p.auto || !window.X24Pay) return;
+  try { localStorage.setItem(XU_WAIT, p.code); } catch { /* bỏ qua */ }
+  xuPayStop = window.X24Pay.watch(async () => { const r = await api(`/api/xu/topup/${encodeURIComponent(p.code)}?st=1`); return r.status !== 'PENDING' && r; }, r => xuPayDone(r));
+}
+function xuWaitClear() { if (xuPayStop) { xuPayStop(); xuPayStop = null; } try { localStorage.removeItem(XU_WAIT); } catch { /* bỏ qua */ } }
+async function xuPayDone(r) {
+  xuWaitClear(); state.xuPay = null;
+  if (r.status === 'PAID' && window.X24Pay) window.X24Pay.paid('Thanh toán thành công', `Đã cộng ${Number(r.xu_amount).toLocaleString('vi-VN')} Xu Go! vào Túi Xu của bạn.`);
+  else toast(r.status === 'PAID' ? `Đã cộng ${r.xu_amount} Xu Go! vào Túi Xu` : 'Đơn nạp đã huỷ');
+  await loadXu(); render();
+}
+async function xuWaitCheck() {
+  let code = ''; try { code = localStorage.getItem(XU_WAIT) || ''; } catch { /* bỏ qua */ }
+  if (!code || state.xuPay) return;
+  try { const r = await api(`/api/xu/topup/${encodeURIComponent(code)}?st=1`); if (r.status === 'PENDING') return xuTopupOpen(code); if (r.status === 'PAID') return xuPayDone(r); } catch { /* đơn của tài khoản khác */ }
+  xuWaitClear();
 }
 /* Huỷ đơn chưa chuyển tiền: bấm hai lần để tránh huỷ nhầm. */
 async function xuTopupCancel(code, btn) {
@@ -286,7 +295,7 @@ async function xuTopupCancel(code, btn) {
   }
   btn.disabled = true;
   let msg = 'Đã huỷ đơn nạp. Bạn đừng chuyển tiền theo mã QR cũ nữa nhé.';
-  try { await api(`/api/xu/topup/${encodeURIComponent(code)}/cancel`, { method: 'POST', body: {} }); if (state.xuPay && state.xuPay.code === code) state.xuPay = null; } catch (error) { msg = error.message; }
+  try { await api(`/api/xu/topup/${encodeURIComponent(code)}/cancel`, { method: 'POST', body: {} }); if (state.xuPay && state.xuPay.code === code) { xuWaitClear(); state.xuPay = null; } } catch (error) { msg = error.message; }
   await loadXu(); render(); $('.xu-topup .xu-list')?.scrollIntoView({ block: 'center' }); toast(msg);  // khung QR vừa mất: giữ người dùng ở danh sách đơn
 }
 async function xuRedeem(code, btn) {
@@ -451,7 +460,7 @@ document.addEventListener('click', event => {
   if (action === 'xu-topup') { const b = event.target.closest('[data-action]'); xuTopup(+b.dataset.amt, b); return; }
   if (action === 'xu-topup-open' || action === 'xu-topup-check') { xuTopupOpen(event.target.closest('[data-action]').dataset.code, action === 'xu-topup-check'); return; }
   if (action === 'xu-topup-cancel') { const b = event.target.closest('[data-action]'); xuTopupCancel(b.dataset.code, b); return; }
-  if (action === 'xu-topup-close') { state.xuPay = null; render(); return; }
+  if (action === 'xu-topup-close') { xuWaitClear(); state.xuPay = null; render(); return; }
   if (action === 'xu-topup-dl') { qrDownload(state.xuPay); return; }
   if (action === 'xu-topup-ask') { if (window.X24Pay && state.xuPay) window.X24Pay.askFamily({ ...state.xuPay, ask: { kind: 'xu', ref: state.xuPay.code } }); return; }
   if (action === 'xu-topup-pay') { payNow(state.xuPay); return; }
@@ -503,7 +512,7 @@ document.addEventListener('submit', async event => {
     state.user = result.user; render(); toast('Đã đổi mật khẩu');
   } catch (error) { toast(error.message); }
 });
-window.addEventListener('hashchange', () => { if (state.user) { render(); window.scrollTo(0, 0); } });
+window.addEventListener('hashchange', () => { if (state.user) { render(); window.scrollTo(0, 0); if (location.hash === '#xu') xuWaitCheck(); } });
 
 async function start() {
   $$('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon, 22); });
@@ -523,6 +532,7 @@ async function start() {
     state.pois = places.items || [];
     state.saved = new Set(saved.items || []);
     render();
+    if (location.hash === '#xu') xuWaitCheck();
   } catch (error) {
     if (error.status === 401) {  // mã này hết hạn: còn mã khác (đăng nhập ở Mai, Sự kiện) thì dùng mã đó
       state.token = X24Auth.drop(state.token);

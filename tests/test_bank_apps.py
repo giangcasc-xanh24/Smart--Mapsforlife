@@ -67,4 +67,6 @@ check("/js/x24-pay.js" in g and "data-wpn" in g and "X24Pay.payNow" in g, "ô ch
 check("/js/x24-pay.js" in ui and "xu-topup-pay" in u and "X24Pay.payNow" in u, "trang Túi Xu: nút Thanh toán ngay")
 go = open(os.path.join(ROOT, "web/go/app.html"), encoding="utf-8").read()
 check("/js/x24-pay.js" in go and all(k in go for k in ('data-p="payNow"', 'data-p="saveQr"', 'data-p="askFamily"')), "thanh toán quảng cáo: tải ảnh QR, mở app ngân hàng, nhờ người thân trả hộ")
+check("function watch(" in js and "visibilitychange" in js and all("X24Pay.watch(" in x for x in (g, u, go)) and all("X24Pay.paid(" in x for x in (g, u)),
+      "tiền về: hỏi lại ngay khi khách quay lại từ app ngân hàng, báo bằng bảng nằm trên cùng")
 print(f"OK {ok}")

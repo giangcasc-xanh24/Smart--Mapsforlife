@@ -281,7 +281,7 @@
   function payOpen(id) {
     const m = ROOM && ROOM.msgs.find(x => x.id === id); if (!m) return; let t = 0;
     const set = st => { if (m.pay.status !== st) { m.pay.status = st; paint(); } };
-    const done = st => { set(st); toast(st === "paid" ? "Xanh24 đã nhận được tiền của đơn này. Cảm ơn bạn!" : "Đơn này đã huỷ, bạn không cần trả nữa."); };
+    const done = st => { set(st); if (st === "paid" && window.X24Pay) { close(); return window.X24Pay.paid("Đã nhận được tiền", "Xanh24 đã nhận tiền của đơn này. Cảm ơn bạn đã trả hộ!"); } toast(st === "paid" ? "Xanh24 đã nhận được tiền của đơn này. Cảm ơn bạn!" : "Đơn này đã huỷ, bạn không cần trả nữa."); };
     post("/pay/" + id).then(j => { if (j.status !== "pending") return done(j.status);
       const p = Object.assign({title: j.kind === "xu" ? "Nạp Xu Go!" : "Thanh toán quảng cáo", file: "xanh24-tra-ho"}, j), b = j.bank || {}, X = window.X24Pay;
       const box = modal(`<h3>Trả hộ ${esc(j.owner)}</h3><p class="sub">${esc(p.title)} · <b>${vnd(j.amount_vnd)}</b>. Tiền vào tài khoản của Xanh24. Chưa chắc ai nhắn thì gọi hỏi lại trước khi trả.</p>${j.qr ? `<div class="q">${qrSvg(j.qr.m)}</div>` : ""}

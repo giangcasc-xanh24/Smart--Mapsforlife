@@ -3,6 +3,8 @@
      app khác thì ảnh QR được lưu sẵn vào máy để chọn trong app.
    X24Pay.saveQr(p): tải ảnh QR về máy. iPhone: bảng chia sẻ → "Lưu hình ảnh" (Safari không cho lưu thẳng vào Ảnh).
    X24Pay.sendQr(p): gửi ảnh QR thẳng sang app khác qua bảng chia sẻ của máy. X24Pay.canSend: máy này làm được không.
+   X24Pay.watch(ask, paid): hỏi tiền về chưa, 5 giây một lần và ngay khi khách quay lại từ app ngân hàng; trả hàm dừng.
+   X24Pay.paid(title, text): đóng mọi bảng đang mở, hiện bảng "đã nhận tiền" cho tới khi khách bấm Xong.
    p = {code, amount_vnd, transfer_content, qr:{m}, bank:{bank_name,account_no,holder}, dl:{ba,am,tn,bn}, xu_amount?, title?, file?} */
 (function () {
   "use strict";
@@ -44,6 +46,7 @@
 .x24pq-ft a{color:#15803d;font-weight:700;text-align:center;padding:8px}
 .x24pq-who{overflow:auto;padding:0 16px 16px}.x24pq-who p{color:#51607a}.x24pq-who>a{display:block;background:#15803d;color:#fff;border-radius:10px;padding:12px;text-align:center;font-weight:700;text-decoration:none}
 .x24pq-who button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;border:0;border-top:1px solid #eef2f7;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}.x24pq-who span{flex:1;min-width:0}.x24pq-who small{display:block;color:#51607a}.x24pq-who em{font-style:normal;font-weight:700;color:#15803d}.x24pq-who button:disabled em{color:#51607a}
+.x24pq-ok{padding:26px 20px 16px;text-align:center}.x24pq-ok i{display:flex;align-items:center;justify-content:center;width:64px;height:64px;margin:0 auto 12px;border-radius:50%;background:#15803d;color:#fff;font:700 34px/1 system-ui,sans-serif}.x24pq-ok h3{font-size:20px}.x24pq-ok p{margin:6px 0 0;color:#51607a}
 .x24pq-img{display:block;max-width:100%;max-height:62vh;margin:0 auto 8px;border-radius:10px;-webkit-touch-callout:default}
 .x24pq-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483600;background:#0d2240;color:#fff;padding:10px 14px;border-radius:10px;font:14px system-ui,sans-serif;max-width:90vw;text-align:center}`;
     document.head.appendChild(s);
@@ -57,6 +60,26 @@
     document.body.appendChild(bg); return bg;
   }
   function close() { const o = document.getElementById("x24pq"); if (o) o.remove(); }
+
+  /* Khách trả tiền ở app khác nên lúc tiền về trang này thường đang ẩn, bảng chọn app vẫn mở: phải hỏi lại ngay khi trang hiện ra
+     và báo bằng bảng nằm trên cùng. ask() → Promise: có giá trị là xong (đã trả, đã huỷ), không thì chờ tiếp. Tối đa 15 phút trang mở. */
+  function watch(ask, paid) {
+    let on = true, busy = false, n = 0;
+    const evs = [[document, "visibilitychange"], [window, "focus"], [window, "pageshow"]];
+    const stop = () => { on = false; clearInterval(t); evs.forEach(([o, e]) => o.removeEventListener(e, look)); };
+    const look = () => {
+      if (!on || busy || document.hidden) return;
+      busy = true;
+      Promise.resolve().then(ask).then(r => { if (on && r) { stop(); paid(r); } }).catch(() => { /* mạng chập chờn: lần sau hỏi lại */ }).finally(() => { busy = false; });
+    };
+    const t = setInterval(() => { if (document.hidden) return; if (++n > 180) return stop(); look(); }, 5000);
+    evs.forEach(([o, e]) => o.addEventListener(e, look));
+    return stop;
+  }
+  function paid(title, text) {
+    const bg = sheet(`<div class="x24pq-ok" role="status"><i aria-hidden="true">✓</i><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ""}</div><div class="x24pq-ft"><button type="button" class="p">Xong</button></div>`);
+    const b = bg.querySelector(".p"); b.addEventListener("click", close); b.focus({ preventScroll: true });
+  }
 
   /* Ảnh QR: vẽ lại mã (viền trắng đủ để app ngân hàng đọc) + số tiền, nội dung, tài khoản nhận */
   function canvasFor(p) {
@@ -224,5 +247,5 @@
       draw();
     }).catch(() => { list.innerHTML = `<p style="grid-column:1/-1;text-align:center;color:#b91c1c">Chưa tải được danh sách app. Bạn lưu ảnh QR rồi quét trong app ngân hàng nhé.</p>`; });
   }
-  window.X24Pay = { payNow, saveQr, sendQr, canSend, askFamily, mobile: MOBILE, ios: IOS };
+  window.X24Pay = { payNow, saveQr, sendQr, canSend, askFamily, watch, paid, close, mobile: MOBILE, ios: IOS };
 })();
