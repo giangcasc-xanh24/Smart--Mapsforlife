@@ -3,6 +3,7 @@
 // =====================================================================
 import { icon } from '../../../utils/icons.js';
 import { qrSVG } from '../../../utils/qr.js';
+import { opsPage } from './ops.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -82,7 +83,7 @@ function passwordModal(force = false) {
 
 // ---------------------------------------------------------------- shell
 const NAV = [
-  ['Tổng quan', [['dashboard', 'Bảng điều khiển', 'chart', 'stats.read']]],
+  ['Tổng quan', [['dashboard', 'Bảng điều khiển', 'chart', 'stats.read'], ['ops', 'Kiểm soát công việc', 'layers', 'users.manage']]],
   ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read'], ['reviews', 'Đánh giá & cập nhật tự động', 'star', 'poi.read']]],
   ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['live', 'Xem trực tiếp', 'eye', 'stats.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['maikpi', 'KPI & báo cáo Mai', 'chart', 'users.manage'], ['events', 'Sự kiện', 'calendar', 'events'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
   ['X24 Comedy', [['film', 'Xưởng phim AI', 'play', 'users.manage']]],
@@ -209,6 +210,7 @@ function hbars(items, { color = 'var(--series-1)', empty = 'Chưa có dữ liệ
 
 // ---------------------------------------------------------------- pages
 const PAGES = {};
+PAGES.ops = (arg) => opsPage({ $, $$, esc, icon, api, toast, fail, ago, modal, closeModal, setHead }, arg);
 
 PAGES.dashboard = async () => {
   if (!can('stats.read')) return PAGES.pois();
