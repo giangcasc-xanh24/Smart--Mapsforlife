@@ -79,6 +79,7 @@ from mai_tts import mt as mai_tts_bp  # noqa: E402
 from play_report import play_report  # noqa: E402
 from screen_shots import screen_shots  # noqa: E402
 from live_view import live_view  # noqa: E402
+from ops_board import init_ops, ops as ops_board_bp  # noqa: E402
 from screen_watch import screen_watch  # noqa: E402
 from auth import (PERMISSIONS, ROLE_LABEL, audit, check_password, current_user, has_perm, hash_password,  # noqa: E402
                   issue_token, login_failed, login_ok, login_throttled, password_problem, public_user, require,
@@ -177,6 +178,7 @@ app.register_blueprint(mai_tts_bp)
 app.register_blueprint(play_report)
 app.register_blueprint(screen_shots)
 app.register_blueprint(live_view)
+app.register_blueprint(ops_board_bp)
 app.register_blueprint(screen_watch)
 from web_ads import web_ads as web_ads_bp  # noqa: E402
 app.register_blueprint(web_ads_bp)
@@ -1992,6 +1994,7 @@ def create_app():
         init_qa(log=lambda m: print(m))  # kho hỏi–đáp theo nghĩa của Mai chỉ khi XANH24_QA_CACHE=1
         init_kpi(log=lambda m: print(m))  # KPI + báo cáo hằng ngày của Mai (mai_reports, mai_lessons) chỉ khi XANH24_MAI_KPI=1
         init_games(log=lambda m: print(m))  # Xưởng game AI + mục Games (bảng game_*) chỉ khi XANH24_GAMES=1
+        init_ops(log=lambda m: print(m))  # Kiểm soát công việc 14 phòng (bảng ops_*) chỉ khi XANH24_OPS=1
         init_studio(log=lambda m: print(m))  # Xưởng phim AI (bảng film_*) chỉ khi XANH24_STUDIO=1
         ad_review.init_ad_review(log=lambda m: print(m))  # rà soát quảng cáo (logo AI + nội dung) chỉ khi XANH24_AD_REVIEW=1
         init_reviews(log=lambda m: print(m))  # bảng poi_reviews (đánh giá địa điểm) chỉ khi XANH24_REVIEWS=1
