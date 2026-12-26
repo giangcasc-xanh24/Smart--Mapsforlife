@@ -7,7 +7,9 @@ Cách ghi nội dung (Giang chốt 26/12/2026):
 - đơn nạp Xu, hoặc số tiền đúng bằng một gói nạp Xu đang bán → "Dịch vụ tiện ích trên nền tảng Xanh24 Go! mã đơn …";
 - đơn quảng cáo (mã X24…) → "Dịch vụ quảng cáo trên màn hình Xanh24 Go! mã đơn …";
 - số tiền khác → "Dịch vụ chụp ảnh KTS" (máy chụp ảnh photobooth dùng chung cổng SePay).
-Người mua luôn là khách lẻ. Hệ thống không tự phát hành hoá đơn, kế toán lập trên MISA theo bảng này.
+Người mua luôn là khách lẻ. Hệ thống không tự phát hành hoá đơn. Email có hai tệp:
+- hoa-don-misa-<ngày>.xlsx: đúng mẫu nhập hoá đơn của MISA mà Giang gửi (server/xu_data/misa-hoa-don.xlsx), kế toán nhập thẳng vào MISA;
+- doi-chieu-<ngày>.xlsx: mã giao dịch, nội dung chuyển khoản, ghi chú và tổng cộng để đối chiếu với SePay.
 """
 import io
 import json
@@ -26,6 +28,8 @@ from db import now, q
 xinv = Blueprint("xinv", __name__)
 ICT = timezone(timedelta(hours=7))
 MAIL_TO = "quantri2@synera.com.vn"
+TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "xu_data", "misa-hoa-don.xlsx")
+BUYER = "Bán lẻ cho người tiêu dùng"   # chữ trong mẫu MISA của công ty
 FIRST_DAY = "2026-12-26"   # ngày đầu tiên gửi tự động: không gửi bù những ngày trước khi có tính năng
 LOOKBACK = 3               # máy chủ / email hỏng vài đêm thì các ngày đó vẫn được gửi bù
 XU_TEXT, AD_TEXT, PHOTO_TEXT = "Dịch vụ tiện ích trên nền tảng Xanh24 Go!", "Dịch vụ quảng cáo trên màn hình Xanh24 Go!", "Dịch vụ chụp ảnh KTS"
@@ -144,18 +148,50 @@ def vnd(n):
     return f"{n:,}".replace(",", ".") + "đ"
 
 
+def _text(c, v):
+    """Ghi chữ: nội dung chuyển khoản do khách gõ không bao giờ thành công thức."""
+    c.value = v
+    c.data_type = "s"
+
+
+def misa_file(day, items):
+    """Tệp nhập hoá đơn của MISA: tiêu đề cột ở dòng 9, mỗi dòng từ dòng 10 là một hoá đơn. Chỉ ghi giá trị, không ghi công thức."""
+    from copy import copy
+
+    import openpyxl
+    from openpyxl.styles import PatternFill
+    wb = openpyxl.load_workbook(TEMPLATE)
+    ws = wb.worksheets[0]
+    styles = [copy(ws.cell(10, i)._style) for i in range(1, 18)]
+    for n, r in enumerate(items, 1):
+        vals = {1: n, 2: vn_day(day), 6: BUYER, 7: MAIL_TO, 10: "Chuyển khoản", 11: vat_rate(day), 12: r["vat"], 13: r["name"],
+                14: "Gói" if r["kind"] == "xu" else "Lần", 15: 1, 16: r["net"], 17: r["net"]}
+        for i in range(1, 18):
+            c = ws.cell(9 + n, i)
+            c._style = copy(styles[i - 1])
+            if isinstance(vals.get(i), str):
+                _text(c, vals[i])
+            else:
+                c.value = vals.get(i)
+            if r["note"]:
+                c.fill = PatternFill("solid", fgColor="FFF2CC")
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 COLS = [("STT", 6), ("Thời gian", 18), ("Tên hàng hoá, dịch vụ", 58), ("Người mua", 12), ("Đơn vị tính", 11), ("Số lượng", 9), ("Tiền trước thuế", 15),
         ("Thuế suất", 10), ("Tiền thuế GTGT", 15), ("Tổng thanh toán", 16), ("Mã đơn", 13), ("Mã giao dịch", 24), ("Tài khoản nhận", 22), ("Nội dung chuyển khoản", 48), ("Ghi chú", 44)]
 
 
-def workbook(day, items, warn=""):
+def check_file(day, items, warn=""):
     import openpyxl
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Bảng kê"
-    ws["A1"] = f"BẢNG KÊ LẬP HOÁ ĐƠN GTGT NGÀY {vn_day(day)}"
+    ws["A1"] = f"ĐỐI CHIẾU TIỀN VÀO SEPAY NGÀY {vn_day(day)}"
     ws["A1"].font = Font(bold=True, size=14)
     ws["A2"] = f"Tiền vào qua SePay, giá đã gồm thuế GTGT {vat_rate(day)}%. Lập lúc {datetime.now(ICT):%H:%M %d/%m/%Y}."
     if warn:
@@ -167,9 +203,10 @@ def workbook(day, items, warn=""):
     def put(r, vals, bold=False, fill=None):
         for i, v in enumerate(vals, 1):
             c = ws.cell(r, i)
-            c.value = v
             if isinstance(v, str):
-                c.data_type = "s"  # nội dung chuyển khoản do khách gõ: luôn là chữ, không thành công thức
+                _text(c, v)
+            else:
+                c.value = v
             c.border, c.font = box, Font(bold=bold)
             c.alignment = Alignment(vertical="top", wrap_text=i in (3, 14, 15) or r == head)
             if i in money:
@@ -206,8 +243,7 @@ def workbook(day, items, warn=""):
     return buf.getvalue()
 
 
-def file_name(day):
-    return f"bang-ke-hoa-don-{day}.xlsx"
+FILES = {"misa": ("hoa-don-misa", misa_file), "check": ("doi-chieu", check_file)}
 
 
 def send(day, sepay=True):
@@ -224,10 +260,10 @@ def send(day, sepay=True):
     if checks:
         lines.append(f"{checks} dòng tô vàng cần kiểm tra, lý do ở cột Ghi chú.")
     if items:
-        lines.append("Hệ thống chưa tự phát hành hoá đơn. Kế toán lập hoá đơn trên MISA theo bảng đính kèm.")
+        lines.append("Tệp hoa-don-misa đúng mẫu nhập của MISA, tệp doi-chieu có mã giao dịch và nội dung chuyển khoản. Hệ thống chưa tự phát hành hoá đơn.")
     text, html_body = go_mail.compose(f"Bảng kê lập hoá đơn ngày {vn_day(day)}", lines, footer="Email tự động của Xanh24 Go!")
     go_mail.deliver(mail_to(), f"Bảng kê lập hoá đơn ngày {vn_day(day)}: {len(items)} giao dịch", text, html_body,
-                    files=[(file_name(day), workbook(day, items, warn))])
+                    files=[(f"hoa-don-misa-{day}.xlsx", misa_file(day, items)), (f"doi-chieu-{day}.xlsx", check_file(day, items, warn))] if items or warn else [])
     return {"day": day, "n": len(items), "amount": sum(r["amount"] for r in items), "sepay": sepay, "at": now()}
 
 
@@ -311,12 +347,13 @@ def admin_file():
     day = _day()
     if not day:
         return jsonify(ok=False, error="Chọn ngày, không quá hôm nay"), 400
+    name, make = FILES["check" if request.args.get("kind") == "check" else "misa"]
     try:
-        data = workbook(day, rows(day))
+        data = make(day, rows(day))
     except Exception as e:
         return jsonify(ok=False, error=f"Chưa lập được bảng: {e}"[:200]), 502
     return Response(data, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f"attachment; filename={file_name(day)}", "Cache-Control": "no-store"})
+                    headers={"Content-Disposition": f"attachment; filename={name}-{day}.xlsx", "Cache-Control": "no-store"})
 
 
 @xinv.route("/api/admin/xu/invoice/send", methods=["POST"])

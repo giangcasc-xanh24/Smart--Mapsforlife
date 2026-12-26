@@ -58,12 +58,21 @@ with app.app_context():
     check(V.split_vat(20000, 8) == (18519, 1481) and V.split_vat(20000, 10) == (18182, 1818) and all(sum(V.split_vat(n, p)) == n for n in range(1000, 90000, 777) for p in (8, 10)), "tách thuế cộng lại đúng số đã thu")
     check(V.vat_rate("2026-12-31") == 8 and V.vat_rate("2027-01-01") == 10, "thuế 8% hết 31/12/2026, 10% từ 01/01/2027")
 
-    ws = openpyxl.load_workbook(io.BytesIO(V.workbook(DAY, r)))["Bảng kê"]
+    ms = openpyxl.load_workbook(io.BytesIO(V.misa_file(DAY, r))); m = ms.worksheets[0]
+    head = ["Số thứ tự hóa đơn (*)", "Ngày hóa đơn", "Tên đơn vị mua hàng", "Mã số thuế", "Địa chỉ", "Người mua hàng", "Email", "Số điện thoại", "Căn cước công dân",
+            "Hình thức thanh toán (*)", "Thuế suất GTGT (%)", "Tiền thuế GTGT", "Tên hàng hóa/dịch vụ (*)", "ĐVT", "Số lượng", "Đơn giá", "Thành tiền"]
+    check(ms.sheetnames == ["Hóa đơn GTGT"] and [m.cell(9, i).value for i in range(1, 18)] == head, "tệp MISA giữ nguyên tên trang và 17 cột ở dòng 9 của mẫu")
+    row = [m.cell(10 + r.index(by["FT1"]), i).value for i in range(1, 18)]
+    check(row == [2, "26/12/2026", None, None, None, "Bán lẻ cho người tiêu dùng", "quantri2@synera.com.vn", None, None, "Chuyển khoản", 8, 1481,
+                  "Dịch vụ tiện ích trên nền tảng Xanh24 Go! mã đơn XUR559RTR", "Gói", 1, 18519, 18519], "một dòng MISA đúng từng cột, thuế + thành tiền = 20.000đ")
+    check(m.max_row == 15 and [m.cell(i, 1).value for i in range(10, 16)] == [1, 2, 3, 4, 5, 6] and all(m.cell(i, j).data_type != "f" for i in range(10, 16) for j in range(1, 18)),
+          "mỗi giao dịch một số thứ tự hoá đơn, không còn dòng ví dụ, không có công thức")
+    ws = openpyxl.load_workbook(io.BytesIO(V.check_file(DAY, r)))["Bảng kê"]
     check([ws.cell(5, i).value for i in (3, 4, 10)] == ["Tên hàng hoá, dịch vụ", "Người mua", "Tổng thanh toán"] and {ws.cell(i, 4).value for i in range(6, 12)} == {"Khách lẻ"}, "Excel có đủ cột, người mua là khách lẻ")
     check(ws.cell(12, 10).value == 1260000 and ws.cell(12, 7).value + ws.cell(12, 9).value == 1260000, "dòng cộng đúng tổng tiền")
     cell = [ws.cell(i, 14) for i in range(6, 12) if ws.cell(i, 14).value == "=HYPERLINK(1)"][0]
     check(cell.data_type == "s", "nội dung khách gõ không thành công thức Excel")
-    check(openpyxl.load_workbook(io.BytesIO(V.workbook(DAY, [])))["Bảng kê"].cell(6, 10).value == 0, "ngày không có giao dịch vẫn lập được bảng")
+    check(openpyxl.load_workbook(io.BytesIO(V.check_file(DAY, [])))["Bảng kê"].cell(6, 10).value == 0, "ngày không có giao dịch vẫn lập được bảng")
 
 box = Path(tmp) / "go-mail-outbox"
 mails = lambda: sorted(box.glob("*.eml")) if box.exists() else []
@@ -86,8 +95,8 @@ r = cron(); m = mails()
 check(r.status_code == 200 and r.json["days"][0]["n"] == 6 and len(m) == 1, "lượt sau gửi lại được, chỉ gửi từ ngày 26/12 trở đi")
 msg = email.message_from_string(m[0].read_text(encoding="utf-8"), policy=email.policy.default)
 att = list(msg.iter_attachments())
-check(msg["To"] == "quantri2@synera.com.vn" and "26/12/2026" in msg["Subject"] and att[0].get_filename() == "bang-ke-hoa-don-2026-12-26.xlsx"
-      and openpyxl.load_workbook(io.BytesIO(att[0].get_content())).sheetnames == ["Bảng kê", "Tổng hợp"], "email tới đúng địa chỉ, đính kèm Excel mở được")
+check(msg["To"] == "quantri2@synera.com.vn" and "26/12/2026" in msg["Subject"] and [a.get_filename() for a in att] == ["hoa-don-misa-2026-12-26.xlsx", "doi-chieu-2026-12-26.xlsx"]
+      and openpyxl.load_workbook(io.BytesIO(att[0].get_content())).sheetnames == ["Hóa đơn GTGT"], "email tới đúng địa chỉ, đính kèm Excel mở được")
 check("1.260.000đ" in msg.get_body(("plain",)).get_content(), "email ghi tổng tiền")
 cron(); check(len(mails()) == 1, "chạy lại không gửi trùng")
 with app.app_context():
@@ -104,7 +113,8 @@ down = False
 
 A = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"username": "admin", "password": "Admin@2026x"}).json["token"]}
 check(c.get("/api/admin/xu/invoice?day=" + DAY).status_code == 401 and c.post("/api/admin/xu/invoice/send?day=" + DAY).status_code == 401, "chưa đăng nhập thì không tải, không gửi được")
-r = c.get("/api/admin/xu/invoice?day=" + DAY, headers=A); check(r.status_code == 200 and r.data[:2] == b"PK", "quản trị tải được Excel")
+r = c.get("/api/admin/xu/invoice?day=" + DAY, headers=A); r2 = c.get("/api/admin/xu/invoice?kind=check&day=" + DAY, headers=A)
+check(r.data[:2] == r2.data[:2] == b"PK" and "hoa-don-misa" in r.headers["Content-Disposition"] and "doi-chieu" in r2.headers["Content-Disposition"], "quản trị tải được Excel")
 n = len(mails()); r = c.post("/api/admin/xu/invoice/send?day=" + DAY, headers=A); check(r.json["ok"] and r.json["to"] == "quantri2@synera.com.vn" and len(mails()) == n + 1, "quản trị gửi lại được email")
 check(c.get("/api/admin/xu/invoice?day=2099-01-01", headers=A).status_code == 400, "ngày chưa tới thì báo lỗi")
 s = json.load(open(os.path.join(ROOT, "vercel.json")))["schedules"]["xu-invoice"]
