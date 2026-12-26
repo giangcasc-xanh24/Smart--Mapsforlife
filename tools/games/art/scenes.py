@@ -47,19 +47,40 @@ def house(x,w,h,c,y,sh='2E7D5B'):
             for k in(-1,1): box((x+k*w*.23,y-.5,z),(w*.27,.08,.7),sh,.02); 
             box((x,y-.56,z-.45),(w*.86,.2,.07),'F2E6CF',.02)
     box((x,y-.51,.5),(w*.62,.08,.95),'5C3A26',.02); box((x,y-.7,1.12),(w*.95,.5,.07),(RE,YE,BL,GR)[int(abs(x)*3)%4],.02,r=(18,0,0))
+def bush(x,y,s=1,seed=1,fl=None):
+    random.seed(seed)
+    for i in range(6): a=i*2.4; q=0 if i==0 else .3; ball((x+q*math.cos(a)*s,y+q*math.sin(a)*s,.32*s),.3*s*random.uniform(.85,1.15),('3FA550','57BD63','2F8F46')[i%3],seg=20)
+    if fl:
+        for i in range(7): a=i*2.1; ball((x+.33*math.cos(a)*s,y+.3*math.sin(a)*s-.08,.55*s),.075*s,fl,seg=12)
 def pho():
-    world('CFE4FF',.7)
-    box((0,0,-.1),(16,22,.2),mat('7C838E',.85,0),0); box((0,0,.0),(6.12,8.12,.03),mat('8F97A3',.85,0),.01)
-    for i in range(7): box((-3+i,0,.02),(.035,8,.012),'E9EDF2',0)
-    for i in range(9): box((0,-4+i,.02),(6,.035,.012),'E9EDF2',0)
-    for i in range(-4,5): box((i*1.0,5.05,.005),(.5,.09,.012),'FFFFFF',0); box((i*1.0,-5.05,.005),(.5,.09,.012),'FFFFFF',0)
-    box((0,7.0,.08),(16,2.2,.24),'D7C9B4',.04); box((0,-7.2,.08),(16,2.2,.24),'D7C9B4',.04)
-    x=-4.4
-    for w,h,c in((1.5,3.9,'F3C24F'),(1.3,3.0,'EFA98A'),(1.55,4.4,'F6E3B2'),(1.3,3.4,'8FC7B5'),(1.5,4.1,'F3B13F'),(1.35,3.1,'E8D5B5'),(1.5,3.7,'F09E7A')): house(x+w/2,w,h*.92,c,7.6); x+=w+.03
-    for i,x in enumerate((-3.4,-1.2,1.2,3.4)): leafy((x,6.35,.2),.5,h=.9,seed=i)
-    for i,x in enumerate((-3.6,-1.9,2.1,3.7)): leafy((x,-6.7,.2),.62,h=.8,seed=i+7)
-    at(bench,(.1,-6.5,.2),0,.75); at(flower,(1.05,-6.6,.2),0,.7); at(flower,(-.9,-6.6,.2),0,.7)
-    sun(3.0,(38,14,-30)); e=math.radians(58); cam((0,1.0-20*math.cos(e),20*math.sin(e)),(0,1.0,0),7.83*1600/720)
+    "phố nhìn từ trên: bãi gạch sáng có đường tàu cắt ngang giữa hai nửa bãi, nhà phố cổ phía sau"
+    world('CFE0FF',.55)
+    box((0,0,-.1),(16,26,.2),mat('5C6577',.8,0),0)
+    # hai nửa bãi đỗ, gạch sáng
+    for k in(-1,1):
+        box((0,k*2.5,.0),(6.34,4.3,.07),'FFFFFF',.03); box((0,k*2.5,.025),(6.14,4.1,.06),mat('E9DDC8',.7,0),.02)
+        for i in range(6):
+            for j in range(4): box((-2.5+i,k*2.5-1.5+j,.055),(.93,.93,.025),mat(('F3E9D6','EADCC2')[(i+j)%2],.6,.1),.03)
+    # đường tàu
+    box((0,0,.0),(16,.86,.06),mat('8C7B6B',.95,0,bump=.8),.02)
+    for i in range(-22,23): box((i*.36,0,.05),(.17,.74,.05),'6B4630',.012)
+    for k in(-.24,.24): box((0,k,.1),(16,.06,.06),mat('C9D2DD',.25,.5,metal=.6),.01)
+    for i in range(-3,4):
+        for k in(-1,1): box((i*1.15,k*5.25,.005),(.6,.09,.012),'FFFFFF',0)
+    # vỉa hè sau, nhà
+    box((0,7.15,.08),(16,2.3,.26),mat('E7D3B5',.7,.1),.05); box((0,6.02,.1),(16,.14,.3),'F7F1E6',.03)
+    x=-4.5
+    for i,(w,h,c) in enumerate(((1.5,2.5,'FFC94D'),(1.35,2.0,'FF9E80'),(1.6,2.8,'FFF0C9'),(1.35,2.2,'7FD1BE'),(1.5,2.7,'FFB74D'),(1.4,2.1,'F5E1C0'),(1.5,2.5,'F58F8F'))): house(x+w/2,w,h,c,8.0,('1F7F5C','2E6FB7')[i%2]); x+=w+.03
+    for i,x in enumerate((-3.35,-1.15,1.15,3.35)): bush(x,6.75,1.15,i+2,(PI,YE)[i%2])
+    for i in range(9): ball((-4+i,6.45,1.35-.18*math.sin((i%3)*1.5)),(.17,.17,.15),mat((RE,YE)[i%2],.3,.5,.6))
+    tube([(-4.4+i*.55,6.45,1.55-.16*abs(math.sin(i*1.05))) for i in range(17)],.018,'4A3B33')
+    # vỉa hè trước
+    box((0,-7.3,.08),(16,2.6,.26),mat('E7D3B5',.7,.1),.05); box((0,-6.02,.1),(16,.14,.3),'F7F1E6',.03)
+    for i,x in enumerate((-3.4,3.4)): bush(x,-6.7,1.3,i+20,(YE,PI)[i%2])
+    # đèn báo tàu hai đầu
+    for k in(-1,1):
+        cyl((k*3.45,k*-.75,.5),.05,1.0,WH,b=0); box((k*3.45,k*-.75,1.05),(.5,.14,.24),SM,.05); [ball((k*3.45+j*.12,k*-.75-.08,1.05),.075,mat('FF4B3A',.2,.5,1.2)) for j in(-1,1)]
+    sun(3.0,(34,16,-30),(1,.95,.85)); e=math.radians(68); cam((0,-20*math.cos(e),20*math.sin(e)),(0,0,0),7.4*1600/720)
 def towr(p,s):
     with G(p,(0,0,0),s):
         ball((0,0,-.15),(2.6,1.3,.45),'5FA84A'); w='D8CDB4'
@@ -70,21 +91,23 @@ def towr(p,s):
         cyl((0,0,3.0),.62,.5,'9C6B4E',r2=.08,b=.02,v=4,r=(0,0,45)); ball((0,0,3.3),.1,RE)
         for x,y in((-1.7,.2),(1.8,.1),(1.4,.6)): leafy((x,y,.1),.6,seed=int(x*3)+9)
 def ho(ch=0):
-    world('A5D8FF',1.0); 
-    box((0,60,-.3),(200,120,.2),mat('58B7C9',.12,.8),0)
-    for i in range(26): leafy((-19+i*1.55,30+math.sin(i*2)*1.5,-.1),1.7,seed=i)
-    box((0,33,-.1),(60,5,.5),'6DB35A',0)
-    for x,y,z,q in((-9,50,17,2.2),(8,52,21,2.6),(-2,55,27,2.0)):
-        for j,(a,b,c) in enumerate(((0,0,1),(-1.3,-.2,.75),(1.3,-.15,.8),(.4,.5,.8))): ball((x+a*q,y,z+b*q),(c*q*1.1,1,c*q*.8),mat('FFFFFF',.9,0,.5))
-    towr((-.6,19,-.05),1.18)
-    # cầu Thê Húc
+    world('8CCBFF',.9)
+    # trời có dải mây, hồ, hàng cây
+    n=bpy.context.scene.world.node_tree
+    box((0,60,-.3),(240,120,.2),mat('3FB3C8',.08,.9),0)
+    for i in range(34): leafy((-26+i*1.55,34+math.sin(i*2)*1.6,-.1),1.9+.35*math.sin(i*1.7),('4DB45A','69C96B','36984C') if i%4 else ('FF9BB8','FFB3C9','F47FA2'),seed=i)
+    box((0,37,-.1),(80,5,.6),'7CC960',0)
+    for i,(x,w,h,c) in enumerate(((-15,3.4,6.5,'FFE1A8'),(-11.5,3,5.2,'FFC4A3'),(11,3.2,6.2,'BFE3D6'),(14.6,3.4,5.4,'FFE9C4'),(18.4,3,6.8,'F9C784'),(-19,3.3,5.6,'D8E6F5'))): box((x,42,h/2),(w,3,h),c,.08); box((x,42,h+.15),(w+.3,3.3,.35),'C75B3B',.05)
+    for x,y,z,q in((-10,52,17,2.0),(9,54,21,2.7),(-3,57,28,2.1),(15,57,30,1.8),(-15,57,34,2.2)):
+        for j,(a,b,c) in enumerate(((0,0,1),(-1.3,-.2,.75),(1.3,-.15,.8),(.4,.5,.8),(-.5,.4,.7))): ball((x+a*q,y,z+b*q),(c*q*1.1,1,c*q*.8),mat('FFFFFF',.9,0,.55))
+    towr((-.2,19,-.05),1.25)
     for i in range(13):
-        x=3.4+i*.62; z=.35+.75*math.sin(math.pi*(i+2)/16); box((x,16,z),(.66,.8,.1),'E5382B',.02,r=(0,-math.degrees(math.cos(math.pi*(i+2)/16))*.24*.8,0)); 
-        for y in(-.36,.36): box((x,16+y,z+.27),(.07,.06,.45),'E5382B',0); 
+        x=3.6+i*.62; z=.35+.75*math.sin(math.pi*(i+2)/16); box((x,16,z),(.66,.8,.1),'F0402F',.02,r=(0,-math.degrees(math.cos(math.pi*(i+2)/16))*.24*.8,0)); 
+        for y in(-.36,.36): box((x,16+y,z+.27),(.07,.06,.45),'F0402F',0); 
         box((x,15.62,z+.48),(.68,.06,.06),'C62A20',0)
         if i%2: box((x,16,z-.6),(.09,.5,1.2),'C62A20',0)
     if ch:
-        box((0,-2,-.3),(60,62,.4),'6DB35A',0); sun(3.0,(52,-16,-30)); cam((0,-6.4,3.1),(0,8,2.55),lens=26.4); return
+        box((0,-2,-.3),(80,30,.4),'7CC960',0); sun(3.0,(52,-16,-30)); cam((0,-6.4,3.1),(0,8,2.55),lens=26.4); return
     box((0,4,-.12),(7.4,24,.3),'E2CFAF',.05)
     for y in range(-7,17):
         for x in range(-3,4): box((x*1.0+(y%2)*.0,y*1.0,.035),(.94,.94,.03),('EBDCC0','E0CDA9','E6D5B5')[(x*3+y*5)%3],.02)
@@ -97,35 +120,44 @@ def ho(ch=0):
     sun(3.0,(52,-16,-30)); cam((0,-6.4,3.1),(0,8,2.55),lens=26.4)
 BW=[]
 def ghe_da(cv=0):
-    world('CDEBFF',.75); box((0,8,-1.3),(40,40,.2),'76BE5F',0)
-    for i in range(9): leafy((-8+i*2.0,9.5+(i%3),-1.3),1.9,seed=i,h=1.6)
-    leafy((-3.6,4.4,-1.3),1.6,h=2.2,seed=4); leafy((3.8,5.0,-1.3),1.5,h=2.2,seed=6)
-    box((0,4.6,-1.18),(30,2.2,.06),'E6D3B0',.02)
-    for x in(-2.3,2.4): cyl((x,6.3,.3),.06,3.2,DK,b=0); ball((x,6.3,2.0),.24,mat('FFF3C4',.3,.3,1))
-    st=mat('B9C0C6',.75,.05,bump=.6); 
-    box((0,0,-.15),(7.6,3.9,.3),st,.13); box((0,0,-.8),(4,2,1.2),'98A1A9',.1); box((0,-2.2,-1.17),(30,2.6,.1),'E6D3B0',.02)
-    ln='6B747C'; c0='CFD5DA'
-    box((0,0,.01),(5.0,2.7,.03),c0,.02)
-    for k in(-1,1): 
-        o=cyl((k*2.5,0,.008),1.35,.03,'F1C27A' ,b=0); o.scale=(.72,1,1)
-    box((0,0,.04),(5.0,2.7,.05),c0,.01)
-    for i in range(6): box((-2.5+i,0,.06),(.05,2.7,.03),ln,.01)
-    for y in(-1.35,0,1.35): box((0,y,.06),(5.05,.05,.03),ln,.01)
-    for k in(-1,1): 
-        o=tor((k*2.5,0,.02),1.35,.03,ln); o.scale=(.72,1,1)
+    "bàn đá nhìn chéo từ trên: ô cao rộng, viền đồng, sỏi to dễ đếm"
+    world('CDE6FF',.55); box((0,9,-1.6),(50,40,.2),mat('7CC662',.8,0),0)
+    for i in range(12): leafy((-10+i*1.9,12.5+(i%3)*1.2,-1.5),2.2,seed=i,h=1.5)
+    box((0,6.6,-1.45),(40,2.6,.08),mat('F0DDB9',.8,0),.02)
+    for x in(-3.6,3.6): cyl((x,8.4,.6),.07,4.0,DK,b=0); ball((x,8.4,2.7),.3,mat('FFF3C4',.3,.3,1.2))
+    for i,x in enumerate((-4.6,4.7)): bush(x,5.2,2.0,i+4,(PI,YE)[i%2])
+    m=mat('8FA3B5',.55,.25); box((0,-.9,-.35),(9.4,8.2,.5),m,.22); box((0,-.9,-.09),(8.9,7.7,.05),mat('A9BBCB',.5,.3),.02)
+    # khung bàn cờ gỗ
+    fr=mat('9C5B2E',.35,.6); ho=mat('F6E2BC',.5,.3)
+    cu=box((0,0,.0),(5.3,3.7,.26),fr,.1)
+    for k in(-1,1): o=cyl((k*2.62,0,.0),1.85,.26,fr,b=.05,v=72); o.scale=(.43,1,1)
+    for k in(-1,1): o=cyl((k*2.62,0,.09),1.68,.12,mat('E9A53A',.4,.5),b=.03,v=72); o.scale=(.4,1,1)
+    box((0,0,.1),(5.14,3.4,.14),fr,.02)
+    for i in range(5):
+        for j in(-1,1): box((-2+i,j*.83,.14),(.9,1.52,.1),ho if (i+(j>0))%2 else mat('FFF0D2',.5,.3),.09)
+    sun(2.7,(40,14,-30),(1,.95,.85)); light((0,-7,8),(0,0,0),6,160)
+    cam((0,-7.2,13.2),(0,1.02,.0),lens=34)
+    bpy.context.view_layer.update()
     if cv:
-        at(lambda:person(**P['ong_cu'],mood=2),(-1.3,2.6,-1.0),-8,1.35); at(lambda:person(**P['ba_cu'],mood=2),(1.4,2.6,-1.0),8,1.35)
+        at(lambda:person(**P['ong_cu'],mood=2),(-1.5,3.4,-1.0),-8,1.5); at(lambda:person(**P['ba_cu'],mood=2),(1.6,3.4,-1.0),8,1.5)
         random.seed(8)
         for x in range(5):
-            for y in(-.67,.67):
-                for j in range(4): ball((-2+x+random.uniform(-.25,.25),y+random.uniform(-.4,.4),.12),(.15,.13,.1),('E5383B','2F7DE1','FFC928','3DAA4C','F5F5F5')[random.randrange(5)],seg=16)
-        for k in(-1,1): ball((k*2.95,0,.25),(.32,.36,.24),'E8A317')
-    sun(2.7,(46,12,-30)); light((0,-6,7),(0,0,0),5,260)
-    cam((0,-7.6,8.9),(0,.95,.35),lens=28.8)
-    bpy.context.view_layer.update()
-    if not cv:
-        sc=bpy.context.scene; pr=lambda x,y,z=.05:[round(v,1) for v in (lambda c:(c.x*720,(1-c.y)*1600))(wcv(sc,sc.camera,V((x,y,z))))]
-        json.dump(dict(o=[pr(-2+i,-.67) for i in range(5)]+[pr(2.95,0)]+[pr(2-i,.67) for i in range(5)]+[pr(-2.95,0)],goc=[pr(-2.5,-1.35),pr(2.5,-1.35),pr(2.5,1.35),pr(-2.5,1.35)]),open('out/board.json','w'))
+            for y in(-.83,.83):
+                for j in range(5): ball((-2+x+random.uniform(-.25,.25),y+random.uniform(-.5,.5),.28),(.17,.15,.12),('E5383B','2F7DE1','FFC928','3DAA4C','F5F5F5')[random.randrange(5)],seg=20)
+        for k in(-1,1): ball((k*3.1,0,.36),(.36,.44,.28),'E8A317')
+    else:
+        sc=bpy.context.scene; pr=lambda x,y,z=.2:[round(v,1) for v in (lambda c:(c.x*720,(1-c.y)*1600))(wcv(sc,sc.camera,V((x,y,z))))]
+        json.dump(dict(o=[pr(-2+i,-.83) for i in range(5)]+[pr(2.96,0)]+[pr(2-i,.83) for i in range(5)]+[pr(-2.96,0)],goc=[pr(-2.6,-1.75),pr(2.6,-1.75),pr(2.6,1.75),pr(-2.6,1.75)]),open('out/board.json','w'))
+def phong_choi():
+    "tường phòng êm, để kệ và đồ chơi phía trước nổi hẳn lên"
+    world('DCE8FF',.7); box((0,3.2,6),(16,.2,18),'8FB6F2',0)
+    for i in range(-7,8): box((i*.9,3.09,6),(.42,.02,18),mat('9BC0F6',.8,0),0)
+    box((0,3.02,1.5),(16,.12,.34),WH,.04); box((0,3.05,.7),(16,.08,1.5),'F4F7FF',.02); box((0,0,-.1),(16,8,.2),mat('E3B381',.45,.4),0)
+    for i in range(-8,9): box((i*.9,0,.005),(.03,8,.012),'C99461',0)
+    P=[(-3.6+i*.6,2.85,8.6-.5*math.sin(i/12*math.pi)) for i in range(13)]; tube(P,.025,WH)
+    for i,p in enumerate(P): shape([(-.2,.0),(.2,0),(0,-.42)],.03,(YE,'FF8A8A',TE,'B892FF')[i%4],.015,p=(p[0],2.8,p[2]))
+    at(plant,(-2.9,1.2,0),0,1.0); at(teddy,(2.8,1.0,0),-12,.85)
+    sun(2.4,(46,-14,-28)); light((0,-5,8),(0,2,4),6,300); cam((0,-11.6,4.7),(0,0,3.75),lens=34)
 def quan():
     world('FFE9C9',.7); box((0,4,2.5),(16,.3,19),mat('F2BE55',.8,0,bump=1.2),0); box((0,0,-.1),(16,12,.2),'C9B79A',0)
     box((0,3.8,.35),(16,.1,.8),'C98E35',.02)
@@ -154,7 +186,7 @@ def quay():
     sun(2.6,(40,14,-20)); cam((0,-3.8,9),(0,.35,0),6.4)
 def soi():
     pass
-SC=dict(ho_chay=(lambda:ho(1),720,1600,0),phong=(phong,720,1600,0),pho=(pho,720,1600,0),ho=(ho,720,1600,0),ghe_da=(ghe_da,720,1600,0),ghe_da_bia=(lambda:ghe_da(1),720,1600,0),quan=(quan,720,1600,0),ke=(ke,520,270,1),quay=(quay,720,600,1))
+SC=dict(ho_chay=(lambda:ho(1),720,1600,0),phong_choi=(phong_choi,720,1600,0),phong=(phong,720,1600,0),pho=(pho,720,1600,0),ho=(ho,720,1600,0),ghe_da=(ghe_da,720,1600,0),ghe_da_bia=(lambda:ghe_da(1),720,1600,0),quan=(quan,720,1600,0),ke=(ke,520,270,1),quay=(quay,720,600,1))
 ITEMS=SC
 if __name__=='__main__':
     os.makedirs('out/s',exist_ok=True)

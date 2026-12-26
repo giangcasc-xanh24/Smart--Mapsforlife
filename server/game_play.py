@@ -75,6 +75,14 @@ def _day_spent(uid, conn=None):
     return -int((conn.execute(sql, a).fetchone() if conn else q(sql, a, one=True))["s"] or 0)
 
 
+def _bought(uid, slug, conn=None):
+    """Món đã trả Xu trong game này, đọc từ sổ cái: trang bị mua một lần không mất theo máy, không bị thu tiền hai lần."""
+    if not uid:
+        return []
+    sql, a = "SELECT DISTINCT ref_id FROM xu_ledger WHERE account_id=? AND kind='game' AND ref_id LIKE ?", (uid, slug + ":%")
+    return sorted(r["ref_id"].split(":", 1)[1] for r in (conn.execute(sql, a).fetchall() if conn else q(sql, a)))
+
+
 def _u18(uid):
     a = tui_xu._age(uid) if uid else None
     return a is not None and a < 18
@@ -132,6 +140,21 @@ def art(p):
     return res
 
 
+_KV = []
+
+
+def kit_ver():
+    """Dấu phiên bản của khung và kho hình: đổi một trong hai là máy người chơi tải lại, không ghép game mới với hình cũ."""
+    if not _KV:
+        h = hashlib.sha256(S._read("kit.js").encode())
+        for d, ds, fs in os.walk(os.path.join(S.WEB, "art")):
+            ds.sort()
+            for f in sorted(fs):
+                h.update(f"{f}{os.path.getsize(os.path.join(d, f))}".encode())
+        _KV.append(h.hexdigest()[:10])
+    return _KV[0]
+
+
 @gplay.route("/games/khung/<slug>")
 def frame(slug):
     r, test = _game(slug)
@@ -143,7 +166,7 @@ def frame(slug):
     v = hashlib.sha256(code.encode()).hexdigest()[:10]
     t = f"&t={request.args['t']}" if test else ""
     res = Response('<!DOCTYPE html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Xanh24 Games</title>'
-                   f'<body><script src="/games/kit.js"></script><script src="/games/ma/{slug}.js?v={v}{t}"></script></body></html>', mimetype="text/html")
+                   f'<body><script src="/games/kit.js?v={kit_ver()}"></script><script src="/games/ma/{slug}.js?v={v}{t}"></script></body></html>', mimetype="text/html")
     res.headers["Content-Security-Policy"] = (f"sandbox allow-scripts; default-src 'none'; script-src 'self' {o}; style-src 'unsafe-inline'; img-src 'self' {o} data:; font-src 'self' {o}; "
                                               "connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
     res.headers["Cache-Control"] = "no-store"
@@ -186,7 +209,7 @@ def api_game(slug):
         sv = q("SELECT data FROM game_saves WHERE account_id=? AND game_id=?", (uid, r["id"]), one=True)
     pay = test or (c["xu_on"] and tui_xu.enabled())
     return _cookie(jsonify(ok=True, id=r["id"], slug=slug, title=r["title"], how=r["how"], test=test, login=bool(uid), levels=min(r["levels"], TEST_LEVELS) if test and r["status"] not in ("ready", "live", "hidden") else r["levels"],
-                           prices=S._jl(r["prices"], {}) if pay else {}, bal=1000 if test else _bal(uid), save=S._jl(sv["data"], {}) if sv else None, left=None if test else _left(uid, who, r["id"]), rest=REST,
+                           prices=S._jl(r["prices"], {}) if pay else {}, bal=1000 if test else _bal(uid), save=S._jl(sv["data"], {}) if sv else None, bought=[] if test or not pay else _bought(uid, slug), left=None if test else _left(uid, who, r["id"]), rest=REST,
                            cap=c["xu_cap_u18"] if _u18(uid) else c["xu_cap"]), new)
 
 
@@ -248,6 +271,8 @@ def api_spend(slug):
 
     def body(conn, op_id):
         w = tui_xu._wallet(conn, uid)
+        if d.get("keep") and item in _bought(uid, slug, conn):
+            return {"ok": True, "price": 0, "bal": int(w["xu_mua"] + w["xu_thuong"])}
         if _day_spent(uid, conn) + price > cap:
             raise tui_xu.XuError(f"Hôm nay bạn đã dùng gần hết mức {cap} Xu cho Games. Mai chơi tiếp nhé, các ván vẫn miễn phí.", 429)
         t, m = tui_xu._split_cost(w, price, True)

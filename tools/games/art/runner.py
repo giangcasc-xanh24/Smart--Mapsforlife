@@ -31,4 +31,4 @@ for w in W:
 if __name__=='__main__':
     os.makedirs('out/r',exist_ok=True)
     for n in sys.argv[2:] or list(ITEMS):
-        w,ph,po=ITEMS[n]; reset(240,320,int(sys.argv[1])); run(ph,po,**W[w]); light((-3,5,6),(0,0,1),3,460); light((4,4,3),(0,0,1),4,150,(.8,.9,1)); light((0,-5,4),(0,0,1),3,220,(1,.92,.8)); cam((0,8,3.6),(0,0,1.47),3.45); shoot(f'out/r/{n}.png')
+        w,ph,po=ITEMS[n]; reset(360,480,int(sys.argv[1])); run(ph,po,**W[w]); light((-3,5,6),(0,0,1),3,460); light((4,4,3),(0,0,1),4,150,(.8,.9,1)); light((0,-5,4),(0,0,1),3,220,(1,.92,.8)); cam((0,8,3.6),(0,0,1.47),3.45); shoot(f'out/r/{n}.png')

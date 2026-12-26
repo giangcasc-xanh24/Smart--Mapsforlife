@@ -131,8 +131,9 @@ BANNED = re.compile(r"\b(đảng|chính phủ|thủ tướng|chủ tịch nướ
 BAD_CODE = re.compile(r"\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts|eval|Function|Worker|SharedWorker|localStorage|sessionStorage|indexedDB|cookie|postMessage|opener|parent|top\.|location|navigator|innerHTML|outerHTML|"
                       r"insertAdjacentHTML|document|window|globalThis|self|constructor|__proto__|import|require|getImageData|toDataURL|setInterval|alert|confirm|prompt)\b")
 MAX_CODE, MAX_FIX, STALE, WORK_TRIES = 48000, 5, 40 * 60, 3
-PRICE = {"don-nha": {"bua": 15, "tron": 10, "gio": 10, "tiep": 20}, "go-ket": {"cau": 15, "goi": 10, "tim": 10, "tiep": 20}, "chay-bo": {"khien": 15, "nam": 10, "nuoc": 10, "tiep": 20},
-         "o-an-quan": {"goi": 10, "lui": 10}, "tra-da": {"mat": 10, "nhanh": 15, "tiep": 20}}
+# Vật phẩm dùng một lần, và trang bị (từ 40 Xu) mua một lần dùng mãi
+PRICE = {"don-nha": {"bua": 15, "tron": 10, "gio": 10, "tiep": 20, "dong_ho": 60, "den_ke": 40}, "go-ket": {"cau": 15, "goi": 10, "tim": 10, "tiep": 20, "bo_dam": 60, "dong_ho_ga": 40, "ghi_tau": 50},
+         "chay-bo": {"khien": 15, "nam": 10, "nuoc": 10, "tiep": 20, "giay_bay": 60, "ao_giap": 80, "tui_nam": 50}, "o-an-quan": {"goi": 10, "lui": 10, "so_tay": 50, "nghi_lai": 60}, "tra-da": {"mat": 10, "nhanh": 15, "tiep": 20}}
 
 
 # ------------------------------------------------------------------ tiện ích
@@ -168,11 +169,15 @@ def init_games(log=print):
 
 def seed(log=print):
     """Ngày đầu: 50 kịch bản và 5 game làm tay để anh Giang có cái duyệt ngay. Chỉ nạp một lần."""
-    if not enabled() or meta("seed") or q("SELECT 1 x FROM game_scripts LIMIT 1", one=True):
+    if not enabled():
         return 0
     with open(os.path.join(ROOT, "server", "game_seed.json"), encoding="utf-8") as fh:
         d = json.load(fh)
+    if meta("seed") or q("SELECT 1 x FROM game_scripts LIMIT 1", one=True):
+        renew_hand(d, log)
+        return 0
     set_meta("seed", 1)
+    set_meta("hand_rev", d["rev"])
     day, t = day_of(), now()
     for x in d["scripts"]:
         s = dict(zip(CK, x["s"]))
@@ -181,11 +186,36 @@ def seed(log=print):
         if x.get("slug"):
             gm = d["games"][x["slug"]]
             ex("INSERT INTO games(script_id,slug,title,how,aud,levels,status,qc,shots,prices,built_at,created_at,updated_at) VALUES(?,?,?,?,?,5,'test',?,?,?,?,?,?)",
-               (sid, x["slug"], x["title"], gm["how"], x["aud"], _dj(gm["qc"]), _dj({k: f"/games/anh/{x['slug']}-{k}.webp" for k in ("home", "v1", "v3", "v5")}), _dj(PRICE[x["slug"]]), t, t, t))
+               (sid, x["slug"], x["title"], gm["how"], x["aud"], _dj(gm["qc"]), _dj(hand_shots(x["slug"], d["rev"] if x["slug"] in d["renew"] else 0)), _dj(PRICE[x["slug"]]), t, t, t))
     for k in ("lessons_day", "final_day"):
         set_meta(k, day)
     log(f"  (Xưởng game: nạp {len(d['scripts'])} kịch bản, {len(d['games'])} game của ngày đầu)")
     return len(d["scripts"])
+
+
+def hand_shots(slug, rev=0):
+    """Ảnh chụp trong repo; bản làm lại mang tên mới (…-r2-v1) để trình duyệt không hiện ảnh cũ đã lưu."""
+    return {k: f"/games/anh/{slug}-{f'r{rev}-' if rev else ''}{k}.webp" for k in ("home", "v1", "v3", "v5")}
+
+
+def renew_hand(d, log=print):
+    """Game làm tay vừa được làm lại trong repo: đưa bản mới lên đúng một lần, bỏ bản AI sửa dở. Game anh Giang đã duyệt thì máy chơi lại đủ 30 ván, game chờ duyệt thì về lại Game test.
+    Không đụng tới game đang mở cho khách, đã ẩn, đã loại, hay bản AI đang làm sâu sau khi anh Giang duyệt."""
+    if _int(meta("hand_rev"), 0, 9999) >= d["rev"]:
+        return 0
+    set_meta("hand_rev", d["rev"])
+    n = 0
+    for slug in d["renew"]:
+        r = q("SELECT * FROM games WHERE slug=?", (slug,), one=True)
+        if not r or r["status"] in ("live", "hidden", "rejected") or r["code"] and r["status"] in ("deep", "deepcheck", "ready"):
+            continue
+        deep = r["levels"] > 5
+        ex("UPDATE games SET code='', good='', status=?, how=?, qc=?, shots=?, prices=?, error='', tries=0, claimed_at=0, built_at=?, updated_at=? WHERE id=?",
+           ("deepcheck" if deep else "test", d["games"][slug]["how"], _dj(d["games"][slug]["qc"]), _dj(hand_shots(slug, d["rev"])), _dj(PRICE[slug]), now(), now(), r["id"]))
+        ex("DELETE FROM game_meta WHERE k=?", (f"best:{r['id']}",))
+        n += 1
+    log(f"  (Xưởng game: đưa {n} game làm tay bản mới lên)")
+    return n
 
 
 def cfg():
@@ -319,6 +349,12 @@ Người chơi: """ + "; ".join(f"{k} = {v}" for k, v in AUD.items()) + """.
 Phong cách hình: đồ chơi 3D bóng tròn, màu tươi, ánh sáng ấm, bối cảnh Việt Nam đời thường (phố cổ, công viên, quán trà đá, văn phòng, nhà nhỏ).
 Mỗi ván 1 đến 3 phút, tự chạy trên canvas 720 rộng, thao tác bằng chạm, kéo hoặc vuốt.
 Kiếm Xu: vật phẩm trợ giúp giá cố định, ghi giá rõ, dùng được ngay, và lời mời chơi tiếp khi suýt thắng. Người không trả Xu vẫn qua được mọi ván.
+ANH GIANG DẶN, game nào cũng phải có, thiếu là loại:
+- Ý tưởng phải có một nét riêng chưa game nào có, gắn với đời sống Việt Nam. Na ná game đang phổ biến là bị trả lại.
+- Hai ván đầu cầm tay chỉ việc: người chưa từng chơi, kể cả người già, hiểu ngay phải làm gì và vì sao được điểm.
+- Có bất ngờ nhỏ gây cười trong lúc chơi, như chú chó chạy ngang đường, tàu hoả hú còi đi qua.
+- Tiêu Xu vào đâu phải thấy ngay: vật phẩm dùng trong ván, và trang bị mua một lần dùng mãi.
+- Đồ hoạ gọn gàng, nét, cao cấp. Khó hiểu hoặc xấu là người chơi bỏ ngay.
 LUẬT CỨNG: không cờ bạc, không bài lá, không rương hay vòng quay may rủi, không đổi thưởng ra tiền. Không bạo lực máu me, rượu bia, thuốc lá, chính trị, tôn giáo. Không lấy tên, nhân vật, hình của game hoặc thương hiệu khác. Mọi lứa tuổi 00+."""
 
 
@@ -342,10 +378,15 @@ CODE_ART = "\n\n" + ART
 
 def _assets():
     out = {}
-    for k in ("i", "c", "v", "s"):
+    for k in ("i", "c", "v", "s", "f"):
         p = os.path.join(WEB, "art", k)
         out[k] = sorted(f[:-5] for f in os.listdir(p) if f.endswith(".webp")) if os.path.isdir(p) else []
     return out
+
+
+def _scenes():
+    """Cảnh nền chơi được; ảnh bìa và ảnh lẻ thì không kể."""
+    return [x for x in _assets()["s"] if not x.endswith("_bia") and x != "quay"]
 
 
 def step_ideas(day, n):
@@ -355,7 +396,7 @@ def step_ideas(day, n):
     ms, au = few(MECH, "mech")[:10], few(AUD, "aud")
     d = _ai(WORLD + lessons_text(),
             f"Nghĩ {min(10, n)} kịch bản game MỚI. Dùng lần lượt các kiểu chơi: " + "; ".join(f"{m} ({MECH[m]})" for m in ms) + ". Ưu tiên nhóm người chơi: " + ", ".join(au[:3]) + " rồi tới các nhóm khác."
-            "\nKho hình có sẵn để lên hình ngay: đồ vật " + ", ".join(_assets()["i"]) + "; nhân vật " + ", ".join(x for x in _assets()["c"] if "_vui" not in x and "_buon" not in x) + "; xe " + ", ".join(sorted({x.rsplit("_", 1)[0] for x in _assets()["v"]})) + "; cảnh " + ", ".join(_assets()["s"]) +
+            "\nKho hình có sẵn để lên hình ngay: đồ vật " + ", ".join(_assets()["i"]) + "; nhân vật " + ", ".join(x for x in _assets()["c"] if "_vui" not in x and "_buon" not in x) + "; xe " + ", ".join(sorted({x.rsplit("_", 1)[0] for x in _assets()["v"]})) + "; con vật chạy, bay " + ", ".join(_assets()["f"]) + "; cảnh " + ", ".join(_scenes()) +
             ".\nKhông được giống các kịch bản đã có:\n" + "\n".join("- " + x for x in names[:120]) +
             '\n\nTrả về DUY NHẤT JSON: {"games":[{"title":"tên game tiếng Việt, 2 đến 5 từ","pitch":"chơi thế nào, vui ở đâu, ≤35 từ","mech":"mã kiểu chơi","aud":"mã nhóm người chơi",'
             '"loop":"một ván diễn ra thế nào, thắng thua ra sao, ≤45 từ","grow":"ván 1 tới 30 thêm gì mới, ≤35 từ","xu":"2 đến 3 vật phẩm và lúc nào người chơi muốn dùng, ≤35 từ"}]}', 5000)
@@ -448,17 +489,19 @@ def _coder():
     return (WORLD + CODE_ART + "\n\nBạn cũng là lập trình viên game JavaScript giỏi. Mỗi game là MỘT tệp gọi X24Kit.start({...}) đúng một lần, chạy trên khung sau.\n" + kit[:kit.index("*/") + 2] +
             """
 ĐỐI TƯỢNG G: W=720, H, oy, top, bot, t (giây từ đầu ván), n (số ván), rnd() ngẫu nhiên theo ván, int(a,b), pickOf(mảng), shuffle(mảng);
-img(tên, x, y, rộng, {rot,alpha,dark,flip,base}), scene(tên?), shadow(x,y,rộng), panel(x,y,w,h,màu,bo), text(chữ, x, y, cỡ, màu, viền);
-tween(obj, {thuộc tính: đích}, giây, 'out'|'io'|'back'|'in'|'lin', xong, trễ), wait(giây, xong), busy(); burst(x,y,màu,số), say(x,y,chữ,{size,col}), snd('tap'|'pick'|'drop'|'pop'|'coin'|'bump'|'go'|'jump'|'tick'|'wrong'), shake(n);
-hud([{ic:'i/tim', v:'3', warn:false}]) gọi mỗi update; win(1..3 sao), lose('lý do ngắn'), toast(chữ).
-KHO HÌNH (chỉ dùng đúng các tên này, khai trong sprites): đồ vật i/{""" + ",".join(a["i"]) + "}; nhân vật c/{" + ",".join(a["c"]) + "}; xe v/{" + ",".join(a["v"]) + "} (đuôi 0 đầu xe sang phải, 1 lên trên, 2 sang trái, 3 xuống dưới); cảnh nền 720×1600: " + ", ".join(x for x in a["s"] if x not in ("ke", "quay", "ghe_da_bia", "quan_bia", "pho_bia", "ho_bia")) + """.
+img(tên, x, y, rộng, {rot,alpha,dark,flip,base}), scene(tên?, khoá, paint(c)) vẽ kèm phần đứng yên như kệ, bàn, lưới lên nền một lần cho nhẹ, shadow(x,y,rộng), panel(x,y,w,h,màu,bo), text(chữ, x, y, cỡ, màu, viền);
+tween(obj, {thuộc tính: đích}, giây, 'out'|'io'|'back'|'in'|'lin', xong, trễ), wait(giây, xong), busy(); burst(x,y,màu,số), say(x,y,chữ,{size,col}), own('id trang bị') true nếu đã mua; cached(khoá, x, y, w, h, fn(c,w,h)) vẽ một lần rồi dùng lại, cho kệ, khung, bàn; snd('tap'|'pick'|'drop'|'pop'|'coin'|'bump'|'go'|'jump'|'tick'|'wrong'|'bell'|'bark'|'flap'|'horn'), shake(n);
+hud([{ic:'i/tim', v:'3', warn:false}]) gọi mỗi update, warn: true khi sắp thua để khung chuyển sang nhạc thúc giục; win(1..3 sao), lose('lý do ngắn'), toast(chữ).
+KHO HÌNH (chỉ dùng đúng các tên này, khai trong sprites): đồ vật i/{""" + ",".join(a["i"]) + "}; nhân vật c/{" + ",".join(a["c"]) + "}; xe v/{" + ",".join(a["v"]) + "} (đuôi 0 đầu xe sang phải, 1 lên trên, 2 sang trái, 3 xuống dưới; nhìn từ trên xuống, vẽ rộng G.size(tên).width / 448 * 3.4 ô cho đúng tỷ lệ, xe thường dài 2 ô, xe buýt và xe tải 3 ô); con vật f/{" + ",".join(a["f"]) + "}: dải 6 khung hình nhìn sang phải, vẽ G.frame('f/cho', khung 0–5, 6, 1, x, y, rộng, {base,flip}); cảnh nền 720×1600: " + ", ".join(_scenes()) + """.
 YÊU CẦU
 0. Đọc kỹ chuẩn hình và chuyển động ở trên: đồ hoạ chỉn chu và chuyển động mượt được chấm nặng nhất, không đạt là bị trả lại.
-1. Đúng 5 ván đầu, khó dần: ván 1 ai cũng qua trong một phút và có gợi ý bằng hình; ván 5 phải nghĩ. Mỗi ván thêm một điều mới.
+1. Đúng 5 ván đầu, khó dần: ván 1 ai cũng qua trong một phút; ván 5 phải nghĩ. Mỗi ván thêm một điều mới.
 2. Đề sinh bằng G.rnd và luôn có lời giải (xếp ngược từ lời giải, hoặc tự giải thử trước khi giao).
 3. Mọi thứ nằm giữa G.top và G.bot, chỗ bấm to từ 80 đơn vị. Chữ từ 26 trở lên, tiếng Việt có dấu, ngắn. Nền lưới hoặc mặt bàn vẽ bằng G.panel để đồ vật nổi rõ trên cảnh.
 4. Có nhịp phản hồi: tween khi di chuyển, burst + snd khi ăn điểm, say khi liên hoàn, shake khi hỏng. Đồ vật có bóng đổ.
 5. 2 đến 3 boosters giúp ích thật (id chữ thường không dấu, icon lấy từ kho i/), và cont mời chơi tiếp khi thua nếu hợp. Không vật phẩm may rủi.
+   shop 2 đến 3 trang bị mua một lần dùng mãi, có ích ở mọi ván, trong game hỏi G.own(id). Không có trang bị vẫn thắng được.
+   steps 2 đến 3 bước "Cách chơi", mỗi bước một câu dưới 16 từ và một hình đúng nghĩa. guide() bắt buộc: ở ván 1 và 2 luôn chỉ đúng nước nên đi lúc này, kèm một câu nói rõ vì sao; trả về null khi đang diễn hình.
 6. bot() phải tự thắng được cả 5 ván ở mức chơi bình thường: mỗi lần gọi đi một nước hợp lệ tốt nhất, bỏ qua khi G.busy().
 7. Chỉ dùng X24Kit, Math, Date.now và ngữ cảnh canvas c. Cấm document, window, mạng, lưu trữ, hẹn giờ. Không vòng lặp vô hạn. Dưới 14 KB, viết gọn, không chú thích thừa.
 VÍ DỤ MẪU ĐẠT CHUẨN
@@ -485,7 +528,9 @@ def lint(code):
     e += ["từ bị cấm: " + x for x in sorted({m.group(0).lower() for t in re.findall(r"'[^'\n]*'|\"[^\"\n]*\"|`[^`]*`", code) for m in BANNED.finditer(t)})[:4]]
     a = _assets()
     have = {f"{k}/{n}" for k in a for n in a[k]}
-    e += [f"không có hình {x}" for x in sorted({m for m in re.findall(r"['\"]([icvs]/[a-z0-9_]+)['\"]", code) if m not in have and not m.endswith("_")})[:8]]
+    e += [f"không có hình {x}" for x in sorted({m for m in re.findall(r"['\"]([icvsf]/[a-z0-9_]+)['\"]", code) if m not in have and not m.endswith("_")})[:8]]
+    if "X24Kit.start(" in code and not (re.search(r"\bguide\b\s*[:(]", code) and re.search(r"\bsteps\b\s*:", code)):
+        e.append("thiếu hướng dẫn: phải khai steps và hàm guide() chỉ nước đi trong hai ván đầu")
     return e
 
 
@@ -559,7 +604,7 @@ def judge_look(r):
     if not shots:
         raise ValueError("chưa có ảnh chụp")
     if r["slug"] != "don-nha":
-        content += [{"type": "text", "text": "ẢNH MỐC, đúng 80 điểm ở mọi mặt, chỉ để so, không chấm:"}, _shot("/games/anh/don-nha-v3.webp"), {"type": "text", "text": "ẢNH CẦN CHẤM:"}]
+        content += [{"type": "text", "text": "ẢNH MỐC, đúng 80 điểm ở mọi mặt, chỉ để so, không chấm:"}, _shot("/games/anh/moc-80.webp"), {"type": "text", "text": "ẢNH CẦN CHẤM:"}]
     for k, u in list(shots.items())[:4]:
         content += [{"type": "text", "text": {"home": "Màn mở đầu"}.get(k, "Ván " + k[1:])}, _shot(u)]
     les = [x for x in active_lessons() if x["kpi"] in game_kpi.ART_KEYS or x["updated_by"] != "AI"][:12]
@@ -859,12 +904,15 @@ def code_for(r):
     return _read(r["slug"] + ".js") if re.fullmatch(r"[a-z0-9-]+", r["slug"]) and os.path.isfile(p) else ""
 
 
-def clean_prices(boosters, cont):
-    """Giá Xu máy chủ đặt cho vật phẩm AI khai: món thứ nhất 15, các món sau 10, chơi tiếp 20. Sửa được ở trang quản trị."""
+def clean_prices(boosters, cont, shop=None):
+    """Giá Xu máy chủ đặt cho vật phẩm AI khai: món thứ nhất 15, các món sau 10, chơi tiếp 20, trang bị dùng mãi 60, 50, 40. Sửa được ở trang quản trị."""
     ids = [_s(b.get("id"), 20) for b in boosters if isinstance(b, dict)][:3] if isinstance(boosters, list) else []
     out = {i: 15 if k == 0 else 10 for k, i in enumerate(ids) if re.fullmatch(r"[a-z0-9_]{2,20}", i)}
     if isinstance(cont, dict) and re.fullmatch(r"[a-z0-9_]{2,20}", _s(cont.get("id"), 20)):
         out[_s(cont.get("id"), 20)] = 20
+    for k, b in enumerate([b for b in shop if isinstance(b, dict)][:3] if isinstance(shop, list) else []):
+        if re.fullmatch(r"[a-z0-9_]{2,20}", _s(b.get("id"), 20)):
+            out.setdefault(_s(b.get("id"), 20), (60, 50, 40)[k])
     return out
 
 
@@ -911,7 +959,7 @@ def worker_done():
     qc = dict(_jl(r["qc"], {}), levels=lv, **qs)
     if "pass1" not in qc or r["levels"] <= 5 and not _int(qc.get("fix"), 0, 99):
         qc["pass1"] = int(not errs)
-    pr = _jl(r["prices"], {}) or clean_prices(info.get("boosters"), info.get("cont"))
+    pr = dict(clean_prices(info.get("boosters"), info.get("cont"), info.get("shop")), **_jl(r["prices"], {}))      # giá anh Giang đã sửa thì giữ
     st = "fix" if errs else "look" if shots else "test" if r["levels"] <= 5 else "ready"
     ex("UPDATE games SET status=?, error=?, qc=?, shots=?, prices=?, how=?, claimed_at=0, tries=0, updated_at=? WHERE id=?",
        (st, "; ".join(errs)[:1500], _dj(qc), _dj(shots or _jl(r["shots"], {})), _dj(pr), _s(info.get("how"), 200) or r["how"], now(), r["id"]))
@@ -1043,11 +1091,11 @@ def admin_set(gid):
     act, who, fb, qc = d.get("action"), g.user["username"], _s(d.get("feedback"), 800), _jl(r["qc"], {})
     up = lambda st, **k: ex("UPDATE games SET status=?, decided_by=?, updated_at=?" + "".join(f", {c}=?" for c in k) + " WHERE id=?", (st, who, now(), *k.values(), gid))
     clean = dict(qc, fix=0, look_n=0, look_fix=0)
-    if act == "approve":            # duyệt bản test → làm sâu. Game làm tay đã có sẵn 30 ván nên chỉ cần máy chơi hết
+    if act == "approve":            # duyệt bản test → làm sâu. Game làm tay đã có sẵn 30 ván nên chỉ cần máy chơi hết, trừ khi anh Giang có dặn thêm
         if r["status"] != "test":
             return jsonify(error="Game không ở mục Game test"), 409
-        if r["code"]:
-            up("deep", good=r["code"], feedback=fb, tries=0, error="", qc=_dj(clean))
+        if r["code"] or fb and code_for(r):
+            up("deep", code=code_for(r), good=code_for(r), feedback=fb, tries=0, error="", qc=_dj(clean))
         else:
             up("deepcheck", levels=30, feedback=fb, tries=0, claimed_at=0, error="", qc=_dj(clean))
         kick()

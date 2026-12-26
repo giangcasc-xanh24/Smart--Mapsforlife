@@ -109,7 +109,9 @@ def light(p,to,size,power,col=(1,.95,.88)):
     d=bpy.data.lights.new('l','AREA'); d.size=size; d.energy=power; d.color=col; o=bpy.data.objects.new('l',d); bpy.context.collection.objects.link(o)
     o.location=p; o.rotation_euler=(V(to)-V(p)).to_track_quat('-Z','Y').to_euler(); return o
 def studio(k=1.0):
-    light((-3,-4,6),(0,0,.5),3,420*k); light((5,-3,3),(0,0,.5),4,130*k,(.8,.9,1)); light((1,5,5),(0,0,.8),2.5,260*k,(1,.92,.8))
+    "đèn chính ấm từ trái trên, đèn viền sau lưng làm mép vật sáng lên, đèn mát lấp bóng"
+    bg=bpy.context.scene.world.node_tree.nodes.get('Background'); bg.inputs[1].default_value=.5
+    light((-3,-4,6),(0,0,.5),2.2,480*k,(1,.95,.86)); light((5,-3,3),(0,0,.5),4,110*k,(.75,.86,1)); light((2.5,5,4.5),(0,0,.8),2,380*k,(1,.94,.84)); light((-5,2,2),(0,0,.6),2,120*k,(.8,.9,1))
 def cam(p,to,scale=None,lens=50):
     d=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',d); bpy.context.collection.objects.link(o); o.location=p
     o.rotation_euler=(V(to)-V(p)).to_track_quat('-Z','Y').to_euler()

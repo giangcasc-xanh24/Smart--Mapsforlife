@@ -197,13 +197,28 @@ def am():
 def bep():
     cyl((0,0,.3),.75,.55,'5B5F69',b=.08); cyl((0,0,.56),.62,.08,mat('FF6A1A',.5,0,1.4),b=.02)
     for i in range(-3,4): limb((i*.18,-.6,.64),(i*.18,.6,.64),.025,'2B2D33')
-ITEMS=dict(cay_to=treebig,den_duong=denduong,rao=rao,sao=sao,khien=khien,nam=nam,am_tra=am,bep=bep,soi_do=lambda:pebble(RE),soi_xanh=lambda:pebble(BL),soi_vang=lambda:pebble(YE),soi_la=lambda:pebble(GR),soi_trang=lambda:pebble('F1EFE8'),soi_quan=lambda:pebble('F2A20C',(.7,.62,.52)),gau=teddy,bong=beachball,qua_do=lambda:gift(RE),qua_xanh=lambda:gift('2E8B4E'),xe=car,sach=books,cay=plant,coc=mug,vit=duck,dong_ho=clock,khoi=cube,thong=tree,trang=lamp,banh_chung=tet,non_la=cone_hat,tat=sock,den_long=lantern,may_anh=camera,laptop=book_laptop,hoa=flower,
+def tay():
+    "bàn tay chỉ việc: găng trắng, ngón trỏ duỗi lên góc trái"
+    g=mat('FFD2A6',.45,.25); e=mat('FFC998',.45,.25)
+    limb((-.16,0,.75),(-.52,-.04,1.72),.17,g,.155); box((.12,0,.42),(.82,.42,.78),g,.2,r=(0,-20,0))
+    for i,(x,z) in enumerate(((.12,.86),(.38,.76),(.58,.6))): limb((x,-.05,z),(x-.09,-.34,z-.22),.165-.01*i,g if i!=1 else e)
+    limb((-.28,-.12,.3),(-.42,-.3,.72),.15,g,.13)
+    cyl((.3,0,-.08),.36,.34,mat('8A4BF0',.3,.6),r=(0,-20,0),b=.08); tor((.24,0,.08),.35,.07,mat('FFC921',.25,.7),r=(0,-20,0))
+def mu():
+    "mũ lưỡi trai"
+    ball((0,0,.5),(.72,.72,.62),mat('E5383B',.35,.4)); box((0,0,.1),(1.6,1.6,.5),mat('E5383B'),.02) if 0 else None
+    ball((.62,-.28,.42),(.62,.5,.09),mat('C6282C',.35,.4),r=(0,8,-22)); ball((0,0,1.13),.09,mat('FFC921')); a=shape(star(),.06,mat('FFC921',.2,.8),.03,s=.26); a.location=(.2,-.68,.66); a.rotation_euler=R((76,0,14))
+def chuong():
+    "chuông vàng nơ đỏ"
+    y=mat('FFC21A',.18,.9,.08)
+    ball((0,0,.95),(.5,.5,.55),y); cyl((0,0,.55),.7,.8,y,r2=.46,b=.12); tor((0,0,.2),.68,.1,mat('F09A0E',.2,.8)); ball((0,-.1,.06),(.2,.2,.18),mat('B4540A',.25,.7)); tor((0,0,1.56),.15,.06,mat('F09A0E',.2,.8),r=(90,0,0)); bow((0,-.5,1.3),.8,RE)
+ITEMS=dict(tay=tay,chuong=chuong,mu=mu,cay_to=treebig,den_duong=denduong,rao=rao,sao=sao,khien=khien,nam=nam,am_tra=am,bep=bep,soi_do=lambda:pebble(RE),soi_xanh=lambda:pebble(BL),soi_vang=lambda:pebble(YE),soi_la=lambda:pebble(GR),soi_trang=lambda:pebble('F1EFE8'),soi_quan=lambda:pebble('F2A20C',(.7,.62,.52)),gau=teddy,bong=beachball,qua_do=lambda:gift(RE),qua_xanh=lambda:gift('2E8B4E'),xe=car,sach=books,cay=plant,coc=mug,vit=duck,dong_ho=clock,khoi=cube,thong=tree,trang=lamp,banh_chung=tet,non_la=cone_hat,tat=sock,den_long=lantern,may_anh=camera,laptop=book_laptop,hoa=flower,
  tra_da=trada,nhan_tran=nhantran,tra_chanh=trachanh,ca_phe=caphe,huong_duong=huongduong,keo_lac=keolac,ngo=ngo,khoai=khoai,
  xu=coin,nuoc=bottle,chuoi=banana,giay=shoe,tim=heart,set=lightning,bua=hammer,tron=shuffle,dong_cat=hourglass,bong_den=bulb,cup=trophy,noi=cone,thung_rac=bin_,ghe_da=bench,da=rock)
 if __name__=='__main__':
     want=sys.argv[2:] or list(ITEMS); os.makedirs('out/i',exist_ok=True)
     for n in want:
-        reset(256,256,int(sys.argv[1])); ITEMS[n](); studio()
+        reset(400,400,int(sys.argv[1])); ITEMS[n](); studio()
         bpy.context.view_layer.update()
         c=cam((1.3,-7,3.4),(0,0,.72),2.3)
         fit(1.03)
