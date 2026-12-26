@@ -30,7 +30,7 @@ const IC = {
   gate: '<path d="M5 21V6M3 21h4M5 9l16-4M5 12l16-4M21 5v3"/>', print: '<path d="M7 9V3h10v6M7 18H4v-8h16v8h-3M7 14h10v7H7z"/>', brief: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3M3 12h18"/>',
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
-const LOGO = '<a class="logo" href="/" aria-label="Về trang chủ Xanh24 Go!"><span>Xanh<em>24</em></span><i>GO!</i></a>', HOME = '<a class="home" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Trang chủ</a>';
+const LOGO = '<a class="logo" href="/" aria-label="Về trang chủ Xanh24 Go!"><img src="/assets/brand/logo-ngang.png" alt=""></a>', HOME = '<a class="home" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Trang chủ</a>';
 
 /* ---------- thời gian, số ---------- */
 const TZ = {timeZone: "Asia/Ho_Chi_Minh"};
@@ -588,7 +588,7 @@ function feed(ev) { return listOr(ev, e => { const x = FE[e.type] || ["", ""]; r
 
 async function start(fresh) {
   if (!TOKEN) return login();
-  try { ME = await api("me"); } catch (e) { if (e.status === 401) return signout(); if (e.code === "off" || e.status >= 500 || !e.status) { $("#app").innerHTML = `<div style="max-width:520px;margin:18vh auto;padding:20px;text-align:center">${LOGO.replace('class="logo"', 'class="logo" style="color:var(--nv)"')}<div class="note" style="margin-top:20px">${esc(e.message)}</div><button class="btn" onclick="location.reload()">Thử lại</button></div>`; return; } TOKEN = null; login(); throw e; }
+  try { ME = await api("me"); } catch (e) { if (e.status === 401) return signout(); if (e.code === "off" || e.status >= 500 || !e.status) { $("#app").innerHTML = `<div style="max-width:520px;margin:18vh auto;padding:20px;text-align:center">${LOGO}<div class="note" style="margin-top:20px">${esc(e.message)}</div><button class="btn" onclick="location.reload()">Thử lại</button></div>`; return; } TOKEN = null; login(); throw e; }
   if (fresh && ME.role === "letan") history.replaceState(null, "", href("front-desk"));
   if (ME && ME.role !== "tenant") comAuto();
   await route();
