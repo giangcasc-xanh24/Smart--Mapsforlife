@@ -40,7 +40,7 @@
     if (/^\/(giai-tri|films|phim-ngan)(\/|$)/.test(path)) return 'gt';
     if (/^\/guest(\/|$)/.test(path)) return 'mai';
     if (/^\/(partner|go\/app)(\/|$)/.test(path)) return 'qc';
-    if (/^\/(tien-ich|scan)(\/|$)/.test(path)) return 'ti';
+    if (/^\/(tien-ich|scan|games)(\/|$)/.test(path)) return 'ti';
     if (/^\/dashboard\/user/.test(path)) return /^#(profile|xu)/.test(location.hash) ? '' : 'kp';
     return '';
   }

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#008B3E">
+<title>Games · Xanh24 Go!</title>
+<meta name="description" content="Trò chơi nhẹ, vui của Xanh24, chơi ngay trên web, không cần tải. Dành cho mọi lứa tuổi.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/x24-ui.css">
+<style>
+main{padding:26px 0 56px;min-height:60vh}
+h1{font-size:clamp(1.55rem,4vw,2.3rem);line-height:1.2;margin:0 0 14px;font-weight:800;letter-spacing:-.02em}
+.cats{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;margin-bottom:18px}.cats::-webkit-scrollbar{display:none}
+.cats button{flex:none;min-height:44px;padding:0 17px;border-radius:999px;border:1.5px solid var(--li);background:#fff;font:700 .95rem/1 "Be Vietnam Pro",system-ui,sans-serif;color:var(--tx);cursor:pointer}.cats [aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+:focus-visible{outline:3px solid var(--g2);outline-offset:2px}.no{color:var(--mu);padding:12px 0;max-width:60ch}
+.nt{margin:34px 0 0;color:var(--mu);font-size:.93rem;line-height:1.6;max-width:75ch}
+@media(max-width:760px){main{padding:16px 0 30px}.cats{margin:0 -14px 14px;padding:2px 14px}}[hidden]{display:none!important}
+</style>
+<script src="/js/x24-auth.js"></script>
+</head>
+<body>
+<script src="/js/x24-topbar.js" data-hide=".hd"></script>
+<header class="hd"><div class="wrap">
+  <a class="logo" href="/" aria-label="Xanh24 Go! trang chủ"><img src="/assets/brand/logo-doc.png" alt="Xanh24 Go!"></a>
+  <nav class="nav" aria-label="Menu chính">
+    <a href="/">Trang chủ</a><a href="/kham-pha">Khám phá</a><a href="/giai-tri">Giải trí</a><a href="/partner">Quảng cáo</a><a href="/tien-ich" class="on">Tiện ích</a><a href="/tui-xu">Túi Xu</a>
+  </nav>
+  <div class="sp"></div>
+  <a class="btn sec sm" href="/guest/">Hỏi Mai</a><span data-x24me></span>
+</div></header>
+<main><div class="wrap">
+  <h1>Games</h1>
+  <div class="cats" id="ca" role="group" aria-label="Lọc game" hidden></div>
+  <div class="gm" id="ls"></div>
+  <p class="no" id="no" hidden></p>
+  <p class="nt">Mọi lứa tuổi 00+. Chơi miễn phí, vật phẩm trợ giúp dùng Xu Go! và luôn hỏi trước khi trừ. Không đổi thưởng, không quy ra tiền. Chơi quá 180 phút một ngày sẽ ảnh hưởng xấu đến sức khoẻ.</p>
+</div></main>
+<footer class="ft"><div class="wrap"><div data-x24foot></div></div></footer>
+<script src="/js/x24-foot.js"></script>
+<script src="/js/x24-games.js"></script>
+<script>
+(function () {
+  var $ = function (s) { return document.getElementById(s); }, no = function (t) { $('no').hidden = false; $('no').textContent = t; };
+  X24Games.load().then(function (d) {
+    if (!d.items.length) return no('Những game đầu tiên đang được hoàn thiện. Bạn quay lại sau ít hôm nhé.');
+    var show = function (k) { $('ls').innerHTML = X24Games.cards(d.items.filter(function (g) { return !k || g.aud === k; })); }, ks = Object.keys(d.aud).filter(function (k) { return d.items.some(function (g) { return g.aud === k; }); });
+    show(''); if (ks.length < 2) return; $('ca').hidden = false;
+    $('ca').innerHTML = [['', 'Tất cả']].concat(ks.map(function (k) { return [k, d.aud[k]]; })).map(function (x) { return '<button type="button" data-k="' + x[0] + '" aria-pressed="' + !x[0] + '">' + x[1] + '</button>'; }).join('');
+    $('ca').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; [].forEach.call($('ca').children, function (x) { x.setAttribute('aria-pressed', x === b); }); show(b.dataset.k); };
+  }).catch(function () { no('Chưa tải được danh sách game, bạn kiểm tra mạng rồi mở lại trang nhé.'); });
+})();
+</script>
+<script src="/js/x24-tabbar.js" defer></script>
+</body>
+</html>

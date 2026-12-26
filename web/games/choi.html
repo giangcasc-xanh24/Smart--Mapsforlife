@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2B2360">
+<title>Xanh24 Games</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<style>
+@font-face{font-family:"Baloo 2";src:url(/games/art/baloo2.woff2) format("woff2");font-weight:500 800;font-display:swap}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#2B2360;overflow:hidden;overscroll-behavior:none;font-family:"Baloo 2",system-ui,sans-serif}
+iframe{position:fixed;inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);width:100%;height:calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom));border:0;display:block}
+.tst{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(4px + env(safe-area-inset-bottom));z-index:3;pointer-events:none;color:#fff;font-weight:700;font-size:12px;text-shadow:0 1px 2px #1D0B52,0 0 4px #1D0B52;white-space:nowrap}
+.ov{position:fixed;inset:0;z-index:5;display:grid;place-items:end center;background:rgba(30,16,84,.6);padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
+.cd{width:100%;max-width:400px;background:#FFFBF0;color:#2D1B5E;border-radius:28px;padding:24px 20px 20px;text-align:center;box-shadow:0 6px 0 #D9C48F,0 18px 40px rgba(10,0,50,.45);animation:u .25s cubic-bezier(.3,1.4,.5,1)}@keyframes u{from{transform:translateY(40px);opacity:0}}
+.cd h2{margin:0 0 4px;font-size:26px;line-height:1.2;font-weight:800;color:#5B22B5}.cd p{margin:0 0 14px;font-size:17px;line-height:1.35;font-weight:600;color:#574A7C}.cd .p{display:flex;align-items:center;justify-content:center;gap:8px;font-size:30px;font-weight:800;margin:2px 0 6px}.cd .p img{width:38px;height:38px;object-fit:contain}
+.cd button,.cd a{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:10px;border:0;border-radius:18px;font:800 20px/1.2 "Baloo 2",system-ui,sans-serif;cursor:pointer;text-decoration:none;color:#fff;background:linear-gradient(#FFA53C,#FF6A00);box-shadow:0 4px 0 #BE4700}
+.cd .g{background:linear-gradient(#3DD16F,#1D9A4B);box-shadow:0 4px 0 #0F6E33}.cd .w{color:#5B33B8;background:linear-gradient(#fff,#E6E9FA);box-shadow:0 4px 0 #B9C0EA}.cd :disabled{opacity:.6}:focus-visible{outline:3px solid #6CC7FF;outline-offset:2px}
+@media(min-width:760px){.ov{place-items:center}}[hidden]{display:none!important}@media(prefers-reduced-motion:reduce){.cd{animation:none}}
+</style>
+<script src="/js/x24-auth.js"></script>
+</head>
+<body>
+<span class="tst" id="tst" hidden>Bản thử · Xu thử, không trừ thật</span>
+<script>
+(function () {
+  'use strict';
+  var slug = location.pathname.split('/').filter(Boolean)[1] || '', tk = new URLSearchParams(location.search).get('t') || '', qs = tk ? '?t=' + encodeURIComponent(tk) : '';
+  var $ = function (s) { return document.querySelector(s); }, api = '/api/games/' + slug, G = null, fr = null, KEY = 'x24g:' + slug + (tk ? ':thu' : '');
+  var tok = function () { try { return (window.X24Auth && X24Auth.token && X24Auth.token()) || localStorage.getItem('x24_cms_token') || ''; } catch (e) { return ''; } };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }, num = function (n) { return Number(n || 0).toLocaleString('vi-VN'); };
+  function call(p, body) {
+    var h = { 'content-type': 'application/json' }, t = tok(); if (t) h.authorization = 'Bearer ' + t;
+    return fetch(api + p + qs, body ? { method: 'POST', headers: h, body: JSON.stringify(body), keepalive: p === '/ping' } : { headers: h, cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return {}; }); }).catch(function () { return { ok: false, error: 'Mất mạng rồi, bạn thử lại nhé' }; });
+  }
+  var local = function (v) { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+  var tell = function (m) { if (fr) fr.contentWindow.postMessage(Object.assign({ x24g: 1 }, m), '*'); };
+  function ask(html, on) { var o = document.createElement('div'); o.className = 'ov'; o.innerHTML = '<div class="cd" role="dialog" aria-modal="true">' + html + '</div>'; document.body.appendChild(o); o.onclick = function (e) { var a = e.target.closest('[data-a]'); if (a) on(a.dataset.a, o, a); }; var f = o.querySelector('button,a'); if (f) f.focus({ preventScroll: true }); return o; }
+  var exit = function () { flush(); location.href = tk ? '/admin#/games/test' : '/games'; };
+
+  // ---------------- giờ chơi: chỉ đếm khi đang trong ván và trang đang mở
+  var on = false, sec = 0, cnt = { begins: 0, wins: 0, loses: 0 }, long = 0, rested = false;
+  setInterval(function () { if (!on || document.hidden || $('.ov')) return; sec++; long++; if (G.left != null && --G.left <= 0) return stop(); if (!rested && long >= G.rest) { rested = true; rest(); } if (sec >= 30) flush(); }, 1000);
+  function flush() { if (!sec && !cnt.begins && !cnt.wins && !cnt.loses) return; var b = Object.assign({ sec: sec }, cnt); sec = 0; cnt = { begins: 0, wins: 0, loses: 0 }; call('/ping', b).then(function (r) { if (r.left != null) { G.left = r.left; if (r.left <= 0) stop(); } }); }
+  addEventListener('pagehide', flush); document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
+  function rest() { tell({ k: 'pause' }); ask('<h2>Nghỉ mắt một chút nhé</h2><p>Bạn đã chơi được một tiếng. Đứng dậy đi lại vài phút rồi chơi tiếp sẽ khoẻ hơn. Chơi quá 180 phút một ngày sẽ ảnh hưởng xấu đến sức khoẻ.</p><button type="button" class="g" data-a="n">Chơi tiếp</button><button type="button" class="w" data-a="x">Để mai chơi</button>', function (a, o) { o.remove(); if (a === 'x') exit(); }); }
+  function stop() { if (stop.y) return; stop.y = 1; on = false; tell({ k: 'pause' }); flush(); ask('<h2>Hết giờ chơi hôm nay</h2><p>Bạn dưới 18 tuổi chơi tối đa 60 phút một game và 180 phút tất cả game mỗi ngày. Tiến độ đã được lưu, mai chơi tiếp nhé!</p><button type="button" class="g" data-a="x">Về mục Games</button>', exit); }
+
+  // ---------------- tiêu Xu: luôn hiện giá, luôn hỏi
+  var NAME = {};
+  function spend(m) {
+    var price = G.prices[m.item], done = function (r) { tell({ k: 'r', rid: m.rid, ok: !!(r && r.ok), bal: r && r.bal }); }, idem = Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    if (!price) return done();
+    if (G.test) return done({ ok: true });
+    var back = encodeURIComponent(location.pathname);
+    if (!G.login) return void ask('<h2>Đăng nhập để dùng Xu</h2><p>Vật phẩm này giá ' + num(price) + ' Xu. Đăng nhập thì tiến độ chơi cũng được lưu trên mọi máy.</p><a data-a="l" href="/events/?login=1&next=' + back + '">Đăng nhập</a><button type="button" class="w" data-a="n">Để sau</button>', function (a, o) { if (a === 'n') { o.remove(); done(); } });
+    if (G.bal < price) return void ask('<h2>Chưa đủ Xu</h2><p>Vật phẩm giá ' + num(price) + ' Xu, bạn đang có ' + num(G.bal) + ' Xu dùng được trong Games. Xu tặng chỉ để mời Mai.</p><a href="/tui-xu" target="_blank" rel="noopener" data-a="t">Mở Túi Xu</a><button type="button" class="w" data-a="n">Chơi tiếp không cần</button>', function (a, o) { o.remove(); done(); if (a === 't') G.stale = 1; });
+    ask('<h2>Dùng ' + num(price) + ' Xu?</h2><div class="p"><img src="/games/art/i/xu.webp" alt="">' + num(price) + ' Xu</div><p>Bạn đang có ' + num(G.bal) + ' Xu. Xu đã dùng không hoàn lại.</p><button type="button" data-a="y">Dùng ' + num(price) + ' Xu</button><button type="button" class="w" data-a="n">Thôi</button>', function (a, o, b) {
+      if (a === 'n') { o.remove(); return done(); }
+      b.disabled = true; b.textContent = 'Đang xử lý…';
+      call('/spend', { item: m.item, level: m.level, idem: idem, price: price }).then(function (r) {
+        if (r.ok) { G.bal = r.bal; o.remove(); return done(r); }
+        o.remove(); ask('<h2>Chưa dùng được</h2><p>' + esc(r.error || 'Có lỗi, bạn thử lại nhé') + '</p><button type="button" class="g" data-a="n">Đóng</button>', function (x, p) { p.remove(); done(); });
+      });
+    });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && G && G.stale) { G.stale = 0; call('').then(function (r) { if (r.ok && r.bal != null) { G.bal = r.bal; tell({ k: 'bal', bal: r.bal }); } }); } });
+
+  var sT; addEventListener('message', function (e) {
+    var m = e.data; if (!fr || e.source !== fr.contentWindow || !m || m.x24g !== 1 || !G) return;
+    if (m.k === 'ready') { tell({ k: 'init', s: { save: G.save || {}, bal: G.bal, prices: G.prices, max: G.levels, test: G.test, login: G.login } }); if (G.left != null && G.left <= 0) stop(); }
+    else if (m.k === 'save' && m.data && typeof m.data === 'object') { G.save = m.data; local(m.data); if (G.login && !G.test) { clearTimeout(sT); sT = setTimeout(function () { call('/save', { data: G.save }); }, 900); } }
+    else if (m.k === 'spend') spend(m);
+    else if (m.k === 'begin') { on = true; cnt.begins++; }
+    else if (m.k === 'end') { on = false; cnt[m.win ? 'wins' : 'loses']++; flush(); }
+    else if (m.k === 'exit') exit();
+  });
+
+  call('').then(function (r) {
+    if (!r.ok) return void ask('<h2>Không mở được game</h2><p>' + esc(r.error || 'Bạn thử lại sau nhé') + '</p><button type="button" class="g" data-a="x">Về mục Games</button>', exit);
+    G = r; document.title = r.title + ' · Xanh24 Games'; $('#tst').hidden = !r.test;
+    var l = local(), a = r.save, st = function (x) { return x && x.st ? Object.keys(x.st).length : 0; }; G.save = a && st(a) >= st(l) ? a : l || a || {};    // chơi khi chưa đăng nhập xong rồi mới đăng nhập: giữ bản đi xa hơn
+    fr = document.createElement('iframe'); fr.title = r.title; fr.setAttribute('sandbox', 'allow-scripts'); fr.allow = 'autoplay'; fr.src = '/games/khung/' + slug + qs; document.body.prepend(fr);
+  });
+})();
+</script>
+</body>
+</html>

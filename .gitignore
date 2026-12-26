@@ -20,3 +20,4 @@ tools/film/node_modules/
 
 # mô hình nghe "Mai ơi" (32 MB), CI tải về khi build: android/tai-mo-hinh.sh
 android/mai/src/main/assets/vi.zip
+tools/games/node_modules/

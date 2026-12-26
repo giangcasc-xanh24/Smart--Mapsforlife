@@ -37,6 +37,11 @@ def _go_app():
 
 
 # (id, tên, đường dẫn mở, đang bật?, mô tả cho Mai). Chỉ ghi điều khách dùng được thật hôm nay, không ghi kế hoạch.
+def _games_live():
+    import game_studio
+    return game_studio.enabled() and bool(q("SELECT 1 x FROM games WHERE status='live' LIMIT 1", one=True))
+
+
 CATALOG = [
     ("K1", "Films Xanh24 · kênh hài X24 Comedy", "/films", _on("film_studio"),
      "Kênh phim hài ngắn của chính Xanh24, ra mắt 24/12/2026, ngày nào cũng có tập mới. Hai nhân vật: Linh cá sấu (cô gái háu ăn, lanh mồm, nhân vật ảo) và "
@@ -46,7 +51,10 @@ CATALOG = [
     ("K18", "Khám phá", "/kham-pha", None,
      "Tab đầu tiên ở chân trang trên điện thoại: tìm và xem Địa điểm, Sự kiện, Ẩm thực ở Hà Nội trong một trang, xem quán và điểm đến gần mình, mở bản đồ."),
     ("K19", "Giải trí", "/giai-tri", None,
-     "Tab Giải trí ở chân trang trên điện thoại: poster các tập phim hài X24 Comedy, bấm vào là xem. Hiện chưa có trò chơi."),
+     "Tab Giải trí ở chân trang trên điện thoại: poster các tập phim hài X24 Comedy, bấm vào là xem. Trò chơi nằm ở mục Games trong tab Tiện ích."),
+    ("K20", "Xanh24 Games", "/games", _games_live,
+     "Mục Games trong tab Tiện ích: trò chơi nhẹ của chính Xanh24, chơi ngay trên web hoặc app, không cần tải, miễn phí, mọi lứa tuổi. Vật phẩm trợ giúp mua bằng Xu Go! (Xu thưởng hoặc Xu nạp, không dùng được Xu tặng), "
+     "luôn hỏi trước khi trừ; không mua vẫn chơi được hết. Không đổi thưởng, không rút tiền. Người dưới 18 tuổi chơi tối đa 60 phút một game, 180 phút một ngày."),
     ("K3", "Sự kiện Hà Nội", "/events/", _on("x24_events"), "Sự kiện, lễ hội, trận bóng tâm điểm ở Hà Nội, cập nhật tự động; lưu, thích, thêm vào lịch."),
     ("K4", "Lịch chiếu phim", "/events/phim", _on("x24_cinema"), "Phim đang chiếu và giờ chiếu ở các rạp Hà Nội (khác với Films Xanh24 là phim hài ngắn của Xanh24)."),
     ("K5", "Trò chuyện với Mai", "/guest/", _on("x24_guest"),

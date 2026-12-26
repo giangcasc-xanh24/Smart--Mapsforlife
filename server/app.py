@@ -47,6 +47,9 @@ from ai_usage import aiu, init_usage  # noqa: E402
 from mai_qa import qa as mai_qa_bp, init_qa  # noqa: E402
 from mai_kpi import kpi as mai_kpi_bp, init_kpi  # noqa: E402
 from film_studio import studio as film_studio_bp, init_studio  # noqa: E402
+from game_studio import gstudio as game_studio_bp, init_games  # noqa: E402
+from game_play import gplay as game_play_bp  # noqa: E402
+from game_kpi import gkpi as game_kpi_bp  # noqa: E402
 from film_kpi import fkpi  # noqa: E402
 from film_comments import fcm  # noqa: E402
 from film_social import fsoc  # noqa: E402
@@ -130,6 +133,9 @@ app.register_blueprint(aiu)
 app.register_blueprint(mai_qa_bp)
 app.register_blueprint(mai_kpi_bp)
 app.register_blueprint(film_studio_bp)
+app.register_blueprint(game_studio_bp)
+app.register_blueprint(game_play_bp)
+app.register_blueprint(game_kpi_bp)
 app.register_blueprint(fkpi)
 app.register_blueprint(fcm)
 app.register_blueprint(fsoc)
@@ -1985,6 +1991,7 @@ def create_app():
         init_usage(log=lambda m: print(m))  # bảng ai_usage (chi phí AI) chỉ khi XANH24_AI_USAGE=1
         init_qa(log=lambda m: print(m))  # kho hỏi–đáp theo nghĩa của Mai chỉ khi XANH24_QA_CACHE=1
         init_kpi(log=lambda m: print(m))  # KPI + báo cáo hằng ngày của Mai (mai_reports, mai_lessons) chỉ khi XANH24_MAI_KPI=1
+        init_games(log=lambda m: print(m))  # Xưởng game AI + mục Games (bảng game_*) chỉ khi XANH24_GAMES=1
         init_studio(log=lambda m: print(m))  # Xưởng phim AI (bảng film_*) chỉ khi XANH24_STUDIO=1
         ad_review.init_ad_review(log=lambda m: print(m))  # rà soát quảng cáo (logo AI + nội dung) chỉ khi XANH24_AD_REVIEW=1
         init_reviews(log=lambda m: print(m))  # bảng poi_reviews (đánh giá địa điểm) chỉ khi XANH24_REVIEWS=1
@@ -2015,6 +2022,11 @@ def create_app():
                 mai_seed.seed(log=lambda m: print(m))  # tài liệu đào tạo Mai nạp sẵn từ server/mai_docs/*.json
             except Exception as e:
                 print(f"  (mai_seed lỗi {type(e).__name__}: {e})")
+            try:
+                import game_studio
+                game_studio.seed(log=lambda m: print(m))  # 50 kịch bản + 5 game của ngày đầu, chỉ nạp một lần
+            except Exception as e:
+                print(f"  (game_studio.seed lỗi {type(e).__name__}: {e})")
             try:
                 import mai_platform
                 mai_platform.sync(log=lambda m: print(m))  # Mai biết tính năng mới của nền tảng, bỏ câu trả lời cũ đã lưu
