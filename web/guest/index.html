@@ -579,6 +579,7 @@ function bubble(m, prevSrc, idx) {
   if (m.choices && m.choices.length && idx === (CHAT.msgs || []).length - 1 && !CHAT.offer)
     h.push(`<div class="chs">${m.choices.map(c => `<button data-pick="${esc(c.ask)}"><span>${esc(c.emoji || "✨")}</span>${esc(c.label)}</button>`).join("")}</div>`);
   if (m.spots && m.spots.length) h.push(`<div class="spots">${m.spots.map(spot).join("")}</div>`);
+  if (m.odd && idx === (CHAT.msgs || []).length - 1) h.push(`<div class="spots"><button class="geo" data-me="${esc(m.q)}">Đúng là tôi, nhập mã số</button></div>`); /* máy chưa nhận ra giọng chủ */
   if (m.need) h.push(`<div class="spots"><button class="geo" data-geo="${esc(m.q)}">${IC.pin || "📍"} Dùng vị trí của tôi</button></div>`);
   return h.join("");
 }
@@ -1081,6 +1082,7 @@ function chatView() {
     const fk = ev.target.closest("[data-fbk]"); if (fk) { ev.preventDefault(); return fbVote(fk.dataset.fbk); }
     const g = ev.target.closest("[data-geo]"); if (g) { ev.preventDefault(); g.disabled = true; g.textContent = "Đang lấy vị trí…";
       return getGeo().then(() => ask(g.dataset.geo)).catch(e => { g.disabled = false; g.textContent = e.message; }); }
+    const me = ev.target.closest("[data-me]"); if (me) { ev.preventDefault(); return X24Voice.ask("Nhập mã số để Mai nhận ra bạn").then(y => { if (y) ask(me.dataset.me); }); }
     const wk = ev.target.closest("[data-wpk]"); if (wk) { ev.preventDefault(); const [mid, v] = wk.dataset.wpk.split("|"); (WP[mid] = WP[mid] || {}).sel = +v; WP[mid].err = ""; return wRefresh(mid); }
     const wg = ev.target.closest("[data-wgo]"); if (wg) { ev.preventDefault(); return wTop(wg.dataset.wgo); }
     const wd = ev.target.closest("[data-wdl]"); if (wd) { ev.preventDefault(); return wDownload(wd.dataset.wdl); }
@@ -1109,7 +1111,7 @@ function chatView() {
     if (b.classList.contains("on")) return speakStop(); const m = (CHAT.msgs || [])[+b.dataset.say]; if (m) speakMsg(m.a, b); });
   if ($("#qM")) $("#qM").addEventListener("click", () => { if (window.MaiSpeak) MaiSpeak.prime(); });
   // Hỏi bằng giọng nói: nói xong tự gửi (xem /js/mai-voice.js)
-  if (window.MaiVoice) MaiVoice.attach({btn: $("#qM"), input: $("#qI"), lang: () => (CHAT && CHAT.lang) || "vi", onText: t => ask(t),
+  if (window.MaiVoice) MaiVoice.attach({btn: $("#qM"), input: $("#qI"), lang: () => (CHAT && CHAT.lang) || "vi", onText: t => ask(t, true),
     onState: (s, note) => { const h = $("#vH"); if (h) h.textContent = note || ""; if (window.MaiMusic) MaiMusic.mic(s === "listen" || s === "busy"); }});
   wakeUi();
   const lg = $("#log"); lg.scrollTop = lg.scrollHeight;
@@ -1161,21 +1163,21 @@ function speakMsg(text, btn, after) {
     const h = $("#vH"); if (h) h.textContent = lang === "en" ? "This browser has no English voice to read aloud." : "Trình duyệt này chưa có giọng đọc tiếng Việt. Thử mở bằng Microsoft Edge hoặc điện thoại."; }});
   if (sp && sp.then) sp.then(r => { if (r === false) end(); }, end);
 }
-function ask(text) {
+function ask(text, spoken) {
   text = String(text || "").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 3000);
   if (!text || BUSY) return;
   if (THE) return X24App.ask(text);
   if (ATHOME.test(text) && Date.now() - GEOAT > 30000) GEO = null;
   BUSY = true;
-  const byVoice = VOICE; VOICE = false; if (window.MaiWake) MaiWake.pause("ask", true);
+  const byVoice = VOICE; VOICE = false; if (window.X24Voice && !byVoice && !spoken) X24Voice.drop(); /* câu gõ chữ: bỏ kết luận của lần nghe trước chưa gửi đi */ if (window.MaiWake) MaiWake.pause("ask", true);
   if (window.MaiSpeak) MaiSpeak.prime(); // đang trong lúc khách bấm: mở khoá phát tiếng (iPhone), dừng câu đang đọc
   const lg = $("#log"); document.body.classList.add("talk"); document.body.classList.remove("back"); { const h = $("#hello"); if (h && h.classList.contains("msg")) h.remove(); }
   if (!(CHAT && CHAT.msgs && CHAT.msgs.length)) lg.innerHTML = "";
   lg.insertAdjacentHTML("beforeend", `<div class="msg q">${esc(text)}</div><div class="typing" id="ty"><i></i><i></i><i></i> Mai đang nghĩ...</div>`);
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qI").style.height = "41px"; $("#qB").disabled = true;
   let odd = false; // nghe ra giọng khác chủ tài khoản
-  Promise.all([ensureChat(), window.X24Voice ? X24Voice.take() : true]).then(([c, me]) => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text, ...((odd = !me) ? {str: 1} : {}), ...(GEO ? {geo: GEO} : {}), ...(window.MaiMusic && MaiMusic.playing() ? {mus: 1} : {}), ...(window.MaiMusic ? {mv: 1, scr: MaiMusic.scr()} : {})}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, home: j.home || null, weather: j.weather || null, go_ad: j.go_ad || null, tel: j.tel || null, quiet: !!j.quiet, eld: j.eld || "", care: j.care || "", call: j.call || null, music: j.music || null, news: j.news || null, products: j.products || null, shop_q: j.shop_q || "", need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
+  Promise.all([ensureChat(), window.X24Voice ? X24Voice.take() : true]).then(([c, me]) => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text, ...((odd = !me) ? {str: X24Voice.miss === 2 ? 2 : 1} : {}), ...(GEO ? {geo: GEO} : {}), ...(window.MaiMusic && MaiMusic.playing() ? {mus: 1} : {}), ...(window.MaiMusic ? {mv: 1, scr: MaiMusic.scr()} : {})}}))
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, home: j.home || null, weather: j.weather || null, go_ad: j.go_ad || null, tel: j.tel || null, quiet: !!j.quiet, eld: j.eld || "", care: j.care || "", call: j.call || null, music: j.music || null, news: j.news || null, products: j.products || null, shop_q: j.shop_q || "", odd, need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
       if (j.eld) { let z = null; try { z = localStorage.getItem("mai_fz"); } catch (e) {} if (!z) fzSet(1.15); }  /* người cao tuổi chưa chọn cỡ chữ: mặc định chữ lớn */
       if (j.suggested) TIPS.list = j.suggested;
       if (window.MaiMusic) MaiMusic.asked(j);
@@ -1185,7 +1187,6 @@ function ask(text) {
       if (j.drinks) return drinkMenu(j.mid, j.drink); thirstCheck(); })
     .catch(e => { CHAT && (CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: e.message || "Mai chưa trả lời được, bạn thử lại nhé.", units: [], src: "web"}])); })
     .finally(() => { BUSY = false; chatView();
-      if (odd && $("#vH")) { $("#vH").innerHTML = 'Mai nghe giọng lạ nên chỉ nói chuyện chung. <button type="button" id="vMe" style="border:0;background:none;color:#008B3E;font:inherit;font-weight:700;text-decoration:underline;padding:8px;cursor:pointer">Đúng là tôi</button>'; $("#vMe").onclick = () => X24Voice.ask("Nhập mã số để Mai nhận ra bạn").then(y => { if (y && $("#vH")) $("#vH").textContent = "Mai nhận ra bạn rồi, bạn hỏi lại nhé."; }); }
       const last = (CHAT && CHAT.msgs || []).slice(-1)[0];
       const next = byVoice && window.MaiWake ? () => MaiWake.done(!!(window.MaiMusic && MaiMusic.playing())) : null;
       if (readOn() && last && last.a && last.q === text) speakMsg(last.a, [...document.querySelectorAll("[data-say]")].pop(), next); else if (next) setTimeout(next, 0);
@@ -1326,7 +1327,7 @@ function resumable(t) {
   if (!t) return Promise.resolve("");
   return api("/api/public/guest/" + t).then(j => j.mode !== "building" || (j.live && Date.now() / 1000 - (j.updated_at || 0) < 1800) ? t : "").catch(() => "");
 }
-loadUser().then(() => { acct(); const u = tokenFromUrl(); return (u ? Promise.resolve(u) : resumable(ls(LAST) || "")).then(t => {
+loadUser().then(() => { acct(); if (USER && window.X24Voice) setTimeout(X24Voice.warm, 2500); /* nạp sẵn phần nhận giọng: câu nói đầu tiên không bị quá giờ rồi coi là người lạ */ const u = tokenFromUrl(); return (u ? Promise.resolve(u) : resumable(ls(LAST) || "")).then(t => {
   if (!u && !t) ls(LAST, null);
   if (t && !u) history.replaceState(null, "", "/guest/" + t); return open(t); }); }).then(() => {
   if (THE) {

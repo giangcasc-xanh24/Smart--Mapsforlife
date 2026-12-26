@@ -3,11 +3,13 @@
  *   X24Voice.on()            tài khoản đang đăng nhập đã bật trên máy này chưa
  *   X24Voice.hear(pcm)       vừa nghe xong một câu (Float32Array 16 kHz); hearBlob(blob) nếu là tệp ghi âm
  *   X24Voice.take()          Promise: câu vừa nói có phải của chủ không (true / false); câu gõ chữ thì true
+ *   X24Voice.miss            vì sao take() trả false: 1 nghe ra giọng khác, 2 chưa so được (câu quá ngắn, chưa tải xong phần nhận giọng)
+ *   X24Voice.score           [giống bao nhiêu, cần bao nhiêu] của câu vừa so
  *   X24Voice.ask(tiêu đề)    hỏi mã số, Promise true / false
  * Ghi giọng ở /xac-thuc. */
 (function () {
   "use strict";
-  var W = window, D = document, KEY = "x24_voice", RATE = 16000, wk = null, seq = 0, wait = {}, pend = null, seen = 0, open = 0, takes = [], heard = 0;
+  var W = window, D = document, KEY = "x24_voice", RATE = 16000, wk = null, seq = 0, wait = {}, pend = null, seen = 0, open = 0, takes = [], heard = 0, last = null;
   var acct = function () { try { var t = W.X24Auth && X24Auth.token(); return t ? String(JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || "") : ""; } catch (e) { return ""; } };
   var box = function () { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } };
   var put = function (r) { var b = box(), a = acct(); if (!a) return false; if (r) b[a] = r; else delete b[a]; try { localStorage.setItem(KEY, JSON.stringify(b)); return true; } catch (e) { return false; } };
@@ -23,6 +25,7 @@
   var dot = function (a, b) { for (var s = 0, i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
   var mean = function (l) { var m = l[0].map(function (_, i) { return l.reduce(function (s, v) { return s + v[i]; }, 0); }), n = Math.sqrt(dot(m, m)) || 1; return m.map(function (x) { return x / n; }); };
   var level = function (sec) { return sec < 1 ? 0.47 : sec < 1.5 ? 0.5 : sec < 2.5 ? 0.52 : 0.54; }; // như Voice.threshold
+  var EASE = 0.05; // riêng dấu giọng ghi lúc đầu: đo 19 người thật, đứng xa máy và ồn thì mức của Voice.threshold từ chối nhầm chủ 12%, bớt 0,05 còn 3% (người lạ lọt 0,2% → 0,8%)
   function trim(x) {
     var n = 800, e = [], k = 0, i, s; if (x.length < n) return new Float32Array(0);
     for (; k < Math.floor(x.length / n); k++) { for (s = 0, i = k * n; i < (k + 1) * n; i++) s += x[i] * x[i]; e.push(s); }
@@ -39,14 +42,23 @@
   // ---------------------------------------------------------------- so giọng
   function who(x) {
     var r = mine(), t = trim(x), sec = t.length / RATE; if (!r || sec < 0.7) return Promise.resolve("short");
-    return ai({k: "voice", pcm: t}).then(function (v) { return dot(v, r.p) >= level(sec) ? "me" : "other"; });
+    return ai({k: "voice", pcm: t}).then(function (v) {
+      var s = Math.max.apply(null, [dot(v, r.p) + EASE].concat((r.x || []).map(function (p) { return dot(v, p); }))), need = level(sec);
+      last = {v: v, at: Date.now()}; api.score = [Math.round(s * 100), Math.round(need * 100)];
+      return s >= need ? "me" : "other";
+    });
+  }
+  /** Vừa nhập đúng mã số: câu bị nhận nhầm là giọng của chủ, nhớ thêm (tối đa 3 câu) để lần sau nhận ra ở micro, khoảng cách ấy. Giọng khác hẳn thì không học. */
+  function learn(r) {
+    if (last && Date.now() - last.at < 180000 && dot(last.v, r.p) >= 0.3) r.x = (r.x || []).concat([Array.from(last.v, function (x) { return +x.toFixed(5); })]).slice(-3);
+    last = null; seen = Date.now();
   }
   function judge(p) {
-    pend = p.then(function (w) { if (w === "me") { seen = Date.now(); return true; } if (w === "other") { seen = 0; return false; } return Date.now() - seen < 180000; }, function () { return Date.now() - seen < 180000; }); // câu quá ngắn, máy lỗi: giữ kết luận của câu trước
+    pend = p.then(function (w) { if (w === "me") { seen = Date.now(); return true; } if (w === "other") { seen = 0; api.miss = 1; return false; } api.miss = 2; return Date.now() - seen < 180000; }, function () { api.miss = 2; return Date.now() - seen < 180000; }); // câu quá ngắn, máy lỗi: giữ kết luận của câu trước
   }
   function take() {
     var p = pend; pend = null; if (!p || !mine() || Date.now() < open) return Promise.resolve(true);
-    return Promise.race([p, new Promise(function (ok) { setTimeout(function () { ok(false); }, 9000); })]);
+    return Promise.race([p, new Promise(function (ok) { setTimeout(function () { api.miss = 2; ok(false); }, 9000); })]);
   }
 
   // ---------------------------------------------------------------- ghi giọng
@@ -68,7 +80,7 @@
   function check(code) {
     var r = mine(); if (!r) return Promise.resolve(0); if (r.until > Date.now()) return Promise.resolve(Math.ceil((r.until - Date.now()) / 1000));
     return hash(r.salt, code).then(function (h) {
-      if (h === r.code) { r.bad = 0; put(r); open = Date.now() + 600000; return 0; }
+      if (h === r.code) { r.bad = 0; learn(r); put(r); open = Date.now() + 600000; return 0; }
       r.bad++; var lock = r.bad % 5 ? 0 : 60000 * Math.pow(2, Math.min(r.bad / 5, 6)); r.until = lock ? Date.now() + lock : 0; put(r); return lock ? lock / 1000 : -1;
     });
   }
@@ -84,7 +96,7 @@
     });
   }
 
-  W.X24Voice = {can: can, on: function () { return !!mine() && can(); }, ai: ai, who: who, take: take, ask: ask, check: check, add: add, save: save, pcm: pcm,
+  var api = W.X24Voice = {can: can, on: function () { return !!mine() && can(); }, ai: ai, who: who, take: take, ask: ask, check: check, add: add, save: save, pcm: pcm,
     begin: function () { takes = []; heard = 0; }, wipe: function () { put(null); seen = open = 0; }, count: function () { return takes.length; },
     hear: function (x) { if (mine()) judge(who(x)); }, hearBlob: function (b) { if (mine()) judge(pcm(b).then(who)); }, drop: function () { pend = null; },
     warm: function () { if (mine() && can()) ai({k: "load", what: "voice"}).catch(function () {}); }};

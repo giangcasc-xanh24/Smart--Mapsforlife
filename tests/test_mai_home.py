@@ -137,6 +137,47 @@ check(len(seen) > n and "ĐANG Ở TRONG APP" not in seen[-1], "trên web: khôn
 sb_mai._claude = lambda body, timeout=30: {"stop_reason": "end_turn", "content": [{"type": "text", "text": '{"text":"Cháu chưa lưu được ạ.","kind":"answer","home":"số 40 phố Bà Triệu"}'}], "usage": {}}
 j = ask("nhớ giúp bác nhé, bác sống tại số 40 phố Bà Triệu đấy", app=1).get_json()
 check("đã lưu" in j["text"] and "home_say" not in j and "40 phố Bà Triệu" in c.get("/api/public/home", headers=U).get_json()["home"]["address"], "ô chat: AI nghe ra địa chỉ thì lưu vào tài khoản, web thấy ngay")
+# ảnh Giang gửi 26/12 15:51: máy nhận nhầm giọng chủ là người lạ, AI nói "đã lưu xong" mà không lưu, rồi bảo đăng nhập dù đã đăng nhập
+SAID = "Mai nhập địa chỉ nhà riêng cho anh Số 9 Ngõ Ngô Sĩ Liên Phường Văn Miếu Quốc tử Giám Hà Nội"
+liar = lambda body, timeout=30: {"stop_reason": "end_turn", "content": [{"type": "text", "text": '{"text":"Mai đã lưu xong địa chỉ nhà cho anh rồi nhé.","kind":"general"}'}], "usage": {}}
+sb_mai._claude = liar
+before = c.get("/api/public/home", headers=U).get_json()["home"]
+for s in (SAID, "Mai chỉ đường cho anh về nhà riêng", "Em tìm đường về nhà riêng cho anh", "Vậy mai nhập dữ liệu nhà riêng vào cho anh", "xoá địa chỉ nhà", "chỗ tôi ở là nhà cạnh hồ, nhớ nhé"):
+    j = ask(s, str=1).get_json()
+    check(j["text"] == G.NOT_ME and not j.get("spots") and not j.get("home"), f"giọng chưa nhận ra, '{s[:40]}': nói thật và mời nhập mã số")
+check(ask("chỉ đường về nhà", str=2).get_json()["text"] == G.NOT_SURE, "chưa kịp so giọng: nói là chưa kịp, không nói là giọng khác")
+check(c.get("/api/public/home", headers=U).get_json()["home"] == before, "giọng chưa nhận ra: địa chỉ đã lưu không bị sửa, xoá")
+j = ask("chỗ tôi ở là nhà cạnh hồ, nhớ nhé").get_json()
+check("đã lưu xong" not in j["text"] and before["address"] in j["text"], "AI nói đã lưu mà không lưu: thay bằng địa chỉ đang lưu thật")
+j = ask(SAID).get_json()
+check("Mai đã lưu địa chỉ nhà là Số 9 Ngõ Ngô Sĩ Liên" in j["text"] and "Số 9" in c.get("/api/public/home", headers=U).get_json()["home"]["address"], "đúng câu trong ảnh: lưu thật")
+j = ask("Em tìm đường về nhà riêng cho anh").get_json()
+check(j["go"] and "Số 9" in j["text"], "'tìm đường về nhà riêng cho anh': chỉ đường")
+check(ask("Vậy mai nhập dữ liệu nhà riêng vào cho anh").get_json()["home"], "'nhập dữ liệu nhà riêng': hiện ô nhập")
+g = c.post("/api/public/guest/start", json={}).get_json()["token"]
+for s in (SAID, "chỗ tôi ở là nhà cạnh hồ, nhớ nhé"):
+    j = c.post(f"/api/public/guest/{g}/ask", json={"q": s, "mv": 1}).get_json()
+    check("đăng nhập" in j["text"] and "đã lưu" not in j["text"], f"chưa đăng nhập, '{s[:30]}': mời đăng nhập, không nói đã lưu")
+with app.app_context():
+    for s in ("cập nhật thông tin nhà hàng Sen", "tìm đường về nhà hát lớn cho anh"):
+        check(H.act(s, None, uid) is None, f"'{s}': không phải nhà riêng")
+    H.save(vid, "Số", (21.0243, 105.8462))
+    check(H.get(vid)["address"] == "Số 7 Ngõ Yên, Hà Nội", "ghim tại chỗ mà chữ chỉ có 'Số': lấy địa chỉ theo bản đồ")
+# kết quả thật của máy tìm (26/12): bản đồ không có "Ngõ Ngô Sĩ Liên", phường Văn Miếu chưa có trong ranh giới của Xanh24
+NSL = [{"name": "Ngõ 34 Ngô Sĩ Liên", "address": "Yên Thế, Hà Nội", "lat": 21.0280249, "lng": 105.838968}, {"name": "Nhà máy nước Ngô Sĩ Liên", "address": "Văn Miếu - Quốc Tử Giám, Hà Nội", "lat": 21.0252415, "lng": 105.8381885},
+       {"name": "Phố Ngô Sĩ Liên", "address": "Khu công nghiệp Khai Quang, Vĩnh Yên", "lat": 21.3120756, "lng": 105.6242635}, {"name": "WinMart+", "address": "11 Phố Ngô Sĩ Liên, Yên Thế, Hà Nội", "lat": 21.0275159, "lng": 105.8389173}]
+geocode.search = lambda s, t, **k: NSL
+with app.app_context():
+    a9 = "Số 9 Ngõ Ngô Sĩ Liên Phường Văn Miếu Quốc tử Giám Hà Nội"
+    check(H.find(a9) == (21.027516, 105.838917, False), "ngõ không có trên bản đồ: ghim tạm ở phố cùng tên trong Hà Nội, không lấy Vĩnh Yên")
+    ex = __import__("db").ex
+    ex("UPDATE x24_homes SET address='Số', lat=21.027368, lng=105.839814, exact=1 WHERE uid=?", (vid,))
+    H.act(SAID, None, vid); h = H.get(vid)
+    check(h["address"] == a9 and h["lat"] == 21.027368 and h["exact"] == 1, "đã ghim đúng nhà, giờ nói địa chỉ: giữ chỗ ghim, sửa chữ")
+    geocode.search = lambda s, t, **k: []
+    ex("UPDATE x24_homes SET address='Số' WHERE uid=?", (vid,)); H.act(SAID, None, vid)
+    check(H.get(vid)["lat"] == 21.027368, "máy tìm địa chỉ hỏng: không làm mất chỗ đã ghim")
+geocode.search = fake
 sql = open(os.path.join(ROOT, "server/migrations_main/0026_home.sql"), encoding="utf-8").read()
 check("ENABLE ROW LEVEL SECURITY" in sql and all(x in sql for x in ("uid", "address", "lat", "lng", "exact", "updated_at")), "tệp SQL khớp bảng, bật RLS")
 rd = lambda p: open(os.path.join(ROOT, p), encoding="utf-8").read()

@@ -17,8 +17,8 @@ ASK = "số nhà, tên phố, phường"  # có trong câu Mai hỏi địa ch�
 
 _ME = r"(toi|minh|em|anh|chi|ba|ong|bac|co|chu|cu|chau|con|nha minh)"
 _NHA = rf"nha( rieng| cua)*( {_ME})?"
-GO_RE = re.compile(rf"\b((chi|dan|tim|xem|mo|hoi)( \w+)? (duong|loi)( di| ve| toi| den)*|duong( di)? ve|(dua|dan|cho) {_ME}( di)? ve|(goi|dat|bat)( \w+)? (xe|grab|taxi)( \w+)?( ve| toi| den)|(lam sao|cach|the nao)( de)?( di)? ve|{_ME} (muon|can)( di)? ve) {_NHA}( voi| nhe| a| di| ngay| giup \w+)*$")
-EDIT_RE = re.compile(rf"\b(nhap|them|sua|doi|luu|ghi|cai|dat|khai|dien|cap nhat|thay)( \w+){{0,3}} dia chi( \w+)? nha\b|\b(nhap|them|sua|doi|luu|ghi|cai|khai|dien|cap nhat|thay)( \w+){{0,2}} dia chi( rieng| cua {_ME})?$|\bdia chi nha( rieng)?( cua)?( {_ME})?$")
+GO_RE = re.compile(rf"\b((chi|dan|tim|xem|mo|hoi)( \w+)? (duong|loi)( di| ve| toi| den)*|duong( di)? ve|(dua|dan|cho) {_ME}( di)? ve|(goi|dat|bat)( \w+)? (xe|grab|taxi)( \w+)?( ve| toi| den)|(lam sao|cach|the nao)( de)?( di)? ve|{_ME} (muon|can)( di)? ve) {_NHA}( voi| nhe| a| di| ngay| giup \w+| cho {_ME})*$")
+EDIT_RE = re.compile(rf"\b(nhap|them|sua|doi|luu|ghi|cai|khai|dien|cap nhat|thay)( \w+){{0,3}} (du lieu|thong tin|vi tri)( \w+)? {_NHA}( vao| nhe| a| di| giup \w+| cho {_ME})*$|\b(nhap|them|sua|doi|luu|ghi|cai|dat|khai|dien|cap nhat|thay)( \w+){{0,3}} dia chi( \w+)? nha\b|\b(nhap|them|sua|doi|luu|ghi|cai|khai|dien|cap nhat|thay)( \w+){{0,2}} dia chi( rieng| cua {_ME})?$|\bdia chi nha( rieng)?( cua)?( {_ME})?$")
 HERE_RE = re.compile(rf"\b(day|cho nay|o day|vi tri nay)( chinh)? la {_NHA}( nhe| a| day)*$|\b(luu|ghim|lay) (cho|vi tri) (nay|dang dung|hien tai)( \w+)? la(m)? {_NHA}\b|\bdang o {_NHA}.*(luu|ghim)")
 WHAT_RE = re.compile(rf"\b{_NHA} o dau\b|dia chi nha( rieng)?( cua)?( {_ME})? (la gi|la|o dau|the nao|dau)$|\bnho dia chi nha\b.*khong$")
 DEL_RE = re.compile(r"\b(xoa|bo|quen)( \w+)? dia chi( \w+)? nha\b")
@@ -26,6 +26,8 @@ SAY_RE = re.compile(r"(?:địa chỉ (?:của )?nhà(?: riêng)?|địa chỉ(?
 PLACE_RE = re.compile(r"\d|\b(phố|đường|ngõ|ngách|hẻm|phường|toà|tòa|chung cư|khu đô thị|thôn|xóm|xã|làng|tổ dân phố|pho|duong|ngo|ngach|phuong)\b", re.I)
 VAGUE_RE = re.compile(r"^(gần|xa|cạnh|ngay|cách|trên|dưới|trong|bên)\b|\d+ (người|tầng|năm|con|phòng|cháu|km|cây)\b|\b(nào|gì|không|sao|đâu|bao nhiêu|nhưng|mà|vì)\b", re.I)
 SAD_RE = re.compile(r"\b(buon|nho|khoc|met|co don|benh vien|o vien|xuat vien)\b")
+CLAIM_RE = re.compile(r"\b(đã|vừa) (?:\w+ )?(lưu|ghi|nhập|cập nhật|thêm|điền|ghim|sửa|đổi)\b[^.!?]{0,30}\b(địa chỉ|vị trí)\b", re.I)  # AI tự nói "đã lưu địa chỉ"
+LOGIN = "Anh/chị đăng nhập để Mai lưu địa chỉ nhà nhé."
 DROP_RE = re.compile(r"\b(thoi|khong|de sau|huy|chua|sao|gi|nao)\b")
 
 
@@ -91,7 +93,7 @@ def _clean(s):
 def save(uid, address, geo=None):
     """geo = đã chỉ đúng chỗ trên bản đồ hoặc đang đứng ở nhà."""
     if geo:
-        if not address:
+        if len(address) < 5:  # trống, hoặc chỉ nghe được một chữ như "Số"
             import geocode
             r = geocode.reverse(_settings(), geo[0], geo[1]) or {}
             address = r.get("address") or "Vị trí đã ghim"
@@ -101,6 +103,8 @@ def save(uid, address, geo=None):
         from geoutil import haversine_m
         if haversine_m(old["lat"], old["lng"], f[0], f[1]) < 800:  # đã ghim đúng chỗ, giờ nói lại địa chỉ ấy: giữ chỗ ghim, chỉ sửa chữ
             return _put(uid, address, old["lat"], old["lng"], True)
+    if old and old["exact"] and old["lat"] is not None and not f and len(old["address"] or "") < 5:  # đã ghim đúng chỗ mà chưa có chữ: giờ mới nói địa chỉ
+        return _put(uid, address, old["lat"], old["lng"], True)
     return _put(uid, address, *(f or (None, None, False)))
 
 
@@ -116,6 +120,17 @@ def heard(uid, address, question, hist=None, geo=None):
     if len(address) < 5 or not words or not PLACE_RE.search(address) or sum(w in said for w in words) < .7 * len(words) or any(w[0].isdigit() and w not in said for w in words):
         return _out(f"Mai chưa nghe rõ địa chỉ nhà nên chưa lưu. Anh/chị nói lại {ASK}, hoặc gõ vào ô bên dưới nhé.", home=True)
     return _saved(save(uid, address), False, geo)
+
+
+def honest(out, question, uid):
+    """AI không tự lưu được gì: lời "đã lưu địa chỉ" chỉ được nói khi máy chủ lưu thật (act, heard). Trả câu thay thế, hoặc None nếu lời AI không sai."""
+    text = str(out.get("text") or "")
+    if not enabled() or out.get("keep") or out.get("home") or not CLAIM_RE.search(text) or not re.search(r"\bnha\b", _norm(f"{question} {text}")):
+        return None
+    if not uid:
+        return _out(LOGIN)
+    r = get(uid)
+    return _out(f"Địa chỉ nhà Mai đang lưu là {r['address']}. Muốn đổi, anh/chị nói {ASK} mới nhé." if r else f"Mai chưa lưu được địa chỉ nhà. Anh/chị nói lại {ASK}, hoặc gõ vào ô bên dưới nhé.", home=True)
 
 
 def _geo(lat, lng):
@@ -186,15 +201,16 @@ def act(question, hist=None, uid=None, geo=None):
     want = f"Mai chưa biết nhà mình ở đâu. Anh/chị nói {ASK}, Mai lưu lại để lần sau chỉ đường luôn."
     if HERE_RE.search(nq):
         if not uid:
-            return _out("Anh/chị đăng nhập để Mai lưu địa chỉ nhà nhé.")
+            return _out(LOGIN)
         if not geo:
             return _out("Mai cần biết mình đang đứng ở đâu để ghim địa chỉ nhà.", need_geo=True)
         old = get(uid)
         r = save(uid, old["address"] if old else "", geo)
         return _out(f"Mai đã ghim nhà mình đúng chỗ đang đứng, {r['address']}. Khi muốn về, anh/chị chỉ cần nói: Chỉ đường về nhà.", home=True)
     if DEL_RE.search(nq):
-        if uid:
-            ex("DELETE FROM x24_homes WHERE uid=?", (uid,))
+        if not uid:
+            return _out("Anh/chị đăng nhập để Mai xoá địa chỉ nhà đã lưu nhé.")
+        ex("DELETE FROM x24_homes WHERE uid=?", (uid,))
         return _out("Mai đã xoá địa chỉ nhà rồi ạ.")
     m = SAY_RE.search(text) or re.search(r"địa chỉ(?: của)?(?: nhà)?(?: riêng)?(?: (?:cho|của))?(?: (?:tôi|mình|bác|ông|bà|em|anh|chị|cụ|cô|chú))?(?: vào [\w ]{0,20})?[\s,:]+((?:số (?:nhà )?)?\d.+)$", text, re.I)
     said = _clean(m.group(1)) if m and not WHAT_RE.search(nq) else ""
@@ -206,6 +222,8 @@ def act(question, hist=None, uid=None, geo=None):
         go = bool(asked and GO_RE.search(_norm(last.get("q"))))
         if uid:
             return _saved(save(uid, said), go, geo)
+        if not go and EDIT_RE.search(_norm(text[:m.start(1)] if m else text)):  # nhờ lưu mà chưa đăng nhập: nói thật, đừng để AI tự nhận là đã lưu
+            return _out(LOGIN)
         f = find(said) if go else None
         return _out(f"Mai chỉ đường tới {said} nhé.", spots=[_spot({"address": said, "lat": f[0], "lng": f[1]}, geo)], go=True) if f else None
     if GO_RE.search(nq) and not SAD_RE.search(nq):
@@ -218,6 +236,6 @@ def act(question, hist=None, uid=None, geo=None):
         return _out(f"Nhà mình ở {r['address']}." if r else want, home=bool(uid))
     if EDIT_RE.search(nq):
         if not uid:
-            return _out("Anh/chị đăng nhập để Mai lưu địa chỉ nhà nhé.")
+            return _out(LOGIN)
         return _out(f"Anh/chị nói {ASK} cho Mai nghe, hoặc gõ vào ô bên dưới.", home=True)
     return None

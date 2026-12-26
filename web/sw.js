@@ -80,6 +80,7 @@ self.addEventListener('fetch', (e) => {
     }
     if (p.startsWith('/api/') || p.startsWith('/media/')) return; // /media/ chuyển hướng sang link ký có hạn, không lưu
     if (p.startsWith('/vendor/mai-nghe/')) return; // bộ nghe "Mai ơi" 22 MB: js/mai-wake.js tự giữ một bản
+    if (p.startsWith('/vendor/x24-ai/')) return; // phần nhận giọng, tìm khuôn mặt 11 MB: js/x24-ai.js tự giữ một bản
     if (/\.(mp4|webm)$/.test(p)) return; // video: để trình duyệt tự tải theo đoạn (Range), không giữ bản cũ
     if (p.startsWith('/uploads/')) { e.respondWith(cacheFirst(req, MEDIA, MAX_MEDIA)); return; }
     // JS/CSS không có mã băm trong tên: bản cũ đi với HTML mới là lỗi nút, lỗi trang sau mỗi lần cập nhật
