@@ -165,10 +165,27 @@ def for_kiosk(slug, screen=None):
 
 
 # ------------------------------------------------------------------ trang công khai + API
+LOADING = '<div class="empty">Đang tải…</div>'  # chỗ trống trong web/events/index.html trước khi JavaScript vẽ
+FREE_LIMIT = 12  # bằng FREE_LIMIT trong web/events/index.html
+
+
 def _page():
     r = send_from_directory(WEB, "index.html")
     r.headers["Cache-Control"] = "no-cache"
     return r
+
+
+def _list_page():
+    """Trang danh sách: địa chỉ chuẩn, thẻ chia sẻ và liên kết tới các sự kiện đầu (đúng số khách chưa đăng nhập được xem)."""
+    import seo
+    with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
+        page = f.read()
+    desc = "Sự kiện văn hoá, âm nhạc, triển lãm, hội chợ, thể thao sắp diễn ra tại Hà Nội."
+    page = page.replace("<!--/SEO-->", "\n" + seo.head("/events", "Sự kiện Hà Nội · Xanh24", desc) + "<!--/SEO-->", 1)
+    evs = upcoming("", limit=FREE_LIMIT)  # không gồm sự kiện riêng của toà nhà
+    if evs:
+        page = page.replace(LOADING, "<h1>Sự kiện Hà Nội</h1>" + seo.links([(f"/events/{e['id']}", e["title"]) for e in evs]), 1)
+    return Response(page, mimetype="text/html", headers={"Cache-Control": "no-cache"})
 
 
 def _seo(e):
@@ -221,9 +238,10 @@ def events_page(eid=None):
                     page = f.read()
                 page = re.sub(r"<!--SEO-->.*?<!--/SEO-->", lambda m: _seo(e), page, count=1, flags=re.S)
                 return Response(page, mimetype="text/html", headers={"Cache-Control": "no-cache"})
+            return _page(), 404  # tin đã gỡ: báo đúng mã 404 để Google bỏ khỏi kết quả
         except Exception as ex_:
             print(f"  (events: không dựng được thẻ SEO: {type(ex_).__name__})")
-    return _page()
+    return _page() if eid else _list_page()
 
 
 @xev.route("/api/public/x24-events")

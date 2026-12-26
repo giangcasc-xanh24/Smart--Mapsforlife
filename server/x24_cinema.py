@@ -1261,8 +1261,10 @@ def api_film(fid):
 def film_page(fid=None):
     """Trang lịch chiếu (dùng chung web/events/index.html); trang một phim có sẵn tiêu đề / mô tả cho chia sẻ Zalo, Facebook."""
     import html as H
+    import seo
     import x24_events as E
     from flask import Response
+    status = 200
     title, desc = "Lịch chiếu phim Hà Nội hôm nay · Xanh24", "Phim đang chiếu và giờ chiếu tại CGV, Lotte Cinema, BHD Star, Galaxy, Beta, Trung tâm Chiếu phim Quốc gia ở Hà Nội."
     img = ""
     if fid and enabled():
@@ -1271,12 +1273,16 @@ def film_page(fid=None):
             if r:
                 title, img = f"{r['title']} · Lịch chiếu Hà Nội · Xanh24", r["poster"] or ""
                 desc = f"Giờ chiếu phim {r['title']} hôm nay tại các rạp ở Hà Nội, rạp gần bạn, đặt vé."
+            else:
+                status = 404
         except Exception:
             pass
     with open(os.path.join(E.WEB, "index.html"), encoding="utf-8") as f:
         page = f.read()
-    seo = (f'<title>{H.escape(title)}</title>\n<meta name="description" content="{H.escape(desc)}">'
-           f'<meta property="og:title" content="{H.escape(title)}"><meta property="og:description" content="{H.escape(desc)}">'
-           + (f'<meta property="og:image" content="{H.escape(img)}">' if img else ""))
-    page = re.sub(r"<!--SEO-->.*?<!--/SEO-->", lambda m: seo, page, count=1, flags=re.S)
-    return Response(page, mimetype="text/html", headers={"Cache-Control": "no-cache"})
+    tags = (f'<title>{H.escape(title)}</title>\n<meta name="description" content="{H.escape(desc)}">\n'
+            + seo.head(f"/events/phim/{fid}" if fid else "/events/phim", title, desc, img))
+    page = re.sub(r"<!--SEO-->.*?<!--/SEO-->", lambda m: tags, page, count=1, flags=re.S)
+    films = [] if fid else listing()
+    if films:
+        page = page.replace(E.LOADING, "<h1>Lịch chiếu phim Hà Nội</h1>" + seo.links([(f"/events/phim/{f['id']}", f["title"]) for f in films]), 1)
+    return Response(page, status=status, mimetype="text/html", headers={"Cache-Control": "no-cache"})
