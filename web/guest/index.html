@@ -383,6 +383,7 @@ main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:12px 16px 0;display
 <script src="/js/mai-wake.js"></script>
 <script src="/js/x24-pay.js"></script>
 <script src="/js/x24-address.js"></script>
+<script src="/js/x24-ride.js"></script>
 <script src="/js/mai-speak.js"></script>
 <script src="/js/mai-care.js"></script>
 <script src="/js/mai-music.js"></script>
@@ -578,7 +579,9 @@ function bubble(m, prevSrc, idx) {
   if (m.tel && m.tel.length) h.push(`<div class="telb">${m.tel.map((x, i) => `<a href="tel:${esc(String(x.num).replace(/[^\d+]/g, ""))}"${i ? ' class="t2"' : ""}>📞 ${esc(x.label)}</a>`).join("")}</div>`);
   if (m.choices && m.choices.length && idx === (CHAT.msgs || []).length - 1 && !CHAT.offer)
     h.push(`<div class="chs">${m.choices.map(c => `<button data-pick="${esc(c.ask)}"><span>${esc(c.emoji || "✨")}</span>${esc(c.label)}</button>`).join("")}</div>`);
-  if (m.spots && m.spots.length) h.push(`<div class="spots">${m.spots.map(spot).join("")}</div>`);
+  const rd = m.ride && m.ride.to && window.X24Ride ? m.ride : null, sp = (m.spots || []).filter(c => !rd || c.lat !== rd.to.lat || c.lng !== rd.to.lng);
+  if (rd) h.push(X24Ride.card(rd, {geo: GEO, at: GEOAT, last: idx === (CHAT.msgs || []).length - 1}));  /* lộ trình Mai vừa chỉ: hỏi đúng chưa, đúng thì đưa sang Grab */
+  if (sp.length) h.push(`<div class="spots">${sp.map(spot).join("")}</div>`);
   if (m.odd && window.X24Voice && X24Voice.on() && idx === (CHAT.msgs || []).length - 1) h.push(`<div class="spots"><button class="geo" data-me="${esc(m.q)}">Đúng là tôi, nhập mã số</button></div>`); /* máy chưa nhận ra giọng chủ */
   if (m.need) h.push(`<div class="spots"><button class="geo" data-geo="${esc(m.q)}">${IC.pin || "📍"} Dùng vị trí của tôi</button></div>`);
   return h.join("");
@@ -1068,10 +1071,11 @@ function chatView() {
   const msgs = (CHAT && CHAT.msgs) || [];
   let prev = null;
   const i0 = THE ? msgs.findIndex(m => m.id === THE) : 0;
-  const body = msgs.map((m, i) => { if (THE && (i0 < 0 || i < i0)) return ""; const s = bubble(THE && i === i0 ? Object.assign({}, m, {a: "", music: null, news: null, tel: null, choices: null, spots: null, care: null, need: false}) : m, prev, i); prev = m.src; return s; }).join("") + thirstView() + (back ? `<div class="msg a" id="hello"${TIPS.hello ? "" : " hidden"}>${esc(TIPS.hello)}</div>` : "");
+  const body = msgs.map((m, i) => { if (THE && (i0 < 0 || i < i0)) return ""; const s = bubble(THE && i === i0 ? Object.assign({}, m, {a: "", music: null, news: null, tel: null, choices: null, spots: null, ride: null, care: null, need: false}) : m, prev, i); prev = m.src; return s; }).join("") + thirstView() + (back ? `<div class="msg a" id="hello"${TIPS.hello ? "" : " hidden"}>${esc(TIPS.hello)}</div>` : "");
   $("#view").innerHTML = `<div id="log">${body || `<div class="msg a">${isBld() ? "Xin chào, mình là Mai. Bạn cần hỏi gì về toà nhà, dịch vụ hay các điểm ăn uống, sự kiện quanh đây? Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé." : `Xin chào${USER ? " " + esc((USER.full_name || USER.username).split(" ").slice(-1)[0]) : ""}, mình là Mai của Xanh24. Mình giúp bạn tìm sự kiện, phim, địa điểm ở Hà Nội và đưa quảng cáo lên Xanh24 Go!. <span id="hello">${esc(TIPS.hello || "Chọn một gợi ý bên dưới hoặc gõ câu hỏi nhé.")}</span>${rememberLine()}`}</div>`}</div>
     <div class="bar">${cupMenu() || `<div class="chips">${sugHtml()}</div>`}
     <form class="inp" id="fQ"><textarea id="qI" rows="1" maxlength="3000" placeholder="Nhập câu hỏi cho Mai…" aria-label="Nhập câu hỏi cho Mai" autocomplete="off" enterkeyhint="send"></textarea>${window.MaiSpeak ? `<button type="button" class="spk${readOn() ? " on" : ""}" id="qS" aria-pressed="${readOn()}" aria-label="Mai tự đọc câu trả lời" title="Mai tự đọc câu trả lời">${readOn() ? IC.spk : IC.spkOff}</button>` : ""}<button class="mic" id="qM" hidden aria-label="Hỏi Mai bằng giọng nói">${IC.mic}</button><button class="send" id="qB" aria-label="Gửi">${IC.send}</button></form><div class="vhint" id="vH" role="status" aria-live="polite"></div><div class="wkr"><button id="qW" hidden></button></div></div>`;
+  if (window.X24Ride) X24Ride.mount($("#log"), () => ({geo: GEO, at: GEOAT}));
   sugBind(); tips(); document.querySelectorAll("[data-home]").forEach(e => X24Address.mount(e, {ask}));
   if (THE) document.querySelectorAll("#log .msg.a").forEach(e => { if (!e.textContent.trim() && !e.querySelector("img")) e.remove(); });
   $("#log").addEventListener("click", ev => { const a = ev.target.closest("a,button"), w = a && a.closest("[data-m]");  /* lượt bấm thẻ bán hàng → KPI của Mai */
@@ -1082,6 +1086,7 @@ function chatView() {
     const fk = ev.target.closest("[data-fbk]"); if (fk) { ev.preventDefault(); return fbVote(fk.dataset.fbk); }
     const g = ev.target.closest("[data-geo]"); if (g) { ev.preventDefault(); g.disabled = true; g.textContent = "Đang lấy vị trí…";
       return getGeo().then(() => ask(g.dataset.geo)).catch(e => { g.disabled = false; g.textContent = e.message; }); }
+    const rg = ev.target.closest("[data-ridegeo]"); if (rg) { ev.preventDefault(); rg.disabled = true; rg.textContent = "Đang lấy vị trí…"; return getGeo().then(chatView).catch(e => { rg.disabled = false; rg.textContent = e.message; }); }
     const me = ev.target.closest("[data-me]"); if (me) { ev.preventDefault(); return itsMe(me.dataset.me); }
     const wk = ev.target.closest("[data-wpk]"); if (wk) { ev.preventDefault(); const [mid, v] = wk.dataset.wpk.split("|"); (WP[mid] = WP[mid] || {}).sel = +v; WP[mid].err = ""; return wRefresh(mid); }
     const wg = ev.target.closest("[data-wgo]"); if (wg) { ev.preventDefault(); return wTop(wg.dataset.wgo); }
@@ -1181,11 +1186,12 @@ function ask(text, spoken) {
   lg.scrollTop = lg.scrollHeight; $("#qI").value = ""; $("#qI").style.height = "41px"; $("#qB").disabled = true;
   let odd = false; // nghe ra giọng khác chủ tài khoản
   Promise.all([ensureChat(), window.X24Voice ? X24Voice.take() : true]).then(([c, me]) => api(`/api/public/guest/${c.token}/ask`, {method: "POST", body: {q: text, me: 1, ...((odd = !me) ? {str: X24Voice.miss === 2 ? 2 : 1} : {}), ...(GEO ? {geo: GEO} : {}), ...(window.MaiMusic && MaiMusic.playing() ? {mus: 1} : {}), ...(window.MaiMusic ? {mv: 1, scr: MaiMusic.scr()} : {})}}))
-    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, home: j.home || null, weather: j.weather || null, go_ad: j.go_ad || null, tel: j.tel || null, quiet: !!j.quiet, eld: j.eld || "", care: j.care || "", call: j.call || null, music: j.music || null, news: j.news || null, products: j.products || null, shop_q: j.shop_q || "", odd, need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
+    .then(j => { CHAT.msgs = (CHAT.msgs || []).concat([{q: text, a: j.text || "", units: j.units || [], links: j.links || [], cards: j.cards || null, tour: j.tour || null, spots: j.spots || null, ride: j.ride || null, choices: j.choices || null, travel: j.travel || null, stay: j.stay || null, wallet: j.wallet || null, home: j.home || null, weather: j.weather || null, go_ad: j.go_ad || null, tel: j.tel || null, quiet: !!j.quiet, eld: j.eld || "", care: j.care || "", call: j.call || null, music: j.music || null, news: j.news || null, products: j.products || null, shop_q: j.shop_q || "", odd, need: !!j.need_geo, t: Date.now() / 1000 | 0, src: "web", id: j.mid || "", k: j.k || ""}]); ASKED++; touch();
       if (j.eld) { let z = null; try { z = localStorage.getItem("mai_fz"); } catch (e) {} if (!z) fzSet(1.15); }  /* người cao tuổi chưa chọn cỡ chữ: mặc định chữ lớn */
       if (j.suggested) TIPS.list = j.suggested;
       if (window.MaiMusic) MaiMusic.asked(j);
       if (window.MaiCare) MaiCare.asked(j);
+      if (j.ride && j.ride.go && window.X24Ride) setTimeout(() => X24Ride.open(X24Ride.link(j.ride.grab, j.ride.to, X24Ride.start(j.ride, {geo: GEO, at: GEOAT}))), 2500);  /* chờ một nhịp để khách nghe Mai báo */
       if (j.shop_job) { const mid = j.mid; setTimeout(() => shopRun(mid, j.shop_job), 0); }
       if (j.travel_job) { const mid = j.mid; setTimeout(() => travelRun(mid, j.travel_job), 0); }
       if (j.drinks) return drinkMenu(j.mid, j.drink); thirstCheck(); })

@@ -50,7 +50,7 @@ CATALOG = [
     ("K3", "Sự kiện Hà Nội", "/events/", _on("x24_events"), "Sự kiện, lễ hội, trận bóng tâm điểm ở Hà Nội, cập nhật tự động; lưu, thích, thêm vào lịch."),
     ("K4", "Lịch chiếu phim", "/events/phim", _on("x24_cinema"), "Phim đang chiếu và giờ chiếu ở các rạp Hà Nội (khác với Films Xanh24 là phim hài ngắn của Xanh24)."),
     ("K5", "Trò chuyện với Mai", "/guest/", _on("x24_guest"),
-     "Hỏi Mai miễn phí, không cần đăng nhập; gõ hoặc nói, nghe Mai đọc. Bật \"Mai ơi\" dưới ô chat thì chỉ cần gọi \"Mai ơi\" rồi hỏi, nói xong Mai tự gửi và nghe tiếp câu hỏi thêm. Mai chỉ đường, tìm quán quanh đây, thời tiết, tư vấn du lịch, tìm và so sánh hàng để mua, soạn văn bản, dạy học."),
+     "Hỏi Mai miễn phí, không cần đăng nhập; gõ hoặc nói, nghe Mai đọc. Bật \"Mai ơi\" dưới ô chat thì chỉ cần gọi \"Mai ơi\" rồi hỏi, nói xong Mai tự gửi và nghe tiếp câu hỏi thêm. Mai chỉ đường, gọi xe (hỏi đúng lộ trình chưa rồi đưa điểm đón, điểm đến sang app Grab, khách tự xem giá và bấm đặt trong Grab; chỉ cần nói: Gọi Grab tới, kèm tên nơi đến), tìm quán quanh đây, thời tiết, tư vấn du lịch, tìm và so sánh hàng để mua, soạn văn bản, dạy học."),
     ("K14", "Mai chăm sóc người thân, kết bạn, trò chuyện, gọi thoại và gọi video", "/guest/?tab=kn", _on("mai_care"),
      "Mục Người thân & bạn bè ở trang Mai (cần đăng nhập). Lập tài khoản cho bố mẹ, ông bà; họ quét QR một lần và bấm đồng ý, Mai bầu bạn, để ý sức khoẻ; người thân hỏi Mai để biết ý chính, "
      "lưu số liên lạc khẩn cấp, được báo trong ứng dụng và qua email khi có dấu hiệu nguy cấp hoặc lâu không thấy phản hồi (Mai không tự gọi điện, nhắn SMS). "

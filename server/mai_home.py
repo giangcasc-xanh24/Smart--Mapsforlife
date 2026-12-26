@@ -176,7 +176,7 @@ def _saved(r, go, geo):
         return _out(f"Mai đã lưu địa chỉ nhà là {r['address']}, nhưng chưa tìm thấy chỗ này trên bản đồ. Lúc nào đang ở nhà, anh/chị nói: Đây là nhà tôi, Mai sẽ ghim đúng chỗ.", home=True)
     tail = "" if r["exact"] else " Bản đồ chưa có đúng số nhà này, Mai ghim tạm ở phố. Lúc nào đang ở nhà, anh/chị nói: Đây là nhà tôi, để Mai ghim lại cho đúng."
     if go:
-        return _out(f"Mai đã lưu địa chỉ nhà là {r['address']}.{tail}", spots=[_spot(r, geo)], go=True)
+        return _out(f"Mai đã lưu địa chỉ nhà là {r['address']}.{tail}", spots=[_spot(r, geo)], go=True, way=True)
     return _out(f"Mai đã lưu địa chỉ nhà là {r['address']}.{tail} Khi muốn về, anh/chị chỉ cần nói: Chỉ đường về nhà.", home=True)
 
 
@@ -235,12 +235,12 @@ def act(question, hist=None, uid=None, geo=None):
         if not go and EDIT_RE.search(_norm(text[:m.start(1)] if m else text)):  # nhờ lưu mà chưa đăng nhập: nói thật, đừng để AI tự nhận là đã lưu
             return _out(LOGIN)
         f = find(said) if go else None
-        return _out(f"Mai chỉ đường tới {said} nhé.", spots=[_spot({"address": said, "lat": f[0], "lng": f[1]}, geo)], go=True) if f else None
+        return _out(f"Mai chỉ đường tới {said} nhé.", spots=[_spot({"address": said, "lat": f[0], "lng": f[1]}, geo)], go=True, way=True) if f else None
     if GO_RE.search(nq) and not SAD_RE.search(nq):
         r = get(uid)
         if not r:
             return _out(want if uid else f"Anh/chị nói {ASK}, Mai chỉ đường về nhé. Đăng nhập thì Mai nhớ luôn địa chỉ nhà cho lần sau.", home=bool(uid))
-        return _out(f"Mai chỉ đường về nhà mình, {r['address']}.", spots=[_spot(r, geo)], go=True)
+        return _out(f"Mai chỉ đường về nhà mình, {r['address']}.", spots=[_spot(r, geo)], go=True, way=True)
     if WHAT_RE.search(nq) or SAVED_RE.search(nq):
         r = get(uid)
         return _out(f"Nhà mình ở {r['address']}." if r else want, home=bool(uid))

@@ -664,7 +664,17 @@ const VIEWS = {
       </div>
     `;
 
-    const grabBlock = S.settings.ride?.grab ? `
+    /* Mai hỏi lại lộ trình trước khi gọi xe (Giang 26/12/2026). Trên kiosk vẫn là nút mở mã QR như cũ. */
+    const askRide = !KIOSK && S.settings.ride?.grab && r && r.mode === v.mode && S.rideNo !== v.id ? `
+      <div class="ride-ask" role="group" aria-label="${LANG === 'vi' ? 'Mai hỏi' : 'Mai asks'}">
+        <img src="/sb/media/mai-fab.jpg" alt="" width="44" height="44">
+        <p><b>${LANG === 'vi' ? 'Lộ trình này đúng chưa ạ?' : 'Is this the right route?'}</b>${LANG === 'vi' ? 'Muốn đi xe thì Mai đưa điểm đón, điểm đến sang Grab, bạn chỉ việc xác nhận.' : 'Mai can send it to Grab. You only confirm the booking there.'}</p>
+        <button class="btn yes" data-act="ride" data-p="grab" data-id="${p.id}">${icon('moto', 20)} ${LANG === 'vi' ? 'Đúng rồi, gọi Grab' : 'Yes, book Grab'}</button>
+        <div class="alt"><button class="btn sec" data-act="ridewrong">${LANG === 'vi' ? 'Chưa đúng chỗ' : 'Wrong place'}</button>
+        <button class="btn sec" data-act="rideno" data-id="${p.id}">${LANG === 'vi' ? 'Tôi tự đi' : 'No, thanks'}</button></div>
+      </div>` : '';
+
+    const grabBlock = KIOSK && S.settings.ride?.grab ? `
       <div class="ride-cta">
         <div class="ride-cta__title">
           ${LANG === 'vi' ? 'Di chuyển nhanh' : 'Quick ride'}
@@ -813,7 +823,9 @@ const VIEWS = {
 
         ${r && r.mode === v.mode && r.source === 'osrm' && !KIOSK && (navigator.geolocation || window.X24App) ? `<button class="btn navgo" data-act="nav">${icon('locate', 22)} ${LANG === 'vi' ? 'Bắt đầu đi, Mai chỉ từng chỗ rẽ' : 'Start voice navigation'}</button>` : ''}
 
-        <div class="route-top">
+        ${askRide}
+
+        <div class="route-top${grabBlock ? '' : ' one'}">
 
           <div class="fromto">
 
@@ -1303,8 +1315,11 @@ function transitPlanHTML(r, p) {
 const goPageUrl = (provider, p) => `${baseUrl()}/go/${provider}?lat=${p.lat.toFixed(6)}&lng=${p.lng.toFixed(6)}&name=${encodeURIComponent(p.name)}&addr=${encodeURIComponent(p.address || '')}`;
 // Grab: dùng link OneLink (https) → camera điện thoại mở thẳng ứng dụng Grab đã cài, điểm đến điền sẵn.
 // Xanh SM: chưa công bố deep link điền điểm đến → qua trang trung gian mở ứng dụng + sao chép địa chỉ.
+// Điểm đón chỉ gửi khi biết chắc: vị trí thật của máy, chỗ đặt kiosk, hoặc điểm đi trong link chia sẻ. Còn lại để Grab tự lấy.
+const pickup = () => S.origin && ['gps', 'shared', 'kiosk'].includes(S.origin.kind) ? { lat: S.origin.lat, lng: S.origin.lng } : null;
 function rideLink(provider, p) {
   const c = S.settings.ride?.[provider] || {};
+  if (c.onelink && c.app_url && window.X24Ride) return window.X24Ride.link({ app: c.app_url, one: c.onelink }, p, pickup());
   const f = (tpl) => String(tpl || '').split('{lat}').join(p.lat.toFixed(6)).split('{lng}').join(p.lng.toFixed(6)).split('{name}').join(encodeURIComponent(p.name)).split('{addr}').join(encodeURIComponent(p.address || p.name));
   if (c.onelink && c.app_url) return c.onelink.split('{deeplink}').join(encodeURIComponent(f(c.app_url)));
   return goPageUrl(provider, p);
@@ -1399,6 +1414,8 @@ function initUI() {
     else if (a === 'mode') { const v = S.stack[S.stack.length - 1]; startRoute(v.id, b.dataset.m); }
     else if (a === 'nav') navGo();
     else if (a === 'ride') rideModal(b.dataset.p, id);
+    else if (a === 'rideno') { S.rideNo = id; render(); }
+    else if (a === 'ridewrong') { document.documentElement.classList.remove('in-way'); go({ v: 'home' }); $('#q').value = ''; $('#q').focus(); }
     else if (a === 'share') shareModal(id);
     else if (a === 'rvstar') { const dr = rvDraft(id); dr.comment = $('#rvText')?.value ?? dr.comment; dr.stars = +b.dataset.n; paintReviews(id); }
     else if (a === 'rvsend') sendReview(id);

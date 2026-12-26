@@ -378,7 +378,8 @@ def ask(token):
         msgs = json.loads(r["msgs"] or "[]")
     except ValueError:
         msgs = []
-    hist = [{"q": m["q"], "a": m["a"]} for m in msgs[-mai_general.HIST_N:] if isinstance(m, dict) and m.get("q")]
+    import mai_ride
+    hist = [dict(mai_ride.memo(m), q=m["q"], a=m["a"]) for m in msgs[-mai_general.HIST_N:] if isinstance(m, dict) and m.get("q")]
     lang = r["lang"] or "vi"
     if general(r) or len(question) > sb_mai.MAX_Q:  # dán văn bản dài ở phiên toà nhà: việc soạn / tóm tắt, không phải câu hỏi về toà nhà
         if d.get("str"):  # máy của chủ nghe ra giọng người lạ: trả lời như với khách, không đọc hồ sơ và chuyện cũ
@@ -405,9 +406,11 @@ def ask(token):
             out = {"kind": "music", "text": "Máy đang khoá nên Mai chưa chỉnh được độ sáng. Bạn mở khoá rồi bảo lại Mai nhé.", "by": "mau"}
     if (out.get("music") or {}).get("items") and not d.get("mv"):  # trang mở từ trước khi có trình phát: đừng nói là đang mở nhạc
         out["text"] = "Dạ, trang này đang là bản cũ nên chưa phát được nhạc. Mình đóng trang rồi mở lại, sau đó bảo Mai mở nhạc lần nữa nhé ạ."
+    if d.get("lock") and out.pop("ride", None):
+        out["text"] = "Máy đang khoá nên Mai chưa mở Grab được. Bạn mở khoá rồi bảo lại Mai gọi xe nhé."
     m = {"q": question, "a": out.get("text") or "", "units": out.get("units") or [], "links": out.get("links") or [],
          "t": now(), "src": "web", "id": secrets.token_hex(4), "k": str(out.get("kind") or "")[:12]}  # id + loại câu: Túi Xu (cảm ơn Mai)
-    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "home", "products", "learn", "go_ad", "weather", "travel", "stay", "tel", "quiet", "eld", "care", "call", "music", "news"):
+    for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "home", "products", "learn", "go_ad", "weather", "travel", "stay", "tel", "quiet", "eld", "care", "call", "music", "news", "ride"):
         if out.get(k):
             m[k] = out[k]
     if d.get("str") and uid:
@@ -514,6 +517,12 @@ def _ask_general(question, lang, hist, geo=None, uid=None, playing=False, in_app
         person = dict(person or {"name": "", "full_name": "", "gender": "", "age": None, "pronoun": "", "call": "", "elder": False}, go=_in_go(go))
     # nguy cấp đang xảy ra → câu an toàn + nút gọi 115 ngay, trước AI, lối tắt và bộ lọc từ xấu
     out = mai_elder.emergency(question, lang, (person or {}).get("pronoun"))
+    if not out and lang != "en":
+        try:  # gọi xe: hỏi xác nhận lộ trình rồi đưa sang Grab
+            import mai_ride
+            out = mai_ride.act(question, hist, uid, geo)
+        except Exception as e:
+            print(f"  (mai ride: {type(e).__name__}: {e})")
     if not out:
         try:
             out = mai_care.handle(question, uid, hist)
@@ -548,6 +557,12 @@ def _ask_general(question, lang, hist, geo=None, uid=None, playing=False, in_app
             out["care"] = "offer"
     except Exception as e:
         print(f"  (mai care: {type(e).__name__}: {e})")
+    if out and out.get("way"):
+        try:
+            import mai_ride
+            mai_ride.offer(out, lang)
+        except Exception as e:
+            print(f"  (mai ride: {type(e).__name__}: {e})")
     if out and out.get("text"):
         out["text"] = mai_person.personalize(out["text"], person)
     if out and go:
