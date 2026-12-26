@@ -77,6 +77,12 @@
       "timezone": "Asia/Ho_Chi_Minh",
       "path": "/api/public/xu/invoice/cron",
       "requestMethod": "GET"
+    },
+    "db-backup": {
+      "schedule": "10,40 1-3 * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/public/backup/cron",
+      "requestMethod": "GET"
     }
   }
 }
