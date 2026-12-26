@@ -18,7 +18,7 @@
   var CALLS = ["mai ơi", "mà ơi", "mày ơi", "máy ơi", "mài ơi", "may ơi"];
   var DECOYS = ["ai ơi", "mẹ ơi", "bà ơi", "ông ơi", "con ơi", "em ơi", "anh ơi", "trời ơi", "bố ơi", "cháu ơi", "chị ơi", "bạn ơi", "ơi", "ngày mai", "sáng mai", "hoa mai", "mai", "mai anh ấy",
     "mai tôi về", "mai mốt", "may quá", "thời sự", "tại sao", "hai ơi", "hôm nay", "mới", "có", "không", "là", "của", "này"];
-  var LEAD = ["này", "nay", "ngày", "mẹ", "ơi", "ờ", "à"], STEADY = 4, SURE = 0.7;
+  var LEAD = ["này", "nay", "ngày", "mẹ", "ơi", "ờ", "à"], STEADY = 3;
   var o = null, on = false, st = "off", note = "", worker = null, loading = null, mic = null, gen = 0, rid = "", hold = {}, sayId = 0;
 
   var top_ = W; try { if (W.top.location.origin === location.origin) top_ = W.top; } catch (e) {}
@@ -35,7 +35,12 @@
     var two = function (a) { return a.join(" "); };
     return CALLS.indexOf(two(w.slice(0, 2))) >= 0 || (w.length === 3 && LEAD.indexOf(w[0]) >= 0 && CALLS.indexOf(two(w.slice(1))) >= 0) || two(w.slice(-2)) === CALLS[0];
   }
-  function sure(r) { for (var i = 0; r && i < r.length - 1; i++) if (CALLS.indexOf(r[i].word + " " + r[i + 1].word) >= 0) return Math.min(r[i].conf || 0, r[i + 1].conf || 0); return 0; }
+/** Nghe lại rồi mới tin (giống WakeMatch.sure trong app): "mai" và "ơi" liền nhau, "ơi" rõ và dài như người nói. Tiếng động cũng hay ra chữ "mà ơi" thoáng qua. */
+  function sure(r) {
+    var has = function (x, a, b) { return x >= a && x <= b; };
+    for (var i = 0; r && i < r.length - 1; i++) { var a = r[i], b = r[i + 1]; if (CALLS.indexOf(a.word + " " + b.word) >= 0 && a.conf >= 0.35 && b.conf >= 0.85 && has(a.end - a.start, 0.15, 0.75) && has(b.end - b.start, 0.15, 1) && b.start - a.end <= 0.1) return true; }
+    return false;
+  }
   /** Bỏ tiếng gọi ở đầu câu đã đổi thành chữ. Máy chủ có thể nghe thành "Mây ơi", "Ma ơi"… */
   function strip(t) { return String(t || "").replace(/\s+/g, " ").trim().replace(/^((này|ê|à|ờ|ơ|dạ|alo|a lô)[\s,.!]+)?(((m[aàáảãạăâ][iyuỳýỷỹỵ]?|mầy)[\s,]+)(ơi|ới|ời|ôi|oi)[\s,.!?…]*)+/i, "").trim(); }
   /** Câu nên hỏi lại trước khi gửi: chỉ một hai tiếng, trừ các lệnh quen. */
@@ -128,7 +133,7 @@
   // ---------------------------------------------------------------- một phiên: chờ gọi → nghe → chữ
   /** want: "wait" chờ "Mai ơi"; "hear" nghe luôn (hỏi thêm, trả lời câu hỏi lại). Trả về chữ đã nghe qua then(text). */
   function session(want, ms) {
-    shut(); st = "open"; var g = gen, id = "m" + g, ring = [], rec = null, floor = 0.008, run = 0;
+    shut(); st = "open"; var g = gen, id = "m" + g, ring = [], rec = null, floor = 0.008, run = 0, chk = 0, words = [], left = 0;
     return new Promise(function (ok, bad) {
       var live = function () { return g === gen; };
       var hear = function (back) { rec = {buf: back, t0: Date.now(), loud: 0, last: 0, wait: ms || 7000}; set("hear"); };
@@ -138,10 +143,25 @@
         set("busy"); text(x).then(function (t) { if (live()) ok(t); }, function (e) { if (live()) bad(e); });
       };
       var wake = function () { if (rec) return; beep(true); hear(ring.slice(-16)); rec.woke = true; }; // giữ 1,6 giây vừa rồi: nói liền "Mai ơi, trời có mưa không" không mất chữ đầu
+      var make = function (k) { worker.postMessage({action: "create", recognizerId: k, sampleRate: RATE, grammar: JSON.stringify(CALLS.concat(DECOYS, "[unk]"))}); };
+      var again = function () { // nghi là gọi: nghe lại trọn 2,5 giây vừa rồi bằng một bộ nhận mới, có độ chắc và độ dài từng tiếng
+        if (left) return;
+        var b = ring.slice(-25), n = RATE / 5, k = id + "v" + (++chk); b.forEach(function (q) { n += q.length; });
+        var x = new Float32Array(n), p = RATE / 5; b.forEach(function (q) { for (var i = 0; i < q.length; i++) x[p++] = q[i] * 32768; });
+        words = []; left = 2; make(k); worker.postMessage({action: "set", recognizerId: k, key: "words", value: true});
+        worker.postMessage({action: "audioChunk", data: x, recognizerId: k, sampleRate: RATE}, [x.buffer]); worker.postMessage({action: "retrieveFinalResult", recognizerId: k}); worker.postMessage({action: "remove", recognizerId: k});
+      };
       var onVosk = function (e) {
-        var m = e.data || {}; if (!live() || rec || m.recognizerId !== id || !m.result) return;
-        if (m.event === "partialresult") { run = called(m.result.partial) ? run + 1 : 0; if (run >= STEADY) wake(); }
-        else if (m.event === "result") { run = 0; if (called(m.result.text) && sure(m.result.result) >= SURE) wake(); }
+        var m = e.data || {}; if (!live() || rec) return;
+        if (left && m.recognizerId === id + "v" + chk) {
+          if (m.event === "error") left = 1; else if (m.event !== "result" && m.event !== "partialresult") return;
+          words = words.concat(m.result && m.result.result || []);
+          if (--left) return;
+          if (sure(words)) wake(); return;
+        }
+        if (m.recognizerId !== id || !m.result) return;
+        if (m.event === "partialresult") { run = called(m.result.partial) ? run + 1 : 0; if (run === STEADY || run === STEADY + 3 || run === STEADY + 7) again(); }
+        else if (m.event === "result") { run = 0; if (called(m.result.text)) again(); }
       };
       var frame = function (x) {
         if (!live()) return;
@@ -165,8 +185,7 @@
         mic = m;
         if (want === "hear") return hear([]);
         worker.onmessage = onVosk;
-        rid = id; worker.postMessage({action: "create", recognizerId: id, sampleRate: RATE, grammar: JSON.stringify(CALLS.concat(DECOYS, "[unk]"))});
-        worker.postMessage({action: "set", recognizerId: id, key: "words", value: true});
+        rid = id; make(id);
         set("wait");
       }).catch(function (e) { if (live()) bad(e); });
     });
@@ -298,5 +317,5 @@
     done: function (quiet) { hold.ans = false; if (!on || (NAT && Date.now() - wokeAt < 2500 && talking())) return; if (quiet || blocked()) return wait(); session("hear", 6000).then(function (t) { return take(t, false); }).catch(fail); },
     /** Tạm nghỉ (Mai đang đọc, micro đang dùng việc khác). */
     pause: function (why, v) { if (!!hold[why] === !!v) return; hold[why] = !!v; if (NAT && why === "sheet" && v) hold.ans = false; if (!on || st === "load" || st === "tap") return; if (v) { sayId++; shut(); set("rest"); } else if (!blocked() && !(NAT && talking())) wait(); },
-    release: function () { on = false; sayId++; shut(); if (o) o.btn.hidden = true; avail = false; }, _t: {called: called, strip: strip, doubt: doubt, YES: YES, NO: NO, BYE: BYE}};
+    release: function () { on = false; sayId++; shut(); if (o) o.btn.hidden = true; avail = false; }, _t: {called: called, sure: sure, strip: strip, doubt: doubt, YES: YES, NO: NO, BYE: BYE}};
 })();

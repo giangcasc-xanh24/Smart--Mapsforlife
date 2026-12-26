@@ -53,16 +53,15 @@ class Ear(private val ctx: Context, private val pack: () -> File?, private val o
             var asr: Recognizer? = null
             var fired = false
             try {
-                rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, min * 4)
+                rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min * 4, RATE * 4))
                 if (rec.state != AudioRecord.STATE_INITIALIZED) throw IllegalStateException("micro bận")
-                val words = JSONArray()
-                (WakeMatch.CALLS + WakeMatch.DECOYS).forEach { words.put(it) }
-                asr = Recognizer(model, RATE.toFloat(), words.put("[unk]").toString()).apply { setWords(true) }
+                asr = Recognizer(model, RATE.toFloat(), WORDS)
                 val match = WakeMatch(sens)
                 val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                 val buf = ShortArray(RATE / 10) // 0,1 giây
                 val quiet = Quiet()
                 val before = ArrayDeque<ShortArray>()
+                val recent = ArrayDeque<ShortArray>() // 2,5 giây vừa nghe, chỉ nằm trong bộ nhớ, để nghe lại cho chắc
                 rec.startRecording()
                 while (on && !fired) {
                     val n = rec.read(buf, 0, buf.size)
@@ -70,11 +69,11 @@ class Ear(private val ctx: Context, private val pack: () -> File?, private val o
                     if (n == 0 || am.mode != AudioManager.MODE_NORMAL) continue // đang có cuộc gọi: không nghe
                     val loud = quiet.heard(Quiet.level(buf, n))
                     if (saving && !loud) { before.addLast(buf.copyOf(n)); if (before.size > Quiet.PRE) before.removeFirst(); continue }
-                    while (before.isNotEmpty()) before.removeFirst().let { asr.acceptWaveForm(it, it.size) }
-                    fired = if (asr.acceptWaveForm(buf, n)) {
-                        val j = JSONObject(asr.result)
-                        match.final(j.optString("text"), wakeConf(j.optJSONArray("result")))
-                    } else match.partial(JSONObject(asr.partialResult).optString("partial"))
+                    while (before.isNotEmpty()) before.removeFirst().let { asr.acceptWaveForm(it, it.size); keep(recent, it) }
+                    keep(recent, buf.copyOf(n))
+                    val maybe = if (asr.acceptWaveForm(buf, n)) match.final(JSONObject(asr.result).optString("text"))
+                    else match.partial(JSONObject(asr.partialResult).optString("partial"))
+                    fired = maybe && match.sure(again(model, recent))
                 }
             } catch (e: Throwable) {
                 Log.w("Mai", "ear: $e")
@@ -88,18 +87,26 @@ class Ear(private val ctx: Context, private val pack: () -> File?, private val o
         }
     }
 
-    /** Độ chắc chắn thấp nhất của hai tiếng trong lời gọi. */
-    private fun wakeConf(r: JSONArray?): Double {
-        if (r == null) return 0.0
-        for (i in 0 until r.length() - 1) {
-            val a = r.getJSONObject(i); val b = r.getJSONObject(i + 1)
-            if (a.optString("word") + " " + b.optString("word") in WakeMatch.CALLS) return minOf(a.optDouble("conf", 0.0), b.optDouble("conf", 0.0))
+    private fun keep(q: ArrayDeque<ShortArray>, b: ShortArray) { q.addLast(b); if (q.size > RECENT) q.removeFirst() }
+
+    /** Nghe lại trọn đoạn vừa rồi bằng một bộ nhận mới: kết quả chốt có độ chắc và độ dài từng tiếng, chữ tạm thì không. */
+    private fun again(model: Model, recent: Collection<ShortArray>): List<Heard> = Recognizer(model, RATE.toFloat(), WORDS).use { r ->
+        r.setWords(true)
+        val out = ArrayList<Heard>()
+        fun add(json: String) {
+            val a = JSONObject(json).optJSONArray("result") ?: return
+            for (i in 0 until a.length()) a.getJSONObject(i).let { out.add(Heard(it.optString("word"), it.optDouble("conf", 0.0), it.optDouble("start", 0.0), it.optDouble("end", 0.0))) }
         }
-        return 0.0
+        ShortArray(RATE / 5).let { r.acceptWaveForm(it, it.size) } // một chút lặng ở đầu
+        for (b in recent) if (r.acceptWaveForm(b, b.size)) add(r.result)
+        add(r.finalResult)
+        out
     }
 
     companion object {
         const val RATE = 16000
+        private const val RECENT = 25
+        private val WORDS = JSONArray().apply { (WakeMatch.CALLS + WakeMatch.DECOYS + "[unk]").forEach { put(it) } }.toString()
         private var model: Model? = null
 
         fun available(ctx: Context) = runCatching { ctx.assets.open("vi.zip").close() }.isSuccess
