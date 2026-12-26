@@ -70,6 +70,7 @@ from mai_news import init_news, news_bp  # noqa: E402
 from x24_checkin import init_checkin, xc  # noqa: E402
 from console import console, init_console  # noqa: E402
 from tui_xu import init_xu, txu  # noqa: E402
+from xu_invoice import xinv  # noqa: E402
 from mai_voice import mv as mai_voice_bp  # noqa: E402
 from mai_tts import mt as mai_tts_bp  # noqa: E402
 from play_report import play_report  # noqa: E402
@@ -162,6 +163,7 @@ app.register_blueprint(news_bp)
 app.register_blueprint(xc)
 app.register_blueprint(console)
 app.register_blueprint(txu)
+app.register_blueprint(xinv)
 from bank_apps import bank_apps as bank_apps_bp  # noqa: E402
 app.register_blueprint(bank_apps_bp)
 app.register_blueprint(mai_voice_bp)

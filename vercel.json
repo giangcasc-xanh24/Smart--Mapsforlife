@@ -65,6 +65,12 @@
       "timezone": "Asia/Ho_Chi_Minh",
       "path": "/api/public/news/cron",
       "requestMethod": "GET"
+    },
+    "xu-invoice": {
+      "schedule": "20,50 0-3 * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/public/xu/invoice/cron",
+      "requestMethod": "GET"
     }
   }
 }

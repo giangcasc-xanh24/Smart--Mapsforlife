@@ -2426,7 +2426,11 @@ PAGES.xu = async (tab = 'tong') => {
     doisoat: () => `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Cảnh báo đối soát</h3><button class="btn sm" id="xRecon">${icon('refresh', 16)} Chạy đối soát ngay</button></div><div class="card-b">
         <p class="muted" style="margin:0 0 8px">Hằng ngày máy chủ so sổ cái với số dư (cả Xu tặng, Xu thưởng, Xu mua), đơn nạp với số Xu đã cộng. Hệ thống <b>chỉ cảnh báo, không tự sửa số</b>. Kiểm tra rồi điều chỉnh tay (có lý do) ở tab Ví khách.
         ${d.recon_last ? `Lần chạy gần nhất: ${fmtTime(d.recon_last.at)} · ${d.recon_last.wallets} ví · tiền nạp đã nhận ${vndF(d.recon_last.topups_paid_vnd)}.` : 'Chưa chạy lần nào.'}</p>
-        <table class="tbl"><thead><tr><th>Ngày</th><th>Loại</th><th>Chi tiết</th><th></th></tr></thead><tbody>${d.alerts.map(x => `<tr><td class="sub">${esc(x.day)}</td><td><span class="tag red">${esc(XU_ALERT[x.kind] || x.kind)}</span></td><td>${esc(x.detail)}</td><td><button class="btn sm" data-xres="${x.id}">Đã xử lý</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Không có cảnh báo</td></tr>'}</tbody></table></div></div>`,
+        <table class="tbl"><thead><tr><th>Ngày</th><th>Loại</th><th>Chi tiết</th><th></th></tr></thead><tbody>${d.alerts.map(x => `<tr><td class="sub">${esc(x.day)}</td><td><span class="tag red">${esc(XU_ALERT[x.kind] || x.kind)}</span></td><td>${esc(x.detail)}</td><td><button class="btn sm" data-xres="${x.id}">Đã xử lý</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Không có cảnh báo</td></tr>'}</tbody></table></div></div>
+      <div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Bảng kê lập hoá đơn</h3></div><div class="card-b">
+        <p class="muted" style="margin:0 0 8px">Sau 0 giờ mỗi đêm, máy chủ gửi email bảng Excel tiền vào qua SePay của hôm trước để kế toán lập hoá đơn trên MISA. Có thể tải hoặc gửi lại bảng của một ngày ở đây.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label>Ngày</label><input class="in" id="ivD" type="date" value="${new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10)}"></div>
+        <button class="btn" id="ivF">${icon('download', 16)} Tải Excel</button><button class="btn pri" id="ivS">Gửi email ngay</button></div></div></div>`,
     socai: () => `<div class="card"><div class="card-b"><form id="lF" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
         <div class="field" style="flex:1;min-width:180px;margin:0"><label>Tài khoản</label><input class="in" id="lQ" placeholder="Tên đăng nhập, SĐT, email hoặc mã"></div>
         <div class="field" style="margin:0"><label>Loại Xu</label><select class="in" id="lB">${opt('', 'Tất cả')}${opt('qua', 'Xu tặng')}${opt('thuong', 'Xu thưởng')}${opt('mua', 'Xu mua')}</select></div>
@@ -2487,6 +2491,16 @@ PAGES.xu = async (tab = 'tong') => {
     if (!(await confirmBox('Tặng bù Xu chào mừng?', `${st.welcome_missing} tài khoản người dùng cũ, mỗi tài khoản ${Number(c.welcome_xu).toLocaleString('vi-VN')} Xu tặng (chỉ dùng mời Mai). Mỗi tài khoản chỉ nhận một lần.`, { okText: 'Tặng bù' }))) return;
     try { const r = await api('/api/admin/xu/welcome/backfill', { method: 'POST' }); toast(`Đã tặng ${r.xu.toLocaleString('vi-VN')} Xu cho ${r.accounts} tài khoản`, 'ok'); reload(); } catch (e) { fail(e); }
   };
+  if (tab === 'doisoat') {
+    const busy = (b, fn) => async () => { b.disabled = true; try { await fn(encodeURIComponent($('#ivD').value)); } catch (e) { fail(e); } b.disabled = false; };
+    $('#ivF').onclick = busy($('#ivF'), async (day) => {
+      const r = await fetch('/api/admin/xu/invoice?day=' + day, { headers: { Authorization: 'Bearer ' + A.token } });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+      const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
+      a.href = url; a.download = `bang-ke-hoa-don-${$('#ivD').value}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    });
+    $('#ivS').onclick = busy($('#ivS'), async (day) => { const r = await api('/api/admin/xu/invoice/send?day=' + day, { method: 'POST' }); toast(`Đã gửi ${r.n} giao dịch tới ${r.to}`, 'ok'); });
+  }
   if (tab === 'socai') {
     const qs = () => { const p = new URLSearchParams(); [['q', '#lQ'], ['bucket', '#lB'], ['kind', '#lK'], ['from', '#lFr'], ['to', '#lTo']].forEach(([k, id]) => { const v = $(id).value.trim(); if (v) p.set(k, v); }); return p; };
     const load = async () => {
