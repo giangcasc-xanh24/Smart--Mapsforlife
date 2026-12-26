@@ -21,6 +21,8 @@ GO_RE = re.compile(rf"\b((chi|dan|tim|xem|mo|hoi)( \w+)? (duong|loi)( di| ve| to
 EDIT_RE = re.compile(rf"\b(nhap|them|sua|doi|luu|ghi|cai|khai|dien|cap nhat|thay)( \w+){{0,3}} (du lieu|thong tin|vi tri)( \w+)? {_NHA}( vao| nhe| a| di| giup \w+| cho {_ME})*$|\b(nhap|them|sua|doi|luu|ghi|cai|dat|khai|dien|cap nhat|thay)( \w+){{0,3}} dia chi( \w+)? nha\b|\b(nhap|them|sua|doi|luu|ghi|cai|khai|dien|cap nhat|thay)( \w+){{0,2}} dia chi( rieng| cua {_ME})?$|\bdia chi nha( rieng)?( cua)?( {_ME})?$")
 HERE_RE = re.compile(rf"\b(day|cho nay|o day|vi tri nay)( chinh)? la {_NHA}( nhe| a| day)*$|\b(luu|ghim|lay) (cho|vi tri) (nay|dang dung|hien tai)( \w+)? la(m)? {_NHA}\b|\bdang o {_NHA}.*(luu|ghim)")
 WHAT_RE = re.compile(rf"\b{_NHA} o dau\b|dia chi nha( rieng)?( cua)?( {_ME})? (la gi|la|o dau|the nao|dau)$|\bnho dia chi nha\b.*khong$")
+SAVED_RE = re.compile(rf"\b(luu|nho|ghi)( \w+){{0,3}} dia chi( \w+)? nha\b.* (chua|khong|roi a)$")
+FIX_RE = re.compile(r"^(?:em |mai )?(?:sửa|viết|ghi)(?: lại)?(?: là| cho)?\s+(.+?)[\s,]*(?:phải )?(?:viết |ghi )?(?:liền(?: nhau)?|không có dấu phẩy|bỏ dấu phẩy)(?: vào)?(?: nhé| ạ| đi)*[.!]*$", re.I)
 DEL_RE = re.compile(r"\b(xoa|bo|quen)( \w+)? dia chi( \w+)? nha\b")
 SAY_RE = re.compile(r"(?:địa chỉ (?:của )?nhà(?: riêng)?|địa chỉ(?: nhà)?(?: của)? (?:tôi|mình|bác|ông|bà|em|anh|chị|cụ|cô|chú)|nhà(?: riêng)?(?: của)? (?:tôi|mình|bác|ông|bà|em|anh|chị|cụ|cô|chú|cháu))(?: của)?(?: (?:tôi|mình|bác|ông|bà|em|anh|chị|cụ|cô|chú))?\s*(?:là|ở|:)+\s*(?:ở |tại )?(.+)$", re.I)
 PLACE_RE = re.compile(r"\d|\b(phố|đường|ngõ|ngách|hẻm|phường|toà|tòa|chung cư|khu đô thị|thôn|xóm|xã|làng|tổ dân phố|pho|duong|ngo|ngach|phuong)\b", re.I)
@@ -207,6 +209,14 @@ def act(question, hist=None, uid=None, geo=None):
         old = get(uid)
         r = save(uid, old["address"] if old else "", geo)
         return _out(f"Mai đã ghim nhà mình đúng chỗ đang đứng, {r['address']}. Khi muốn về, anh/chị chỉ cần nói: Chỉ đường về nhà.", home=True)
+    fix = FIX_RE.search(text)
+    if fix and uid:  # máy nghe thêm dấu phẩy: "Ngõ Ngô, Sĩ Liên" → "sửa lại ngõ Ngô Sĩ Liên viết liền"
+        r = get(uid)
+        words = re.findall(r"[\w/]+", fix.group(1))
+        hit = re.search(r"\b" + r"[\s,.]+".join(map(re.escape, words)) + r"\b", r["address"], re.I) if r and len(words) > 1 else None
+        if hit:
+            address = r["address"][:hit.start()] + re.sub(r"[\s,.]+", " ", hit.group()) + r["address"][hit.end():]
+            return _out(f"Mai đã sửa địa chỉ nhà thành {_put(uid, address, r['lat'], r['lng'], r['exact'])['address']}.", home=True)
     if DEL_RE.search(nq):
         if not uid:
             return _out("Anh/chị đăng nhập để Mai xoá địa chỉ nhà đã lưu nhé.")
@@ -231,7 +241,7 @@ def act(question, hist=None, uid=None, geo=None):
         if not r:
             return _out(want if uid else f"Anh/chị nói {ASK}, Mai chỉ đường về nhé. Đăng nhập thì Mai nhớ luôn địa chỉ nhà cho lần sau.", home=bool(uid))
         return _out(f"Mai chỉ đường về nhà mình, {r['address']}.", spots=[_spot(r, geo)], go=True, way=True)
-    if WHAT_RE.search(nq):
+    if WHAT_RE.search(nq) or SAVED_RE.search(nq):
         r = get(uid)
         return _out(f"Nhà mình ở {r['address']}." if r else want, home=bool(uid))
     if EDIT_RE.search(nq):
