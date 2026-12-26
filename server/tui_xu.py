@@ -850,6 +850,19 @@ def topup_view(uid, code, qr=True):
     return out
 
 
+USER_CANCEL = "khach-huy"
+
+
+def topup_cancel(uid, code):
+    """Khách tự huỷ đơn nạp chưa chuyển tiền của mình. False: không có đơn đang chờ nào như vậy (đã trả, đã huỷ, của người khác)."""
+    with tx() as conn:
+        r = conn.execute("SELECT id, note FROM xu_topups WHERE code=? AND account_id=? AND status='PENDING'", (str(code or "").upper(), uid)).fetchone()
+        if not r:
+            return False
+        note = (str(r["note"] or "") + " " + USER_CANCEL).strip()  # giữ bonus=… để tiền về muộn vẫn cộng đúng khuyến mại
+        return conn.execute("UPDATE xu_topups SET status='CANCELLED', note=?, updated_at=? WHERE id=? AND status='PENDING'", (note, now(), r["id"])).rowcount == 1
+
+
 def settle_topup(code, amount_vnd, txn_id, actor):
     """Luồng 1, bước 4–6: tiền về đã xác thực → PAID + cộng Xu mua trong MỘT transaction. Gửi trùng → 'duplicate'.
     Trả 'ok' | 'duplicate' | 'not_found' | 'bad_amount' | 'bad_status'."""
@@ -864,14 +877,15 @@ def settle_topup(code, amount_vnd, txn_id, actor):
             r = dict(r)
             if r["status"] == "PAID":
                 return "duplicate"
-            if r["status"] != "PENDING":
+            late = r["status"] == "CANCELLED" and USER_CANCEL in str(r.get("note") or "")  # khách huỷ rồi vẫn chuyển (ảnh QR đã lưu): tiền về thật thì vẫn cộng
+            if r["status"] != "PENDING" and not late:
                 return "bad_status"
             if int(amount_vnd) != r["amount_vnd"]:
                 return "bad_amount"
             if conn.execute("SELECT 1 FROM xu_topups WHERE provider_txn_id=?", (txn_id,)).fetchone():
                 return "duplicate"
-            cur = conn.execute("UPDATE xu_topups SET status='PAID', provider_txn_id=?, paid_at=?, updated_at=? WHERE id=? AND status='PENDING'",
-                               (txn_id, now(), now(), r["id"]))
+            cur = conn.execute("UPDATE xu_topups SET status='PAID', provider_txn_id=?, paid_at=?, updated_at=? WHERE id=? AND status=?",
+                               (txn_id, now(), now(), r["id"], r["status"]))
             if cur.rowcount != 1:
                 return "duplicate"
             bonus = _note_bonus(r.get("note"))
@@ -1078,6 +1092,16 @@ def api_topup_get(code):
     resp = jsonify(ok=True, **out)
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+@txu.route("/api/xu/topup/<code>/cancel", methods=["POST"])
+def api_topup_cancel(code):
+    uid, bad = _need()
+    if bad:
+        return bad
+    if not topup_cancel(uid, code):
+        return jsonify(ok=False, error="Đơn này đã được trả hoặc đã huỷ rồi"), 409
+    return jsonify(ok=True)
 
 
 @txu.route("/api/public/xu/board")

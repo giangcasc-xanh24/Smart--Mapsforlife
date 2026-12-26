@@ -288,4 +288,22 @@ check("xuView" in u and "/api/xu/redeem" in u, "trang cá nhân: Túi Xu, đổi
 adm = open(os.path.join(ROOT, "frontend", "src", "features", "admin", "controller", "admin.js"), encoding="utf-8").read()
 check("/api/admin/xu/welcome/" in adm and "r.matches" in adm, "quản trị: chọn tài khoản khi trùng SĐT/email, nút tặng Xu chào mừng từng khách")
 check("PAGES.xu" in adm and "['xu', 'Quản lý tài chính'" in adm and "/api/admin/xu/ledger" in adm, "quản trị (bản React): mục Quản lý tài chính trong menu, có sổ cái")
+# khách tự huỷ đơn chưa chuyển tiền
+check(c.post(f"/api/xu/topup/{t['code']}/cancel", headers=UC, json={}).status_code == 409, "đơn đã trả thì không huỷ được")
+tx_ = [c.post("/api/xu/topup", headers=UC, json={"amount_vnd": 2000, "idem": f"top-c-x{i}"}).json for i in range(3)]
+check(c.post("/api/xu/topup", headers=UC, json={"amount_vnd": 2000, "idem": "top-c-x9"}).status_code == 409, "đang có 3 đơn chờ → chưa tạo thêm được")
+check(c.post(f"/api/xu/topup/{tx_[0]['code']}/cancel", headers=UA, json={}).status_code == 409 and c.post(f"/api/xu/topup/{tx_[0]['code']}/cancel", json={}).status_code == 401,
+      "người khác / chưa đăng nhập không huỷ được đơn của mình")
+check(all(c.post(f"/api/xu/topup/{x['code']}/cancel", headers=UC, json={}).json["ok"] for x in tx_) and c.get(f"/api/xu/topup/{tx_[0]['code']}", headers=UC).json["status"] == "CANCELLED",
+      "khách tự huỷ đơn đang chờ")
+t9 = c.post("/api/xu/topup", headers=UC, json={"amount_vnd": 2000, "idem": "top-c-x9"}).json
+check(t9["ok"], "huỷ xong thì tạo được đơn mới")
+with app.app_context():
+    mua0 = db.q("SELECT xu_mua FROM xu_wallets WHERE account_id=(SELECT account_id FROM xu_topups WHERE code=?)", (t9["code"],), one=True)["xu_mua"]
+    check(X.settle_topup(tx_[1]["code"], 2000, "SP-LATE", "test") == "ok" and X.settle_topup(tx_[1]["code"], 2000, "SP-LATE", "test") == "duplicate",
+          "khách huỷ rồi vẫn chuyển theo QR đã lưu: tiền về thật thì vẫn cộng Xu, một lần")
+    check(db.q("SELECT xu_mua FROM xu_wallets WHERE account_id=(SELECT account_id FROM xu_topups WHERE code=?)", (t9["code"],), one=True)["xu_mua"] == mua0 + 20, "số dư khớp")
+check(c.post(f"/api/admin/xu/topups/{t9['code']}/cancel", headers=ADMIN, json={"note": "x"}).json["ok"], "admin vẫn huỷ được")
+with app.app_context():
+    check(X.settle_topup(t9["code"], 2000, "SP-ADM", "test") == "bad_status", "đơn admin huỷ thì không tự cộng")
 print(f"\n{ok} kiểm tra đạt")

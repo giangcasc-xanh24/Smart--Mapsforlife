@@ -221,9 +221,9 @@ function xuView() {
       <p>Bấm <b>Thanh toán ngay</b> để mở app ngân hàng / ví trên máy (có sẵn số tiền và nội dung), hoặc quét mã QR. Nếu chuyển tay, ghi <b>đúng nội dung</b>:</p>
       <div class="xu-code">${esc(pay.transfer_content || pay.code)}</div>
       ${pay.bank ? `<p class="subtle">${esc(pay.bank.bank_name)} · ${esc(pay.bank.account_no)}${pay.bank.holder ? ` · ${esc(pay.bank.holder)}` : ''}</p>` : ''}
-      <p class="subtle">Trạng thái: <b>${TST[pay.status || 'PENDING'] || esc(pay.status)}</b>. Xu được cộng sau khi Xanh24 nhận được tiền (thường trong giờ làm việc).</p>
-      <div class="inline-actions"><button type="button" class="primary-btn" data-action="xu-topup-pay">💳 Thanh toán ngay</button><button type="button" class="outline-btn" data-action="xu-topup-dl">⬇️ Tải ảnh QR</button><button type="button" class="outline-btn" data-action="xu-topup-ask">👪 Nhờ người thân trả hộ</button><button type="button" class="outline-btn" data-action="xu-topup-check" data-code="${esc(pay.code)}">Kiểm tra</button><button type="button" class="outline-btn" data-action="xu-topup-close">Đóng</button></div></div></div>` : '';
-  const orders = (w.topups || []).map(t => `<li><span><b>${vnd(t.amount_vnd)} → ${t.xu_amount} Xu Go!</b><small>Mã ${esc(t.code)} · ${fdt(t.created_at)} · ${TST[t.status] || esc(t.status)}</small></span>${t.status === 'PENDING' ? `<button type="button" class="outline-btn" data-action="xu-topup-open" data-code="${esc(t.code)}">Mở QR</button>` : ''}</li>`).join('');
+      <p class="subtle">Trạng thái: <b>${TST[pay.status || 'PENDING'] || esc(pay.status)}</b>. Xu tự cộng khi ngân hàng báo tiền về. Chưa thấy thì bấm Kiểm tra.</p>
+      <div class="inline-actions"><button type="button" class="primary-btn" data-action="xu-topup-pay">💳 Thanh toán ngay</button><button type="button" class="outline-btn" data-action="xu-topup-dl">⬇️ Tải ảnh QR</button><button type="button" class="outline-btn" data-action="xu-topup-ask">👪 Nhờ người thân trả hộ</button><button type="button" class="outline-btn" data-action="xu-topup-check" data-code="${esc(pay.code)}">Kiểm tra</button><button type="button" class="outline-btn" data-action="xu-topup-close">Đóng</button><button type="button" class="outline-btn xu-cancel" data-action="xu-topup-cancel" data-code="${esc(pay.code)}">Huỷ đơn</button></div></div></div>` : '';
+  const orders = (w.topups || []).map(t => `<li><span><b>${vnd(t.amount_vnd)} → ${t.xu_amount} Xu Go!</b><small>Mã ${esc(t.code)} · ${fdt(t.created_at)} · ${TST[t.status] || esc(t.status)}</small></span>${t.status === 'PENDING' ? `<span class="xu-acts"><button type="button" class="outline-btn" data-action="xu-topup-open" data-code="${esc(t.code)}">Mở QR</button><button type="button" class="outline-btn xu-cancel" data-action="xu-topup-cancel" data-code="${esc(t.code)}">Huỷ đơn</button></span>` : ''}</li>`).join('');
   const topup = tp.on ? `<section class="panel xu-topup"><h2>Nạp Xu Go!</h2><p class="panel-intro">${Number(tp.vnd_per_xu || 100).toLocaleString('vi-VN')}đ = 1 Xu Go! mua. Xu Go! mua dùng mời Mai và đổi Voucher Xanh24, không đổi lại thành tiền.</p>
       ${tp.promo ? `<p class="xu-promo">🎉 <b>${esc(tp.promo.title || 'Khuyến mại nạp Xu')}</b>: tặng thêm ${tp.promo.bonus_pct}% Xu thưởng${tp.promo.min_vnd ? ` cho đơn từ ${vnd(tp.promo.min_vnd)}` : ''}${tp.promo.until ? `, đến hết ${tp.promo.until.slice(8, 10)}/${tp.promo.until.slice(5, 7)}` : ''}.</p>` : ''}
       <div class="xu-packs">${(tp.packs || []).map(a => { const x = Math.floor(a / (tp.vnd_per_xu || 100)), bo = tp.promo && a >= (tp.promo.min_vnd || 0) ? Math.floor(x * tp.promo.bonus_pct / 100) : 0;
@@ -252,7 +252,7 @@ async function xuTopup(amount, btn) {
   btn.disabled = true;
   try {
     state.xuPay = await api('/api/xu/topup', { method: 'POST', body: { amount_vnd: amount, idem: `t${amount}${Date.now()}` } });
-    await loadXu(); render(); $('.xu-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    await loadXu(); render(); xuPayShow();
   } catch (error) { btn.disabled = false; toast(error.message); }
 }
 async function xuTopupOpen(code, check) {
@@ -260,8 +260,22 @@ async function xuTopupOpen(code, check) {
     const r = await api(`/api/xu/topup/${encodeURIComponent(code)}`);
     if (r.status === 'PAID') { state.xuPay = null; await loadXu(); render(); return toast(`Đã cộng ${r.xu_amount} Xu Go! vào Túi Xu`); }
     if (r.status !== 'PENDING') { state.xuPay = null; await loadXu(); render(); return toast('Đơn nạp đã huỷ'); }
-    state.xuPay = r; render(); if (check) toast('Xanh24 chưa nhận được tiền. Bạn kiểm tra lại sau ít phút nhé.');
+    state.xuPay = r; render(); if (!check) xuPayShow(); if (check) toast('Xanh24 chưa nhận được tiền. Bạn kiểm tra lại sau ít phút nhé.');
   } catch (error) { toast(error.message); }
+}
+/* Khung QR nằm phía trên danh sách đơn: cuộn tới để người dùng thấy đơn vừa mở. */
+function xuPayShow() { $('.xu-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+/* Huỷ đơn chưa chuyển tiền: bấm hai lần để tránh huỷ nhầm. */
+async function xuTopupCancel(code, btn) {
+  if (!btn.dataset.sure) {
+    btn.dataset.sure = '1'; btn.textContent = 'Bấm lần nữa để huỷ';
+    setTimeout(() => { if (btn.isConnected && !btn.disabled) { delete btn.dataset.sure; btn.textContent = 'Huỷ đơn'; } }, 4000);
+    return;
+  }
+  btn.disabled = true;
+  let msg = 'Đã huỷ đơn nạp. Bạn đừng chuyển tiền theo mã QR cũ nữa nhé.';
+  try { await api(`/api/xu/topup/${encodeURIComponent(code)}/cancel`, { method: 'POST', body: {} }); if (state.xuPay && state.xuPay.code === code) state.xuPay = null; } catch (error) { msg = error.message; }
+  await loadXu(); render(); $('.xu-topup .xu-list')?.scrollIntoView({ block: 'center' }); toast(msg);  // khung QR vừa mất: giữ người dùng ở danh sách đơn
 }
 async function xuRedeem(code, btn) {
   btn.disabled = true;
@@ -424,6 +438,7 @@ document.addEventListener('click', event => {
   if (action === 'xu-redeem') { const b = event.target.closest('[data-action]'); xuRedeem(b.dataset.code, b); return; }
   if (action === 'xu-topup') { const b = event.target.closest('[data-action]'); xuTopup(+b.dataset.amt, b); return; }
   if (action === 'xu-topup-open' || action === 'xu-topup-check') { xuTopupOpen(event.target.closest('[data-action]').dataset.code, action === 'xu-topup-check'); return; }
+  if (action === 'xu-topup-cancel') { const b = event.target.closest('[data-action]'); xuTopupCancel(b.dataset.code, b); return; }
   if (action === 'xu-topup-close') { state.xuPay = null; render(); return; }
   if (action === 'xu-topup-dl') { qrDownload(state.xuPay); return; }
   if (action === 'xu-topup-ask') { if (window.X24Pay && state.xuPay) window.X24Pay.askFamily({ ...state.xuPay, ask: { kind: 'xu', ref: state.xuPay.code } }); return; }
