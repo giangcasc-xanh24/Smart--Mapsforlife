@@ -951,6 +951,20 @@ def topup_view(uid, code, qr=True):
 
 
 USER_CANCEL = "khach-huy"
+AUTO_CANCEL = "qua-han"
+STALE_H = 24
+
+
+def close_stale_topups():
+    """Đóng đơn nạp chờ quá 24 giờ. Đơn còn số tài khoản riêng đang nhận tiền thì để đêm sau. Tiền về muộn vẫn được cộng (settle_topup)."""
+    n = 0
+    for r in q("SELECT id, note, va FROM xu_topups WHERE status='PENDING' AND created_at<?", (now() - STALE_H * 3600,)):
+        if _va_info(r["va"]):
+            continue
+        with tx() as conn:
+            n += conn.execute("UPDATE xu_topups SET status='CANCELLED', note=?, updated_at=? WHERE id=? AND status='PENDING'",
+                              ((str(r["note"] or "") + " " + AUTO_CANCEL).strip(), now(), r["id"])).rowcount
+    return n
 
 
 def topup_cancel(uid, code):
@@ -963,7 +977,11 @@ def topup_cancel(uid, code):
         return conn.execute("UPDATE xu_topups SET status='CANCELLED', note=?, updated_at=? WHERE id=? AND status='PENDING'", (note, now(), r["id"])).rowcount == 1
 
 
-def settle_topup(code, amount_vnd, txn_id, actor):
+class _Changed(Exception):
+    pass
+
+
+def settle_topup(code, amount_vnd, txn_id, actor, _retry=True):
     """Luồng 1, bước 4–6: tiền về đã xác thực → PAID + cộng Xu mua trong MỘT transaction. Gửi trùng → 'duplicate'.
     Trả 'ok' | 'duplicate' | 'not_found' | 'bad_amount' | 'bad_status'."""
     txn_id = str(txn_id or "").strip()[:100]
@@ -977,7 +995,8 @@ def settle_topup(code, amount_vnd, txn_id, actor):
             r = dict(r)
             if r["status"] == "PAID":
                 return "duplicate"
-            late = r["status"] == "CANCELLED" and USER_CANCEL in str(r.get("note") or "")  # khách huỷ rồi vẫn chuyển (ảnh QR đã lưu): tiền về thật thì vẫn cộng
+            # khách huỷ, hoặc đơn tự đóng vì quá hạn, rồi vẫn chuyển (ảnh QR đã lưu): tiền về thật thì vẫn cộng
+            late = r["status"] == "CANCELLED" and any(m in str(r.get("note") or "").split() for m in (USER_CANCEL, AUTO_CANCEL))
             if r["status"] != "PENDING" and not late:
                 return "bad_status"
             if int(amount_vnd) != r["amount_vnd"]:
@@ -986,11 +1005,13 @@ def settle_topup(code, amount_vnd, txn_id, actor):
                 return "duplicate"
             cur = conn.execute("UPDATE xu_topups SET status='PAID', provider_txn_id=?, paid_at=?, updated_at=? WHERE id=? AND status=?",
                                (txn_id, now(), now(), r["id"], r["status"]))
-            if cur.rowcount != 1:
-                return "duplicate"
+            if cur.rowcount != 1:  # đơn vừa đổi trạng thái (đang được đóng, hoặc lượt báo khác vừa cộng): đọc lại một lần
+                raise _Changed()
             bonus = _note_bonus(r.get("note"))
             _apply(conn, r["account_id"], r["xu_amount"], bonus, "topup", "topup", r["code"],
                    f"Nạp {r['amount_vnd']}đ ({txn_id})" + (f" + khuyến mại {bonus} Xu thưởng" if bonus else ""), actor)
+    except _Changed:
+        return settle_topup(code, amount_vnd, txn_id, actor, False) if _retry else "bad_status"
     except Exception as e:
         if _is_dup(e):
             return "duplicate"
@@ -1212,13 +1233,15 @@ def api_board():
 
 @txu.route("/api/public/xu/cron", methods=["GET", "POST"])
 def api_cron():
-    """Chạy mỗi ngày (cron-job.org…, Bearer CRON_SECRET): hết hạn voucher, đối soát, ghi cảnh báo."""
+    """Chạy mỗi đêm (vercel.json → xu-recon, Bearer CRON_SECRET): đóng voucher, đơn quá hạn, đối soát sổ Xu và SePay, email khi lệch."""
     from cron_auth import cron_ok
     if not cron_ok():
         return jsonify(ok=False), 401
     if not enabled():
         return jsonify(ok=True, skipped=True)
-    return jsonify(ok=True, expired=expire_vouchers(), recon=recon())
+    import xu_recon
+    r = xu_recon.run()
+    return jsonify(ok=not r["errors"], **r), 500 if r["errors"] else 200
 
 
 # ---- quản trị (/admin → Túi Xu)
@@ -1262,7 +1285,7 @@ def admin_overview():
     }
     alerts = [dict(r) for r in q("SELECT * FROM xu_alerts WHERE resolved=0 ORDER BY id DESC LIMIT 100")]
     prov = pay_channel()[0]
-    return jsonify(ok=True, stats=stats, alerts=alerts, cfg=cfg(), recon_last=get_setting("xu_recon_last", None), terms=TERMS,
+    return jsonify(ok=True, stats=stats, alerts=alerts, cfg=cfg(), recon_last=get_setting("xu_recon_last", None), recon_sepay=get_setting("xu_recon_sepay", None), terms=TERMS,
                    pay_channel=prov, finance=finance())
 
 

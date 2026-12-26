@@ -149,6 +149,8 @@ def cost(model, usage):
     pi, po, pr, pw = price_of(model)
     tok = lambda k: int(u.get(k) or 0)
     web = int(((u.get("server_tool_use") or {}).get("web_search_requests")) or 0)
+    if str(model or "").startswith("claude-haiku-5-5") and tok("input_tokens") + tok("cache_read_input_tokens") + tok("cache_creation_input_tokens") > 100_000:
+        pi, po, pr, pw = pi * 5, po * 5, pr * 5, pw * 5  # Haiku 5.5: lời nhắc trên 100.000 token tính giá gấp 5
     return (tok("input_tokens") * pi + tok("output_tokens") * po + tok("cache_read_input_tokens") * pr
             + tok("cache_creation_input_tokens") * pw) / 1e6 + web * WEB_SEARCH_USD
 
