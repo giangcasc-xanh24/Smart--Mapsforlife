@@ -795,7 +795,7 @@ function wPayNow(mid) {
   xtoast("Mở app ngân hàng → Quét QR để thanh toán nhé.");
 }
 function wRefresh(mid) {
-  const el = document.getElementById("wl-" + mid), m = (CHAT.msgs || []).find(x => (x.id || "") === mid);
+  const el = document.getElementById("wl-" + mid), m = ((CHAT || {}).msgs || []).find(x => (x.id || "") === mid);
   if (el && m && m.wallet) el.outerHTML = wcard(m.wallet, mid);
 }
 function wTop(mid) {
@@ -805,8 +805,18 @@ function wTop(mid) {
   if (!amt) return;
   st.busy = true; st.err = ""; wRefresh(mid);
   api("/api/xu/topup", {method: "POST", body: {amount_vnd: amt, idem: `m${mid}${amt}${Date.now()}`}})
-    .then(r => { st.busy = false; st.pay = r; wRefresh(mid); })
+    .then(r => { st.busy = false; st.pay = r; wRefresh(mid); wWatch(mid, r); })
     .catch(e => { st.busy = false; st.err = e.message || "Chưa nạp được, thử lại sau nhé."; wRefresh(mid); });
+}
+/* Đơn có số tài khoản riêng: tiền về thì báo ngay, kể cả khi bảng chọn app ngân hàng còn mở (js/x24-pay.js) */
+function wWatch(mid, p) {
+  const st = WP[mid]; if (!p.auto || !window.X24Pay) return;
+  if (st.stop) st.stop();
+  st.stop = X24Pay.watch(() => WP[mid] && WP[mid].pay && WP[mid].pay.code === p.code ? api(`/api/xu/topup/${encodeURIComponent(p.code)}?st=1`).then(r => r.status !== "PENDING" && r) : {status: ""}, r => {
+    if (!r.status) return;
+    st.pay = Object.assign({}, st.pay, r); wRefresh(mid);
+    if (r.status === "PAID") { XW = null; xuLoad(); X24Pay.paid("Thanh toán thành công", `Đã cộng ${nX(r.xu_amount)} Xu Go! vào Túi Xu của bạn.`); }
+  });
 }
 function wCheck(mid) {
   const st = WP[mid]; if (!st || !st.pay) return;
