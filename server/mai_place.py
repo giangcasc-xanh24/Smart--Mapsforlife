@@ -16,6 +16,7 @@ NAMES = ("hai bà trưng", "ba đình", "ba la", "ba vì", "ba tháng hai", "ba 
 NOT_NAMES = ("ba đình thôn", "ba đình ngang")  # "hai mươi ba Đình Thôn"
 LEAD = re.compile(r"^(?:(?:cái |chỗ |khu )?(?:tòa nhà|toà nhà|địa chỉ|nhà số|số nhà|căn nhà|ngôi nhà|cửa hàng|văn phòng|công ty|nhà)\s+(?:ở\s+|là\s+)?)+(?=(?:số\s+)?\d|(?:số|ngõ|ngách|hẻm|phố|đường)\s)", re.I)
 AREA = re.compile(r"[\s,]+(?=(?:phường|quận|huyện|xã|thị xã|thành phố|tp\.?|hà nội|việt nam)(?:[\s,]|$))", re.I)
+HANOI = (20.55, 21.40, 105.25, 106.05)  # lat, lng
 DISTRICTS = ("hoan kiem", "ba dinh", "dong da", "hai ba trung", "cau giai", "thanh xuan", "hoang mai", "long bien", "tai ho", "ha dong", "nam tu liem", "bac tu liem")
 GENERIC = {"toa", "nha", "so", "cai", "cho", "khu", "o", "tai", "ha", "noi", "cua", "va", "thanh", "tp"}
 _NUM = r"\d+[a-z]?(?:/\d+[a-z]?)*"
@@ -143,20 +144,27 @@ def _n(s):
 
 
 def match(items, num, street, area, alt="", ward=lambda lat, lng: None, near=None):
-    """Chấm từng kết quả của máy tìm: 4 đúng số nhà, 3 đúng ngõ, 2 cùng phố và số gần đó, 1 đúng phố. Sai tên phố thì bỏ. Trả danh sách tốt nhất trước."""
+    """Chấm từng kết quả của máy tìm: 4 đúng số nhà, 3 đúng ngõ, 2 cùng phố và số gần đó, 1 đúng phố, 0 chỉ có phố cùng tên với ngõ. Sai tên phố thì bỏ. Trả danh sách tốt nhất trước."""
     from geoutil import haversine_m
     if near and ward(*near):  # đang ở Hà Nội thì chỉ nhận chỗ trong Hà Nội; đang ở tỉnh khác thì nhận chỗ quanh đó
         near = None
+    up = street[4:] if re.match(r"ngo (?!\d)\w+ \w", street) else ""  # "ngõ Ngô Sĩ Liên" bản đồ không có: lấy tạm phố Ngô Sĩ Liên (mức 0)
     out = []
     for pos, it in enumerate(items):
         lat, lng = float(it["lat"]), float(it["lng"])
         slug = ward(lat, lng)
-        inside = bool(slug) or bool(near and haversine_m(near[0], near[1], lat, lng) < 30000)
+        # bản đồ ranh giới của Xanh24 chưa đủ mọi phường (thiếu Văn Miếu - Quốc Tử Giám…): tin chữ "Hà Nội" cuối địa chỉ nếu toạ độ cũng nằm trong Hà Nội
+        hanoi = key(str(it.get("address") or "").split(",")[-1]) == "ha noi" and HANOI[0] <= lat <= HANOI[1] and HANOI[2] <= lng <= HANOI[3]
+        inside = bool(slug) or (hanoi and not near) or bool(near and haversine_m(near[0], near[1], lat, lng) < 30000)
         hay = key(f"{it.get('name')} {it.get('address')} {str(slug or '').replace('-', ' ')}")
         known = " " + re.sub(r"\bha noi\b", " ", hay) + " "
         best = None
         for n, s, raw in _parts(it):
             if len(s) < 3:
+                continue
+            if up and s == up:
+                c = (0, 0, re.sub(rf"^{_NUM}\s+", "", raw))
+                best = best or c
                 continue
             if s != street and s != alt:
                 tail = street[len(s):].split() if street.startswith(s + " ") else None  # đọc liền tên phường: "38 Bà Triệu Cửa Nam"
@@ -212,7 +220,7 @@ def find(text, geo=None, limit=3):
         rest = [p.strip() for p in str(x.get("address") or "").split(",")]
         name = x["label"]
         out.append({"name": name, "address": ", ".join([name] + [p for p in rest if p and p != name]), "lat": round(float(x["lat"]), 6), "lng": round(float(x["lng"]), 6),
-                    "exact": top == 4 or not num, "num": num})
+                    "exact": top == 4 or (not num and top > 0), "num": num})
     return out
 
 

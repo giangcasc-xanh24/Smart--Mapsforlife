@@ -108,6 +108,9 @@ def _building(slug):
     return b
 
 
+NOT_ME = "Mai nghe câu này chưa giống giọng chủ tài khoản nên chưa dám dùng thông tin riêng. Nếu đúng là anh/chị thì chạm nút Đúng là tôi bên dưới, nhập mã số bốn chữ số, Mai làm ngay ạ."
+
+
 def _account():
     try:
         import x24_events_auto
@@ -382,6 +385,8 @@ def ask(token):
             import sb_campus
             geo = sb_campus.default_geo(r)
         out = _ask_general(question, lang, hist, geo, None if d.get("str") else uid, bool(d.get("mus")), bool(d.get("app")), d.get("scr") if d.get("scr") in (1, 2, 3, 4) else 0)
+        if d.get("str") and uid and lang != "en" and not out.get("emg") and re.search("đăng nhập", out.get("text") or "", re.I) and "đăng nhập" not in question.lower():
+            out = {"ok": True, "kind": "answer", "text": NOT_ME}  # họ đã đăng nhập rồi, chỉ là máy chưa nhận ra giọng
     elif sb_mai.chat_on():
         out, code = sb_mai.ask_core(r["building"], question, lang, hist, (r["screen"] or None))
         if code != 200:
@@ -523,6 +528,12 @@ def _ask_general(question, lang, hist, geo=None, uid=None, playing=False, in_app
         try:  # AI nghe ra địa chỉ nhà trong câu nói tự nhiên: lưu thật rồi mới nói là đã lưu
             import mai_home
             out = dict(mai_home.heard(uid, said, question, hist, geo) or out, ok=True)
+        except Exception as e:
+            print(f"  (mai home: {type(e).__name__}: {e})")
+    elif out and lang != "en":
+        try:
+            import mai_home
+            out = dict(mai_home.honest(out, question, uid) or out, ok=True)
         except Exception as e:
             print(f"  (mai home: {type(e).__name__}: {e})")
     try:

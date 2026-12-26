@@ -7,7 +7,7 @@
  * Ghi giọng ở /xac-thuc. */
 (function () {
   "use strict";
-  var W = window, D = document, KEY = "x24_voice", RATE = 16000, wk = null, seq = 0, wait = {}, pend = null, seen = 0, open = 0, takes = [], heard = 0;
+  var W = window, D = document, KEY = "x24_voice", RATE = 16000, wk = null, seq = 0, wait = {}, pend = null, seen = 0, open = 0, takes = [], heard = 0, last = null;
   var acct = function () { try { var t = W.X24Auth && X24Auth.token(); return t ? String(JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || "") : ""; } catch (e) { return ""; } };
   var box = function () { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } };
   var put = function (r) { var b = box(), a = acct(); if (!a) return false; if (r) b[a] = r; else delete b[a]; try { localStorage.setItem(KEY, JSON.stringify(b)); return true; } catch (e) { return false; } };
@@ -39,7 +39,15 @@
   // ---------------------------------------------------------------- so giọng
   function who(x) {
     var r = mine(), t = trim(x), sec = t.length / RATE; if (!r || sec < 0.7) return Promise.resolve("short");
-    return ai({k: "voice", pcm: t}).then(function (v) { return dot(v, r.p) >= level(sec) ? "me" : "other"; });
+    return ai({k: "voice", pcm: t}).then(function (v) {
+      last = {v: v, at: Date.now()};
+      return Math.max.apply(null, [r.p].concat(r.x || []).map(function (p) { return dot(v, p); })) >= level(sec) ? "me" : "other";
+    });
+  }
+  /** Vừa nhập đúng mã số: câu bị nhận nhầm là giọng của chủ, nhớ thêm (tối đa 3 câu) để lần sau nhận ra ở micro, khoảng cách ấy. Giọng khác hẳn thì không học. */
+  function learn(r) {
+    if (last && Date.now() - last.at < 180000 && dot(last.v, r.p) >= 0.3) r.x = (r.x || []).concat([Array.from(last.v, function (x) { return +x.toFixed(5); })]).slice(-3);
+    last = null; seen = Date.now();
   }
   function judge(p) {
     pend = p.then(function (w) { if (w === "me") { seen = Date.now(); return true; } if (w === "other") { seen = 0; return false; } return Date.now() - seen < 180000; }, function () { return Date.now() - seen < 180000; }); // câu quá ngắn, máy lỗi: giữ kết luận của câu trước
@@ -68,7 +76,7 @@
   function check(code) {
     var r = mine(); if (!r) return Promise.resolve(0); if (r.until > Date.now()) return Promise.resolve(Math.ceil((r.until - Date.now()) / 1000));
     return hash(r.salt, code).then(function (h) {
-      if (h === r.code) { r.bad = 0; put(r); open = Date.now() + 600000; return 0; }
+      if (h === r.code) { r.bad = 0; learn(r); put(r); open = Date.now() + 600000; return 0; }
       r.bad++; var lock = r.bad % 5 ? 0 : 60000 * Math.pow(2, Math.min(r.bad / 5, 6)); r.until = lock ? Date.now() + lock : 0; put(r); return lock ? lock / 1000 : -1;
     });
   }
