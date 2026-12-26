@@ -6,16 +6,19 @@ Trang chat Mai xanh24.com/guest (web/app; kiosk chưa dùng vì màn không có 
      lên POST /api/public/mai/stt → máy chủ chuyển tiếp tới dịch vụ Whisper, trả về chữ. Âm thanh không lưu lại.
 
 Dịch vụ dự phòng (bước 3) chỉ bật khi có khoá:
-  GROQ_API_KEY   → Groq whisper-large-v3-turbo (~0,04 USD / giờ âm thanh, tính tối thiểu 10 giây mỗi lần) — mặc định
+  GROQ_API_KEY   → Groq whisper-large-v3 (~0,11 USD / giờ âm thanh, tính tối thiểu 10 giây mỗi lần) — mặc định;
+                   câu nghe ra đáng ngờ thì hỏi thêm whisper-large-v3-turbo (~0,04 USD / giờ) rồi mới quyết, xem hear()
   OPENAI_API_KEY → OpenAI gpt-4o-mini-transcribe (~0,003 USD / phút) — dùng khi không có khoá Groq
   MAI_STT=0 tắt hẳn; MAI_STT_MODEL đổi model; MAI_STT_DAILY giới hạn số lượt mỗi ngày (mặc định 3000).
 Mỗi lượt được ghi vào bảng chi phí AI (chức năng mai_voice) và tôn trọng "dừng khi hết ngân sách".
 """
 import json
 import os
+import re
 import secrets
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 
@@ -32,6 +35,11 @@ PROVIDERS = {
     "groq": ("GROQ_API_KEY", "https://api.groq.com/openai/v1/audio/transcriptions", "whisper-large-v3-turbo", 0.04 / 3600, 10),
     "openai": ("OPENAI_API_KEY", "https://api.openai.com/v1/audio/transcriptions", "gpt-4o-mini-transcribe", 0.003 / 60, 1),
 }
+# Câu hỏi Mai: model nghe chính, rồi model nghe lại khi câu đáng ngờ. (tên, USD mỗi giây)
+# large-v3 báo được đoạn chỉ có tiếng ồn (no_speech_prob), bản turbo thì không.
+ASK_MODELS = {"groq": [("whisper-large-v3", 0.111 / 3600), ("whisper-large-v3-turbo", 0.04 / 3600)],
+              "openai": [("gpt-4o-mini-transcribe", 0.003 / 60)]}
+# Chỉ dùng khi rà video quảng cáo. KHÔNG gửi kèm câu hỏi Mai: gặp tiếng ồn, Whisper chép lại chính danh sách này thành câu hỏi (26/12/2026).
 # Gợi ý từ vựng giúp Whisper viết đúng tên riêng hay gặp khi hỏi Mai
 HINT = {"vi": "Xin chào Mai. Xanh24, Xanh24 Go!, Ocean Park, VIMC, Hà Nội, phố cổ, Hồ Gươm, sự kiện, lịch chiếu phim, tầng, thang máy.",
         "en": "Hello Mai. Xanh24, Xanh24 Go!, Ocean Park, VIMC, Hanoi, Old Quarter, Hoan Kiem, events, cinema, floor, lift."}
@@ -93,30 +101,34 @@ def _multipart(fields, file_field, filename, ctype, data):
     return b"".join(out), f"multipart/form-data; boundary={b}"
 
 
-def transcribe(data, ctype, lang="vi", name=None, key=None, opener=urllib.request.urlopen, full=False):
-    """Gửi âm thanh tới dịch vụ Whisper, trả về (chữ, model). Ném lỗi khi dịch vụ lỗi.
-    full=True: trả nguyên văn, không cắt 300 ký tự và không bỏ câu rác (dùng khi rà lời nói trong video quảng cáo)."""
+def _call(data, ctype, name, key, model, fields, timeout, opener):
+    ext = "mp4" if "mp4" in ctype or "aac" in ctype else "ogg" if "ogg" in ctype else "wav" if "wav" in ctype else "webm"
+    body, ct = _multipart({"model": model, "temperature": "0", **fields}, "file", "q." + ext, ctype.split(";")[0] or "audio/webm", data)
+    req = urllib.request.Request(PROVIDERS[name][1], data=body, method="POST",
+                                 headers={"Authorization": "Bearer " + key, "Content-Type": ct, "User-Agent": "Xanh24-Mai/1.0"})
+    with opener(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8") or "{}")
+
+
+def transcribe(data, ctype, lang="vi", name=None, key=None, opener=None):
+    """Chép nguyên văn lời nói (rà lời trong video quảng cáo), trả về (chữ, model). Ném lỗi khi dịch vụ lỗi. Câu hỏi Mai thì dùng hear()."""
     if name is None:
         name, key = provider()
     if not name:
         raise RuntimeError("stt off")
-    _, url, model, _, _ = PROVIDERS[name]
-    model = os.environ.get("MAI_STT_MODEL", "").strip() or model
-    ext = "mp4" if "mp4" in ctype or "aac" in ctype else "ogg" if "ogg" in ctype else "wav" if "wav" in ctype else "webm"
-    fields = {"model": model, "language": lang, "response_format": "json", "temperature": "0", "prompt": HINT.get(lang, HINT["vi"])}
-    body, ct = _multipart(fields, "file", "q." + ext, ctype.split(";")[0] or "audio/webm", data)
-    req = urllib.request.Request(url, data=body, method="POST",
-                                 headers={"Authorization": "Bearer " + key, "Content-Type": ct, "User-Agent": "Xanh24-Mai/1.0"})
-    with opener(req, timeout=60 if full else 20) as r:
-        j = json.loads(r.read().decode("utf-8") or "{}")
-    if full:
-        return " ".join(str(j.get("text") or "").split()), model
-    return clean(j.get("text") or ""), model
+    model = os.environ.get("MAI_STT_MODEL", "").strip() or PROVIDERS[name][2]
+    j = _call(data, ctype, name, key, model, {"language": lang, "response_format": "json", "prompt": HINT.get(lang, HINT["vi"])},
+              60, opener or urllib.request.urlopen)
+    return " ".join(str(j.get("text") or "").split()), model
 
 
 # Whisper đôi khi "bịa" câu khi đoạn ghi chỉ có tiếng ồn (thường gặp với tiếng Việt)
 _JUNK = ("hãy subscribe", "đăng ký kênh", "cảm ơn các bạn đã theo dõi", "thanks for watching", "subtitles by", "ghiền mì gõ",
          "la la school", "xin chào mai. xanh24")
+UNSURE = "chữ không đáng tin"
+NO_SPEECH = 0.7     # từ mức này coi là không có tiếng người
+MAX_WPS = 8         # nói nhanh nhất ~6-7 tiếng một giây; nhiều hơn là máy bịa
+_VI_SYL = re.compile(r"(ngh|ng|nh|gh|gi|kh|ph|qu|th|tr|ch|[bcdghklmnpqrstvx])?[aeiouy]{1,3}(ng|nh|ch|[cmnpt])?")
 
 
 def clean(text):
@@ -124,7 +136,84 @@ def clean(text):
     lo = t.lower()
     if not t or any(j in lo for j in _JUNK):
         return ""
+    t = re.sub(r"\bxanh[\s-]*(?:24|(?:hai|2)(?:\s+m[ươ]+i)?\s+(?:tư|bốn|4))(?!\w)", "Xanh24", t, flags=re.I)
     return t[:300]
+
+
+def _plain(w):
+    """Bỏ dấu tiếng Việt: chỉ bỏ dấu có thật trong tiếng Việt, chữ nước ngoài (æ, þ, ö…) giữ nguyên."""
+    w = unicodedata.normalize("NFD", w.lower().replace("đ", "d"))
+    return re.sub("[\u0300\u0301\u0302\u0303\u0306\u0309\u031b\u0323]", "", w)
+
+
+def doubt(text, lang="vi"):
+    """Câu tiếng Việt nghe ra có đáng ngờ không: 2 nhiều chữ cái nước ngoài, 1 lẫn vài chữ hoặc quá nửa số tiếng không phải tiếng Việt, 0 bình thường."""
+    if lang != "vi":
+        return 0
+    words = [_plain(w) for w in re.findall(r"[^\W\d_]+", text)]
+    alien = sum(1 for w in words if not re.fullmatch("[a-z]+", w))
+    if alien:  # lẫn một tên riêng nước ngoài trong câu dài thì chỉ cần nghe lại
+        return 2 if alien * 3 >= len(words) else 1
+    odd = sum(1 for w in words if not _VI_SYL.fullmatch(w))
+    return 1 if len(words) >= 3 and odd * 2 > len(words) else 0
+
+
+def judge(j, sec, lang="vi"):
+    """Kết quả của dịch vụ → (chữ, mức đáng ngờ 0/1/2). Chữ rỗng khi không có tiếng người; mức 2 không bao giờ được dùng làm câu hỏi."""
+    segs = j.get("segments")
+    text = j.get("text") or ""
+    if isinstance(segs, list) and segs:
+        segs = [x for x in segs if (x.get("no_speech_prob") or 0) < NO_SPEECH]
+        text = " ".join(str(x.get("text") or "").strip() for x in segs)
+    raw = " ".join(str(text).split())
+    text = clean(raw)
+    if not text:
+        return "", 0
+    sec = float(j.get("duration") or sec or 0)
+    if sec and len(raw.split()) > MAX_WPS * (sec + 0.5):
+        return text, 2
+    if any((x.get("compression_ratio") or 0) > 2.4 or (x.get("avg_logprob") or 0) < -1 for x in segs or []):
+        return text, 2
+    return text, doubt(text, lang)
+
+
+def _same(a, b):
+    f = lambda t: re.findall(r"\w+", t.lower())
+    return f(a) == f(b)
+
+
+def hear(data, ctype, lang="vi", sec=0.0, name=None, key=None, opener=None):
+    """Nghe một câu hỏi Mai. Trả về (chữ, [(model, USD mỗi giây)…] đã dùng, lý do bỏ). Chữ rỗng = không nghe ra, Mai mời nói lại
+    thay vì trả lời một câu bịa. Câu đáng ngờ được model thứ hai nghe lại; tên nước ngoài (tên phim, ca sĩ) hai model nghe giống nhau thì nhận."""
+    if name is None:
+        name, key = provider()
+    if not name:
+        raise RuntimeError("stt off")
+    models = list(ASK_MODELS[name])
+    own = os.environ.get("MAI_STT_MODEL", "").strip()
+    if own:
+        models = [(own, dict(models).get(own, models[0][1]))] + [m for m in models if m[0] != own]
+    used, first, err = [], None, None
+    for model, rate in models[:2]:
+        try:
+            j = _call(data, ctype, name, key, model, {"language": lang, "response_format": "verbose_json" if "whisper" in model else "json"},
+                      12, opener or urllib.request.urlopen)
+        except Exception as e:  # quá lượt, lỗi mạng: model kia nghe thay
+            err = err or e
+            continue
+        used.append((model, rate))
+        text, lv = judge(j, sec, lang)
+        if not lv and (text or first is None):
+            return text, used, "" if text else "không có tiếng nói"
+        if first and lv == 1 and first[1] == 1 and _same(first[0], text):
+            return text, used, ""
+        if first is None:
+            first = (text, lv)
+    if not used:
+        raise err
+    if len(used) == 1 and first[1] == 1:
+        return first[0], used, ""  # không có model thứ hai để hỏi
+    return "", used, UNSURE
 
 
 @mv.route("/api/public/mai/stt", methods=["GET"])
@@ -158,11 +247,10 @@ def stt():
     ctype = (f.mimetype if f else request.content_type) or "audio/webm"
     if not ctype.startswith("audio/") and not ctype.startswith("video/"):  # Safari ghi audio/mp4, một số máy video/webm
         ctype = "audio/webm"
-    _, _, _, per_sec, min_sec = PROVIDERS[name]
-    usd = max(sec or MAX_SEC / 2, min_sec) * per_sec
+    bill = max(sec or MAX_SEC / 2, PROVIDERS[name][4])
     feature = "mai_voice"
     try:
-        text, model = transcribe(data, ctype, lang, name, key)
+        text, used, why = hear(data, ctype, lang, sec, name, key)
     except urllib.error.HTTPError as e:
         detail = ""
         try:
@@ -170,10 +258,14 @@ def stt():
         except Exception:
             pass
         print(f"  (mai stt: {name} HTTP {e.code} {detail})")
-        ai_usage.record(feature, PROVIDERS[name][2], {}, ok=False, note=f"HTTP {e.code}", usd=0)
+        ai_usage.record(feature, ASK_MODELS[name][0][0], {}, ok=False, note=f"HTTP {e.code}", usd=0)
         return jsonify(ok=False, error="Mai chưa nghe rõ, bạn thử lại hoặc gõ câu hỏi nhé"), 502
     except Exception as e:
         print(f"  (mai stt: {name} lỗi {type(e).__name__}: {e})")
         return jsonify(ok=False, error="Mai chưa nghe rõ, bạn thử lại hoặc gõ câu hỏi nhé"), 502
-    ai_usage.record(feature, model, {}, ok=bool(text), note=f"{name} {sec:.1f}s {len(data) // 1024}KB", usd=usd)
+    for i, (model, rate) in enumerate(used):
+        note = f"{name} {sec:.1f}s {len(data) // 1024}KB" + (" nghe lại" if i else "") + (f" · bỏ: {why}" if why and i == len(used) - 1 else "")
+        ai_usage.record(feature, model, {}, ok=bool(text), note=note, usd=bill * rate)
+    if why == UNSURE:  # có người nói nhưng chép ra chữ không tin được: mời nói lại, đừng im lặng
+        return jsonify(ok=False, text="", error="Mai chưa nghe rõ, bạn nói lại giúp Mai nhé")
     return jsonify(ok=True, text=text)

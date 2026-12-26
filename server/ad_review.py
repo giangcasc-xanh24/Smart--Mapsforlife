@@ -564,7 +564,7 @@ def listen(path, dur):
         return "unheard", ""
     try:
         with open(wav, "rb") as f:
-            text, model = mai_voice.transcribe(f.read(), "audio/wav", name=name, key=key, full=True)
+            text, model = mai_voice.transcribe(f.read(), "audio/wav", name=name, key=key)
         ai_usage.record("ad_review", f"{name}/{model}", {}, usd=max(dur, mai_voice.PROVIDERS[name][4]) * mai_voice.PROVIDERS[name][3])
         return "heard", text
     except Exception as e:
