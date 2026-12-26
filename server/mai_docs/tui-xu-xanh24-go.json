@@ -15,7 +15,7 @@
    "k": [
     "túi xu"
    ],
-   "a": "Túi Xu “Xanh24 Go!” là điểm thưởng nội bộ của Xanh24, không phải tiền mặt và không rút ra tiền mặt được. Bạn dùng Xu Go! để mời Mai cốc nước, đổi Voucher Xanh24 và mua hàng trên Xanh24. Bạn xem số Xu của mình ở mục Cá nhân, Túi Xu nhé."
+   "a": "Túi Xu “Xanh24 Go!” là điểm thưởng nội bộ của Xanh24, không phải tiền mặt và không rút ra tiền mặt được. Bạn dùng Xu Go! để mời Mai cốc nước và đổi Voucher Xanh24 khi voucher mở đổi. Bạn xem số Xu của mình ở mục Cá nhân, Túi Xu nhé."
   },
   {
    "t": "Túi Xu Xanh24 Go!",
@@ -56,7 +56,7 @@
     "rút xu",
     "xu ra tiền"
    ],
-   "a": "Không bạn nhé. Xu Go! là điểm thưởng nội bộ, không rút ra tiền mặt, không chuyển thành tiền mặt và không chuyển cho người khác như tiền. Bạn dùng Xu Go! để mời Mai cốc nước, đổi Voucher Xanh24 hoặc mua hàng trên Xanh24."
+   "a": "Không bạn nhé. Xu Go! là điểm thưởng nội bộ, không rút ra tiền mặt, không chuyển thành tiền mặt và không chuyển cho người khác như tiền. Bạn dùng Xu Go! để mời Mai cốc nước và đổi Voucher Xanh24 khi voucher mở đổi."
   },
   {
    "t": "Mời Mai cốc nước",
@@ -85,7 +85,7 @@
     "voucher xanh24",
     "đổi voucher"
    ],
-   "a": "Bạn vào mục Cá nhân, Túi Xu, chọn Đổi Voucher Xanh24. Mức đổi: 50 Xu Go! lấy voucher 5.000đ, 100 Xu Go! lấy voucher 10.000đ, 1.000 Xu Go! lấy voucher 100.000đ, hạn dùng 30 ngày. Voucher Xanh24 chỉ dùng trên Xanh24, không dùng trên Shopee."
+   "a": "Bạn vào mục Cá nhân, Túi Xu, phần Đổi Voucher Xanh24. Voucher nào đang mở đổi sẽ hiện ở đó kèm số Xu Go! cần dùng. Nếu mục này còn trống thì Voucher Xanh24 chưa mở đổi, bạn chờ thêm nhé. Voucher Xanh24 không dùng trên Shopee."
   },
   {
    "t": "Mua hàng qua Mai",
@@ -98,7 +98,7 @@
     "voucher shopee",
     "shopee"
    ],
-   "a": "Voucher Xanh24 không dùng để trừ tiền trên Shopee được, vì Shopee chỉ nhận voucher của Shopee và của shop. Khi tìm hàng giúp bạn, Mai sẽ chọn sẵn shop đang có voucher tốt trên Shopee. Sau này mua qua Mai, khi đơn đã giao và không trả hàng, Mai sẽ hoàn Xu Go! vào Túi Xu của bạn."
+   "a": "Voucher Xanh24 không dùng để trừ tiền trên Shopee được, vì Shopee chỉ nhận voucher của Shopee và của shop. Khi mua trên Shopee, bạn xem mã giảm giá của Shopee và của shop ngay ở trang thanh toán nhé."
   },
   {
    "t": "Mua hàng qua Mai",
@@ -113,7 +113,7 @@
     "mật khẩu shopee",
     "affiliate"
    ],
-   "a": "Không. Mai không giữ mật khẩu, cookie hay thẻ của bạn. Mai chỉ tìm hàng, báo giá và hỏi bạn xác nhận hai lần, rồi mở đúng sản phẩm trên app Shopee để bạn tự bấm thanh toán. Link Mai gửi là link affiliate: Mai nhận hoa hồng nếu bạn mua, giá bạn trả không đổi."
+   "a": "Không. Mai không giữ mật khẩu, cookie hay thẻ của bạn. Mai chỉ tìm hàng, so sánh giá rồi đưa link nơi bán để bạn tự đặt và thanh toán trực tiếp với họ. Hiện link mua sắm Mai gửi là link thường. Sau này nếu có link Xanh24 được nhận hoa hồng, Mai sẽ ghi rõ ngay cạnh link."
   },
   {
    "t": "Mai trên kiosk và điện thoại",
@@ -206,7 +206,7 @@
     "hoàn xu",
     "cashback"
    ],
-   "a": "Hoàn Xu Go! nghĩa là bạn mua trên Shopee qua link của Mai, sau khi Shopee xác nhận đơn đã giao và không trả hàng, Mai cộng Xu Go! vào Túi Xu của bạn. Xu không được cộng ngay lúc bấm mua vì đơn còn có thể huỷ hay trả. Tính năng này sẽ có trong thời gian tới."
+   "a": "Hiện mua hàng qua Mai chưa được hoàn Xu Go!. Tính năng này chưa mở, nên bạn đừng tính khoản hoàn Xu vào giá khi quyết định mua nhé. Khi mở, Xanh24 sẽ công bố cách tính và thời điểm cộng Xu."
   },
   {
    "t": "Túi Xu Xanh24 Go!",

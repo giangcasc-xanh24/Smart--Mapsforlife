@@ -2477,7 +2477,7 @@ async function kpiReport(day, d) {
       <div class="card"><div class="card-h"><h3>Số liệu trong ngày</h3></div><div class="card-b"><table class="tbl"><tbody>
         ${[['Câu hỏi ghi lại (web + kiosk mang sang điện thoại)', raw.questions], ['Lượt Mai kiosk gọi AI', raw.kiosk_ai_calls], ['Cuộc trò chuyện', raw.conversations], ['Tài khoản / quay lại', `${raw.accounts ?? 0} / ${raw.returning_accounts ?? 0}`],
            ['Chưa có dữ liệu / từ chối / lỗi', `${raw.unknown ?? 0} / ${raw.refused ?? 0} / ${raw.errors ?? 0}`], ['👍 / 👎', `${raw.fb_up ?? 0} / ${raw.fb_down ?? 0}`],
-           ['Thẻ bán hàng hiện / bấm', `${raw.offers ?? 0} / ${raw.offer_clicks ?? 0}`], ['Thẻ quảng cáo Go! hiện / bấm', `${raw.go_ad_shown ?? 0} / ${raw.go_ad_clicks ?? 0}`],
+           ['Bấm sang nơi bán', `${raw.out_clicks ?? 0}${(raw.out_hosts || []).length ? ` (${raw.out_hosts.slice(0, 4).map(h => `${esc(h[0])} ${Number(h[1]) || 0}`).join(', ')})` : ''}`], ['Thẻ bán hàng hiện / bấm', `${raw.offers ?? 0} / ${raw.offer_clicks ?? 0}`], ['Thẻ quảng cáo Go! hiện / bấm', `${raw.go_ad_shown ?? 0} / ${raw.go_ad_clicks ?? 0}`],
            ['Đơn Go! từ Mai / đã trả', `${raw.mai_orders ?? 0} / ${raw.mai_orders_paid ?? 0}${raw.orders_on ? '' : ' (chưa nối CSDL đối tác)'}`], ['Tiền đơn Go! từ Mai', kpiVal('vnd', raw.mai_orders_vnd)],
            ['Nạp Xu Go!', `${raw.topups ?? 0} đơn · ${kpiVal('vnd', raw.topup_vnd)}`], ['Mời Mai nước', `${raw.gifts ?? 0} lượt · ${raw.gift_xu ?? 0} Xu`],
            ['Chi phí AI của Mai', usd(raw.ai_usd, 3)], ['Dùng lại kho hỏi–đáp', raw.cache_hits], ['Kiến thức mới / câu chờ đã giải', `${raw.answers_added ?? 0} / ${raw.unanswered_closed ?? 0}`]]

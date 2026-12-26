@@ -64,6 +64,19 @@ r = c.post(f"/api/public/guest/{tok}/fb", json={"mid": mids[2], "click": "go_ad"
 check(r["clk"] == ["go_ad"], "ghi lượt bấm thẻ quảng cáo Go!")
 check(c.post(f"/api/public/guest/{tok}/fb", json={"mid": "khong-co", "v": 1}).status_code == 404, "mã câu sai → 404")
 check(c.post(f"/api/public/guest/{tok}/fb", json={"mid": mids[0], "click": "<script>"}).json["clk"] == [], "loại bấm lạ bị bỏ qua")
+# lượt bấm sang nơi bán: chỉ tính tên miền có thật trong tin nhắn đó
+_ms = c.get(f"/api/public/guest/{tok}").json["msgs"]
+_ms[0]["shop"] = {"items": [{"name": "Ví da", "url": "https://www.gento.vn/vi-da.html", "shop": "Gento"}]}
+_ms[0]["q"] = "xem https://la.example/ giúp mình"
+db.ex("UPDATE x24_guest_chats SET msgs=? WHERE token=?", (json.dumps(_ms, ensure_ascii=False), tok))
+for h in ("gento.vn", "www.gento.vn", "la.example", "evil.example", "<script>"):
+    c.post(f"/api/public/guest/{tok}/fb", json={"mid": mids[0], "out": h})
+_ms = c.get(f"/api/public/guest/{tok}").json["msgs"]
+check([(x["h"], x["n"]) for x in _ms[0]["out"]] == [("gento.vn", 2)], "đếm 2 lượt sang gento.vn, bỏ tên miền không có trong thẻ")
+check(c.post(f"/api/public/guest/{tok}/fb", json={"mid": mids[1], "click": "stay"}).json["clk"] == ["stay"], "ghi lượt bấm thẻ khách sạn")
+_ms = c.get(f"/api/public/guest/{tok}").json["msgs"]
+_ms[1].pop("clk"), _ms[0].pop("shop")
+db.ex("UPDATE x24_guest_chats SET msgs=? WHERE token=?", (json.dumps(_ms, ensure_ascii=False), tok))
 msgs = c.get(f"/api/public/guest/{tok}").json["msgs"]
 check(msgs[0]["fb"] == 1 and msgs[1]["fb"] == -1 and msgs[2]["clk"] == ["go_ad"], "điểm chấm lưu vào lịch sử trò chuyện")
 
@@ -86,6 +99,7 @@ check(met["raw"]["questions"] == 4 and met["raw"]["conversations"] == 1, "đếm
 check(k["answer_rate"] == 75.0, "tỉ lệ trả lời được 3/4 = 75%")
 check(k["like_rate"] == round(2 / 3 * 100, 1), "tỉ lệ hài lòng 👍 2 / (2+1)")
 check(k["offer_rate"] == 25.0 and k["offer_ctr"] == 100.0, "1/4 câu có thẻ bán hàng, khách đã bấm thẻ")
+check(met["raw"]["out_clicks"] == 2 and met["raw"]["out_hosts"] == [["gento.vn", 2]], "báo cáo có lượt bấm sang nơi bán theo từng nguồn")
 check(k["unanswered_new"] == 1, "câu chưa trả lời được vào hàng chờ và được đếm")
 check(k["depth"] == 4.0 and met["raw"]["ai_calls"] == 4 and k["cost_per_conv"] > 0 and k["cache_rate"] > 0, "độ sâu 4 câu / cuộc, chi phí AI mỗi cuộc, tỉ lệ dùng lại kho")
 sc = K.score(met)

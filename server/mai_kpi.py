@@ -95,8 +95,8 @@ KPI_KEYS = {k[0] for k in KPIS}
 LESSON_KINDS = {"care": "Chăm sóc & cảm xúc", "sale": "Bán hàng", "learn": "Tìm thông tin", "close": "Gần gũi", "rule": "Quy tắc chung",
                 "knowledge": "Kiến thức (hỏi–đáp)"}
 SCOPES = {"all": "Web + kiosk", "web": "Mai trên web/app", "kiosk": "Mai trên màn hình toà nhà"}
-OFFER_KEYS = ("go_ad", "products", "shop", "tour", "cards", "travel")
-CLICK_KINDS = ("go_ad", "shop", "tour", "link")
+OFFER_KEYS = ("go_ad", "products", "shop", "tour", "cards", "travel", "stay")
+CLICK_KINDS = ("go_ad", "shop", "tour", "stay", "link")
 MAI_FEATURES = ("mai_web", "mai_kiosk", "mai_shop", "mai_embed", "mai_tts", "mai_voice")
 MAX_LESSONS_IN_PROMPT = 20
 
@@ -192,6 +192,7 @@ def _chats(a, b):
             exs.append({"chat": r["id"], "token": r["token"], "account": r["account_id"], "building": r["building"],
                         "src": m.get("src") or "web", "q": str(m.get("q") or ""), "a": str(m.get("a") or ""),
                         "k": str(m.get("k") or ""), "t": int(m.get("t") or 0), "fb": m.get("fb"), "clk": m.get("clk") or [],
+                        "out": [x for x in (m.get("out") or []) if isinstance(x, dict) and x.get("h")],
                         "offer": [k for k in OFFER_KEYS if m.get(k)], "learn": m.get("learn") or [], "it": m.get("it") or ""})
     return exs, convs
 
@@ -279,6 +280,10 @@ def collect(day):
     offers = sum(len(e["offer"]) for e in exs)
     offered = sum(1 for e in exs if e["offer"])
     clicks = sum(len([c for c in e["clk"] if c in CLICK_KINDS and c != "link"]) for e in exs)
+    outs = {}
+    for e in exs:
+        for x in e["out"]:
+            outs[x["h"]] = outs.get(x["h"], 0) + int(x.get("n") or 0)
     nconv = len(convs)
     # kiosk: câu hỏi trực tiếp trên màn hình (không mang sang điện thoại) chỉ thấy qua lượt gọi AI + câu chưa trả lời
     answered_total = n + us["kiosk_calls"]
@@ -292,7 +297,8 @@ def collect(day):
            "answers_added": qs.get("added", 0), "ai_usd": round(us["usd"], 4), "ai_calls": us["calls"], "cache_hits": us["cache_hits"],
            "gifts": xu["gifts"], "gift_xu": xu["gift_xu"], "topup_vnd": xu["topup_vnd"], "topups": xu["topups"],
            "mai_orders": od["created"], "mai_orders_paid": od["paid"], "mai_orders_vnd": od["paid_vnd"], "go_orders_all": od["all_created"],
-           "usage_on": us["on"], "orders_on": od["on"]}
+           "usage_on": us["on"], "orders_on": od["on"], "out_clicks": sum(outs.values()),
+           "out_hosts": sorted(([h, n] for h, n in outs.items()), key=lambda x: (-x[1], x[0]))[:12]}
     val = {
         "answer_rate": round((n - bad) / n * 100, 1) if n else None,
         "unanswered_new": qs["new"],
@@ -428,7 +434,7 @@ def _ai_report(day, metrics, sc, exs, convs, prev):
     r = metrics["raw"]
     raw = (f"Câu hỏi có ghi lại: {r['questions']} (kiosk gọi AI thêm {r['kiosk_ai_calls']} lượt) · cuộc trò chuyện {r['conversations']} · "
            f"tài khoản {r['accounts']} · chưa có dữ liệu {r['unknown']} · từ chối {r['refused']} · lỗi {r['errors']} · 👍 {r['fb_up']} 👎 {r['fb_down']} · "
-           f"thẻ bán hàng hiện {r['offers']} bấm {r['offer_clicks']} · thẻ quảng cáo Go! hiện {r['go_ad_shown']} bấm {r['go_ad_clicks']} · "
+           f"thẻ bán hàng hiện {r['offers']} bấm {r['offer_clicks']} · bấm sang nơi bán {r.get('out_clicks', 0)} · thẻ quảng cáo Go! hiện {r['go_ad_shown']} bấm {r['go_ad_clicks']} · "
            f"đơn Go! từ Mai {r['mai_orders']} (đã trả {r['mai_orders_paid']}, {r['mai_orders_vnd']:,}đ) · tổng đơn Go! trong ngày {r['go_orders_all']} · "
            f"nạp Xu {r['topups']} đơn {r['topup_vnd']:,}đ · mời Mai nước {r['gifts']} · chi phí AI Mai ${r['ai_usd']} · dùng lại kho {r['cache_hits']}")
     top = "\n".join(f"- {x['question']} ({x['hits']} lượt{', ' + x['building'] if x['building'] != '_chung' else ''})" for x in metrics.get("top_unanswered") or [])
