@@ -360,8 +360,8 @@ def step_look():
     content.append({"type": "text", "text": 'Mỗi ảnh là 6 khung theo thứ tự thời gian của một video dọc. Chấm từng video. Trả về DUY NHẤT JSON: '
                     '{"videos":[{"id":0,"pic":0,"text":0,"brand":0,"note":"lỗi rõ nhất nhìn thấy được, ≤25 từ, không có thì để trống"}]}'})
     d = F._ai("Bạn là đạo diễn hình ảnh khó tính của kênh X24 Comedy. Chấm 0-100, 70 = đăng được, 85 = đẹp. pic = bố cục, ánh sáng, mặt nhân vật rõ, không méo, không bị che, các khung có thay đổi. "
-              "text = phụ đề, bảng minh hoạ đọc được trên điện thoại, không đè lên mặt, không tràn khung. brand = thấy rõ dấu hiệu X24 COMEDY, Linh là cô gái người thật áo xanh Xanh24 (không phải hoạt hình), "
-              "Mai là trợ lý 3D, khung cuối có tên chương trình và xanh24.com. Chỉ nói lỗi thật sự nhìn thấy.", content, 1200, 120)
+              "text = phụ đề, bảng minh hoạ đọc được trên điện thoại, không đè lên mặt, không tràn khung. brand = thấy rõ dấu hiệu X24 COMEDY, Linh là cô gái người thật, áo phông xanh lá hoặc trắng (không phải hoạt hình), "
+              "Mai là trợ lý 3D, khung cuối có tên chương trình và xanh24.com. Chỉ nói lỗi thật sự nhìn thấy.", content, 1200, 120, backup=True)
     got = {F._int(x.get("id"), 0, 1 << 40): x for x in (d.get("videos") if isinstance(d.get("videos"), list) else []) if isinstance(x, dict)}
     n = 0
     for v, f in todo:
