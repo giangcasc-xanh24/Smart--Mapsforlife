@@ -681,11 +681,12 @@ function shBuy(k) {
     <button class="btn ivp" id="byOk">Tiếp tục đặt mua</button><button class="ivs" id="byNo">Để Mai tư vấn thêm</button></div></div>`;
   const close = () => { $("#mod").innerHTML = ""; };
   $("#byX").onclick = $("#byNo").onclick = close;
-  $("#byOk").onclick = () => { close(); shGo(x); };
+  $("#byOk").onclick = () => { close(); shGo(x, k.split("|")[0]); };
 }
-function shGo(x) {
+function shGo(x, mid) {
   const d = x.detail || {}, hn = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
   const url = d.buy_url && /^https:\/\//.test(d.buy_url) && hn(d.buy_url) === hn(x.url) ? d.buy_url : x.url;
+  fbSend(mid, {click: "shop", out: outHost(url)});
   if (!d.frame) { window.open(url, "_blank", "noopener"); return; }
   const w = document.createElement("div"); w.className = "shw";
   w.innerHTML = `<header><button type="button">← Về Mai</button><span>🛒 ${esc(x.host || x.shop)} · đặt hàng trực tiếp với nơi bán</span></header>
@@ -710,9 +711,11 @@ function gacard(g, mid) {
 }
 /* 👍/👎 và lượt bấm thẻ: gửi về máy chủ (ghi vào tin nhắn), báo cáo KPI hằng ngày của Mai dùng để đo hài lòng và bán hàng */
 const FBSENT = {};
+/* tên miền nơi bán khi khách bấm sang trang ngoài Xanh24 (Phòng Sale đo lượt bấm theo từng nguồn) */
+const outHost = u => { try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) && x.host !== location.host ? x.hostname.replace(/^www\./, "") : ""; } catch (e) { return ""; } };
 function fbSend(mid, body) {
   if (!mid || !CHAT) return Promise.resolve();
-  if (body.click) { const k = mid + "|" + body.click; if (FBSENT[k]) return Promise.resolve(); FBSENT[k] = 1; }
+  if (body.click && !body.out) { const k = mid + "|" + body.click; if (FBSENT[k]) return Promise.resolve(); FBSENT[k] = 1; }
   return api(`/api/public/guest/${CHAT.token}/fb`, {method: "POST", body: Object.assign({mid}, body)}).catch(() => {});
 }
 function fbVote(k) {
@@ -1079,7 +1082,7 @@ function chatView() {
   sugBind(); tips(); document.querySelectorAll("[data-home]").forEach(e => X24Address.mount(e, {ask}));
   if (THE) document.querySelectorAll("#log .msg.a").forEach(e => { if (!e.textContent.trim() && !e.querySelector("img")) e.remove(); });
   $("#log").addEventListener("click", ev => { const a = ev.target.closest("a,button"), w = a && a.closest("[data-m]");  /* lượt bấm thẻ bán hàng → KPI của Mai */
-    if (w && w.dataset.m && CHAT) fbSend(w.dataset.m, {click: w.dataset.c}); }, true);
+    if (w && w.dataset.m && CHAT) fbSend(w.dataset.m, {click: w.dataset.c, out: a.href ? outHost(a.href) : ""}); }, true);
   $("#log").onclick = ev => { touch(); const t = ev.target.closest("[data-cup]"); if (t) { ev.preventDefault(); return cup(t.dataset.cup); }
     const mc = ev.target.closest("[data-care]"); if (mc) { ev.preventDefault(); return MaiCare.click(mc.dataset.care); }
     const mu = ev.target.closest("[data-music]"); if (mu) { ev.preventDefault(); return MaiMusic.click(mu.dataset.music); }

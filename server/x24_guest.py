@@ -14,6 +14,7 @@ import re
 import secrets
 import threading
 import time
+import urllib.parse
 
 from flask import Blueprint, jsonify, make_response, request, send_from_directory
 
@@ -666,6 +667,34 @@ def _ask_general0(question, lang, hist, geo=None, uid=None, person=None, pf=None
     return out
 
 
+def _hosts(obj):
+    """Tên miền của mọi đường link có trong một tin nhắn (chỉ các nơi này mới được tính là lượt bấm sang nơi bán)."""
+    out = set()
+    for u in re.findall(r'https?://[^\s"\\<>]+', json.dumps(obj, ensure_ascii=False)):
+        try:
+            h = (urllib.parse.urlsplit(u).hostname or "").lower()
+        except ValueError:
+            continue
+        if h:
+            out.add(h[4:] if h.startswith("www.") else h)
+    return out
+
+
+def _out_click(m, host):
+    """Phòng Sale: đếm lượt khách bấm sang trang nơi bán theo tên miền, ghi ở msgs[i].out = [{h, n, t}] (không cần bảng mới)."""
+    host = str(host or "").strip().lower()[:100]
+    host = host[4:] if host.startswith("www.") else host
+    if not host or host not in _hosts({k: v for k, v in m.items() if k != "q"}):
+        return
+    lst = [x for x in (m.get("out") or []) if isinstance(x, dict) and x.get("h")]
+    it = next((x for x in lst if x["h"] == host), None)
+    if it:
+        it["n"] = min(20, int(it.get("n") or 0) + 1)
+    elif len(lst) < 12:
+        lst.append({"h": host, "n": 1, "t": now()})
+    m["out"] = lst
+
+
 @xg.route("/api/public/guest/<token>/fb", methods=["POST"])
 def feedback(token):
     """Khách chấm câu trả lời của Mai (👍 / 👎) hoặc bấm thẻ bán hàng (quảng cáo Go!, so sánh hàng, foodtour, thẻ địa điểm / sự kiện).
@@ -696,8 +725,10 @@ def feedback(token):
         else:
             m.pop("fb", None)
     clk = d.get("click")
-    if clk in ("go_ad", "shop", "tour", "link"):
+    if clk in ("go_ad", "shop", "tour", "stay", "link"):
         m["clk"] = sorted(set((m.get("clk") or []) + [clk]))[:6]
+    if d.get("out"):
+        _out_click(m, d.get("out"))
     ex("UPDATE x24_guest_chats SET msgs=? WHERE id=?", (json.dumps(msgs, ensure_ascii=False), r["id"]))
     return jsonify(ok=True, fb=m.get("fb", 0), clk=m.get("clk") or [])
 

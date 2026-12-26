@@ -89,7 +89,7 @@ CATALOG = [
     ("K16", "Mai kể tin thời sự", "/guest/", _on("mai_news"),
      "Hỏi \"Hôm nay có tin gì mới\", \"Có tin sức khoẻ nào mới\": Mai kể lại bằng lời dễ hiểu tin từ các báo chính thức (Nhân Dân, VietnamPlus, Thanh Niên, Tiền Phong, Dân trí), luôn nói rõ tên báo, cập nhật mỗi giờ, có link bài gốc."),
     ("K6", "Túi Xu Go!", "/dashboard/user#xu", _on("tui_xu"),
-     "Điểm thưởng nội bộ, 100đ = 1 Xu; dùng để mời Mai nước, đổi Voucher Xanh24. Không rút tiền mặt, không tặng người khác. Tài khoản mới được tặng 1.000 Xu (chỉ để mời Mai nước)."),
+     "Điểm thưởng nội bộ, 100đ = 1 Xu; dùng để mời Mai nước và đổi Voucher Xanh24 khi voucher mở đổi. Không rút tiền mặt, không tặng người khác. Tài khoản mới được tặng 1.000 Xu (chỉ để mời Mai nước)."),
     ("K7", "Đăng quảng cáo Xanh24 Go!", "/partner", None,
      "Tự tạo quảng cáo theo mẫu, chọn màn hình và ngân sách, thanh toán QR, chạy sau khi được duyệt; xem lịch phát và báo cáo. Chạy được cả trên web xanh24.com."),
     ("K8", "Ghim cửa hàng lên bản đồ", "/cms/login?partner=1", None, "Chủ cửa hàng, quán ăn đăng ký để có mặt trên bản đồ Xanh24."),
