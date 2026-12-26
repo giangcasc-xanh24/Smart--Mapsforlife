@@ -24,7 +24,7 @@ import android.util.Log
 import com.xanh24.go.chung.Ear
 
 /**
- * Chờ "Mai ơi" cả khi app đã cất hoặc màn hình đã tắt. Mặc định tắt, người dùng tự bật; đang bật thì luôn có thông báo "Mai đang chờ gọi" kèm nút Tắt.
+ * Chờ "Mai ơi" cả khi app đã cất hoặc màn hình đã tắt. Mở app là tự bật (MainActivity.earAuto), người dùng tắt thì thôi; đang bật thì luôn có thông báo "Mai đang chờ gọi" kèm nút Tắt.
  * Tiếng gọi được nhận ra ngay trên máy (chung/kotlin/Ear.kt), không ghi lại, không gửi đi. Trang web đang dùng micro hoặc Mai đang nói thì nhường.
  */
 class EarService : Service() {
@@ -90,6 +90,7 @@ class EarService : Service() {
         val open = Intent(this, if (locked) LockActivity::class.java else MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("wake", true)
         if ((Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this)) && runCatching { startActivity(open) }.isSuccess) return
         // Chưa được phép tự hiện lên: màn đang khoá thì Android tự mở, đang dùng app khác thì hiện thông báo nổi để chạm
+        if (!locked) prefs(this).edit().putBoolean("overWant", true).apply() // lần mở app sau hỏi quyền tự hiện lên, một lần
         val go = pending(open, 6)
         notes().notify(CALL, builder(CH_CALL, NotificationManager.IMPORTANCE_HIGH).setContentTitle("Mai nghe đây").setContentText("Chạm vào đây rồi nói với Mai nhé")
             .setAutoCancel(true).setCategory(Notification.CATEGORY_CALL).setContentIntent(go).setFullScreenIntent(go, true).build())
