@@ -413,7 +413,7 @@ def _coder():
 img(tên, x, y, rộng, {rot,alpha,dark,flip,base}), scene(tên?), shadow(x,y,rộng), panel(x,y,w,h,màu,bo), text(chữ, x, y, cỡ, màu, viền);
 tween(obj, {thuộc tính: đích}, giây, 'out'|'io'|'back'|'in'|'lin', xong, trễ), wait(giây, xong), busy(); burst(x,y,màu,số), say(x,y,chữ,{size,col}), snd('tap'|'pick'|'drop'|'pop'|'coin'|'bump'|'go'|'jump'|'tick'|'wrong'), shake(n);
 hud([{ic:'i/tim', v:'3', warn:false}]) gọi mỗi update; win(1..3 sao), lose('lý do ngắn'), toast(chữ).
-KHO HÌNH (chỉ dùng đúng các tên này, khai trong sprites): đồ vật i/{""" + ",".join(a["i"]) + "}; nhân vật c/{" + ",".join(a["c"]) + "}; xe v/{" + ",".join(a["v"]) + "} (đuôi 0 đầu xe sang phải, 1 lên trên, 2 sang trái, 3 xuống dưới); cảnh nền 720×1600: " + ", ".join(x for x in a["s"] if x not in ("ke", "quay", "ghe_da_bia", "quan_bia")) + """.
+KHO HÌNH (chỉ dùng đúng các tên này, khai trong sprites): đồ vật i/{""" + ",".join(a["i"]) + "}; nhân vật c/{" + ",".join(a["c"]) + "}; xe v/{" + ",".join(a["v"]) + "} (đuôi 0 đầu xe sang phải, 1 lên trên, 2 sang trái, 3 xuống dưới); cảnh nền 720×1600: " + ", ".join(x for x in a["s"] if x not in ("ke", "quay", "ghe_da_bia", "quan_bia", "pho_bia", "ho_bia")) + """.
 YÊU CẦU
 1. Đúng 5 ván đầu, khó dần: ván 1 ai cũng qua trong một phút và có gợi ý bằng hình; ván 5 phải nghĩ. Mỗi ván thêm một điều mới.
 2. Đề sinh bằng G.rnd và luôn có lời giải (xếp ngược từ lời giải, hoặc tự giải thử trước khi giao).

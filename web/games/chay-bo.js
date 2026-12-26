@@ -5,7 +5,7 @@
   var LV = [{ dist: 220, v: 8, gap: 15, kinds: ['noi', 'da'], two: .1 }, { dist: 320, v: 9, gap: 14, kinds: ['noi', 'da', 'thung_rac'], two: .35 }, { dist: 420, v: 10, gap: 13.5, kinds: ['noi', 'ghe_da', 'thung_rac', 'rao'], two: .45 }, { dist: 520, v: 11, gap: 13, kinds: ['noi', 'ghe_da', 'thung_rac', 'rao', 'xe'], two: .6 }, { dist: 640, v: 12, gap: 13, kinds: ['noi', 'ghe_da', 'thung_rac', 'rao', 'xe', 'da'], two: .72 }];
   for (var i = 6; i <= 30; i++) LV.push({ dist: 560 + i * 25, v: Math.min(17, 11 + i * .2), gap: Math.min(16, 12.6 + i * .11), kinds: ['noi', 'ghe_da', 'thung_rac', 'rao', 'xe', 'da'], two: Math.min(.9, .6 + i * .01) });
   X24Kit.start({
-    id: 'chay-bo', name: 'Chạy Bộ Hồ Gươm', title: 't/chay_bo', scene: 'ho_chay', cover: 'ho', sprites: ['r/co', 'r/anh', 'i/noi', 'i/da', 'i/thung_rac', 'i/ghe_da', 'i/rao', 'i/xe', 'i/sao', 'i/nuoc', 'i/tim', 'i/cay_to', 'i/den_duong', 'i/giay', 'i/khien'], levels: LV,
+    id: 'chay-bo', name: 'Chạy Bộ Hồ Gươm', title: 't/chay_bo', scene: 'ho_chay', cover: 'ho_bia', sprites: ['r/co', 'r/anh', 'i/noi', 'i/da', 'i/thung_rac', 'i/ghe_da', 'i/rao', 'i/xe', 'i/sao', 'i/nuoc', 'i/tim', 'i/cay_to', 'i/den_duong', 'i/giay', 'i/khien'], levels: LV,
     how: 'Vuốt trái, phải để đổi làn. Vuốt lên để nhảy, vuốt xuống để cúi. Nhặt sao dọc đường.',
     boosters: [{ id: 'khien', name: 'Lá chắn', icon: 'i/khien', desc: 'Đỡ một lần va chạm' }, { id: 'nam', name: 'Hút sao', icon: 'i/nam', desc: 'Hút mọi sao gần đó trong 12 giây' }, { id: 'nuoc', name: 'Uống nước', icon: 'i/nuoc', desc: 'Hồi một tim' }],
     cont: { id: 'tiep', name: 'Hồi 2 tim', icon: 'i/tim', desc: 'Đích gần lắm rồi! Lấy lại 2 tim và chạy tiếp từ đây nhé.' },

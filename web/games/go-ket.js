@@ -25,7 +25,7 @@
     return best;
   }
   X24Kit.start({
-    id: 'go-ket', name: 'Gỡ Rối Phố Cổ', title: 't/go_ket', scene: 'pho', sprites: SP.concat(['i/tim', 'i/xe', 'i/dong_ho']), levels: LV,
+    id: 'go-ket', name: 'Gỡ Rối Phố Cổ', title: 't/go_ket', scene: 'pho', cover: 'pho_bia', sprites: SP.concat(['i/tim', 'i/xe', 'i/dong_ho']), levels: LV,
     how: 'Bấm vào xe đang có đường trống phía trước để xe chạy ra. Bấm nhầm xe bị chặn là mất tim.',
     boosters: [{ id: 'cau', name: 'Cẩu xe', icon: 'i/set', desc: 'Cẩu một xe đang bị chặn đi luôn' }, { id: 'goi', name: 'Chỉ xe', icon: 'i/bong_den', desc: 'Chỉ ra những xe chạy được' }, { id: 'tim', name: 'Thêm tim', icon: 'i/tim', desc: 'Cộng một tim' }],
     cont: { id: 'tiep', name: 'Thêm 2 tim', icon: 'i/tim', desc: 'Sắp thông đường rồi! Lấy thêm 2 tim và 30 giây để gỡ nốt nhé.' },
