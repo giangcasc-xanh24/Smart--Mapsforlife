@@ -43,7 +43,8 @@
   function who(x) {
     var r = mine(), t = trim(x), sec = t.length / RATE; if (!r || sec < 0.7) return Promise.resolve("short");
     return ai({k: "voice", pcm: t}).then(function (v) {
-      var s = Math.max.apply(null, [dot(v, r.p) + EASE].concat((r.x || []).map(function (p) { return dot(v, p); }))), need = level(sec);
+      var warm = Date.now() - seen < 180000 ? EASE : 0; /* vừa nhận ra chủ trong 3 phút: đang nói chuyện tiếp, bớt khắt khe */
+      var s = warm + Math.max.apply(null, [dot(v, r.p) + EASE].concat((r.x || []).map(function (p) { return dot(v, p); }))), need = level(sec);
       last = {v: v, at: Date.now()}; api.score = [Math.round(s * 100), Math.round(need * 100)];
       return s >= need ? "me" : "other";
     });

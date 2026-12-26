@@ -111,6 +111,7 @@ def _building(slug):
 NOT_ME = "Mai nghe câu này chưa giống giọng chủ tài khoản nên chưa dám dùng thông tin riêng. Nếu đúng là anh/chị thì chạm nút Đúng là tôi bên dưới, nhập mã số bốn chữ số, Mai làm ngay ạ."
 
 NOT_SURE = "Mai chưa kịp nhận ra giọng của câu này nên chưa dám dùng thông tin riêng. Nếu là chủ tài khoản, anh/chị nói lại một lần, hoặc chạm nút Đúng là tôi bên dưới rồi nhập mã số bốn chữ số ạ."
+OLD_PAGE = "Mai chưa nhận ra giọng của câu này nên chưa dám dùng thông tin riêng. Khung chat này đang là bản cũ, anh/chị đóng app rồi mở lại giúp Mai, hoặc gõ câu hỏi thay cho nói ạ."
 
 
 def _account():
@@ -388,7 +389,7 @@ def ask(token):
             geo = sb_campus.default_geo(r)
         out = _ask_general(question, lang, hist, geo, None if d.get("str") else uid, bool(d.get("mus")), bool(d.get("app")), d.get("scr") if d.get("scr") in (1, 2, 3, 4) else 0)
         if d.get("str") and uid and lang != "en" and not out.get("emg") and re.search("đăng nhập", out.get("text") or "", re.I) and "đăng nhập" not in question.lower():
-            out = {"ok": True, "kind": "answer", "text": NOT_SURE if d.get("str") == 2 else NOT_ME}  # họ đã đăng nhập rồi, chỉ là máy chưa nhận ra giọng
+            out = {"ok": True, "kind": "answer", "text": OLD_PAGE if not d.get("me") else NOT_SURE if d.get("str") == 2 else NOT_ME}  # họ đã đăng nhập rồi, chỉ là máy chưa nhận ra giọng
     elif sb_mai.chat_on():
         out, code = sb_mai.ask_core(r["building"], question, lang, hist, (r["screen"] or None))
         if code != 200:
@@ -409,6 +410,8 @@ def ask(token):
     for k in ("cards", "tour", "spots", "choices", "drinks", "drink", "wallet", "home", "products", "learn", "go_ad", "weather", "travel", "stay", "tel", "quiet", "eld", "care", "call", "music", "news"):
         if out.get(k):
             m[k] = out[k]
+    if d.get("str") and uid:
+        m["odd"] = out["odd"] = True  # trang hiện nút "Đúng là tôi", tải lại trang vẫn còn
     by = out.pop("by", None)
     if by:
         m["by"] = by  # câu đi qua lối tắt: "mau" = câu soạn sẵn, "mau+ai" = AI viết lại lời (để đếm tỷ lệ)
