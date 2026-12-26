@@ -39,28 +39,32 @@ class Resp:
     def read(self): return self.body
     def __enter__(self): return self
     def __exit__(self, *a): return False
+GOOD = {"text": "  Gửi xe   ở đâu? "}
+answers = {}   # model → kết quả giả; Exception thì ném
 def fake_open(req, timeout=20):
     sent.append(req)
-    return Resp(json.dumps({"text": "  Gửi xe   ở đâu? "}, ensure_ascii=False).encode())
-real = V.transcribe
-V.transcribe = lambda data, ctype, lang="vi", name=None, key=None: real(data, ctype, lang, name, key, opener=fake_open)
+    a = next((v for k, v in answers.items() if f'name="model"\r\n\r\n{k}\r\n'.encode() in req.data), GOOD)
+    if isinstance(a, Exception):
+        raise a
+    return Resp(json.dumps(a, ensure_ascii=False).encode())
+V.urllib.request.urlopen = fake_open
 
 r = post()
 check(r.status_code == 200 and r.json == {"ok": True, "text": "Gửi xe ở đâu?"}, "ghi âm → chữ (đã gọn khoảng trắng)")
 req = sent[-1]
 body = req.data
 check(req.full_url == "https://api.groq.com/openai/v1/audio/transcriptions" and req.headers["Authorization"] == "Bearer gsk_test", "gọi đúng Groq với khoá")
-check(b'name="model"\r\n\r\nwhisper-large-v3-turbo' in body and b'name="language"\r\n\r\nvi' in body, "gửi model whisper-large-v3-turbo, tiếng Việt")
+check(b'name="model"\r\n\r\nwhisper-large-v3\r\n' in body and b'name="language"\r\n\r\nvi' in body, "gửi model whisper-large-v3, tiếng Việt")
 check(b'filename="q.webm"' in body and b"Content-Type: audio/webm" in body and AUDIO in body, "gửi nguyên tệp âm thanh webm")
-check("Ocean Park".encode() in body, "gửi gợi ý từ vựng (tên riêng)")
+check(b'name="prompt"' not in body, "không gửi danh sách gợi ý (Whisper chép lại nó khi gặp tiếng ồn)")
 
 post(lang="en")
 check(b'name="language"\r\n\r\nen' in sent[-1].data, "kiosk tiếng Anh → language=en")
 
 # --- ghi chi phí (tính theo giây âm thanh, tối thiểu 10 giây với Groq)
 rows = db.q("SELECT * FROM ai_usage WHERE feature='mai_voice' ORDER BY id")
-check(len(rows) >= 2 and rows[0]["model"] == "whisper-large-v3-turbo", "mỗi lượt ghi vào bảng chi phí AI (mai_voice)")
-check(abs(rows[0]["usd"] - 10 * 0.04 / 3600) < 1e-6, "chi phí ~0,00011 USD/lượt (tối thiểu 10 giây)")
+check(len(rows) >= 2 and rows[0]["model"] == "whisper-large-v3", "mỗi lượt ghi vào bảng chi phí AI (mai_voice)")
+check(abs(rows[0]["usd"] - 10 * 0.111 / 3600) < 1e-6, "chi phí ~0,0003 USD/lượt (tối thiểu 10 giây)")
 check("mai_voice" in ai_usage.FEATURES, "trang chi phí có tên chức năng Hỏi Mai bằng giọng nói")
 
 # --- chặn lạm dụng
@@ -72,11 +76,45 @@ check(codes[:12] == [200] * 12 and codes[-1] == 429, "quá 12 lượt/phút mỗ
 # --- Whisper bịa câu khi chỉ có tiếng ồn → coi như không nghe thấy
 check(V.clean("Hãy subscribe cho kênh Ghiền Mì Gõ để không bỏ lỡ") == "" and V.clean("Thang máy ở đâu") == "Thang máy ở đâu", "lọc câu bịa của Whisper")
 
+# --- câu nghe ra không phải tiếng Việt (ảnh Giang gửi 26/12/2026): không bao giờ thành câu hỏi
+A, B = "whisper-large-v3", "whisper-large-v3-turbo"
+def seg(t, ns=0.01, lp=-0.2, cr=1.0, dur=None):
+    return {"text": t, "duration": dur, "segments": [{"text": t, "no_speech_prob": ns, "avg_logprob": lp, "compression_ratio": cr}]}
+def heard(a, b=None, sec="3.2", lang="vi"):
+    answers.clear(); answers[A] = a
+    if b is not None: answers[B] = b
+    n = len(sent); heard.ip += 1
+    r = post(ip=f"7.7.7.{heard.ip}", sec=sec, lang=lang)
+    answers.clear()
+    return r.json.get("text"), len(sent) - n
+heard.ip = 0
+ICE = "Mæ, það man hengi en þvæ."
+ECHO = ("Sự kiến khích hôi, khoác khó hình, lịch chiếu phim Xanh24 Lương M Khoa Khoa Khoa Hoc, Hà Nội, phố cổ, Hòa U Nội, phố cổ, Hòa U Nội, "
+        "phố cổ, Họ Baa Thọ Cửa, Phố cổ, Hòa Thủy, Phố cổ, Cah Trị, Phố cổ, Hồ Tờ.")
+check(heard(seg(ICE), seg(ICE)) == ("", 2), "cả hai model ra chữ Iceland → coi như chưa nghe rõ")
+answers.update({A: seg(ICE), B: seg(ICE)}); r = post(ip="7.7.8.1"); answers.clear()
+check(r.status_code == 200 and r.json["ok"] is False and "nói lại" in r.json["error"], "nghe không ra → mời nói lại, không im lặng")
+check(heard(seg("Mæði Dagmann, heyrja."), seg("Mai ơi, đọc báo hôm nay")) == ("Mai ơi, đọc báo hôm nay", 2), "model chính ra chữ lạ → lấy câu model thứ hai nghe được")
+check(heard(seg(ECHO), seg(ECHO), sec="2.3") == ("", 2), "46 tiếng trong 2,3 giây → câu bịa, bỏ")
+check(heard(seg("Xanh24 Go! " * 40, cr=20.4), seg("", 0.9), sec="19")[0] == "", "lặp mãi một cụm → bỏ")
+check(heard(seg("Hôm nay trời đẹp", ns=0.85)) == ("", 1), "đoạn chỉ có tiếng ồn → không nghe thấy gì")
+check(heard(seg("Tármann Heyn Taft mann hình."), seg("Tắt màn hình"))[0] == "Tắt màn hình", "đa số không phải tiếng Việt → nghe lại")
+check(heard(seg("Play Jumanji trailer"), seg("Play Jumanji Trailer."))[0] == "Play Jumanji Trailer.", "tên nước ngoài, hai model nghe giống nhau → nhận")
+for t in ("Bật nhạc Taylor Swift", "Giảm độ sáng màn hình.", "Có", "Tìm đường đến số ba mươi tám Bà Triệu phường Cửa Nam.", "Nghiêng nghiêng, khuya khoắt, quyển truyện, giếng nước, xoong nồi",
+          "Đắk Lắk ở đâu", "Mở ti vi", "Phim Avengers chiếu mấy giờ", "Ừ", "Lịch chiếu phim ở Ocean Park"):
+    check(heard(seg(t)) == (t, 1), "câu thường nhận ngay: " + t)
+check(heard(seg("Where is the lift?"), lang="en") == ("Where is the lift?", 1), "tiếng Anh không bị soi dấu tiếng Việt")
+check(heard(RuntimeError("quá lượt"), seg("Mấy giờ rồi")) == ("Mấy giờ rồi", 2), "model chính lỗi → model thứ hai nghe thay")
+check(V.clean("xanh hai tư là gì") == "Xanh24 là gì" and V.clean("Xanh 24 Go") == "Xanh24 Go" and V.clean("cây xanh 240 cây") == "cây xanh 240 cây", "viết đúng tên Xanh24")
+n = db.q("SELECT note FROM ai_usage WHERE feature='mai_voice' AND note LIKE '%bỏ:%'")
+check(n and not any("þ" in x["note"] for x in n), "ghi lý do bỏ, không ghi lời khách nói")
+check(V.transcribe(AUDIO, "audio/wav", name="groq", key="k") == ("Gửi xe ở đâu?", B), "rà video quảng cáo vẫn dùng bản turbo")
+
 # --- dịch vụ lỗi
 def bad_open(req, timeout=20):
     import urllib.error
     raise urllib.error.HTTPError(req.full_url, 401, "bad key", {}, io.BytesIO(b'{"error":"invalid"}'))
-V.transcribe = lambda data, ctype, lang="vi", name=None, key=None: real(data, ctype, lang, name, key, opener=bad_open)
+V.urllib.request.urlopen = bad_open
 r = post(ip="5.5.5.5")
 check(r.status_code == 502 and "gõ" in r.json["error"], "dịch vụ lỗi → 502, lời nhắn tiếng Việt")
 
