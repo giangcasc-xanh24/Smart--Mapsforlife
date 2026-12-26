@@ -4,6 +4,8 @@
    X24Pay.saveQr(p): tải ảnh QR về máy. iPhone: bảng chia sẻ → "Lưu hình ảnh" (Safari không cho lưu thẳng vào Ảnh).
    X24Pay.sendQr(p): gửi ảnh QR thẳng sang app khác qua bảng chia sẻ của máy. X24Pay.canSend: máy này làm được không.
    X24Pay.watch(ask, paid): hỏi tiền về chưa, 5 giây một lần và ngay khi khách quay lại từ app ngân hàng; trả hàm dừng.
+   X24Pay.wait(kind, ref, code) / done(ref) / resume(): nhớ đơn đang chờ tiền ngoài trang. Máy hay tải lại trang lúc khách ở app ngân hàng,
+     nên trang nào mở ra sau đó (x24-topbar.js gọi resume) cũng hỏi lại đơn và báo. done trả true đúng một lần cho mỗi đơn: nơi nhận true thì báo.
    X24Pay.paid(title, text): đóng mọi bảng đang mở, hiện bảng "đã nhận tiền" cho tới khi khách bấm Xong.
    p = {code, amount_vnd, transfer_content, qr:{m}, bank:{bank_name,account_no,holder}, dl:{ba,am,tn,bn}, xu_amount?, title?, file?} */
 (function () {
@@ -28,7 +30,7 @@
   function css() {
     if (document.getElementById("x24pay-css")) return;
     const s = document.createElement("style"); s.id = "x24pay-css";
-    s.textContent = `.x24pq-bg{position:fixed;inset:0;z-index:2147483000;background:rgba(13,34,64,.55);display:flex;align-items:flex-end;justify-content:center}
+    s.textContent = `.x24pq-bg{position:fixed;inset:0;z-index:2147483400;background:rgba(13,34,64,.55);display:flex;align-items:flex-end;justify-content:center}
 .x24pq{background:#fff;color:#0d2240;width:100%;max-width:520px;max-height:86vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;font:15px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
 @media(min-width:600px){.x24pq-bg{align-items:center}.x24pq{border-radius:18px}}
 .x24pq h3{margin:0;font-size:17px}.x24pq-hd{padding:14px 16px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -75,6 +77,36 @@
     const t = setInterval(() => { if (document.hidden) return; if (++n > 180) return stop(); look(); }, 5000);
     evs.forEach(([o, e]) => o.addEventListener(e, look));
     return stop;
+  }
+  const WAIT = "x24_pay_wait", DAY = 864e5;
+  function waiting() { try { return JSON.parse(localStorage.getItem(WAIT) || "null"); } catch (e) { return null; } }
+  function wait(kind, ref, code) { try { localStorage.setItem(WAIT, JSON.stringify({ kind, ref: String(ref), code: code || "", at: Date.now() })); } catch (e) { /* bỏ qua */ } }
+  function done(ref) {
+    const w = waiting(); if (!w || w.ref !== String(ref)) return false;
+    try { localStorage.removeItem(WAIT); } catch (e) { /* bỏ qua */ }
+    return true;
+  }
+  const xuText = n => `Đã cộng ${nX(n)} Xu Go! vào Túi Xu của bạn.`;
+  let resumed = false;
+  function resume() {
+    if (resumed) return; resumed = true;
+    /* "Quay về" trong app ngân hàng có khi mở trang ở trình duyệt khác: mã đơn đi theo địa chỉ quay về (link) */
+    const u = new URL(location.href), m = /^(xu|ad)\.(\w{1,20})$/.exec(u.searchParams.get("x24_pay") || "");
+    if (u.searchParams.has("x24_pay")) { u.searchParams.delete("x24_pay"); history.replaceState(history.state, "", u); }
+    if (m && (waiting() || {}).ref !== m[2]) wait(m[1], m[2]);
+    const w = waiting(), t = window.X24Auth ? window.X24Auth.token() : ""; if (!w || !t) return;
+    const age = Date.now() - w.at; if (!(age < DAY)) return done(w.ref);
+    const ask = () => fetch(w.kind === "ad" ? `/api/go/campaigns/${encodeURIComponent(w.ref)}` : `/api/xu/topup/${encodeURIComponent(w.ref)}?st=1`, { cache: "no-store", headers: { Authorization: "Bearer " + t } }).then(r => {
+      if (r.status === 401 || r.status === 403 || r.status === 404) return { off: 1 };  // đơn của tài khoản khác
+      if (!r.ok) throw new Error(r.status);
+      return r.json().then(j => {
+        if (w.kind !== "ad") return j.status !== "PENDING" && { off: j.status !== "PAID", title: "Thanh toán thành công", text: xuText(j.xu_amount) };
+        const c = j.campaign, s = c.order_status;
+        return s !== "pending_payment" && { off: s === "cancelled" || s === "refunded", title: "Đã nhận tiền", text: `Xanh24 đã nhận tiền đơn quảng cáo ${c.order ? c.order.code : ""}. Xem lịch phát trong Chiến dịch của tôi.` };
+      });
+    });
+    const tell = r => { if (!done(w.ref) || r.off) return; paid(r.title, r.text); window.dispatchEvent(new CustomEvent("x24paid", { detail: { kind: w.kind, ref: w.ref } })); };
+    if (age < 18e5) watch(ask, tell); else ask().then(r => { if (r) tell(r); }).catch(() => { /* lần mở trang sau hỏi lại */ });
   }
   function paid(title, text) {
     const bg = sheet(`<div class="x24pq-ok" role="status"><i aria-hidden="true">✓</i><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ""}</div><div class="x24pq-ft"><button type="button" class="p">Xong</button></div>`);
@@ -202,6 +234,8 @@
     const u = new URLSearchParams({ app: id });
     if (p.dl) Object.keys(p.dl).forEach(k => { if (p.dl[k]) u.set(k, p.dl[k]); });
     let back = location.href; try { back = window.top.location.href; } catch (e) { /* khác nguồn */ }
+    const w = waiting();
+    if (w && w.code === p.code) { try { const b = new URL(back); b.searchParams.set("x24_pay", w.kind + "." + w.ref); if (b.href.length <= 300) back = b.href; } catch (e) { /* bỏ qua */ } }
     u.set("url", back.slice(0, 300));
     return base + "?" + u.toString();
   }
@@ -247,5 +281,5 @@
       draw();
     }).catch(() => { list.innerHTML = `<p style="grid-column:1/-1;text-align:center;color:#b91c1c">Chưa tải được danh sách app. Bạn lưu ảnh QR rồi quét trong app ngân hàng nhé.</p>`; });
   }
-  window.X24Pay = { payNow, saveQr, sendQr, canSend, askFamily, watch, paid, close, mobile: MOBILE, ios: IOS };
+  window.X24Pay = { payNow, saveQr, sendQr, canSend, askFamily, watch, wait, done, resume, paid, xuText, close, mobile: MOBILE, ios: IOS };
 })();

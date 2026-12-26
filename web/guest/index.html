@@ -812,10 +812,11 @@ function wTop(mid) {
 function wWatch(mid, p) {
   const st = WP[mid]; if (!p.auto || !window.X24Pay) return;
   if (st.stop) st.stop();
+  X24Pay.wait("xu", p.code, p.code);
   st.stop = X24Pay.watch(() => WP[mid] && WP[mid].pay && WP[mid].pay.code === p.code ? api(`/api/xu/topup/${encodeURIComponent(p.code)}?st=1`).then(r => r.status !== "PENDING" && r) : {status: ""}, r => {
     if (!r.status) return;
     st.pay = Object.assign({}, st.pay, r); wRefresh(mid);
-    if (r.status === "PAID") { XW = null; xuLoad(); X24Pay.paid("Thanh toán thành công", `Đã cộng ${nX(r.xu_amount)} Xu Go! vào Túi Xu của bạn.`); }
+    if (r.status === "PAID") { XW = null; xuLoad(); if (X24Pay.done(p.code)) X24Pay.paid("Thanh toán thành công", X24Pay.xuText(r.xu_amount)); }
   });
 }
 function wCheck(mid) {

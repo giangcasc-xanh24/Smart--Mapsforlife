@@ -69,4 +69,7 @@ go = open(os.path.join(ROOT, "web/go/app.html"), encoding="utf-8").read()
 check("/js/x24-pay.js" in go and all(k in go for k in ('data-p="payNow"', 'data-p="saveQr"', 'data-p="askFamily"')), "thanh toán quảng cáo: tải ảnh QR, mở app ngân hàng, nhờ người thân trả hộ")
 check("function watch(" in js and "visibilitychange" in js and all("X24Pay.watch(" in x for x in (g, u, go)) and all("X24Pay.paid(" in x for x in (g, u)),
       "tiền về: hỏi lại ngay khi khách quay lại từ app ngân hàng, báo bằng bảng nằm trên cùng")
+top = open(os.path.join(ROOT, "web/js/x24-topbar.js"), encoding="utf-8").read()
+check("X24Pay.resume()" in top and "x24_pay_wait" in top and "x24_pay_wait" in js and all("X24Pay.wait(" in x for x in (g, u, go)),
+      "máy tải lại trang lúc khách ở app ngân hàng: trang nào mở ra cũng báo đã nhận tiền")
 print(f"OK {ok}")
