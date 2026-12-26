@@ -221,7 +221,7 @@ function xuView() {
       <p>Bấm <b>Thanh toán ngay</b> để mở app ngân hàng / ví trên máy (có sẵn số tiền và nội dung), hoặc quét mã QR. Nếu chuyển tay, ghi <b>đúng nội dung</b>:</p>
       <div class="xu-code">${esc(pay.transfer_content || pay.code)}</div>
       ${pay.bank ? `<p class="subtle">${esc(pay.bank.bank_name)} · ${esc(pay.bank.account_no)}${pay.bank.holder ? ` · ${esc(pay.bank.holder)}` : ''}</p>` : ''}
-      <p class="subtle">Trạng thái: <b>${TST[pay.status || 'PENDING'] || esc(pay.status)}</b>. Xu tự cộng khi ngân hàng báo tiền về. Chưa thấy thì bấm Kiểm tra.</p>
+      <p class="subtle">Trạng thái: <b>${TST[pay.status || 'PENDING'] || esc(pay.status)}</b>. ${pay.auto ? 'Chuyển <b>đúng số tiền</b> vào số tài khoản riêng của đơn này, tiền về là Xu tự cộng và trang tự báo.' : 'Xanh24 đối chiếu tiền về rồi mới cộng Xu.'}</p>
       <div class="inline-actions"><button type="button" class="primary-btn" data-action="xu-topup-pay">💳 Thanh toán ngay</button><button type="button" class="outline-btn" data-action="xu-topup-dl">⬇️ Tải ảnh QR</button><button type="button" class="outline-btn" data-action="xu-topup-ask">👪 Nhờ người thân trả hộ</button><button type="button" class="outline-btn" data-action="xu-topup-check" data-code="${esc(pay.code)}">Kiểm tra</button><button type="button" class="outline-btn" data-action="xu-topup-close">Đóng</button><button type="button" class="outline-btn xu-cancel" data-action="xu-topup-cancel" data-code="${esc(pay.code)}">Huỷ đơn</button></div></div></div>` : '';
   const orders = (w.topups || []).map(t => `<li><span><b>${vnd(t.amount_vnd)} → ${t.xu_amount} Xu Go!</b><small>Mã ${esc(t.code)} · ${fdt(t.created_at)} · ${TST[t.status] || esc(t.status)}</small></span>${t.status === 'PENDING' ? `<span class="xu-acts"><button type="button" class="outline-btn" data-action="xu-topup-open" data-code="${esc(t.code)}">Mở QR</button><button type="button" class="outline-btn xu-cancel" data-action="xu-topup-cancel" data-code="${esc(t.code)}">Huỷ đơn</button></span>` : ''}</li>`).join('');
   const topup = tp.on ? `<section class="panel xu-topup"><h2>Nạp Xu Go!</h2><p class="panel-intro">${Number(tp.vnd_per_xu || 100).toLocaleString('vi-VN')}đ = 1 Xu Go! mua. Xu Go! mua dùng mời Mai và đổi Voucher Xanh24, không đổi lại thành tiền.</p>
@@ -264,7 +264,19 @@ async function xuTopupOpen(code, check) {
   } catch (error) { toast(error.message); }
 }
 /* Khung QR nằm phía trên danh sách đơn: cuộn tới để người dùng thấy đơn vừa mở. */
-function xuPayShow() { $('.xu-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function xuPayShow() { $('.xu-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); xuPayWatch(); }
+/* Đơn có số tài khoản riêng: hỏi trạng thái 5 giây một lần (tối đa 15 phút) khi khung QR còn mở, tiền về thì báo ngay. */
+let xuPayTimer = 0;
+function xuPayWatch() {
+  clearInterval(xuPayTimer);
+  const p = state.xuPay; if (!p || !p.auto) return;
+  let n = 0;
+  xuPayTimer = setInterval(async () => {
+    if (state.xuPay?.code !== p.code || ++n > 180) return clearInterval(xuPayTimer);
+    if (document.hidden) return;
+    try { const r = await api(`/api/xu/topup/${encodeURIComponent(p.code)}?st=1`); if (r.status !== 'PENDING' && state.xuPay?.code === p.code) { clearInterval(xuPayTimer); xuTopupOpen(p.code, true); } } catch { /* mạng chập chờn: lần sau hỏi lại */ }
+  }, 5000);
+}
 /* Huỷ đơn chưa chuyển tiền: bấm hai lần để tránh huỷ nhầm. */
 async function xuTopupCancel(code, btn) {
   if (!btn.dataset.sure) {

@@ -25,6 +25,7 @@ import json
 import os
 import re
 import secrets
+import time
 from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, g, jsonify, request
@@ -89,6 +90,7 @@ CREATE TABLE IF NOT EXISTS xu_topups(
   status TEXT NOT NULL DEFAULT 'PENDING',
   provider_txn_id TEXT UNIQUE,
   note TEXT DEFAULT '',
+  va TEXT NOT NULL DEFAULT '',
   created_at INTEGER, paid_at INTEGER, updated_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS xu_topups_a ON xu_topups(account_id, created_at);
@@ -250,6 +252,15 @@ def init_xu(log=print):
                 conn.execute("ALTER TABLE xu_wallets ADD COLUMN IF NOT EXISTS xu_qua BIGINT NOT NULL DEFAULT 0 CHECK (xu_qua >= 0)")
         elif "xu_qua" not in {r[1] for r in conn.execute("PRAGMA table_info(xu_wallets)").fetchall()}:
             conn.execute("ALTER TABLE xu_wallets ADD COLUMN xu_qua INTEGER NOT NULL DEFAULT 0 CHECK (xu_qua >= 0)")
+            conn.commit()
+        # đơn nạp: số tài khoản riêng của đơn do SePay cấp (JSON, xem _topup_va)
+        if IS_PG:
+            if not conn.execute("SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='xu_topups' "
+                                "AND column_name='va'").fetchone():
+                conn.execute("ALTER TABLE xu_topups ADD COLUMN IF NOT EXISTS va TEXT NOT NULL DEFAULT ''")
+                conn.commit()
+        elif "va" not in {r[1] for r in conn.execute("PRAGMA table_info(xu_topups)").fetchall()}:
+            conn.execute("ALTER TABLE xu_topups ADD COLUMN va TEXT NOT NULL DEFAULT ''")
             conn.commit()
         if not conn.execute("SELECT 1 FROM xu_gift_catalog LIMIT 1").fetchone():
             for i, (code, name, emo, cost, line, act) in enumerate(DEFAULT_GIFTS):
@@ -792,7 +803,7 @@ def topup_create(uid, amount_vnd, idem):
             raise XuError(f"Bạn dưới 18 tuổi: giới hạn nạp {int(c.get('u18_month_vnd') or 0):,}đ/tháng".replace(",", "."), 409)
     if paid_since(day0) + amount > int(c.get("topup_day_vnd") or 0) or paid_since(t - 7 * 86400) + amount > int(c.get("topup_week_vnd") or 0):
         raise XuError("Vượt giới hạn nạp theo ngày / tuần", 409)
-    provider, pay = pay_channel(c)
+    provider = pay_channel(c)[0]
     if not provider:
         raise XuError("Cổng thanh toán chưa sẵn sàng", 503)
     pending = q("SELECT COUNT(*) n FROM xu_topups WHERE account_id=? AND status='PENDING'", (uid,), one=True)["n"]
@@ -807,7 +818,7 @@ def topup_create(uid, amount_vnd, idem):
         return {"ok": True, "code": code, "amount_vnd": amount, "xu_amount": amount // rate, "bonus_xu": bonus, "provider": provider}
 
     res = run_op(uid, idem, "topup", body)
-    res.update(topup_qr(res.get("provider") or provider, pay, res["amount_vnd"], res["code"]))
+    res.update(topup_pay(res["code"], res["amount_vnd"]))
     return res
 
 
@@ -821,6 +832,97 @@ def pay_channel(c=None):
     if b.get("bin") and b.get("account_no"):
         return "bank", b
     return "", {}
+
+
+def topup_pay(code, amount):
+    """Thông tin trả tiền của một đơn đang chờ. auto=True: đơn có số tài khoản riêng của SePay nên tiền về là Xu tự cộng.
+    SePay không báo tiền vào thẳng tài khoản chính (đơn thật 26/12/2026), nên không xin được số riêng thì phải xác nhận tay."""
+    prov, pay = pay_channel()
+    if not prov:
+        return {}
+    va = _topup_va(code, pay) if prov == "bank" else None
+    if va:
+        pay = {"bin": pay["bin"], "bank_name": va.get("bank") or pay.get("bank_name", ""), "account_no": va["va"], "holder": va.get("holder") or pay.get("holder", "")}
+    return {**topup_qr(prov, pay, amount, code), "auto": bool(va)}
+
+
+_VA_DOWN = [0.0]  # SePay vừa lỗi: nghỉ một phút, khách không phải chờ lỗi lại ở mỗi lần mở đơn
+
+
+def _va_gateway(pay):
+    from partner_payments.sepay import BIDV_BIN, SepayVA
+    gw = SepayVA()
+    # chỉ dùng khi tài khoản nhận Xu chính là tài khoản đã nối SePay, để tiền không sang tài khoản khác
+    same = str(pay.get("bin")) == BIDV_BIN and gw.acct_no and re.sub(r"\D", "", str(pay.get("account_no") or "")) == gw.acct_no
+    return gw if gw.enabled() and same else None
+
+
+def _va_info(raw):
+    """JSON ở xu_topups.va → dict khi còn hạn ít nhất 5 phút, không thì None."""
+    try:
+        info = json.loads(raw or "{}")
+        exp = datetime.fromisoformat(str(info.get("exp") or "").replace("Z", "+00:00").replace(" ", "T"))
+    except ValueError:
+        return None
+    if exp.tzinfo is None:  # SePay trả giờ Việt Nam không kèm múi giờ
+        exp = exp.replace(tzinfo=ICT)
+    return info if info.get("va") and exp > datetime.now(ICT) + timedelta(minutes=5) else None
+
+
+def _topup_va(code, pay):
+    """Số tài khoản riêng (VA khớp đúng số tiền) của đơn: còn hạn thì dùng lại, hết hạn thì xin số mới. None: dùng QR chuyển khoản thường."""
+    from partner_payments.base import GatewayError, PaymentRequest
+    gw = _va_gateway(pay)
+    r = q("SELECT amount_vnd, status, va FROM xu_topups WHERE code=?", (code,), one=True) if gw else None
+    if not r or r["status"] != "PENDING":
+        return None
+    info = _va_info(r["va"])
+    if info or time.time() < _VA_DOWN[0]:
+        return info
+    try:
+        link = gw.create_payment(PaymentRequest(txn_ref=code + secrets.token_hex(3).upper(), order_code=code, amount_vnd=int(r["amount_vnd"]),
+                                                description=f"Nap Xu {code}", return_url="", ipn_url=""))
+    except GatewayError as e:
+        _VA_DOWN[0] = time.time() + 60
+        print(f"  (nạp Xu: chưa xin được số tài khoản riêng cho {code}: {e})")
+        return None
+    x = link.extra
+    info = {"va": x["va_number"], "holder": x["account_holder"], "bank": x["bank_name"], "exp": x["expired_at"], "ba": x["ba"], "oid": x["sepay_order_id"]}
+    with tx() as conn:
+        won = conn.execute("UPDATE xu_topups SET va=? WHERE code=? AND status='PENDING' AND va=?", (json.dumps(info), code, r["va"])).rowcount == 1
+    if won:
+        return info
+    _va_cancel(info)  # hai lần mở cùng lúc, hoặc đơn vừa xong: chỉ giữ một số tài khoản cho mỗi đơn
+    r = q("SELECT va FROM xu_topups WHERE code=? AND status='PENDING'", (code,), one=True)
+    return _va_info(r["va"]) if r else None
+
+
+def _va_cancel(info):
+    from partner_payments.sepay import SepayVA
+    gw = SepayVA()
+    if not (gw.enabled() and info.get("oid")):
+        return
+    try:
+        gw.cancel(info.get("ba"), info["oid"])
+    except Exception as e:
+        print(f"  (nạp Xu: chưa đóng được số tài khoản riêng: {e})")
+
+
+def topup_va_close(code):
+    """Đơn đã huỷ hoặc đã xác nhận tay: đóng số tài khoản riêng để khách không chuyển nhầm thêm lần nữa."""
+    r = q("SELECT va FROM xu_topups WHERE code=?", (str(code or "").upper(),), one=True)
+    info = _va_info(r["va"]) if r else None
+    if info:
+        _va_cancel(info)
+
+
+def topup_code_of_va(number):
+    """Mã đơn theo số tài khoản riêng: ngân hàng của khách có thể cắt mất nội dung chuyển khoản."""
+    number = re.sub(r"[^A-Z0-9]", "", str(number or "").upper())
+    if len(number) < 8:
+        return ""
+    r = q("SELECT code FROM xu_topups WHERE va LIKE ? ORDER BY id DESC LIMIT 1", (f'%"va": "{number}"%',), one=True)
+    return r["code"] if r else ""
 
 
 def topup_qr(provider, pay, amount, code):
@@ -844,9 +946,7 @@ def topup_view(uid, code, qr=True):
     out = {"code": r["code"], "amount_vnd": r["amount_vnd"], "xu_amount": r["xu_amount"],
            "status": {"PENDING": "pending", "PAID": "paid"}.get(r["status"], "off")}
     if qr and out["status"] == "pending":
-        prov, pay = pay_channel()
-        if prov:
-            out.update(topup_qr(prov, pay, r["amount_vnd"], r["code"]))
+        out.update(topup_pay(r["code"], r["amount_vnd"]))
     return out
 
 
@@ -1085,10 +1185,8 @@ def api_topup_get(code):
     if not r:
         return jsonify(ok=False, error="Không tìm thấy đơn nạp"), 404
     out = dict(r)
-    if out["status"] == "PENDING":  # mở lại đơn đang chờ: vẽ lại QR theo kênh nhận tiền hiện tại
-        prov, pay = pay_channel()
-        if prov:
-            out.update(topup_qr(prov, pay, out["amount_vnd"], out["code"]))
+    if out["status"] == "PENDING" and not request.args.get("st"):  # mở lại đơn đang chờ: vẽ lại QR theo kênh nhận tiền hiện tại (st=1: chỉ hỏi trạng thái)
+        out.update(topup_pay(out["code"], out["amount_vnd"]))
     resp = jsonify(ok=True, **out)
     resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -1101,6 +1199,7 @@ def api_topup_cancel(code):
         return bad
     if not topup_cancel(uid, code):
         return jsonify(ok=False, error="Đơn này đã được trả hoặc đã huỷ rồi"), 409
+    topup_va_close(code)
     return jsonify(ok=True)
 
 
@@ -1479,6 +1578,8 @@ def admin_topup_paid(code):
     except (TypeError, ValueError):
         return jsonify(ok=False, error="Cần số tiền đã nhận"), 400
     r = settle_topup(code, amount, "manual:" + ref, _admin_name())
+    if r == "ok":
+        topup_va_close(code)
     audit("xu.topup_paid", "xu_topup", code, {"txn": ref, "result": r})
     msg = {"ok": None, "duplicate": "Đơn đã được cộng Xu hoặc mã GD đã dùng", "not_found": "Không tìm thấy đơn",
            "bad_amount": "Số tiền khác số tiền đơn", "bad_status": "Đơn không ở trạng thái chờ"}.get(r, "Lỗi")
@@ -1496,6 +1597,7 @@ def admin_topup_cancel(code):
                            (str((request.get_json(silent=True) or {}).get("note") or "")[:200], now(), code.upper()))
     if cur.rowcount != 1:
         return jsonify(ok=False, error="Chỉ huỷ được đơn đang chờ"), 409
+    topup_va_close(code)
     audit("xu.topup_cancel", "xu_topup", code, {})
     return jsonify(ok=True)
 
