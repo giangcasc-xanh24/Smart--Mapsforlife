@@ -52,20 +52,35 @@ async function test(browser, base, slug, levels, shotDir) {
       }
       if (!mid && snap(n)) await shot(page, 'v' + n);
       add(errs); add(await page.evaluate(() => window.__x24.errors));
+      if (r) Object.assign(r, await page.evaluate(() => { const p95 = a => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length * .95)] : 0, w = window.__x24; return { work: +p95(w.work).toFixed(1), jank: w.gap.length ? Math.round(100 * w.gap.filter(g => g > 50).length / w.gap.length) : 0, fb: w.fb }; }));
     } catch (e) { add([`ván ${n}: ${String(e.message).split('\n')[0]}`]); }
     if (page && r && !r.win && tries < 3) await page.close().catch(() => {}); } while (r && !r.win && tries < 3);
-    out.levels.push(r ? { n, win: r.win, tries, stars: r.stars, sec: r.t, fps: r.fps, why: r.why } : { n, win: false, why: 'máy chơi 100 giây chưa xong ván' });
+    out.levels.push(r ? { n, win: r.win, tries, stars: r.stars, sec: r.t, fps: r.fps, work: r.work, jank: r.jank, fb: r.fb, why: r.why } : { n, win: false, why: 'máy chơi 100 giây chưa xong ván' });
     if (!r || !r.win) bad++;
     if (page) await page.close().catch(() => {});
   }
+  if (!out.errors.length && bad < 4) try { out.weak = await weak(browser, base, slug, levels); } catch (e) { console.log('Đo máy yếu:', String(e.message).split('\n')[0]); }
   out.ok = !out.errors.length && out.levels.every(l => l.win);
   return out;
 }
 
-module.exports = { serve, test, open };
+/** Đo độ mượt trên máy yếu giả lập (CPU chậm 6 lần) ở ván đông vật thể nhất, tốc độ chơi thật. */
+async function weak(browser, base, slug, level) {
+  const { page } = await open(browser, base, slug, `?bot=1&lv=${level}&fast=1&weak=1`), cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await page.waitForTimeout(3500);        // để khung game kịp tự chỉnh độ nét
+  await page.evaluate(() => { window.__x24.work.length = window.__x24.gap.length = 0; });
+  await page.waitForTimeout(5000);
+  const r = await page.evaluate(() => { const w = window.__x24, s = a => a.slice().sort((x, y) => x - y), q = (a, p) => a.length ? s(a)[Math.floor((a.length - 1) * p)] : 0, t = w.gap.reduce((a, b) => a + b, 0);
+    return { fps: t ? Math.round(1000 * w.gap.length / t) : 0, jank: w.gap.length ? Math.round(1000 * w.gap.filter(g => g > 34).length / w.gap.length) / 10 : 100, work: +q(w.work, .95).toFixed(1), n: w.gap.length }; });
+  await page.close();
+  return r.n >= 20 ? r : null;            // ván kết thúc quá sớm hoặc máy quá tải: bỏ phép đo
+}
+
+module.exports = { serve, test, open, weak };
 if (require.main === module) (async () => {
   const [, , slug, n, dir] = process.argv, { chromium } = require('playwright');
   const s = await serve({ [slug]: fs.readFileSync(path.join(WEB, 'games', slug + '.js'), 'utf8') }), b = await chromium.launch();
-  const r = await test(b, s.base, slug, +n || 5, dir); console.log(slug, r.ok ? 'ĐẠT' : 'CHƯA ĐẠT'); r.levels.forEach(l => console.log('  ', JSON.stringify(l))); if (r.errors.length) console.log(r.errors);
+  const r = await test(b, s.base, slug, +n || 5, dir); console.log(slug, r.ok ? 'ĐẠT' : 'CHƯA ĐẠT'); console.log('   máy yếu', JSON.stringify(r.weak)); r.levels.forEach(l => console.log('  ', JSON.stringify(l))); if (r.errors.length) console.log(r.errors);
   await b.close(); s.close(); process.exit(r.ok ? 0 : 1);
 })();
