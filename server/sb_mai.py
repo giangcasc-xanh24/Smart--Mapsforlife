@@ -427,7 +427,8 @@ def _rate_ok(key, limit=30, per=60):
 
 def log_question(slug, question, kind, screen="", lang="vi", reason=""):
     """Thêm câu hỏi vào hàng chờ (gộp với câu giống đang mở). Trả về id hoặc None."""
-    if not enabled():
+    import mai_exam
+    if not enabled() or mai_exam.active():  # câu trong bộ đề không phải câu của khách
         return None
     question = re.sub(r"\s+", " ", str(question or "")).strip()[:MAX_Q]
     if not question:
@@ -998,6 +999,9 @@ def _claude(body, timeout=110):
     if not ai_provider.any_key():
         raise AIError("Chưa cấu hình khoá AI (ANTHROPIC_API_KEY / GEMINI_API_KEY / GROQ_API_KEY) trên máy chủ")
     feature = body.get("_feature", "")
+    import mai_exam
+    if mai_exam.active():  # tiền chấm bộ đề ghi riêng, không tính vào chi phí mỗi cuộc trò chuyện của khách
+        feature = "mai_exam"
     if ai_usage.blocked():
         raise AIError("Đã dùng hết ngân sách AI tháng này (cài trong /admin → Chi phí AI)")
     try:

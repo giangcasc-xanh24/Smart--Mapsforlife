@@ -228,12 +228,12 @@ def links(out, vids):
 
 
 def sync(log=print):
-    """Chạy lúc khởi động: danh mục khác lần trước → bỏ các câu đã lưu trong kho hỏi–đáp (có thể là câu "chưa có")."""
+    """Chạy lúc khởi động: danh mục khác lần trước → bỏ các câu đã lưu nói về nền tảng hoặc nói "chưa có"."""
     h = hashlib.sha256(catalog_text().encode()).hexdigest()[:16]
     if get_setting("mai_platform", "") == h:
         return False
     import mai_qa
-    mai_qa.invalidate()
+    mai_qa.invalidate_platform()
     set_setting("mai_platform", h)
     log("  (Mai: danh mục nền tảng có thay đổi, đã làm mới kho hỏi–đáp)")
     return True

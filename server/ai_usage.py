@@ -73,6 +73,7 @@ FEATURES = {
     "mai_cache": "Kho hỏi–đáp: trả lời lại câu tương tự (không gọi AI)",
     "mai_embed": "Kho hỏi–đáp: tính nghĩa câu hỏi (Gemini Embedding)",
     "mai_kpi": "Báo cáo KPI hằng ngày của Mai",
+    "mai_exam": "Chấm bộ đề kiểm tra Mai",
     "mai_comment": "Mai trả lời bình luận YouTube",
     "film_studio": "Xưởng phim AI: nghĩ ý tưởng, viết kịch bản",
     "game_studio": "Xưởng game AI: kịch bản, chấm điểm, lập trình",

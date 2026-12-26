@@ -236,9 +236,14 @@ def _forget(scope=None):
                 _mem.pop(k, None)
 
 
+def _examining():
+    import mai_exam
+    return mai_exam.active()
+
+
 def lookup(scope, question, lang="vi", hist=None):
     """Câu trả lời đã lưu cho câu cùng nghĩa, hoặc None. Trả (answer_dict, info) với info = {id, sim, how}."""
-    if not on() or hist or is_live(question):
+    if not on() or hist or is_live(question) or _examining():
         return None
     n = _norm(question)
     if len(n) < 3:
@@ -320,7 +325,7 @@ def depersonalize(text, person):
 
 def store(scope, question, lang, res, model="", usd=0.0, person=None, hist=None):
     """Lưu câu AI vừa trả lời (nếu hợp lệ). Trả id hoặc None."""
-    if not on() or hist or is_live(question) or not storable(res):
+    if not on() or hist or is_live(question) or _examining() or not storable(res):
         return None
     n = _norm(question)
     if len(n) < 3:
@@ -365,6 +370,31 @@ def invalidate(scope=None):
         print(f"  (kho hỏi–đáp: không xoá được: {type(e).__name__})")
     _forget(None if scope in (None, GENERAL) else scope)
     return 1
+
+
+_PLATFORM = re.compile(r"\b(xanh ?24|x24|app|ung dung|tinh nang|kiosk|man hinh|chua co|khong co|chua ho tro|khong ho tro|chua thay|khong thay|chua biet|"
+                       r"khong biet|chua the|khong the|chua lam duoc|khong lam duoc|chua giup duoc|khong giup duoc)\b")
+
+
+def invalidate_platform():
+    """Danh mục tính năng của Xanh24 vừa đổi → chỉ bỏ các câu nhắc tới nền tảng hoặc nói "chưa có / không làm được".
+    Kiến thức chung (cách nấu ăn, dạy học, phong tục…) giữ lại. Trước đây xoá cả kho nên kho luôn trống."""
+    if not enabled():
+        return 0
+    n = 0
+    try:
+        for r in q("SELECT id, question, answer FROM mai_qa_cache"):
+            try:
+                text = str(json.loads(r["answer"] or "{}").get("text") or "")
+            except (ValueError, AttributeError):
+                text = "xanh24"  # không đọc được thì bỏ cho chắc
+            if _PLATFORM.search(_norm(f"{r['question']} . {text}")):
+                ex("DELETE FROM mai_qa_cache WHERE id=?", (r["id"],))
+                n += 1
+    except Exception as e:
+        print(f"  (kho hỏi–đáp: không dọn được: {type(e).__name__})")
+    _forget(None)
+    return n
 
 
 def stats(since):

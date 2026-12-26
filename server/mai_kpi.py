@@ -421,6 +421,20 @@ def active_lessons(scope=None):
     return [dict(r) for r in rows if scope is None or r["scope"] in ("all", scope)]
 
 
+def _exam_txt():
+    """Điểm bộ đề và các câu Mai trả lời chưa đạt (server/mai_exam.py), để bài học nhắm đúng chỗ yếu."""
+    try:
+        import mai_exam
+        s = mai_exam.summary()
+    except Exception as e:
+        print(f"  (KPI Mai: bộ đề {type(e).__name__}: {e})")
+        return ""
+    if not s["n"]:
+        return ""
+    bad = "\n".join(f"- Hỏi: {x['q']}\n  Mai: {x['a'][:200]}\n  Chưa đạt vì: {x['why']}" for x in s["bad"][:8])
+    return f"\n\nBỘ ĐỀ KIỂM TRA: đạt {s['score']}% trên {s['n']} câu đã chấm. CÂU CHƯA ĐẠT:\n{bad or '- (không có)'}"
+
+
 def _ai_report(day, metrics, sc, exs, convs, prev):
     import sb_mai
     import ai_usage
@@ -442,12 +456,15 @@ def _ai_report(day, metrics, sc, exs, convs, prev):
     user = (f"NGÀY {day} (giờ Hà Nội)\nĐIỂM KPI TỔNG: {sc['total']}/100 · theo trụ cột: "
             + ", ".join(f"{name} {sc['pillars'].get(k, '—')}" for k, name, _ in PILLARS)
             + f"\n\nKPI:\n" + "\n".join(lines) + f"\n\nSỐ LIỆU THÔ: {raw}\n\nCÂU KHÁCH HỎI MÀ MAI CHƯA TRẢ LỜI ĐƯỢC (hàng chờ):\n{top or '- (không có)'}"
-            + f"\n\nBÀI HỌC ĐANG ÁP DỤNG:\n{al or '- (chưa có)'}\n\nMẪU HỘI THOẠI:\n{_samples(exs, convs) or '(không có hội thoại nào được ghi lại)'}")
+            + f"\n\nBÀI HỌC ĐANG ÁP DỤNG:\n{al or '- (chưa có)'}{_exam_txt()}\n\nMẪU HỘI THOẠI:\n{_samples(exs, convs) or '(không có hội thoại nào được ghi lại)'}")
     model = ai_usage.model_for("kpi", os.environ.get("MAI_KPI_MODEL") or ai_usage.model_for("doc", os.environ.get("MAI_AI_MODEL", "claude-opus-5-5")))
-    body = {"_feature": "mai_kpi", "model": model, "max_tokens": 4000, "system": REPORT_SYSTEM,
+    # Phần suy nghĩ của AI cũng tính vào max_tokens: để 4000 thì 9/10 ngày đầu báo cáo bị cắt giữa chừng, JSON hỏng, Mai không có bài học nào.
+    body = {"_feature": "mai_kpi", "model": model, "max_tokens": 16000, "output_config": {"effort": "low"}, "system": REPORT_SYSTEM,
             "messages": [{"role": "user", "content": user}]}
-    j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_KPI_TIMEOUT", "90")))
+    j = sb_mai._claude(body, timeout=float(os.environ.get("MAI_KPI_TIMEOUT", "110")))
     out = sb_mai._json_from("".join(b.get("text") or "" for b in j.get("content") or [] if b.get("type") == "text")) or {}
+    if not out.get("summary"):  # nói rõ vì sao hỏng để người xem báo cáo biết, không chỉ "không trả về báo cáo"
+        raise ValueError(f"AI không trả về báo cáo đọc được (dừng vì {j.get('stop_reason') or '?'}, {(j.get('usage') or {}).get('output_tokens') or 0} token)")
     return out, j.get("model") or model, ai_usage.cost(j.get("model") or model, j.get("usage"))
 
 
@@ -517,8 +534,6 @@ def build(day, force=False, actor="system"):
         if c["ai"] and sb_mai.chat_on():
             try:
                 out, model, usd = _ai_report(day, metrics, sc, exs, convs, prev)
-                if not out.get("summary"):
-                    raise ValueError("AI không trả về báo cáo")
             except Exception as e:
                 err = f"{type(e).__name__}: {e}"[:300]
                 print(f"  (KPI Mai: AI viết báo cáo lỗi {err})")
@@ -527,6 +542,7 @@ def build(day, force=False, actor="system"):
             out = _rule_report(metrics, sc)
         rep, lessons, know = _clean_report(out)
         rep["score"], rep["ai_error"] = sc, err
+        _add_exam(rep)
         metrics["score"] = sc
         t = now()
         if cur:
@@ -547,6 +563,24 @@ def build(day, force=False, actor="system"):
             _changed()
         _notify(day, sc, rep)
         return get_report(day)
+
+
+def _add_exam(rep):
+    """Ghi điểm bộ đề vào báo cáo ngày (trang quản trị hiện sẵn phần tóm tắt và vấn đề)."""
+    try:
+        import mai_exam
+        s = mai_exam.summary()
+    except Exception as e:
+        print(f"  (KPI Mai: bộ đề {type(e).__name__}: {e})")
+        return
+    if not s["n"]:
+        return
+    rep["exam"] = {"score": s["score"], "n": s["n"], "total": s["total"]}
+    rep["summary"] = f"{rep['summary']} Bộ đề kiểm tra: đạt {s['score']}% trên {s['n']} câu đã chấm.".strip()
+    if s["bad"]:
+        rep["issues"].append({"title": f"Bộ đề: {len(s['bad'])} câu Mai trả lời chưa đạt",
+                              "detail": "; ".join(f"“{x['q'][:70]}”: {x['why'][:90]}" for x in s["bad"][:3])[:500],
+                              "example": f"Mai trả lời: {s['bad'][0]['a']}"[:400]})
 
 
 def _notify(day, sc, rep):
@@ -629,8 +663,50 @@ def cron():
     day = request.args.get("day") or yesterday()
     if not _valid_day(day):
         return jsonify(error="Ngày không hợp lệ"), 400
+    t0 = time.time()
     r = build(day, force=request.args.get("force") == "1")
-    return jsonify(ok=True, day=day, score=r["score"])
+    done = {}
+    for name, job in (("queue", lambda: _queue_job(t0)), ("exam", lambda: _exam_job(t0))):
+        try:  # việc phụ hỏng không được làm mất báo cáo
+            done[name] = job()
+        except Exception as e:
+            print(f"  (KPI Mai: {name} {type(e).__name__}: {e})")
+    return jsonify(ok=True, day=day, score=r["score"], **done)
+
+
+CRON_SECONDS = 270  # hàm trên Vercel dừng ở 300 giây
+
+
+def _queue_job(t0):
+    """Dọn hàng chờ, rồi soạn nháp có nguồn cho các câu còn lại (người duyệt vẫn là quản trị viên)."""
+    import mai_queue
+    import sb_mai
+    out = {"closed": mai_queue.triage(), "drafted": 0}
+    if not sb_mai.chat_on():
+        return out
+    for row in sb_mai._undrafted(2):
+        if time.time() - t0 > 130:
+            break
+        try:
+            sb_mai.draft_row(row)
+            out["drafted"] += 1
+        except sb_mai.AIError as e:
+            print(f"  (KPI Mai: soạn nháp {e})")
+            break
+    return out
+
+
+def _exam_job(t0):
+    import mai_exam
+    return mai_exam.run(until=t0 + CRON_SECONDS)
+
+
+@kpi.route("/api/admin/mai/exam")
+@require("users.manage")
+def admin_exam():
+    """Điểm bộ đề kiểm tra Mai: tổng, theo nhóm, từng câu chưa đạt."""
+    import mai_exam
+    return jsonify(mai_exam.summary(full=True))
 
 
 @kpi.route("/api/admin/mai/kpi")
