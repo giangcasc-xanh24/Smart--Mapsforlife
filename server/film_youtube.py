@@ -252,8 +252,10 @@ def step():
     ex("UPDATE film_videos SET yt_state='error', yt_error='Lần đăng trước bị ngắt giữa chừng. Kiểm tra YouTube Studio rồi bấm Thử lại.' WHERE yt_state='uploading' AND updated_at<?", (now() - 900,))
     last = q("SELECT MAX(yt_at) t FROM film_videos WHERE yt_id<>''", one=True)["t"] or 0
     v = None if F._int(F.meta("yt_pause", "0"), 0, 1 << 40) > now() or not due(slots(c), last) else q("SELECT v.*, s.body FROM film_videos v LEFT JOIN film_scripts s ON s.id=v.script_id WHERE v.status='published' AND v.yt_id='' AND v.yt_state='' "
-      "AND NOT (v.script_id IS NOT NULL AND v.files LIKE '%\"v\"%' AND v.files NOT LIKE '%\"sv\"%') "      # bản tiếng cũ: chờ dựng lại
-      "ORDER BY CASE WHEN s.body LIKE ? THEN 0 ELSE 1 END, v.published_at, v.id LIMIT 1", ('%"genre": "tam"%',), one=True)     # chuyện thời sự lên trước cho kịp nóng
+      "AND v.id NOT IN (SELECT id FROM film_videos WHERE " + F.OLD_STAGE + ") "      # bản dựng cũ: chờ dựng lại
+      "AND NOT EXISTS (SELECT 1 FROM film_videos p WHERE p.series_id=v.series_id AND p.ep_no<v.ep_no AND p.status='published' AND p.yt_id='' AND p.yt_state='') "      # phim nhiều tập: đúng thứ tự
+      # YouTube chỉ nhận khoảng 10 video mỗi ngày: chuyện thời sự còn nóng trước, rồi tập điểm cao nhất; tập quá cũ tự lùi (mỗi 4 ngày chờ trừ 1 điểm)
+      "ORDER BY CASE WHEN s.body LIKE ? AND v.published_at>? THEN 0 ELSE 1 END, COALESCE(s.score,100)-(?-v.published_at)/345600 DESC, v.published_at, v.id LIMIT 1", ('%"genre": "tam"%', now() - 3 * 86400, now()), one=True)
     if v and F._rowcount("UPDATE film_videos SET yt_state='uploading', updated_at=? WHERE id=? AND yt_state=''", (now(), v["id"])) == 1:
         try:
             tok = _token()

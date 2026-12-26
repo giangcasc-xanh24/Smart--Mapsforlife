@@ -35,6 +35,8 @@ MAI_SRC = os.path.join(HERE, "..", "..", "web", "assets", "home", "hero-mai-9x16
 VOICE = {"L": "asetrate=44100*1.13,aresample=44100,atempo=0.97", "M": "atempo=1.04", "nam": "anull", "nu": "asetrate=44100*0.95,aresample=44100"}   # N dùng giọng khác hẳn, theo ln["sex"]
 MALE_MAX = 225   # Hz: giọng nam FPT đo thật 127-188, giọng nữ 276-306; cao hơn mức này là máy chủ trả nhầm giọng
 GAP = {"": .22, "c": .95, "C": 1.7, "V": 1.5, "CV": 2.0, "D": 1.25}   # khoảng nghỉ cho khán giả sau câu
+SHOT = {"san-khau": "san-khau", "dem": "san-khau", "pho-co": "san-khau", "van-phong": "van-phong", "bien": "bien", "hoang-hon": "bien"}   # bối cảnh → ảnh gốc của Linh, khớp SHOT trong stage/page.html
+LINH_N = 2048   # 256 tư thế đầu x 8 trạng thái miệng, mắt
 PLACES = ("san-khau", "pho-co", "van-phong", "bien", "hoang-hon", "dem")
 
 
@@ -170,6 +172,17 @@ def mai_frames():
     return d
 
 
+def linh_frames(places):
+    """Bung kho khung hình của Linh cho các bối cảnh trong tập (stage/linh/<ảnh>.mp4 → <ảnh>/0001.jpg…), giữ lại cho tập sau."""
+    root = os.path.join(tempfile.gettempdir(), "x24-linh-frames")
+    for n in {SHOT[p] for p in places}:
+        d = f"{root}/{n}"
+        if not os.path.exists(f"{d}/{LINH_N}.jpg"):
+            os.makedirs(d, exist_ok=True)
+            sh("ffmpeg", "-v", "error", "-y", "-i", f"{HERE}/stage/linh/{n}.mp4", "-q:v", 2, d + "/%04d.jpg")
+    return root
+
+
 def render(job, d, at=None):
     long = job.get("format") == "long"
     W, H = (1920, 1080) if long else (1080, 1920)
@@ -188,7 +201,8 @@ def render(job, d, at=None):
     tl = timeline(job, d)
     json.dump({"w": W, "h": H, "title": job["title"], "channel": job.get("channel") or "x24", "series": job.get("series") or "", "ep": job.get("ep") or 0, "show": job.get("show") or "",
                "place": job.get("place") if job.get("place") in PLACES else "san-khau"}, open(f"{d}/job.json", "w"), ensure_ascii=False)
-    env = dict(os.environ, MAI_DIR=mai_frames())
+    main_place = job.get("place") if job.get("place") in PLACES else "san-khau"
+    env = dict(os.environ, MAI_DIR=mai_frames(), LINH_DIR=linh_frames({main_place, *(x["p"] for x in tl["tr"] if x["p"])}))
     env.pop("STUDIO_WORKER_KEY", None)
     if at:
         sh("node", f"{HERE}/stage/shoot.js", d, *at, env=env)

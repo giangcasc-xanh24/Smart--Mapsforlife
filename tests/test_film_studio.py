@@ -143,7 +143,7 @@ j = c.post("/api/public/studio/worker/next", headers=W1).json["job"]
 check(j["series"] and j["place"] == "pho-co" and len(j["lines"]) == 9 and "body" not in j, "máy dựng nhận kịch bản, bộ phim đi trước")
 check(c.post("/api/public/studio/worker/done", headers=W1, json={"id": j["id"], "files": {"v": "https://evil/x.mp4"}}).status_code == 400, "không nhận tệp ngoài kho")
 f = {"v": "/media/2026/12/a.mp4", "poster": "/media/2026/12/p.jpg"}
-check(c.post("/api/public/studio/worker/done", headers=W1, json={"id": j["id"], "files": f, "dur": 41.2}).json["ok"], "dựng xong báo về")
+check(c.post("/api/public/studio/worker/done", headers=W1, json={"id": j["id"], "sv": F.STAGE, "files": f, "dur": 41.2}).json["ok"], "dựng xong báo về")
 j2 = c.post("/api/public/studio/worker/next", headers=W1).json["job"]
 c.post("/api/public/studio/worker/done", headers=W1, json={"id": j2["id"], "error": "ffmpeg"})
 check(c.post("/api/public/studio/worker/count", headers=W1).json["n"] == 29, "dựng lỗi → trả về hàng chờ")
@@ -185,7 +185,7 @@ check(c.get("/api/public/films").json["items"][0]["yt"].startswith("vid"), "tớ
 with app.app_context(): ex("UPDATE film_meta SET v='0' WHERE k='yt_stats_at'")
 cron(); check(c.get("/api/public/films").json["items"][0]["views"] >= 500, "lượt xem YouTube được cộng vào")
 j3 = c.post("/api/public/studio/worker/next", headers=W1).json["job"]
-c.post("/api/public/studio/worker/done", headers=W1, json={"id": j3["id"], "files": f, "dur": 30})
+c.post("/api/public/studio/worker/done", headers=W1, json={"id": j3["id"], "sv": F.STAGE, "files": f, "dur": 30})
 yt["limit"] = True; cron()
 with app.app_context(): v = q("SELECT * FROM film_videos ORDER BY id DESC LIMIT 1", one=True)
 check(v["yt_state"] == "" and not v["yt_error"], "YouTube hết lượt đăng → để lại hàng chờ, không báo lỗi")
@@ -465,10 +465,10 @@ check(j9["redo"] == vid9 and j9["lines"][0]["sex"] == "nu" and W("next")["job"] 
 with app.app_context():
     ex("UPDATE film_meta SET v='0' WHERE k IN ('yt_pause','yt_stats_at')"); ex("UPDATE film_videos SET yt_at=1 WHERE yt_id<>''"); yt["limit"] = False; n0 = len(yt["up"]); Y.step()
     check(len(yt["up"]) == n0, "bản tiếng cũ không được đăng YouTube")
-W("done", {"id": sid9, "redo": vid9, "files": {"v": "/media/moi.mp4"}, "dur": 31, "sv": 2})
+W("done", {"id": sid9, "redo": vid9, "files": {"v": "/media/moi.mp4"}, "dur": 31, "sv": F.STAGE})
 with app.app_context():
     v9 = q("SELECT * FROM film_videos WHERE id=?", (vid9,), one=True); f9 = json.loads(v9["files"])
-    check(f9["v"] == "/media/moi.mp4" and f9["sv"] == 2 and f9["qc"]["look"] == 80 and v9["status"] == "published" and not F.redo_list(), "dựng lại xong thì thay tệp tại chỗ, giữ nguyên bài đăng")
+    check(f9["v"] == "/media/moi.mp4" and f9["sv"] == F.STAGE and f9["qc"]["look"] == 80 and v9["status"] == "published" and not F.redo_list(), "dựng lại xong thì thay tệp tại chỗ, giữ nguyên bài đăng")
     ex("UPDATE film_videos SET files='{\"v\": \"/media/a.mp4\", \"redo_n\": 3}' WHERE id=?", (vid9,))
 W("done", {"id": sid9, "redo": vid9, "error": "x"})
 with app.app_context(): check(not F.redo_list() and json.loads(q("SELECT files FROM film_videos WHERE id=?", (vid9,), one=True)["files"])["v"] == "/media/a.mp4", "dựng lại hỏng 3 lần thì giữ bản cũ")
@@ -479,6 +479,49 @@ with app.app_context():
     check(not st["off"] and len(yt["ask"]) == n0, "đã chắc là đang bật thì không hỏi lại")
     yid = json.loads(F.meta("yt_cm"))["ok"][0]; Y.comments_off(yid); stats_now()
     check(len(yt["ask"]) == n0 + 1, "YouTube từ chối một bình luận thì hỏi lại đúng video đó")
+# --- mỗi ngày viết hay hơn (27/12/2026)
+with app.app_context():
+    ex("UPDATE film_videos SET yt_state='skip' WHERE yt_id='' AND yt_state=''"); ex("UPDATE film_meta SET v='0' WHERE k='yt_pause'")
+    def wait(t, score, sid=None, ep=0, ago=0):
+        s = ex("INSERT INTO film_scripts(title,body,score,status,created_at) VALUES(?,'{}',?,'rendered',1)", (t, score))
+        return ex("INSERT INTO film_videos(script_id,series_id,ep_no,title,files,status,published_at,created_at) VALUES(?,?,?,?,?,'published',?,1)", (s, sid, ep, t, json.dumps({"v": "/media/a.mp4", "sv": F.STAGE}), int(time.time()) - ago))
+    ids = [wait("Vừa", 68), wait("Hay nhất", 74), wait("Bộ tập 1", 66, 9999, 1), wait("Bộ tập 2", 80, 9999, 2), wait("Cũ mà hay", 72, ago=86400 * 20)]
+    order = []
+    for _ in ids:
+        ex("UPDATE film_videos SET yt_at=1 WHERE yt_id<>''"); Y.step()
+        order += [r["title"] for r in q("SELECT title FROM film_videos WHERE yt_id<>'' AND id>=?", (ids[0],)) if r["title"] not in order]
+    check(order == ["Hay nhất", "Vừa", "Cũ mà hay", "Bộ tập 1", "Bộ tập 2"], f"YouTube nhận ít thì đăng tập điểm cao trước, phim bộ đúng thứ tự, tập chờ lâu lùi dần {order}")
+    # Claude hết tiền
+    real, n0 = M._claude, {"n": 0}
+    def down(body, timeout=0):
+        n0["n"] += 1; return {"content": [{"type": "text", "text": "{}"}], "_fallback_from": "claude-sonnet-5-6"}
+    M._claude = down
+    try: F._ai("s", "u", 10); bad = False
+    except F.NoClaude: bad = True
+    k = n0["n"]; check(bad and F.write_step() is None and n0["n"] == k, "Claude hết tiền thì tổ biên kịch nghỉ, không viết bằng engine nhẹ, không gọi dồn")
+    F.set_meta("ai_wait", 1); w0 = q("SELECT SUM(tries) n FROM film_scripts", one=True)["n"]
+    try: F.write_step(); bad = False
+    except F.NoClaude: bad = True
+    check(bad and w0 == q("SELECT SUM(tries) n FROM film_scripts", one=True)["n"] and int(F.meta("ai_wait")) > time.time(), "nửa giờ hỏi lại một câu ngắn, không trừ lượt thử của ý tưởng")
+    # bài học
+    D = "2030-01-02"; got = []
+    ex("INSERT INTO film_lessons(day,text,status,created_at,updated_by) VALUES('','Lời anh dặn giữ mãi','active',1,'admin')")
+    for i in range(F.MAX_LESSONS + 2): ex("INSERT INTO film_lessons(day,text,status,created_at,updated_by) VALUES('',?,'active',1,'AI')", (f"bài máy {i} {'abcdefghijklmnopqrstuv'[i] * 5}",))
+    top = q("SELECT MAX(id) m FROM film_lessons", one=True)["m"]; mine = q("SELECT id FROM film_lessons WHERE text='Lời anh dặn giữ mãi'", one=True)["id"]
+    def learn(body, timeout=0):
+        got.append(body["messages"][0]["content"])
+        return {"content": [{"type": "text", "text": json.dumps({"lessons": [{"text": "Câu cuối phải gọi lại chi tiết đã gài ở câu một", "why": "12 kịch bản"}], "drop": [top, mine]})}]}
+    M._claude = learn
+    ex("INSERT INTO film_scripts(day,title,notes,score,status,created_at) SELECT ?, 'Hôm qua', 'Câu kết giải thích hộ', 66, 'rendered', 1 FROM film_series LIMIT 1", (F.day_of(time.time() - 86400),))
+    for i in range(3): ex("INSERT INTO film_scripts(day,title,notes,score,status,created_at) VALUES(?,?,'Câu kết giải thích hộ',66,'rendered',1)", (F.day_of(time.time() - 86400), f"Hôm qua {i}"))
+    r = F.step_lessons(D); act = q("SELECT * FROM film_lessons WHERE status='active'")
+    check(r["added"] == 1 and "Câu kết giải thích hộ" in got[0] and len([x for x in act if x["updated_by"] == "AI"]) <= F.MAX_LESSONS and top not in [x["id"] for x in act] and mine in [x["id"] for x in act], "rút bài học từ lời giám khảo, thay bài không còn tác dụng, không bao giờ bỏ lời anh Giang dặn")
+    check("gọi lại chi tiết" in F.lessons_text() and "Lời anh dặn" in F.lessons_text() and F.bar(F.day_of()) >= F.cfg()["min_script"], "bài học vào đề bài ngay hôm nay, mốc điểm ngày không dưới mức duyệt")
+    M._claude = real; F.set_meta("ai_wait", 0)
 import glob
+STG = os.path.join(ROOT, "tools/film/stage"); page = open(STG + "/page.html", encoding="utf8").read(); rd = open(os.path.join(ROOT, "tools/film/render.py"), encoding="utf8").read()
+shot = json.loads(re.search(r"^SHOT = (\{.*?\})", rd, re.M).group(1)); web = dict(re.findall(r"'([\w-]+)':\['([\w-]+)'", re.search(r"const SHOT=\{(.+)\};", page).group(1)))
+check(set(F.PLACES) == set(shot) and shot == web and all(os.path.exists(f"{STG}/linh/{n}.{e}") for n in shot.values() for e in ("json", "mp4", "webp")), "mỗi bối cảnh trong đề bài đều có ảnh thật và kho khung hình của Linh, ba nơi khai khớp nhau")
+check(f"VERSION = {F.STAGE} " in open(os.path.join(ROOT, "tools/film/sound.py"), encoding="utf8").read(), "số bản dựng ở máy chủ khớp máy dựng (lệch là dựng lại mãi)")
 check(not [f for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server", "film*.py")) if re.search(r"CASE WHEN \? THEN", open(f, encoding="utf8").read())], "không đưa đúng/sai vào CASE WHEN: Postgres từ chối, SQLite thì không")
 print(f"OK {ok} kiểm tra")
