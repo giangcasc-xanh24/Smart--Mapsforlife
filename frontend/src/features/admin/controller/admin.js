@@ -86,6 +86,7 @@ const NAV = [
   ['Dữ liệu', [['pois', 'Địa điểm', 'pin', 'poi.read'], ['import', 'Nhập Excel', 'upload', 'import.run'], ['approvals', 'Phê duyệt', 'check', 'poi.read'], ['wards', 'Ranh giới phường', 'map', 'poi.read'], ['transit', 'Xe buýt & Metro', 'metro', 'poi.read'], ['reviews', 'Đánh giá & cập nhật tự động', 'star', 'poi.read']]],
   ['Vận hành', [['fleet', 'Đội màn hình', 'device', 'poi.read'], ['live', 'Xem trực tiếp', 'eye', 'stats.read'], ['devices', 'Màn hình kiosk', 'device', 'poi.read'], ['ads', 'Quảng cáo chờ', 'ad', 'poi.read'], ['plays', 'Lịch phát & Báo cáo', 'calendar', 'stats.read'], ['mai', 'Kho dữ liệu trợ lý', 'chat', 'mai'], ['maikpi', 'KPI & báo cáo Mai', 'chart', 'users.manage'], ['events', 'Sự kiện', 'calendar', 'events'], ['modules', 'Module mở rộng', 'puzzle', 'poi.read'], ['partner', 'Cổng đối tác', 'ad', 'users.manage']]],
   ['X24 Comedy', [['film', 'Xưởng phim AI', 'play', 'users.manage']]],
+  ['Xanh24 Games', [['games', 'Xưởng game AI', 'puzzle', 'users.manage']]],
   ['Tài chính', [['xu', 'Quản lý tài chính', 'star', 'users.manage']]],
   ['Hệ thống', [['members', 'Người dùng đăng ký', 'user', 'members.read'], ['kyc', 'Xác thực chân dung', 'shield', 'users.manage'], ['users', 'Tài khoản nhân viên', 'shield', 'users.manage'], ['settings', 'Cấu hình', 'settings', 'settings.manage'], ['aicost', 'Chi phí AI', 'chart', 'users.manage'], ['integrations', 'API & Webhook', 'link', 'api.manage'], ['audit', 'Nhật ký', 'history', 'audit.read']]],
 ];
@@ -1983,6 +1984,115 @@ PAGES.aicost = async () => {
   }
 };
 
+// ---------------------------------------------------------------- Xưởng game AI (server/game_studio.py)
+const GAME_TABS = [['', 'KPI'], ['kich-ban', 'Kịch bản'], ['dang-lam', 'Đang làm'], ['test', 'Game test'], ['hoan-thien', 'Hoàn thiện'], ['da-ra-mat', 'Games'], ['bai-hoc', 'Bài học'], ['cai-dat', 'Cài đặt']];
+const GAME_ST = { build: ['AI đang chờ lập trình', ''], check: ['Chờ máy chơi thử', ''], fix: ['AI đang sửa', 'amber'], look: ['Chờ AI xem hình', ''], test: ['Chờ anh duyệt', 'amber'], deep: ['Đang phát triển 30 ván', 'blue'], deepcheck: ['Máy đang chơi thử 30 ván', 'blue'], ready: ['Xong, chờ ra mắt', 'green'], live: ['Đang mở cho khách', 'green'], hidden: ['Đang ẩn', ''], failed: ['Không đạt', 'red'], rejected: ['Anh đã loại', ''] };
+async function gameKpi(P, head) {
+  const k = await api('/api/admin/games/kpi'), days = k.days, sel = days.find(x => x.day === A.gameK) || days[days.length - 1], prev = days[days.indexOf(sel) - 1], live = sel.day === k.today, S = sel.s || {}, w = k.week, vn = (s) => s.slice(8) + '/' + s.slice(5, 7);
+  const bc = (b) => b == null ? '#8A97A8' : b >= k.growth ? '#1F9D6B' : b >= k.floor ? '#B97410' : '#D64545', bt = (b) => b == null ? '—' : (b > 0 ? '+' : '') + filmNum(b) + '%', wk = Math.min(100, 100 * w.done / w.target);
+  const row = (m) => { const v = (sel.m || {})[m.key], s = (S.kpi || {})[m.key], e = (sel.each || {})[m.key]; return `<tr><td>${esc(m.name)}</td><td><b>${filmNum(v, m.unit)}</b></td><td class="sub">${filmNum(prev?.m?.[m.key], m.unit)}</td><td>${filmNum((sel.t || {})[m.key], m.unit)}</td><td>${s == null ? `<span class="sub">${m.play ? 'có khi game đầu tiên ra mắt' : 'chưa có số'}</span>` : `<div style="display:flex;gap:8px;align-items:center">${kpiBar(s)}<b style="color:${kpiColor(s)}">${s}</b></div>`}</td><td class="sub">${e == null ? '' : `gấp ${filmNum(e)} lần`}</td></tr>`; };
+  P.innerHTML = head + `<div class="card" style="margin-bottom:16px"><div class="card-b" style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end">
+      <div><div class="sub">${live ? 'Hôm nay' : 'Ngày ' + vn(sel.day)} tốt hơn hôm trước</div><b style="font-size:2.6rem;line-height:1.1;color:${bc(sel.better)}">${bt(sel.better)}</b><div class="sub">${sel.better == null ? 'So được từ ngày thứ hai' : `Mục tiêu +${k.growth}%, tối thiểu +${k.floor}%${live ? ', ngày chưa hết' : ''}`}</div></div>
+      <div><div class="sub">Riêng đồ hoạ và độ mượt</div><b style="font-size:2.6rem;line-height:1.1;color:${bc(sel.art)}">${bt(sel.art)}</b><div class="sub">${sel.better == null || live ? `Cũng phải tự đạt +${k.floor}%` : sel.ok ? '<b style="color:#1F9D6B">Ngày đạt mức tối thiểu</b>' : '<b style="color:#D64545">Không đạt, hôm sau siết chặt</b>'}</div></div>
+      <div style="flex:1;min-width:240px;max-width:560px"><div class="sub" style="margin-bottom:6px">Điểm KPI 14 ngày, bấm vào cột để xem</div><div style="display:flex;gap:6px;align-items:flex-end;height:84px">${days.slice(-14).map(x => `<button data-gd="${x.day}" title="${vn(x.day)}: ${x.s?.total ?? '—'} điểm, ${bt(x.better)}" aria-label="Ngày ${vn(x.day)}, ${x.s?.total ?? 'chưa có'} điểm" style="flex:1;max-width:44px;border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><span style="display:block;height:${Math.max(3, (x.s?.total || 0) * .6)}px;background:${bc(x.better)};border-radius:4px 4px 0 0;opacity:${x === sel ? 1 : .45}"></span><small style="font-size:.7rem;padding-top:3px;font-weight:${x === sel ? 800 : 400}">${vn(x.day)}</small></button>`).join('')}</div></div>
+      <div style="min-width:240px"><div class="sub">Game hoàn thiện tuần này (${vn(w.from)} tới ${vn(w.to)})</div><b style="font-size:2.6rem;line-height:1.1;color:${w.done >= w.target ? '#1F9D6B' : '#B97410'}">${w.done}/${w.target}</b><div style="height:8px;border-radius:4px;background:#EEF2F7;overflow:hidden;margin:4px 0"><div style="height:100%;width:${wk}%;background:#1F9D6B"></div></div><div class="sub">${w.names.length ? esc(w.names.join(', ')) + '. ' : ''}${w.doing ? `${w.doing} game đang phát triển. ` : ''}${w.done + w.doing < w.target ? `<a href="#/games/test">Duyệt thêm ${Math.min(w.wait, w.target - w.done - w.doing) || w.target - w.done - w.doing} game</a>, còn ${w.left} ngày.` : ''}</div></div></div></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px">${k.pillars.map(p => { const s = (S.pillar || {})[p.key]; return `<div class="card kpi" title="${esc(p.desc)}"><span style="width:100%"><b style="color:${kpiColor(s)}">${s ?? '—'}</b><small>${esc(p.name)}, chiếm ${p.w}%</small>${kpiBar(s)}</span></div>`; }).join('')}</div>
+    <div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Lệnh ép hôm nay</h3>${k.strict ? '<span class="tag red">Đang siết: hôm trước không đạt</span>' : ''}</div><div class="card-b">${k.weak.length ? `<p class="sub" style="margin:0 0 8px">Lấy từ KPI thấp nhất, đưa thẳng vào đề bài của AI thiết kế và AI lập trình.</p><ol style="margin:0;padding-left:18px">${k.weak.map(x => `<li style="margin-bottom:6px">${esc(x.do)}</li>`).join('')}</ol>` : '<p class="sub" style="margin:0">Có từ ngày thứ hai, khi đã có kết quả của một ngày để so.</p>'}</div></div>
+    <div class="card"><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>KPI</th><th>${live ? 'Hôm nay' : vn(sel.day)}</th><th>Hôm trước</th><th>Mục tiêu</th><th style="min-width:150px">Điểm</th><th></th></tr></thead><tbody>${k.pillars.map(p => `<tr><td colspan="6" style="background:var(--surface-2)"><b>${esc(p.name)}</b> <span class="sub">${esc(p.desc)}</span></td></tr>${k.kpis.filter(m => m.pillar === p.key).map(row).join('')}`).join('')}</tbody></table></div></div>
+    <p class="sub" style="margin:12px 0 0">Tốt hơn 100% nghĩa là: số không có trần (người chơi, phút chơi, Xu) phải gấp đôi hôm trước; điểm và tỷ lệ có trần 100 thì phần còn thiếu phải giảm một nửa, ví dụ 80 lên 90; tối thiểu 50% thì giảm một phần ba, 80 lên 87. Từ 95 điểm coi như đạt trần. Đồ hoạ và độ mượt kéo con số chung mạnh gấp ba, rút kinh nghiệm gấp hai các nhóm khác. Độ mượt đo trên trình duyệt bị làm chậm 6 lần, điểm hình do AI chấm.</p>`;
+  $$('[data-gd]').forEach(b => { b.onclick = () => { A.gameK = b.dataset.gd; PAGES.games(''); }; });
+}
+PAGES.games = async (arg = '') => {
+  setHead('Xanh24 Games · Xưởng game AI', 'Mỗi ngày 50 kịch bản, chọn 5, AI làm 5 ván đầu · anh duyệt ở Game test · bản hoàn thiện ra mắt ở mục Games trong tab Tiện ích');
+  const P = $('#page'), d = await api('/api/admin/games');
+  if (!d.enabled) { P.innerHTML = '<div class="note warn">Chưa bật xưởng game. Đặt biến <code>XANH24_GAMES=1</code> trên Vercel rồi triển khai lại, máy chủ tự tạo các bảng <code>game_*</code> và nạp 5 game đầu tiên.</div>'; return; }
+  const c = d.cfg, g = d.games, sum = (...a) => a.reduce((n, x) => n + (g[x] || 0), 0), again = () => PAGES.games(arg), cn = Object.fromEntries(d.crit.map(x => [x.k, x]));
+  const n = { 'dang-lam': sum('build', 'check', 'fix', 'look'), test: g.test, 'hoan-thien': sum('deep', 'deepcheck', 'ready'), 'da-ra-mat': g.live };
+  const head = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">${GAME_TABS.map(([k, l]) => `<a class="btn sm${k === arg ? ' pri' : ''}" href="#/games${k ? '/' + k : ''}">${l}${n[k] ? ` (${n[k]})` : ''}</a>`).join('')}</div>`;
+  const put = async (url, body, msg, method = 'PUT') => { try { const r = await api(url, { method, body }); if (msg) toast(msg, 'ok'); return r; } catch (e) { fail(e); return null; } };
+  const marks = (s) => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:4px 14px">${d.crit.map(x => `<div class="sub" title="${esc(x.desc)}. Trọng số ${x.w}%" style="display:flex;justify-content:space-between;gap:6px"><span>${esc(x.name)}</span><b style="color:${kpiColor(s[x.k])}">${s[x.k] ?? '—'}</b></div>`).join('')}</div>`;
+
+  if (arg === '') return gameKpi(P, head);
+
+  if (arg === 'kich-ban') {
+    const r = await api('/api/admin/games/scripts' + (A.gameD ? '?day=' + A.gameD : '')), p = d.progress, L = p.last || {};
+    P.innerHTML = head + `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px">${[[`${p.ideas}/${p.ideas_target}`, 'Kịch bản hôm nay'], [p.scored, 'Đã chấm điểm'], [`${p.picked}/${p.pick_target}`, 'Được chọn để làm'], [`${usd(d.spent, 2)} / ${usd(c.ai_budget, 0)}`, 'Tiền AI xưởng game tháng này']].map(([a, b]) => `<div class="card kpi"><span><b>${a}</b><small>${b}</small></span></div>`).join('')}</div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><button class="btn sec sm" id="gRun">Chạy tiếp ngay</button><span class="sub" id="gRunT">${L.error ? `<span style="color:#D64545">Lần chạy gần nhất lỗi: ${esc(L.error)}</span>` : L.at ? 'Lần chạy gần nhất: ' + filmDay(L.at) : 'Chưa chạy lần nào'}. AI tự chạy 10 phút một lần${c.on ? '' : ' (đang tắt)'}.</span>
+        <select class="in" id="gDay" aria-label="Chọn ngày" style="width:auto;margin-left:auto">${r.days.map(x => `<option value="${x}"${x === r.day ? ' selected' : ''}>${x.split('-').reverse().join('/')}</option>`).join('')}</select></div>
+      <div class="card"><div style="overflow-x:auto"><table class="tbl"><thead><tr><th style="width:64px">Điểm</th><th>Kịch bản</th><th style="min-width:270px">Tám mặt chấm</th><th style="width:130px"></th></tr></thead><tbody>${r.items.map(x => `<tr><td>${filmScore(Math.round(x.score))}</td>
+        <td><div class="name">${esc(x.title)}</div><div>${esc(x.pitch)}</div><div style="margin:4px 0"><span class="tag">${esc(d.mech[x.mech] || '')}</span> <span class="tag">${esc(d.aud[x.aud] || '')}</span></div><details><summary class="sub" style="cursor:pointer">Đọc kịch bản</summary><p style="margin:6px 0"><b>Một ván:</b> ${esc(x.body.loop)}</p><p style="margin:6px 0"><b>Phát triển:</b> ${esc(x.body.grow)}</p><p style="margin:6px 0"><b>Tiêu Xu:</b> ${esc(x.body.xu)}</p></details></td>
+        <td>${marks(x.scores)}${x.notes ? `<div class="sub" style="margin-top:6px">${esc(x.notes)}</div>` : ''}</td>
+        <td>${x.game ? `<span class="tag ${GAME_ST[x.game]?.[1] || ''}">${GAME_ST[x.game]?.[0] || ''}</span>` : x.score ? `<button class="btn sm" data-mk="${x.id}">Làm game này</button>` : '<span class="sub">Chờ chấm</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Chưa có kịch bản nào</td></tr>'}</tbody></table></div></div>`;
+    $('#gDay').onchange = (e) => { A.gameD = e.target.value; again(); };
+    $$('[data-mk]').forEach(b => { b.onclick = async () => { b.disabled = true; if (await put(`/api/admin/games/scripts/${b.dataset.mk}/make`, {}, 'AI sẽ lập trình game này ở lượt chạy kế tiếp', 'POST')) again(); else b.disabled = false; }; });
+    $('#gRun').onclick = async (e) => {
+      const b = e.target; b.disabled = true;
+      try {
+        while (document.body.contains(b)) {
+          $('#gRunT').textContent = 'AI đang làm, mỗi bước 1 đến 4 phút. Anh có thể rời trang này.';
+          const x = await api('/api/admin/games/run', { method: 'POST' });
+          if (x.busy) { toast('AI đang chạy ở lượt khác, anh thử lại sau vài phút', 'err'); break; }
+          if (!x.done) { toast('Hiện không còn việc nào cho AI', 'ok'); break; }
+        }
+        if (document.body.contains(b)) { A.gameD = ''; again(); }
+      } catch (er) { fail(er); b.disabled = false; }
+    };
+    return;
+  }
+
+  const LIST = { 'dang-lam': ['moi', 'Hiện không có game nào đang làm'], test: ['test', 'Chưa có game nào chờ duyệt. Game mới vào đây sau khi máy chơi thử qua đủ 5 ván.'], 'hoan-thien': ['sau', 'Duyệt một game ở Game test để phát triển đủ 30 ván'], 'da-ra-mat': ['games', 'Chưa có game nào ra mắt'] }[arg];
+  if (LIST) {
+    const [r, bad] = await Promise.all([api('/api/admin/games/list?tab=' + LIST[0]), arg === 'dang-lam' ? api('/api/admin/games/list?tab=bo') : null]);
+    const card = (x) => { const lv = x.qc.levels || [], ok = lv.filter(l => l.win).length, s = GAME_ST[x.status]; return `<div class="card" data-gid="${x.id}"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;background:#2B2360;border-radius:14px 14px 0 0;overflow:hidden">${Object.entries(x.shots).slice(0, 4).map(([k, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${k === 'home' ? 'Màn mở đầu' : 'Ván ' + k.slice(1)}" loading="lazy" style="width:100%;aspect-ratio:390/844;object-fit:cover;display:block"></a>`).join('')}</div><div class="card-b">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:start"><div><div class="name" style="font-size:1.1rem">${esc(x.title)}</div><div style="margin-top:4px"><span class="tag ${s[1]}">${s[0]}</span> <span class="tag">${esc(d.aud[x.aud] || '')}</span></div></div>${x.score ? `<div style="text-align:right">${filmScore(Math.round(x.score))}<div class="sub">kịch bản</div></div>` : ''}</div>
+      <p style="margin:10px 0">${esc(x.how)}</p>${Object.keys(x.scores).length ? marks(x.scores) : ''}
+      <div class="sub" style="margin-top:10px">${lv.length ? `Máy chơi thử: qua ${ok}/${lv.length} ván${x.qc.fix ? `, AI đã sửa ${x.qc.fix} lần` : ''}. ` : ''}${x.qc.smooth != null ? `Độ mượt ${x.qc.smooth} điểm. ` : ''}${x.qc.look ? `AI chấm hình ${x.qc.look} điểm${x.qc.parts ? ': ' + d.look.map(([k, l]) => `${esc(l.toLowerCase())} ${x.qc.parts[k] ?? '—'}`).join(', ') : ''}. ${esc(x.qc.look_note || '')}` : ''}${x.qc.broken?.length ? ` <span style="color:#D64545">Chưa làm theo: ${esc(x.qc.broken.join('; '))}</span>` : ''}</div>
+      ${x.play.begins ? `<div class="sub">${filmNum(x.play.who)} người chơi, ${filmNum(x.play.min)} phút, thắng ${filmNum(x.play.wins)}, thua ${filmNum(x.play.loses)}${x.status === 'live' || x.status === 'hidden' ? `, đã tiêu ${filmNum(x.play.xu)} Xu` : ''}</div>` : ''}
+      ${x.feedback ? `<div class="sub">Anh dặn: ${esc(x.feedback)}</div>` : ''}${x.error ? `<div class="note warn" style="margin-top:8px">${esc(x.error)}</div>` : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">${x.url ? `<button class="btn ${x.status === 'test' ? 'sec' : ''} sm" data-ga="play">${icon('play', 14)} Chơi thử</button>` : ''}${x.status === 'test' ? `<button class="btn pri sm" data-ga="approve">${icon('check', 14)} Duyệt, làm hoàn thiện</button>` : ''}${x.status === 'ready' || x.status === 'hidden' ? '<button class="btn pri sm" data-ga="launch">Ra mắt</button>' : ''}${['test', 'ready', 'hidden', 'failed', 'rejected'].includes(x.status) ? '<button class="btn sm" data-ga="revise">Yêu cầu sửa</button>' : ''}${x.status === 'live' ? '<button class="btn sm" data-ga="hide">Ẩn</button>' : ''}${Object.keys(x.prices).length ? '<button class="btn sm" data-ga="prices">Giá Xu</button>' : ''}${['test', 'ready', 'hidden'].includes(x.status) ? '<button class="btn sm" data-ga="reject">Loại</button>' : ''}</div></div></div>`; };
+    const grid = (a, e) => `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px;align-items:start">${a.map(card).join('') || `<div class="empty">${e}</div>`}</div>`;
+    P.innerHTML = head + (arg === 'dang-lam' && !d.worker_key ? '<div class="note warn" style="margin-bottom:14px">Máy chơi thử chưa có khoá <code>STUDIO_WORKER_KEY</code> nên game mới sẽ đứng ở bước chờ chơi thử.</div>' : '') + (d.kick_err ? `<div class="note warn" style="margin-bottom:14px">Chưa gọi được máy chơi thử: ${esc(d.kick_err)}. Máy vẫn tự hỏi việc 20 phút một lần.</div>` : '') + grid(r.items, LIST[1]) + (bad?.items.length ? `<h3 style="margin:26px 0 12px">Không đạt và đã loại</h3>${grid(bad.items, '')}` : '');
+    const all = r.items.concat(bad?.items || []);
+    $$('[data-ga]').forEach(b => { b.onclick = async () => {
+      const x = all.find(i => i.id === +b.closest('[data-gid]').dataset.gid), a = b.dataset.ga, url = '/api/admin/games/' + x.id;
+      if (a === 'play') return gamePlay(x);
+      if (a === 'prices') return gamePrices(x, put, again);
+      const body = { action: a };
+      if (a === 'approve') { const t = await confirmBox('Duyệt ' + x.title, 'Xưởng phát triển đủ 30 ván, máy chơi thử lại từ đầu. Xong thì game sang mục Hoàn thiện để anh ra mắt.', { okText: 'Duyệt', input: 'Anh muốn thêm gì ở bản hoàn thiện? (không bắt buộc)' }); if (t === null) return; body.feedback = t === true ? '' : t; }
+      if (a === 'revise') { const t = await confirmBox('Yêu cầu sửa ' + x.title, 'Anh ghi rõ chỗ chưa ưng. AI sửa, máy chơi thử lại rồi game quay về Game test.', { okText: 'Gửi cho AI', input: 'VD: ván 3 khó quá, xe to hơn một chút…' }); if (t === null) return; body.feedback = t === true ? '' : t; }
+      if (a === 'reject') { const t = await confirmBox('Loại ' + x.title, 'Anh chưa ưng chỗ nào? AI đọc lời này để rút kinh nghiệm.', { okText: 'Loại', danger: true, input: 'VD: giống game cũ quá, hình rối…' }); if (t === null) return; body.feedback = t === true ? '' : t; }
+      if (a === 'launch' && await confirmBox('Ra mắt ' + x.title, `Game hiện ngay ở xanh24.com/games và tab Tiện ích cho mọi người${c.xu_on && d.xu && Object.keys(x.prices).length ? ', vật phẩm trừ Xu thật' : ''}. Trò chơi điện tử trên mạng cần giấy phép hoặc thông báo phát hành theo Nghị định 147/2024, anh nhớ kiểm tra trước với pháp chế.`, { okText: 'Ra mắt' }) === null) return;
+      b.disabled = true; if (await put(url, body, { approve: 'Đã duyệt, xưởng bắt đầu làm bản 30 ván', revise: 'Đã gửi cho AI', reject: 'Đã loại', launch: 'Game đã ra mắt', hide: 'Đã ẩn' }[a])) again(); else b.disabled = false;
+    }; });
+    return;
+  }
+
+  if (arg === 'bai-hoc') {
+    const r = await api('/api/admin/games/lessons');
+    P.innerHTML = head + `<div class="card" style="margin-bottom:14px"><div class="card-b"><div class="field"><label for="gL">Dặn AI một điều</label><input class="in" id="gL" placeholder="VD: game cho người già luôn để nút thật to"></div><button class="btn pri sm" id="gLa">Thêm</button></div></div>
+      <div class="card"><table class="tbl"><thead><tr><th>Bài học đang áp dụng</th><th>Vì sao</th><th></th></tr></thead><tbody>${r.items.map(x => `<tr><td>${esc(x.text)}${d.kpis[x.kpi] ? `<div style="margin-top:4px"><span class="tag">${esc(d.kpis[x.kpi])}${x.base ? `, lúc rút bài: ${filmNum(x.base)}` : ''}</span></div>` : ''}</td><td class="sub">${esc(x.why)}</td><td><button class="btn sm" data-lo="${x.id}">Bỏ</button></td></tr>`).join('') || '<tr><td colspan="3" class="empty">AI bắt buộc rút bài học mỗi sáng trước khi nghĩ game mới, từ lời anh dặn, lỗi máy tìm được và số liệu người chơi</td></tr>'}</tbody></table></div>`;
+    $('#gLa').onclick = async () => { if (await put('/api/admin/games/lessons', { text: $('#gL').value }, 'Đã thêm', 'POST')) again(); };
+    $$('[data-lo]').forEach(b => { b.onclick = async () => { if (await put('/api/admin/games/lessons/' + b.dataset.lo, undefined, 'Đã bỏ', 'DELETE')) again(); }; });
+    return;
+  }
+
+  const F = [['ideas', 'Kịch bản mỗi ngày'], ['pick', 'Game chọn làm mỗi ngày'], ['per_week', 'Game hoàn thiện mỗi tuần'], ['growth', 'Mục tiêu mỗi ngày tốt hơn hôm trước (%)'], ['floor', 'Tối thiểu mỗi ngày tốt hơn hôm trước (%)'], ['ai_budget', 'Trần tiền AI mỗi tháng (USD)'], ['min_look', 'Điểm hình tối thiểu để vào Game test'], ['min_smooth', 'Điểm mượt tối thiểu để vào Game test'], ['xu_cap', 'Một người tiêu tối đa trong Games mỗi ngày (Xu)'], ['xu_cap_u18', 'Riêng người dưới 18 tuổi (Xu)']];
+  P.innerHTML = head + `<div class="card" style="max-width:720px"><div class="card-b"><label class="check" style="display:flex;gap:8px;margin-bottom:10px"><input type="checkbox" id="c_on"${c.on ? ' checked' : ''}> AI chạy mỗi ngày</label><label class="check" style="display:flex;gap:8px;margin-bottom:16px"><input type="checkbox" id="c_xu_on"${c.xu_on ? ' checked' : ''}> Bán vật phẩm bằng Xu trong game đã ra mắt</label>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 16px">${F.map(([k, l]) => `<div class="field"><label for="c_${k}">${l}</label><input class="in" type="number" min="0" id="c_${k}" value="${c[k]}"></div>`).join('')}</div>
+    <button class="btn pri" id="gSave">Lưu</button><p class="sub" style="margin:14px 0 0">Đã dùng ${usd(d.spent, 2)} tiền AI tháng này. Vật phẩm trừ Xu thưởng trước rồi Xu nạp, không dùng Xu tặng. ${d.xu ? '' : 'Túi Xu đang tắt nên chưa bán được gì. '}${d.worker_key ? '' : 'Thiếu STUDIO_WORKER_KEY nên máy chơi thử chưa chạy. '}${d.kick ? '' : 'Chưa có GITHUB_RENDER_TOKEN: máy chơi thử tự hỏi việc 20 phút một lần.'}</p></div></div>`;
+  $('#gSave').onclick = async () => { const b = { on: $('#c_on').checked, xu_on: $('#c_xu_on').checked }; F.forEach(([k]) => { b[k] = +$('#c_' + k).value; }); if (await put('/api/admin/games/cfg', b, 'Đã lưu')) again(); };
+};
+function gamePlay(x) {
+  const full = location.origin + x.url;
+  modal(`<div class="mh"><h3>${esc(x.title)}</h3><button class="btn sec icon" data-close aria-label="Đóng">${icon('close', 18)}</button></div><div class="mb" style="display:flex;gap:20px;flex-wrap:wrap;justify-content:center"><iframe src="${esc(x.url)}" title="${esc(x.title)}" style="width:min(100%,320px);height:min(68vh,660px);border:0;border-radius:18px;background:#2B2360"></iframe>
+    <div style="flex:1;min-width:200px;max-width:280px"><p style="margin-top:0">Quét mã bằng điện thoại để chơi như khách thật${x.status === 'live' ? '' : '. Đây là bản thử, vật phẩm không trừ Xu. Link dùng được 14 ngày, ai có link cũng mở được'}.</p><div id="gQr" style="width:200px;max-width:100%"></div><a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener" style="margin-top:12px">Mở toàn màn hình</a></div></div>`);
+  import(/* @vite-ignore */ location.origin + '/js/qr.js').then(q => { if ($('#gQr')) $('#gQr').innerHTML = q.qrSVG(full, { size: 200, margin: 2 }); }).catch(() => { });
+}
+function gamePrices(x, put, again) {
+  modal(`<div class="mh"><h3>Giá Xu · ${esc(x.title)}</h3><button class="btn sec icon" data-close aria-label="Đóng">${icon('close', 18)}</button></div><div class="mb"><p class="sub" style="margin-top:0">100đ = 1 Xu. Giá mới áp dụng ngay cho lượt chơi sau.</p>${Object.entries(x.prices).map(([k, v]) => `<div class="field"><label for="gp_${k}">${k === 'tiep' ? 'Chơi tiếp khi thua' : 'Vật phẩm ' + esc(k)}</label><input class="in" type="number" min="1" max="500" id="gp_${k}" data-gp="${k}" value="${v}"></div>`).join('')}</div><div class="mf"><button class="btn pri" id="gpOk">Lưu giá</button></div>`);
+  $('#gpOk').onclick = async () => { const p = {}; $$('[data-gp]').forEach(i => { p[i.dataset.gp] = +i.value; }); if (await put('/api/admin/games/' + x.id, { action: 'prices', prices: p }, 'Đã lưu giá')) { closeModal(); again(); } };
+}
+
 // ---------------------------------------------------------------- Xưởng phim AI (server/film_studio.py)
 const FILM_TABS = [['', 'KPI'], ['kich-ban', 'Kịch bản'], ['video', 'Video'], ['bo', 'Phim nhiều tập'], ['binh-luan', 'Bình luận'], ['bai-hoc', 'Bài học'], ['cai-dat', 'Cài đặt'], ['ket-noi', 'Kết nối']];
 const FILM_CH = { x24: 'X24 Comedy', linh: 'TikTok Linh cá sấu' }, FILM_WHO = { L: 'Linh', M: 'Mai' };
@@ -2388,7 +2498,7 @@ async function kpiReport(day, d) {
 // ---------------------------------------------------------------- Túi Xu Go! (Xu là điểm thưởng nội bộ, KHÔNG phải tiền)
 const XU_ALERT = { balance_mismatch: 'Số dư lệch sổ cái', topup_mismatch: 'Đơn nạp lệch số Xu', topup_unpaid_credit: 'Cộng Xu cho đơn chưa thanh toán', topup_orphan: 'Dòng nạp không có đơn', voucher_stuck: 'Voucher kẹt ở Đang dùng' };
 const XU_BUCKET = { qua: 'Xu tặng', thuong: 'Xu thưởng', mua: 'Xu mua' };
-const XU_KIND = { welcome: 'Quà chào mừng', earn: 'Mai tặng', gift: 'Tặng quà Mai', redeem: 'Đổi voucher', topup: 'Nạp Xu', adjust: 'Điều chỉnh tay', refund: 'Hoàn Xu', expire: 'Hết hạn' };
+const XU_KIND = { welcome: 'Quà chào mừng', earn: 'Mai tặng', gift: 'Tặng quà Mai', redeem: 'Đổi voucher', game: 'Vật phẩm game', topup: 'Nạp Xu', adjust: 'Điều chỉnh tay', refund: 'Hoàn Xu', expire: 'Hết hạn' };
 const vndF = (n) => Number(n || 0).toLocaleString('vi-VN') + 'đ';
 PAGES.xu = async (tab = 'tong') => {
   setHead('Quản lý tài chính', 'Túi Xu “Xanh24 Go!”: Xu tặng / Xu thưởng / Xu mua (100đ = 1 Xu Go!), nạp Xu, sổ cái, đối soát');

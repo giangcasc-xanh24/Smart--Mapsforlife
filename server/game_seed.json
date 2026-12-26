@@ -1,0 +1,1281 @@
+{
+"scripts": [
+{
+"title": "Nhà Nhỏ Ngăn Nắp",
+"pitch": "Kéo đồ chơi, đồ dùng giữa các ngăn kệ, đủ ba món giống nhau thì ngăn gọn lại. Cảm giác dọn nhà rất đã.",
+"mech": "xep-bo",
+"aud": "van-phong",
+"loop": "Kệ có 3 chỗ mỗi ngăn, hàng sau hiện mờ. Dọn hết trước giờ là thắng, hết giờ là thua.",
+"grow": "Thêm ngăn, thêm loại đồ, ngăn khoá, đồ theo mùa Tết, Trung thu.",
+"xu": "Gom bộ ba khi bí, Đảo chỗ khi kẹt, thêm giờ khi còn đúng một chồng.",
+"s": [
+82,
+88,
+90,
+82,
+92,
+88,
+90,
+86
+],
+"note": "Dọn dẹp là cảm giác ai cũng thích, lúc thiếu một bộ ba rất muốn dùng búa.",
+"slug": "don-nha"
+},
+{
+"title": "Quán Trà Đá Cô Ba",
+"pitch": "Đứng quán trà đá vỉa hè: khách văn phòng, xe ôm, cụ già gọi món, pha nhanh, nướng khéo, mời đúng người.",
+"mech": "phuc-vu",
+"aud": "van-phong",
+"loop": "Bấm món để làm, món xong lên khay, bấm khay để mời. Để khách đợi lâu mất tim, hết ba tim là thua.",
+"grow": "Thêm món theo mùa, khách khó tính, giờ cao điểm, mở quán mới ở hồ Tây, phố cổ.",
+"xu": "Quạt mát khi khách sắp bỏ đi, Tay nhanh lúc đông, mời khách quay lại khi thua sát nút.",
+"s": [
+86,
+88,
+80,
+84,
+90,
+84,
+88,
+88
+],
+"note": "Vỉa hè Hà Nội chưa ai làm đẹp thế này, nhịp dồn dập, cần vật phẩm đúng lúc.",
+"slug": "tra-da"
+},
+{
+"title": "Gỡ Rối Phố Cổ",
+"pitch": "Ngã tư phố cổ kẹt cứng xe máy, xích lô, xe buýt. Bấm đúng thứ tự để từng xe chạy ra.",
+"mech": "go-duong",
+"aud": "nguoi-tre",
+"loop": "Xe chỉ chạy khi đường trước mặt trống. Bấm nhầm thì húc nhẹ và mất tim, hết xe là thắng.",
+"grow": "Thêm đèn đỏ, xe cứu thương ưu tiên, ngõ một chiều, giờ tan tầm.",
+"xu": "Cẩu một xe đang chắn, chỉ xe chạy được, thêm tim ở ván đông.",
+"s": [
+84,
+84,
+92,
+82,
+86,
+90,
+84,
+84
+],
+"note": "Ai ở Hà Nội cũng hiểu ngay, đề luôn có lời giải.",
+"slug": "go-ket"
+},
+{
+"title": "Chạy Bộ Hồ Gươm",
+"pitch": "Chạy quanh Hồ Gươm buổi sớm, né rào chắn, đá, nhặt sao, giữ sức bằng chai nước.",
+"mech": "chay-ne",
+"aud": "the-thao",
+"loop": "Vuốt đổi làn, nhảy, cúi. Đủ quãng đường là thắng, va ba lần là thua.",
+"grow": "Thêm đường Hồ Tây, công viên Cầu Giấy, giải chạy cuối tuần, bạn chạy cùng.",
+"xu": "Lá chắn ở đoạn nhiều rào, nam châm hút sao, nước tăng sức lúc cuối.",
+"s": [
+76,
+86,
+82,
+82,
+88,
+80,
+86,
+82
+],
+"note": "Dễ hiểu, hợp người chạy bộ, thua sát đích rất muốn chơi tiếp.",
+"slug": "chay-bo"
+},
+{
+"title": "Ô Ăn Quan Ghế Đá",
+"pitch": "Ô ăn quan trên ghế đá công viên, đấu lần lượt với bạn Tí, chị Hoa, cụ Bảy tới Kiện tướng Tư.",
+"mech": "co-dan-gian",
+"aud": "nguoi-gia",
+"loop": "Chọn ô, chọn hướng rải quân, ăn nhiều điểm hơn đối thủ là thắng.",
+"grow": "Thêm đối thủ, thử thách ba nước, giải đấu theo phường, đấu với bạn bè.",
+"xu": "Mách nước khi bí, đi lại khi lỡ tay.",
+"s": [
+80,
+84,
+94,
+82,
+88,
+92,
+82,
+74
+],
+"note": "Ký ức tuổi thơ của người lớn tuổi, luật chặt, không cần vội.",
+"slug": "o-an-quan"
+},
+{
+"title": "Gánh Hàng Hoa",
+"pitch": "Gánh hoa rong đi qua các phố, bó đúng loại hoa khách tả bằng một câu thơ ngắn.",
+"mech": "phuc-vu",
+"aud": "cong-vien",
+"loop": "Đọc gợi ý, chọn ba cành, buộc nơ. Đủ khách trước khi nắng gắt là thắng.",
+"grow": "Hoa theo mười hai mùa của Hà Nội, bó cưới, chợ hoa Tết.",
+"xu": "Tưới nước giữ hoa tươi, gợi ý loại hoa.",
+"s": [
+80,
+80,
+74,
+74,
+82,
+84,
+74,
+70
+],
+"note": "Đẹp và thơ nhưng nhịp hơi chậm."
+},
+{
+"title": "Xếp Bánh Chưng",
+"pitch": "Ghép lá dong, gạo, đỗ, thịt vào khuôn vuông sao cho kín không hở.",
+"mech": "ghep-tranh",
+"aud": "nguoi-gia",
+"loop": "Xoay và đặt các mảnh vào khuôn, kín khuôn là gói được bánh.",
+"grow": "Khuôn hình lạ, bánh giầy, bánh gù, nồi bánh đêm giao thừa.",
+"xu": "Xoay hộ một mảnh, đổi mảnh khó.",
+"s": [
+76,
+74,
+86,
+76,
+78,
+90,
+72,
+68
+],
+"note": "Hợp dịp Tết, ngoài Tết sẽ kém sức hút."
+},
+{
+"title": "Thang Máy Giờ Cao Điểm",
+"pitch": "Tám rưỡi sáng, cả toà nhà chờ thang. Xếp người vào đúng thang để ai cũng kịp chấm công.",
+"mech": "phan-loai",
+"aud": "van-phong",
+"loop": "Kéo từng người vào thang theo tầng, quá tải thì chuông kêu. Hết hàng chờ là thắng.",
+"grow": "Thêm tầng, sếp vội, người giao hàng, thang bảo trì.",
+"xu": "Giữ cửa thang, thêm một thang trong 20 giây.",
+"s": [
+84,
+80,
+78,
+76,
+74,
+86,
+80,
+78
+],
+"note": "Vui, rất văn phòng, cần thêm hình thang máy."
+},
+{
+"title": "Dắt Chó Dạo Chiều",
+"pitch": "Dắt ba chú cún đi dạo công viên, gỡ dây xích rối và tránh vũng nước.",
+"mech": "chay-ne",
+"aud": "cong-vien",
+"loop": "Kéo người dắt theo đường, dây dài ngắn khác nhau. Về nhà đủ ba chú là thắng.",
+"grow": "Thêm giống chó, công viên mới, trời mưa.",
+"xu": "Xương thưởng gọi cún về, dây thu ngắn.",
+"s": [
+78,
+76,
+68,
+70,
+74,
+72,
+74,
+72
+],
+"note": "Dây rối khó làm mượt, dễ gây bực."
+},
+{
+"title": "Đấu Trí Cờ Gánh",
+"pitch": "Cờ gánh dân gian: gánh, chẹt để đổi quân đối phương thành quân mình.",
+"mech": "co-dan-gian",
+"aud": "nguoi-gia",
+"loop": "Đi từng nước với máy, còn nhiều quân hơn là thắng.",
+"grow": "Thế cờ khó dần, thử thách mỗi ngày, đấu bạn bè.",
+"xu": "Mách nước, đi lại.",
+"s": [
+76,
+76,
+90,
+74,
+72,
+94,
+74,
+66
+],
+"note": "Luật hay nhưng ít người trẻ biết, cần dạy kỹ."
+},
+{
+"title": "Bắt Nhịp Dưỡng Sinh",
+"pitch": "Tập dưỡng sinh ở công viên theo nhạc, chạm đúng tay đúng nhịp của cô giáo.",
+"mech": "nhip-dieu",
+"aud": "nguoi-gia",
+"loop": "Các vòng tròn thu lại theo nhịp, chạm đúng lúc. Đủ điểm là qua bài.",
+"grow": "Bài quạt, bài kiếm, bài thái cực, nhạc theo mùa.",
+"xu": "Nhịp chậm hơn, bỏ qua lỗi một lần.",
+"s": [
+80,
+74,
+78,
+76,
+78,
+84,
+76,
+66
+],
+"note": "Hợp người cao tuổi, phụ thuộc nhạc hay."
+},
+{
+"title": "Giao Hàng Ngõ Nhỏ",
+"pitch": "Vẽ một đường qua các ngõ để anh giao hàng đi hết mọi nhà mà không quay đầu.",
+"mech": "noi-diem",
+"aud": "nguoi-tre",
+"loop": "Vẽ một nét qua mọi điểm giao, không đi lại đường cũ.",
+"grow": "Ngõ cụt, giờ cấm tải, hàng dễ vỡ, hai xe cùng lúc.",
+"xu": "Gợi ý điểm đầu, xoá một ngõ cụt.",
+"s": [
+76,
+80,
+92,
+80,
+74,
+94,
+76,
+72
+],
+"note": "Câu đố chặt chẽ, cần thêm phần thưởng hình ảnh."
+},
+{
+"title": "Lò Gốm Bát Tràng",
+"pitch": "Xếp chồng bình gốm vào lò sao cho không đổ rồi nung.",
+"mech": "xep-thap",
+"aud": "cong-vien",
+"loop": "Thả từng món đúng tâm, chồng càng cao điểm càng lớn.",
+"grow": "Món gốm mới, lò rung, bàn xoay nhanh dần.",
+"xu": "Giữ thăng bằng, món đáy rộng.",
+"s": [
+74,
+74,
+76,
+76,
+78,
+86,
+76,
+72
+],
+"note": "Kiểu chơi quen, điểm nhấn gốm đẹp."
+},
+{
+"title": "Rửa Xe Cuối Tuần",
+"pitch": "Rửa sạch từng vết bẩn trên xe máy, ô tô bằng vòi, xà phòng và khăn.",
+"mech": "tim-do",
+"aud": "van-phong",
+"loop": "Chà hết vết bẩn trong giờ, đúng thứ tự dụng cụ.",
+"grow": "Thêm loại xe, vết khó, khách quen.",
+"xu": "Vòi áp lực, khăn thần tốc.",
+"s": [
+72,
+70,
+70,
+72,
+74,
+72,
+76,
+70
+],
+"note": "Thư giãn nhưng nhanh chán."
+},
+{
+"title": "Hứng Sấu Hà Nội",
+"pitch": "Mùa sấu rụng đường Phan Đình Phùng, đưa rổ hứng sấu, tránh lá khô.",
+"mech": "hung-do",
+"aud": "cong-vien",
+"loop": "Kéo rổ trái phải, đủ cân là thắng, rơi ba quả là thua.",
+"grow": "Gió đổi hướng, sấu chín vàng gấp đôi, me, bàng.",
+"xu": "Rổ to, gió lặng.",
+"s": [
+72,
+68,
+80,
+78,
+76,
+92,
+70,
+68
+],
+"note": "Dễ chơi, thiếu chiều sâu."
+},
+{
+"title": "Sếp Ơi Đừng Nhìn",
+"pitch": "Lén ăn vặt trong giờ làm, sếp quay lại thì phải gõ phím như thật.",
+"mech": "nhip-dieu",
+"aud": "van-phong",
+"loop": "Giữ để ăn, thả ra khi sếp quay đầu. Ăn hết đĩa là thắng.",
+"grow": "Thêm đồng nghiệp mách lẻo, họp trực tuyến, camera.",
+"xu": "Bạn canh cửa, đồ ăn nhanh hơn.",
+"s": [
+82,
+74,
+74,
+80,
+76,
+90,
+80,
+76
+],
+"note": "Buồn cười, hợp chia sẻ, có thể bị trùng với game lén lút khác."
+},
+{
+"title": "Tủ Lạnh Mẹ Gửi",
+"pitch": "Mẹ gửi thùng đồ quê lên, xếp sao cho vừa cái tủ lạnh bé tí của phòng trọ.",
+"mech": "ghep-tranh",
+"aud": "nguoi-tre",
+"loop": "Kéo và xoay từng món vào tủ, đóng được cửa là thắng.",
+"grow": "Tủ nhỏ hơn, đồ không được nằm ngang, hộp canh dễ đổ.",
+"xu": "Hộp hút chân không làm nhỏ món, thêm một ngăn.",
+"s": [
+86,
+80,
+88,
+80,
+76,
+90,
+80,
+80
+],
+"note": "Rất Việt Nam, rất cảm xúc, thiếu hình tủ lạnh nên để ngày sau."
+},
+{
+"title": "Lật Thẻ Chợ Quê",
+"pitch": "Lật thẻ tìm cặp món chợ quê: nón lá, bánh chưng, đèn lồng, quả chuối.",
+"mech": "tri-nho",
+"aud": "nguoi-gia",
+"loop": "Nhớ vị trí, lật đủ cặp trước khi hết lượt.",
+"grow": "Thêm thẻ, thẻ đổi chỗ, cặp ba.",
+"xu": "Soi một thẻ, mở hé cả bàn hai giây.",
+"s": [
+60,
+64,
+86,
+78,
+78,
+96,
+66,
+68
+],
+"note": "Tốt cho trí nhớ, ý tưởng cũ."
+},
+{
+"title": "Đổ Màu Mứt Tết",
+"pitch": "Rót các lớp mứt màu giữa các lọ cho tới khi mỗi lọ một màu.",
+"mech": "do-nuoc",
+"aud": "van-phong",
+"loop": "Bấm lọ này, bấm lọ kia để rót, đúng màu mới rót được.",
+"grow": "Thêm lọ, lọ nắp kín, màu ẩn.",
+"xu": "Thêm một lọ trống, quay lại một bước.",
+"s": [
+62,
+74,
+92,
+78,
+76,
+94,
+78,
+78
+],
+"note": "Cơ chế gây nghiện nhưng quá phổ biến."
+},
+{
+"title": "Vợt Cầu Lông Vỉa Hè",
+"pitch": "Đánh cầu lông vỉa hè buổi chiều, căn lực qua cành cây và dây điện.",
+"mech": "nem-ngam",
+"aud": "the-thao",
+"loop": "Kéo để căn hướng và lực, ghi năm điểm trước là thắng.",
+"grow": "Gió, sân nghiêng, đối thủ mới, đánh đôi.",
+"xu": "Vợt lực mạnh, hiện đường bay.",
+"s": [
+78,
+80,
+72,
+74,
+78,
+78,
+78,
+76
+],
+"note": "Vui, vật lý cầu cần chỉnh kỹ."
+},
+{
+"title": "Ghép Số Bánh Mì",
+"pitch": "Gộp hai bánh giống nhau thành bánh to hơn, từ bánh mì chay tới bánh mì đặc biệt.",
+"mech": "gop-doi",
+"aud": "van-phong",
+"loop": "Vuốt để gộp trên lưới, tới món mục tiêu là thắng.",
+"grow": "Bàn to hơn, ô cháy, món mới mỗi năm ván.",
+"xu": "Bỏ một ô, đổi chỗ hai ô.",
+"s": [
+64,
+78,
+90,
+76,
+72,
+96,
+80,
+76
+],
+"note": "Quen tay, dễ nghiện, thiếu mới lạ."
+},
+{
+"title": "Bảo Vệ Giữ Xe",
+"pitch": "Xếp xe máy trong bãi công viên sao cho lúc khách về lấy ra được ngay.",
+"mech": "go-duong",
+"aud": "cong-vien",
+"loop": "Xếp xe theo giờ khách về, lấy ra không phải dịch quá ba xe.",
+"grow": "Xe to, giờ tan lễ hội, vé mất.",
+"xu": "Dịch hộ một xe, xem giờ về.",
+"s": [
+80,
+78,
+86,
+74,
+78,
+86,
+76,
+74
+],
+"note": "Gần giống Gỡ Rối Phố Cổ, để dành."
+},
+{
+"title": "Đọc Thơ Điền Chữ",
+"pitch": "Ghép chữ còn thiếu vào câu ca dao, tục ngữ quen thuộc.",
+"mech": "ghep-chu",
+"aud": "nguoi-gia",
+"loop": "Kéo chữ vào chỗ trống, đủ câu là qua.",
+"grow": "Câu khó hơn, đảo dòng, chủ đề mùa.",
+"xu": "Mở một chữ, bớt chữ sai.",
+"s": [
+74,
+78,
+88,
+78,
+66,
+96,
+72,
+72
+],
+"note": "Bổ ích, hình ít điểm nhấn."
+},
+{
+"title": "Bóng Đá Phủi",
+"pitch": "Sút phạt sân phủi, vẽ đường cong qua hàng rào vào góc khung.",
+"mech": "nem-ngam",
+"aud": "nguoi-tre",
+"loop": "Vuốt để sút, đủ bàn trước khi hết bóng là thắng.",
+"grow": "Thủ môn giỏi hơn, gió, cầu môn nhỏ.",
+"xu": "Hiện đường bay, bóng nặng.",
+"s": [
+66,
+78,
+76,
+78,
+76,
+84,
+80,
+78
+],
+"note": "Hấp dẫn nhưng quá nhiều game giống."
+},
+{
+"title": "Vườn Rau Sân Thượng",
+"pitch": "Trồng rau trên sân thượng chung cư, tưới, bắt sâu, đổi rau với hàng xóm.",
+"mech": "trong-cham",
+"aud": "van-phong",
+"loop": "Chăm các chậu theo nhịp, thu đủ rổ là qua ngày.",
+"grow": "Giống mới, mưa rào, chợ phiên.",
+"xu": "Phân bón nhanh, tấm che nắng.",
+"s": [
+76,
+86,
+74,
+72,
+80,
+80,
+82,
+82
+],
+"note": "Giữ người chơi lâu, cần nhiều nội dung hơn 5 ván đầu."
+},
+{
+"title": "Đạp Xe Hồ Tây",
+"pitch": "Đạp xe quanh Hồ Tây, giữ nhịp tim trong vùng xanh, vượt gió và né hố.",
+"mech": "chay-ne",
+"aud": "the-thao",
+"loop": "Bấm giữ để đạp, thả để nghỉ. Về đích đủ sức là thắng.",
+"grow": "Đèo, trời gió, đua nhóm.",
+"xu": "Nước điện giải, bánh nhẹ.",
+"s": [
+78,
+78,
+76,
+76,
+80,
+80,
+76,
+74
+],
+"note": "Gần kiểu chạy bộ, làm sau."
+},
+{
+"title": "Kho Báu Đồng Nát",
+"pitch": "Phân loại rác tái chế trên băng chuyền: giấy, nhựa, kim loại, đồ còn dùng được.",
+"mech": "phan-loai",
+"aud": "cong-vien",
+"loop": "Vuốt món vào đúng thùng, sai ba lần là thua.",
+"grow": "Băng chuyền nhanh, món lạ, món quý ẩn.",
+"xu": "Băng chậm lại, thùng tự chọn.",
+"s": [
+76,
+76,
+82,
+78,
+74,
+90,
+74,
+74
+],
+"note": "Ý nghĩa môi trường tốt, nhịp quen thuộc."
+},
+{
+"title": "Mê Cung Chợ Đồng Xuân",
+"pitch": "Dắt cháu ra khỏi khu chợ đông, nhặt đủ món mẹ dặn.",
+"mech": "thoat-me-cung",
+"aud": "cong-vien",
+"loop": "Vuốt để đi trong mê cung, đủ món và tới cửa là thắng.",
+"grow": "Lối đi đổi, đèn tắt, xe kéo hàng.",
+"xu": "Bản đồ chợ, đèn pin.",
+"s": [
+72,
+74,
+86,
+76,
+76,
+88,
+70,
+72
+],
+"note": "Ổn, chưa có điều bất ngờ."
+},
+{
+"title": "Phá Bong Bóng Đèn Lồng",
+"pitch": "Bắn đèn lồng cùng màu để thắp sáng phố Hội.",
+"mech": "ban-bong",
+"aud": "nguoi-tre",
+"loop": "Ngắm bắn, ba đèn cùng màu bay lên. Hết đèn là thắng.",
+"grow": "Đèn đá, gió, màu cầu vồng.",
+"xu": "Đèn bảy màu, đổi màu đạn.",
+"s": [
+60,
+78,
+84,
+80,
+86,
+90,
+80,
+80
+],
+"note": "Rất đẹp, cơ chế cũ."
+},
+{
+"title": "Câu Cá Hồ Câu",
+"pitch": "Thả câu ở hồ câu ngoại thành, giật đúng lúc phao chìm.",
+"mech": "nem-ngam",
+"aud": "nguoi-gia",
+"loop": "Canh phao, giữ dây trong vùng xanh. Đủ giỏ là thắng.",
+"grow": "Cá to, thời tiết, mồi mới.",
+"xu": "Mồi thơm, dây chắc.",
+"s": [
+70,
+80,
+76,
+78,
+78,
+88,
+78,
+80
+],
+"note": "Thư giãn, hợp người lớn tuổi, cần hình cá."
+},
+{
+"title": "Cà Phê Cốt Dừa",
+"pitch": "Pha ly cà phê đúng từng lớp như hình mẫu, rót dừng đúng vạch.",
+"mech": "do-nuoc",
+"aud": "nguoi-tre",
+"loop": "Giữ để rót, thả đúng vạch. Giống mẫu từ tám phần mười là qua.",
+"grow": "Ly lạ, ba lớp màu, rung tay.",
+"xu": "Hiện vạch, rót lại lớp cuối.",
+"s": [
+78,
+76,
+80,
+80,
+82,
+92,
+76,
+74
+],
+"note": "Đã tay, thiếu mục tiêu dài."
+},
+{
+"title": "Tìm Dép Lạc",
+"pitch": "Trước cửa nhà có đám giỗ, tìm đúng đôi dép của bác giữa cả trăm đôi.",
+"mech": "tim-do",
+"aud": "nguoi-gia",
+"loop": "Chạm hai chiếc cùng đôi, đủ khách ra về là thắng.",
+"grow": "Dép giống nhau hơn, trẻ con xáo dép.",
+"xu": "Kính lúp, gom dép lạ.",
+"s": [
+84,
+72,
+82,
+80,
+70,
+86,
+74,
+74
+],
+"note": "Rất buồn cười, cần dựng thêm hình dép."
+},
+{
+"title": "Ghế Đá Dịch Chỗ",
+"pitch": "Đẩy ghế đá, chậu cây về đúng chỗ trong công viên trước giờ mở cửa.",
+"mech": "day-hop",
+"aud": "cong-vien",
+"loop": "Đẩy từng món theo ô, đúng chỗ hết là thắng.",
+"grow": "Tường, dốc, hai người đẩy.",
+"xu": "Kéo lại một ô, quay lại ba bước.",
+"s": [
+66,
+72,
+94,
+72,
+74,
+94,
+68,
+70
+],
+"note": "Câu đố hay, kén người."
+},
+{
+"title": "Tính Tiền Tạp Hoá",
+"pitch": "Trả lại tiền lẻ đúng và nhanh cho khách ở quán tạp hoá.",
+"mech": "ghep-so",
+"aud": "nguoi-tre",
+"loop": "Chọn các tờ cho đủ số phải trả, sai ba lần là thua.",
+"grow": "Khách đông, giảm giá, tờ cũ.",
+"xu": "Máy tính, khách kiên nhẫn.",
+"s": [
+74,
+74,
+90,
+78,
+66,
+94,
+72,
+70
+],
+"note": "Rèn tính nhẩm, hình tiền dễ nhạy cảm."
+},
+{
+"title": "Trống Hội Làng",
+"pitch": "Đánh trống hội theo nhịp, đám rước đi nhanh chậm theo tay bạn.",
+"mech": "nhip-dieu",
+"aud": "cong-vien",
+"loop": "Chạm mặt trống, vành trống đúng nhịp.",
+"grow": "Bài mới, hai tay, đuổi nhịp.",
+"xu": "Bỏ qua một nhịp sai, nhịp chậm.",
+"s": [
+78,
+74,
+80,
+76,
+80,
+88,
+76,
+66
+],
+"note": "Hay, cần nhạc riêng."
+},
+{
+"title": "Bậc Thang Phủ Tây Hồ",
+"pitch": "Leo cầu thang bộ toà nhà, đổi bên đúng lúc, càng cao càng nhanh.",
+"mech": "chay-ne",
+"aud": "the-thao",
+"loop": "Chạm trái phải theo bậc, sai là trượt.",
+"grow": "Bậc gãy, bậc trơn, tầng mây.",
+"xu": "Giày bám, đứng lại một nhịp.",
+"s": [
+64,
+72,
+88,
+82,
+72,
+96,
+82,
+76
+],
+"note": "Đơn giản, dễ nghiện, tên cần đổi."
+},
+{
+"title": "Nồi Lẩu Cuối Năm",
+"pitch": "Tiệc tất niên công ty, nhúng đồ vừa chín tới, gắp đúng món cho từng người.",
+"mech": "phuc-vu",
+"aud": "van-phong",
+"loop": "Thả món vào nồi, vớt đúng lúc. Ai cũng no là thắng.",
+"grow": "Hai ngăn, người ăn chay, nồi sôi trào.",
+"xu": "Lửa ổn định, gắp hộ.",
+"s": [
+80,
+78,
+78,
+80,
+78,
+82,
+80,
+80
+],
+"note": "Gần quán trà đá về cách chơi, để dành."
+},
+{
+"title": "Xếp Hàng Lên Tàu",
+"pitch": "Cho hành khách cùng màu áo lên đúng toa tàu điện Cát Linh.",
+"mech": "xep-bo",
+"aud": "the-thao",
+"loop": "Chọn nhóm khách ở đầu hàng, toa đủ chỗ thì chạy.",
+"grow": "Hàng dài, toa ẩn, khách đổi màu.",
+"xu": "Thêm chỗ chờ, đổi thứ tự.",
+"s": [
+76,
+84,
+90,
+80,
+80,
+88,
+84,
+84
+],
+"note": "Rất tốt, trùng kiểu xếp bộ với game đầu bảng nên để ngày sau."
+},
+{
+"title": "Đuổi Hình Đố Chữ Phố",
+"pitch": "Nhìn hai hình đoán tên phố, tên món ăn Hà Nội.",
+"mech": "ghep-chu",
+"aud": "nguoi-tre",
+"loop": "Ghép chữ cái thành đáp án, hết lượt gợi ý là phải nghĩ.",
+"grow": "Chủ đề mỗi tuần, đố của người chơi gửi.",
+"xu": "Mở một chữ cái, bớt chữ thừa.",
+"s": [
+70,
+82,
+84,
+78,
+70,
+94,
+78,
+80
+],
+"note": "Cần nhiều hình đố."
+},
+{
+"title": "Gấp Áo Phẳng Phiu",
+"pitch": "Gấp áo theo đúng nếp để vừa vali đi công tác.",
+"mech": "ghep-tranh",
+"aud": "van-phong",
+"loop": "Vuốt các mép theo thứ tự, ra đúng hình là xong.",
+"grow": "Váy, vest, vali nhỏ.",
+"xu": "Hiện nếp gấp, gấp lại.",
+"s": [
+74,
+70,
+84,
+76,
+70,
+92,
+72,
+66
+],
+"note": "Lạ nhưng ngắn."
+},
+{
+"title": "Xe Buýt Số 24",
+"pitch": "Lái xe buýt đón đúng khách, không bỏ ai, không trễ giờ.",
+"mech": "go-duong",
+"aud": "cong-vien",
+"loop": "Vẽ đường cho xe qua các bến theo màu.",
+"grow": "Đường cấm, trời mưa, hai tuyến.",
+"xu": "Thêm chỗ, đèn xanh.",
+"s": [
+74,
+80,
+84,
+76,
+80,
+84,
+76,
+76
+],
+"note": "Tốt, hơi giống Gỡ Rối Phố Cổ."
+},
+{
+"title": "Thả Diều Đê Sông Hồng",
+"pitch": "Giữ diều bay cao, lách qua mây, chim và dây điện.",
+"mech": "chay-ne",
+"aud": "cong-vien",
+"loop": "Giữ và thả để lên xuống. Đủ độ cao là thắng.",
+"grow": "Gió giật, diều sáo, hoàng hôn.",
+"xu": "Dây dai, gió đỡ.",
+"s": [
+74,
+76,
+82,
+78,
+84,
+94,
+76,
+72
+],
+"note": "Đẹp, nhẹ, dễ gây so sánh với game chim bay."
+},
+{
+"title": "Tập Gym Đếm Nhịp",
+"pitch": "Nâng tạ đúng nhịp thở, giữ thanh lực trong vùng xanh.",
+"mech": "nhip-dieu",
+"aud": "the-thao",
+"loop": "Chạm đúng lúc lên và xuống, đủ số lần là qua.",
+"grow": "Bài mới, tạ nặng, bạn tập.",
+"xu": "Nghỉ giữa hiệp, đai lưng.",
+"s": [
+70,
+74,
+80,
+76,
+78,
+90,
+72,
+70
+],
+"note": "Hợp dân tập, hơi đơn điệu."
+},
+{
+"title": "Thợ Xây Ngôi Nhà Bé",
+"pitch": "Thả từng tầng nhà đúng chỗ, xây khu phố tí hon của riêng bạn.",
+"mech": "xep-thap",
+"aud": "nguoi-tre",
+"loop": "Cần cẩu đưa qua lại, thả đúng tâm. Đủ tầng là thắng.",
+"grow": "Nhà cổ, chung cư, gió, khu phố lớn dần.",
+"xu": "Dừng cần cẩu, nối lại tầng lệch.",
+"s": [
+66,
+84,
+84,
+80,
+82,
+92,
+82,
+80
+],
+"note": "Xây phố giữ chân tốt, kiểu chơi quen."
+},
+{
+"title": "Nhớ Đơn Bún Chả",
+"pitch": "Khách đọc đơn một lần, bạn phải nhớ và bê đúng cả bàn.",
+"mech": "tri-nho",
+"aud": "van-phong",
+"loop": "Xem đơn năm giây rồi chọn lại. Sai ba món là thua.",
+"grow": "Bàn đông, đơn sửa giữa chừng.",
+"xu": "Nghe lại đơn, ghi giấy.",
+"s": [
+76,
+74,
+86,
+80,
+76,
+92,
+74,
+74
+],
+"note": "Tốt cho trí nhớ."
+},
+{
+"title": "Mèo Trên Mái Nhà",
+"pitch": "Mèo nhảy qua các mái nhà phố cổ, giữ càng lâu nhảy càng xa.",
+"mech": "nem-ngam",
+"aud": "nguoi-tre",
+"loop": "Giữ rồi thả để nhảy đúng mái kế tiếp. Tới cuối phố là thắng.",
+"grow": "Mái di động, dây phơi, trăng rằm.",
+"xu": "Đệm đỡ một lần, hiện tầm nhảy.",
+"s": [
+68,
+76,
+86,
+80,
+86,
+94,
+80,
+76
+],
+"note": "Dễ thương, cần dựng mèo."
+},
+{
+"title": "Ghép Mảnh Tranh Đông Hồ",
+"pitch": "Ghép lại tranh lợn đàn, em bé ôm gà từ các mảnh to, dễ cầm.",
+"mech": "ghep-tranh",
+"aud": "nguoi-gia",
+"loop": "Kéo mảnh vào chỗ, đúng thì dính lại.",
+"grow": "Nhiều mảnh, mảnh xoay, bộ sưu tập.",
+"xu": "Hiện viền, ghép hộ một mảnh.",
+"s": [
+72,
+78,
+90,
+78,
+76,
+94,
+72,
+68
+],
+"note": "Hợp người lớn tuổi, cần tranh có bản quyền rõ."
+},
+{
+"title": "Cướp Cờ Sân Trường",
+"pitch": "Cướp cờ chạy về vạch mà không bị vỗ trúng.",
+"mech": "chay-ne",
+"aud": "nguoi-tre",
+"loop": "Vuốt để lừa hướng, đợi đối thủ lỡ đà. Ba điểm là thắng.",
+"grow": "Hai đối thủ, sân trơn, đồng đội.",
+"xu": "Chạy nhanh, đánh lạc hướng.",
+"s": [
+80,
+74,
+74,
+74,
+78,
+84,
+78,
+72
+],
+"note": "Trò tuổi thơ hay, máy đối thủ khó cân."
+},
+{
+"title": "Tổ Ong Văn Phòng",
+"pitch": "Gộp hai nhân viên cùng cấp thành trưởng nhóm, xây công ty tí hon.",
+"mech": "gop-doi",
+"aud": "van-phong",
+"loop": "Kéo hai người giống nhau vào nhau, đủ dự án là qua quý.",
+"grow": "Phòng ban mới, khách lớn, cuối năm.",
+"xu": "Tuyển thêm người, tăng ca vui vẻ.",
+"s": [
+78,
+86,
+82,
+76,
+78,
+86,
+84,
+84
+],
+"note": "Rất hợp văn phòng, đứng ngay sau nhóm chọn."
+},
+{
+"title": "Cờ Người Trên Phố",
+"pitch": "Thế cờ tướng thu nhỏ, chiếu hết trong hai đến ba nước.",
+"mech": "co-dan-gian",
+"aud": "nguoi-gia",
+"loop": "Đi đúng nước chiếu hết, sai thì đi lại.",
+"grow": "Kho thế cờ, thử thách ngày, bảng xếp hạng.",
+"xu": "Mách nước đầu, đi lại.",
+"s": [
+70,
+84,
+94,
+72,
+72,
+96,
+76,
+70
+],
+"note": "Người chơi cờ sẽ mê, người mới thấy khó."
+}
+],
+"games": {
+"don-nha": {
+"how": "Kéo đồ sang ngăn khác. Đủ 3 món giống nhau là dọn xong một chồng.",
+"qc": {
+"levels": [
+{
+"n": 1,
+"win": true,
+"stars": 3,
+"sec": 2.4,
+"fps": 48,
+"why": ""
+},
+{
+"n": 2,
+"win": true,
+"stars": 3,
+"sec": 4.8,
+"fps": 50,
+"why": ""
+},
+{
+"n": 3,
+"win": true,
+"stars": 3,
+"sec": 6.2,
+"fps": 45,
+"why": ""
+},
+{
+"n": 4,
+"win": true,
+"stars": 3,
+"sec": 8.9,
+"fps": 43,
+"why": ""
+},
+{
+"n": 5,
+"win": true,
+"stars": 3,
+"sec": 11.1,
+"fps": 42,
+"why": ""
+}
+],
+"pass1": 1,
+"weak": {
+"fps": 50,
+"jank": 0,
+"work": 3.6
+},
+"smooth": 93
+}
+},
+"go-ket": {
+"how": "Bấm vào xe đang có đường trống phía trước để xe chạy ra. Bấm nhầm xe bị chặn là mất tim.",
+"qc": {
+"levels": [
+{
+"n": 1,
+"win": true,
+"stars": 3,
+"sec": 5.9,
+"fps": 52,
+"why": ""
+},
+{
+"n": 2,
+"win": true,
+"stars": 3,
+"sec": 9.2,
+"fps": 49,
+"why": ""
+},
+{
+"n": 3,
+"win": true,
+"stars": 3,
+"sec": 12.7,
+"fps": 45,
+"why": ""
+},
+{
+"n": 4,
+"win": true,
+"stars": 3,
+"sec": 15.3,
+"fps": 49,
+"why": ""
+},
+{
+"n": 5,
+"win": true,
+"stars": 3,
+"sec": 17.1,
+"fps": 56,
+"why": ""
+}
+],
+"pass1": 1,
+"weak": {
+"fps": 37,
+"jank": 0,
+"work": 4.1
+},
+"smooth": 82
+}
+},
+"chay-bo": {
+"how": "Vuốt trái, phải để đổi làn. Vuốt lên để nhảy, vuốt xuống để cúi. Nhặt sao dọc đường.",
+"qc": {
+"levels": [
+{
+"n": 1,
+"win": true,
+"stars": 2,
+"sec": 26.3,
+"fps": 48,
+"why": ""
+},
+{
+"n": 2,
+"win": true,
+"stars": 2,
+"sec": 33.8,
+"fps": 55,
+"why": ""
+},
+{
+"n": 3,
+"win": true,
+"stars": 3,
+"sec": 39.9,
+"fps": 58,
+"why": ""
+},
+{
+"n": 4,
+"win": true,
+"stars": 2,
+"sec": 44.8,
+"fps": 60,
+"why": ""
+},
+{
+"n": 5,
+"win": true,
+"stars": 3,
+"sec": 50.5,
+"fps": 59,
+"why": ""
+}
+],
+"pass1": 1,
+"weak": {
+"fps": 54,
+"jank": 0,
+"work": 7.5
+},
+"smooth": 97
+}
+},
+"o-an-quan": {
+"how": "Chọn một ô ở hàng dưới rồi chọn hướng rải quân. Ăn được nhiều điểm hơn đối thủ là thắng.",
+"qc": {
+"levels": [
+{
+"n": 1,
+"win": true,
+"stars": 3,
+"sec": 5.5,
+"fps": 52,
+"why": ""
+},
+{
+"n": 2,
+"win": true,
+"stars": 3,
+"sec": 8.6,
+"fps": 52,
+"why": ""
+},
+{
+"n": 3,
+"win": true,
+"stars": 3,
+"sec": 5.6,
+"fps": 52,
+"why": ""
+},
+{
+"n": 4,
+"win": true,
+"stars": 3,
+"sec": 5.6,
+"fps": 51,
+"why": ""
+},
+{
+"n": 5,
+"win": true,
+"stars": 1,
+"sec": 8.7,
+"fps": 54,
+"why": ""
+}
+],
+"pass1": 1,
+"weak": {
+"fps": 54,
+"jank": 1.3,
+"work": 7.3
+},
+"smooth": 95
+}
+},
+"tra-da": {
+"how": "Bấm món bên dưới để làm. Món xong hiện trên khay, bấm vào để mời khách.",
+"qc": {
+"levels": [
+{
+"n": 1,
+"win": true,
+"stars": 3,
+"sec": 28.1,
+"fps": 57,
+"why": ""
+},
+{
+"n": 2,
+"win": true,
+"stars": 3,
+"sec": 39.2,
+"fps": 59,
+"why": ""
+},
+{
+"n": 3,
+"win": true,
+"stars": 3,
+"sec": 46.3,
+"fps": 56,
+"why": ""
+},
+{
+"n": 4,
+"win": true,
+"stars": 3,
+"sec": 60.6,
+"fps": 58,
+"why": ""
+},
+{
+"n": 5,
+"win": true,
+"stars": 3,
+"sec": 67.5,
+"fps": 56,
+"why": ""
+}
+],
+"pass1": 1,
+"weak": {
+"fps": 58,
+"jank": 0,
+"work": 3.8
+},
+"smooth": 100
+}
+}
+}
+}

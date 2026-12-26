@@ -39,7 +39,7 @@ CODE_ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 GIFT_KINDS = ("answer", "general")       # câu trả lời thật của Mai (không tính "chưa có dữ liệu" / từ chối / lỗi)
 GIFT_WINDOW = 48 * 3600
 TERMS = ("Túi Xu “Xanh24 Go!” là điểm thưởng nội bộ, KHÔNG phải tiền mặt, KHÔNG rút được ra tiền mặt. Tỷ giá: 100đ = 1 Xu Go!. "
-         "Xu Go! dùng để mời Mai cốc nước, đổi Voucher Xanh24 và mua hàng trên Xanh24; không chuyển cho người khác như tiền, "
+         "Xu Go! dùng để mời Mai cốc nước, đổi Voucher Xanh24, mua hàng và mua vật phẩm trong Xanh24 Games; không chuyển cho người khác như tiền, "
          "không có lãi, không hoàn tiền khi đã mua (trừ lỗi hệ thống).")
 
 SCHEMA = """

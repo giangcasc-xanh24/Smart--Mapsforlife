@@ -1,0 +1,8 @@
+// node shot.js <game> <level|home> <giây> [WxH] [fast]
+const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');
+const W='/home/user/Smart--Mapsforlife/web';const [,,g,lv,sec,wh='390x844',fast='1',out]=process.argv;const [w,h]=wh.split('x').map(Number);
+const board=fs.readFileSync('/home/user/gart/out/board.json','utf8');
+const s=http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/p'){r.setHeader('content-type','text/html;charset=utf-8');return r.end(`<!DOCTYPE html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body><script>window.X24_BOARD=${board}</script><script src="/games/kit.js"></script><script src="/games/${g}.js"></script>`)}try{const f=fs.readFileSync(W+u);r.setHeader('content-type',u.endsWith('.js')?'text/javascript;charset=utf-8':'image/webp');r.end(f)}catch(e){r.statusCode=404;r.end()}}).listen(0,async()=>{
+ const b=await chromium.launch(),p=await b.newPage({viewport:{width:w,height:h},deviceScaleFactor:1.5,hasTouch:true});p.on('console',m=>m.type()==='error'&&console.log('ERR',m.text()));p.on('pageerror',e=>console.log('PE',e.message,e.stack.split('\n')[1]));
+ await p.goto(`http://localhost:${s.address().port}/p`+(lv==='home'?'':`?bot=${fast==='0'?0:1}&lv=${lv}&fast=${fast||1}`));await p.waitForFunction(()=>window.__x24.ready,null,{timeout:20000});if(fast==='0'&&lv!=='home')await p.evaluate(l=>{X24Kit.state.test=true;X24Kit.play(+l)},lv);
+ await p.waitForTimeout(sec*1000);await p.screenshot({path:out||`/tmp/s_${g}_${lv}.jpg`,type:'jpeg',quality:85});console.log(g,lv,JSON.stringify(await p.evaluate(()=>window.__x24)));await b.close();s.close()});

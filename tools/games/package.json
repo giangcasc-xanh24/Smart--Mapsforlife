@@ -1,0 +1,6 @@
+{
+  "name": "xanh24-games-test",
+  "private": true,
+  "description": "Máy chơi thử game của Xanh24 (worker.js) và chạy tay (play.js)",
+  "dependencies": { "playwright": "1.63.0" }
+}

@@ -75,6 +75,7 @@ FEATURES = {
     "mai_kpi": "Báo cáo KPI hằng ngày của Mai",
     "mai_comment": "Mai trả lời bình luận YouTube",
     "film_studio": "Xưởng phim AI: nghĩ ý tưởng, viết kịch bản",
+    "game_studio": "Xưởng game AI: kịch bản, chấm điểm, lập trình",
     "": "Khác",
 }
 
@@ -112,7 +113,7 @@ try:
 except Exception:  # pragma: no cover
     pass
 MODEL_KEYS = {"chat": "Mai trả lời (web + kiosk)", "chat_hard": "Mai câu khó (lịch trình, so sánh, giải thích, nhiều lượt)", "doc": "Đọc tài liệu & soạn nháp", "events": "Thu thập sự kiện", "images": "Duyệt ảnh thẻ foodtour",
-              "shop": "Mai tìm & so sánh hàng (có tìm web)", "kpi": "Báo cáo KPI hằng ngày của Mai", "film": "Xưởng phim AI: viết kịch bản", "news": "Mai kể tin thời sự",
+              "shop": "Mai tìm & so sánh hàng (có tìm web)", "kpi": "Báo cáo KPI hằng ngày của Mai", "film": "Xưởng phim AI: viết kịch bản", "game": "Xưởng game AI: kịch bản và lập trình", "news": "Mai kể tin thời sự",
               "ads": "Rà quảng cáo tải lên (logo AI + nội dung)"}
 
 
@@ -409,6 +410,7 @@ def admin_usage():
                         "events": os.environ.get("EVENTS_AI_MODEL") or os.environ.get("MAI_AI_MODEL") or "claude-opus-5-5",
                         "images": os.environ.get("MAI_IMG_MODEL") or "claude-haiku-5-5",
                         "ads": os.environ.get("AD_REVIEW_MODEL") or "claude-opus-5-6",
+                        "game": os.environ.get("GAMES_AI_MODEL") or "claude-sonnet-5-6",
                         "film": os.environ.get("STUDIO_AI_MODEL") or "claude-sonnet-5-6",
                         "news": os.environ.get("NEWS_AI_MODEL") or "claude-haiku-5-5",
                         "shop": "giống Mai trả lời", "chat_hard": "giống Mai trả lời"}}
