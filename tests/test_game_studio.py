@@ -1,4 +1,4 @@
-"""Xưởng game AI + mục Games: 50 kịch bản → chấm → chọn 5 → lập trình → máy chơi thử → duyệt → 30 ván → ra mắt; tiêu Xu; giờ chơi người dưới 18; KPI hôm sau hơn hôm trước 100%."""
+"""Xưởng game AI + mục Games: 50 kịch bản → chấm → chọn 5 → lập trình → máy chơi thử → duyệt → 50 ván → ra mắt; tiêu Xu; giờ chơi người dưới 18; KPI hôm sau hơn hôm trước 100%."""
 import json, os, re, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tmp = tempfile.mkdtemp()
@@ -164,14 +164,14 @@ check(one("SELECT status s FROM games WHERE id=?", j2["id"])["s"] == "failed", "
 hand = next(x for x in t if x["slug"] == "tra-da")
 put = lambda i, **b: c.put(f"/api/admin/games/{i}", headers=ADMIN, json=b)
 check(put(hand["id"], action="launch").status_code == 409, "chưa làm xong thì không ra mắt được")
-check(put(hand["id"], action="approve").json["item"]["status"] == "deepcheck", "duyệt game làm tay → máy chơi đủ 30 ván")
+check(put(hand["id"], action="approve").json["item"]["status"] == "deepcheck", "duyệt game làm tay → máy chơi đủ 50 ván")
 j = c.post("/api/public/games-studio/worker/next", headers=W).json["job"]
-check(j["slug"] == "tra-da" and j["levels"] == 30 and "Cô Ba" in j["code"], "máy nhận đúng mã 30 ván")
-c.post("/api/public/games-studio/worker/done", headers=W, json={"id": j["id"], "levels": LV(30), "errors": [], "info": INFO(30), "shots": {}})
-check(one("SELECT status s, how h FROM games WHERE id=?", j["id"])["s"] == "ready", "qua 30 ván → chờ ra mắt")
+check(j["slug"] == "tra-da" and j["levels"] == 50 and "Cô Ba" in j["code"], "máy nhận đúng mã 50 ván")
+c.post("/api/public/games-studio/worker/done", headers=W, json={"id": j["id"], "levels": LV(50), "errors": [], "info": INFO(50), "shots": {}})
+check(one("SELECT status s, how h FROM games WHERE id=?", j["id"])["s"] == "ready", "qua 50 ván → chờ ra mắt")
 ai = one("SELECT * FROM games WHERE status='test' AND code<>'' LIMIT 1")
 put(ai["id"], action="approve", feedback="thêm mưa")
-check(steps(1)[0]["step"] == "deep" and one("SELECT status s, levels l, good g FROM games WHERE id=?", ai["id"]) == {"s": "deepcheck", "l": 30, "g": ai["code"]}, "game AI duyệt xong được viết tiếp thành 30 ván, bản cũ được giữ")
+check(steps(1)[0]["step"] == "deep" and one("SELECT status s, levels l, good g FROM games WHERE id=?", ai["id"]) == {"s": "deepcheck", "l": 50, "g": ai["code"]}, "game AI duyệt xong được viết tiếp thành 50 ván, bản cũ được giữ")
 run("UPDATE games SET status='fix', qc=? WHERE id=?", json.dumps({"fix": 5}), ai["id"]); steps(1)
 r = one("SELECT status s, levels l, code c FROM games WHERE id=?", ai["id"])
 check(r == {"s": "test", "l": 5, "c": ai["code"]}, "làm sâu hỏng → quay về bản 5 ván đang tốt")
@@ -295,16 +295,47 @@ with app.app_context():
         db.ex("UPDATE games SET status=?, levels=?, code=?, feedback='Hướng dẫn 2 ván đầu', error='lỗi cũ', shots='{}' WHERE slug=?", (a_, l_, m_, k))
     S.set_meta("hand_rev", 1); S.seed(log=lambda m: None)
     g_ = {k: db.q("SELECT * FROM games WHERE slug=?", (k,), one=True) for k in st}
-    check([g_[k]["status"] for k in st] == ["deepcheck", "test", "rejected", "live"], "game đã duyệt thì chơi lại 30 ván, game chờ thì về Game test, game đã loại hoặc đang mở thì giữ nguyên")
-    check(not g_["go-ket"]["code"] and not g_["go-ket"]["error"] and "ghi_tau" in g_["go-ket"]["prices"] and g_["go-ket"]["feedback"] and "go-ket-r3-v3" in g_["go-ket"]["shots"] and g_["chay-bo"]["shots"] == "{}", "bản mới có ảnh, giá trang bị, giữ lời anh dặn")
+    check([g_[k]["status"] for k in st] == ["deepcheck", "test", "rejected", "live"], "game đã duyệt thì chơi lại 50 ván, game chờ thì về Game test, game đã loại hoặc đang mở thì giữ nguyên")
+    check(not g_["go-ket"]["code"] and not g_["go-ket"]["error"] and "ghi_tau" in g_["go-ket"]["prices"] and g_["go-ket"]["feedback"] and "go-ket-r4-v3" in g_["go-ket"]["shots"] and g_["chay-bo"]["shots"] == "{}", "bản mới có ảnh, giá trang bị, giữ lời anh dặn")
     db.ex("UPDATE games SET code='sau này' WHERE slug='go-ket'"); S.seed(log=lambda m: None)
     check(db.q("SELECT code c FROM games WHERE slug='go-ket'", (), one=True)["c"] == "sau này", "chỉ thay một lần")
     db.ex("UPDATE games SET code='' WHERE slug='go-ket'")
     db.ex("UPDATE games SET status='deep', levels=5, code='AI làm sâu dở', shots='{}' WHERE slug='chay-bo'"); db.ex("UPDATE games SET status='deep', code='AI làm sâu dở' WHERE slug='o-an-quan'"); S.set_meta("hand_rev", 2); S.seed(log=lambda m: None)
     a_, b_ = (db.q("SELECT * FROM games WHERE slug=?", (k,), one=True) for k in ("chay-bo", "o-an-quan"))
-    check((a_["status"], a_["levels"], a_["code"]) == ("deepcheck", 30, "") and "chay-bo-r3-v1" in a_["shots"], "game duyệt kèm lời dặn, bản trong repo đã làm xong thì thay luôn và chơi lại 30 ván")
+    check((a_["status"], a_["levels"], a_["code"]) == ("deepcheck", 50, "") and "chay-bo-r3-v1" in a_["shots"], "game duyệt kèm lời dặn, bản trong repo đã làm xong thì thay luôn và chơi lại 50 ván")
     check(b_["status"] == "deep" and b_["code"], "game khác đang làm sâu bằng AI thì giữ nguyên")
     db.ex("UPDATE games SET status='rejected', code='' WHERE slug='o-an-quan'"); check(all(os.path.exists(os.path.join(S.WEB, "anh", f"{g}-r{v}-{k}.webp")) for g, v in d0["renew"].items() for k in ("home", "v1", "v3", "v5")), "ảnh chụp của bản làm lại có đủ trong repo")
 r_ = put(one("SELECT id FROM games WHERE slug='go-ket'")["id"], action="approve", feedback="Thêm bản đồ mới")
 check(r_.json["item"]["status"] == "deep" and "X24Kit.start(" in one("SELECT code FROM games WHERE slug='go-ket'")["code"], "duyệt kèm lời dặn thì AI làm tiếp trên bản làm tay")
+
+# ---- mở thêm ván mỗi tuần, khách không bị gián đoạn
+W_ = lambda p, **b: c.post(f"/api/public/games-studio/worker/{p}", headers=W, json=b)
+WON = lambda a, b, bad=(): [{"n": n, "win": n not in bad} for n in range(a, b + 1)]
+run("UPDATE games SET status='rejected'"); run("DELETE FROM game_meta WHERE k LIKE 'grow%' OR k LIKE 'lock:grow%'")
+gid = one("SELECT id FROM games WHERE slug='don-nha'")["id"]
+G_ = lambda: one("SELECT status s, levels l, code c, error e FROM games WHERE id=?", gid)
+run("UPDATE games SET status='live', live_at=1, levels=30, code='', error='' WHERE id=?", gid)
+j = W_("next").json["job"]
+check(j and (j["from"], j["levels"], j["grow"]) == (31, 50, True) and G_()["s"] == "live" and c.get("/games/don-nha").status_code == 200, "game đang mở có 30 ván thì thử thêm ván 31 đến 50, khách vẫn chơi được")
+check(W_("next").json["job"] is None, "đang thử thì không giao lần hai")
+check(W_("done", id=gid, grow=True, **{"from": 31}, to=50, levels=WON(31, 50, (44,)), errors=[], info={"levels": 300}).json["status"] == "chưa mở" and G_()["l"] == 30 and "44" in G_()["e"] and W_("next").json["job"] is None, "còn ván chưa thắng thì không mở, hôm sau mới thử lại")
+run("UPDATE game_meta SET at=1 WHERE k LIKE 'lock:grow%'"); W_("next")
+W_("done", id=gid, grow=True, **{"from": 31}, to=50, levels=WON(31, 50), errors=[], info={"levels": 300})
+check((G_()["s"], G_()["l"], G_()["e"]) == ("live", 50, "") and W_("next").json["job"] is None, "thắng hết thì mở đủ 50 ván, chưa tới 7 ngày thì chưa thêm")
+week = lambda: run("UPDATE game_meta SET v='1000' WHERE k=?", f"grown:{gid}")
+week(); j = W_("next").json["job"]; check((j["from"], j["levels"]) == (51, 70), "sau 7 ngày thêm 20 ván")
+W_("done", id=gid, grow=True, **{"from": 51}, to=70, levels=WON(51, 70), errors=[], info={"levels": 300})
+run("UPDATE games SET levels=290 WHERE id=?", gid); week(); j = W_("next").json["job"]; check(j["levels"] == 300, "tối đa 300 ván")
+W_("done", id=gid, grow=True, **{"from": 291}, to=300, levels=WON(291, 300), errors=[], info={"levels": 300}); week()
+check(G_()["l"] == 300 and W_("next").json["job"] is None, "đủ 300 ván thì dừng")
+old = "X24Kit.start(/* bản đang mở */"
+run("UPDATE games SET levels=50, code=? WHERE id=?", old, gid); week(); W_("next")
+W_("done", id=gid, grow=True, **{"from": 51}, to=70, levels=[], errors=[], info={"levels": 50})
+with app.app_context():
+    S.ai_spent = lambda: 0
+    r = next(x for x in (S.work_step() for _ in range(6)) if x["step"] == "grow")
+check(r["step"] == "grow" and r["ok"] and G_()["c"] == old and G_()["s"] == "live", "mã AI chỉ có 50 ván thì AI viết tiếp, khách vẫn dùng bản cũ")
+j = W_("next").json["job"]; check(j["from"] == 1 and j["levels"] == 70 and j["code"] != old, "bản viết tiếp phải được máy chơi lại từ ván 1")
+W_("done", id=gid, grow=True, **{"from": 1}, to=70, levels=WON(1, 70), errors=[], info={"levels": 300})
+check(G_()["l"] == 70 and G_()["c"] == j["code"], "đạt hết mới thay bản khách đang chơi")
 print(f"OK {ok} mục")

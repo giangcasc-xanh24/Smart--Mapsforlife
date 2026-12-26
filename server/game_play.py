@@ -130,6 +130,14 @@ def play_page(slug):
     return _page("choi.html") if r else (_page("index.html"), 404)
 
 
+@gplay.route("/games/nhac/<path:p>")
+def nhac(p):
+    from app import static_files
+    res = make_response(static_files("games/nhac/" + p))
+    res.headers["Cache-Control"] = "public, max-age=604800"
+    return res
+
+
 @gplay.route("/games/art/<path:p>")
 def art(p):
     """Hình và phông chữ cho khung cách ly (nguồn gốc rỗng nên phông chữ cần CORS)."""
@@ -147,8 +155,7 @@ def kit_ver():
     """Dấu phiên bản của khung và kho hình: đổi một trong hai là máy người chơi tải lại, không ghép game mới với hình cũ."""
     if not _KV:
         h = hashlib.sha256(S._read("kit.js").encode())
-        for d, ds, fs in os.walk(os.path.join(S.WEB, "art")):
-            ds.sort()
+        for d, ds, fs in [x for k in ("art", "nhac") for x in sorted(os.walk(os.path.join(S.WEB, k)))]:
             for f in sorted(fs):
                 h.update(f"{f}{os.path.getsize(os.path.join(d, f))}".encode())
         _KV.append(h.hexdigest()[:10])

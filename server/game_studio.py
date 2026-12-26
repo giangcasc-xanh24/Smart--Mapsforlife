@@ -1,5 +1,5 @@
 """Xưởng game AI Xanh24 (Giang 26/12/2026): mỗi ngày 50 kịch bản game → chấm điểm kỹ → chọn 5 → AI lập trình 5 ván đầu → máy chơi thử → Game test.
-Anh Giang duyệt thì game được làm sâu tới 30 ván, máy chơi lại từ đầu, rồi anh bấm Ra mắt là có trong mục Games (tab Tiện ích).
+Anh Giang duyệt thì game được làm sâu tới 50 ván, máy chơi lại từ đầu, rồi anh bấm Ra mắt là có trong mục Games (tab Tiện ích).
 
 Mỗi lần cron chạy làm MỘT việc: bài học → nghĩ ý tưởng (10 kịch bản/lượt) → giám khảo chấm 8 mặt → vòng chung kết chọn 5 → lập trình / sửa lỗi / soi hình / làm sâu.
 Game nào cũng chạy trên khung chung web/games/kit.js và kho hình 3D web/games/art, nên nhẹ, cùng phong cách, và game không tự gọi mạng hay tự trừ Xu được.
@@ -95,6 +95,11 @@ CREATE TABLE IF NOT EXISTS game_lessons(
 CREATE TABLE IF NOT EXISTS game_meta(k TEXT PRIMARY KEY, v TEXT DEFAULT '', at INTEGER DEFAULT 0)
 """
 TABLES = ("game_scripts", "games", "game_plays", "game_saves", "game_lessons", "game_meta")
+
+DEEP_LV = 50          # số ván sau khi anh Giang duyệt, "giai đoạn đầu" theo lời anh dặn 26/12/2026
+GROW_LV = 20          # số ván thêm mỗi tuần
+CAP_LV = 300          # không thêm nữa sau mốc này
+GROW_DAYS = 7
 
 DEFAULTS = {
     "on": True,           # AI chạy hằng ngày
@@ -199,9 +204,9 @@ def hand_shots(slug, rev=0):
 
 
 def renew_hand(d, log=print):
-    """Game làm tay vừa được làm lại trong repo: đưa bản mới lên đúng một lần, bỏ bản AI sửa dở. Game anh Giang đã duyệt thì máy chơi lại đủ 30 ván, game chờ duyệt thì về lại Game test.
+    """Game làm tay vừa được làm lại trong repo: đưa bản mới lên đúng một lần, bỏ bản AI sửa dở. Game anh Giang đã duyệt thì máy chơi lại đủ 50 ván, game chờ duyệt thì về lại Game test.
     Không đụng tới game đang mở cho khách, đã ẩn, đã loại, hay bản AI đang làm sâu sau khi anh Giang duyệt.
-    Trừ game nằm trong "swap": anh Giang duyệt kèm lời dặn và bản trong repo đã làm đúng lời dặn đó, nên thay luôn bản AI và chơi lại đủ 30 ván."""
+    Trừ game nằm trong "swap": anh Giang duyệt kèm lời dặn và bản trong repo đã làm đúng lời dặn đó, nên thay luôn bản AI và chơi lại đủ 50 ván."""
     had = _int(meta("hand_rev"), 0, 9999)
     if had >= d["rev"]:
         return 0
@@ -215,7 +220,7 @@ def renew_hand(d, log=print):
             continue
         deep = r["levels"] > 5 or r["status"] == "deep"
         ex("UPDATE games SET code='', good='', levels=?, status=?, how=?, qc=?, shots=?, prices=?, error='', tries=0, claimed_at=0, built_at=?, updated_at=? WHERE id=?",
-           (30 if deep else 5, "deepcheck" if deep else "test", d["games"][slug]["how"], _dj(d["games"][slug]["qc"]), _dj(hand_shots(slug, rev)), _dj(PRICE[slug]), now(), now(), r["id"]))
+           (DEEP_LV if deep else 5, "deepcheck" if deep else "test", d["games"][slug]["how"], _dj(d["games"][slug]["qc"]), _dj(hand_shots(slug, rev)), _dj(PRICE[slug]), now(), now(), r["id"]))
         ex("DELETE FROM game_meta WHERE k=?", (f"best:{r['id']}",))
         n += 1
     log(f"  (Xưởng game: đưa {n} game làm tay bản mới lên)")
@@ -403,7 +408,7 @@ def step_ideas(day, n):
             "\nKho hình có sẵn để lên hình ngay: đồ vật " + ", ".join(_assets()["i"]) + "; nhân vật " + ", ".join(x for x in _assets()["c"] if "_vui" not in x and "_buon" not in x) + "; xe " + ", ".join(sorted({x.rsplit("_", 1)[0] for x in _assets()["v"]})) + "; con vật chạy, bay " + ", ".join(_assets()["f"]) + "; cảnh " + ", ".join(_scenes()) +
             ".\nKhông được giống các kịch bản đã có:\n" + "\n".join("- " + x for x in names[:120]) +
             '\n\nTrả về DUY NHẤT JSON: {"games":[{"title":"tên game tiếng Việt, 2 đến 5 từ","pitch":"chơi thế nào, vui ở đâu, ≤35 từ","mech":"mã kiểu chơi","aud":"mã nhóm người chơi",'
-            '"loop":"một ván diễn ra thế nào, thắng thua ra sao, ≤45 từ","grow":"ván 1 tới 30 thêm gì mới, ≤35 từ","xu":"2 đến 3 vật phẩm và lúc nào người chơi muốn dùng, ≤35 từ"}]}', 5000)
+            '"loop":"một ván diễn ra thế nào, thắng thua ra sao, ≤45 từ","grow":"ván khó dần, mỗi vài chục ván thêm luật mới cần mẹo, chơi được tới 300 ván, ≤35 từ","xu":"2 đến 3 vật phẩm và lúc nào người chơi muốn dùng, ≤35 từ"}]}', 16000)
     k = 0
     for x in _list(d, "games", 12):
         t, p = _s(x.get("title"), 60), _s(x.get("pitch"), 260)
@@ -429,7 +434,7 @@ def _brief(r):
 
 
 def step_score(rows):
-    d = _ai(JUDGE, "\n".join(_brief(r) for r in rows) + '\n\nChấm từng game. Trả về DUY NHẤT JSON: {"games":[{"id":0,' + ",".join(f'"{k}":0' for k in CK) + ',"note":"điểm yếu lớn nhất, ≤20 từ"}]}', 3500)
+    d = _ai(JUDGE, "\n".join(_brief(r) for r in rows) + '\n\nChấm từng game. Trả về DUY NHẤT JSON: {"games":[{"id":0,' + ",".join(f'"{k}":0' for k in CK) + ',"note":"điểm yếu lớn nhất, ≤20 từ"}]}', 9000)
     got, n = {_int(x.get("id"), 0, 1 << 40): x for x in _list(d, "games", 60)}, 0
     for r in rows:
         x = got.get(r["id"])
@@ -507,6 +512,7 @@ YÊU CẦU
    shop 2 đến 3 trang bị mua một lần dùng mãi, có ích ở mọi ván, trong game hỏi G.own(id). Không có trang bị vẫn thắng được.
    steps 2 đến 3 bước "Cách chơi", mỗi bước một câu dưới 16 từ và một hình đúng nghĩa. guide() bắt buộc: ở ván 1 và 2 luôn chỉ đúng nước nên đi lúc này, kèm một câu nói rõ vì sao; trả về null khi đang diễn hình.
 6. bot() phải tự thắng được cả 5 ván ở mức chơi bình thường: mỗi lần gọi đi một nước hợp lệ tốt nhất, bỏ qua khi G.busy().
+6b. Ván mới có luật phụ (khoá, hẹn giờ, đếm lượt, thế cờ lạ...) thì khai levels[n-1].note = 'câu ngắn nói luật', khung tự hiện lúc vào ván. Không khai note khi không có luật mới.
 7. Chỉ dùng X24Kit, Math, Date.now và ngữ cảnh canvas c. Cấm document, window, mạng, lưu trữ, hẹn giờ. Không vòng lặp vô hạn. Dưới 14 KB, viết gọn, không chú thích thừa.
 VÍ DỤ MẪU ĐẠT CHUẨN
 ```js
@@ -691,16 +697,80 @@ def _stamp(r, st):
 
 
 def step_deep(r):
-    """Bản đã duyệt: thêm ván 6–30, vật cản và mục tiêu mới, giữ nguyên 5 ván đầu."""
+    """Bản đã duyệt: phát triển lên 50 ván (giai đoạn đầu theo lời anh Giang), giữ nguyên 5 ván đầu, mỗi vài chục ván thêm luật mới cần mẹo. Từ sau đó tự thêm 20 ván mỗi tuần tới 300, xem due_growth()."""
     ex("UPDATE games SET tries=tries+1, updated_at=? WHERE id=?", (now(), r["id"]))
     st = q("SELECT COALESCE(SUM(begins),0) b, COALESCE(SUM(wins),0) w, COALESCE(SUM(loses),0) l FROM game_plays WHERE game_id=?", (r["id"],), one=True)
-    code = code_of(_ai_text(_coder().replace("Dưới 14 KB", "Dưới 34 KB").replace("Đúng 5 ván đầu", "Đủ 30 ván") + lessons_text(),
-                            f"Game '{r['title']}' (id '{r['slug']}') đã được duyệt. Phát triển sâu thành bản hoàn thiện: đủ 30 ván, giữ nguyên 5 ván đầu; cứ 5 ván thêm một yếu tố mới (vật cản, mục tiêu, luật phụ), xen ván dễ thở sau ván khó; đổi cảnh hoặc cách bày cho đỡ nhàm; "
-                            f"hiệu ứng thắng thua đã tay hơn. bot() phải thắng cả 30 ván.\nLượt chơi thử tới nay: {st['b']} lượt, thắng {st['w']}, thua {st['l']}.\n" + (f"Anh Giang dặn: {r['feedback']}\n" if r["feedback"] else "") +
-                            f"\nMã hiện tại:\n```js\n{r['code']}\n```\nTrả về TOÀN BỘ mã mới trong một khối ```js.", 38000, 270))
-    r = dict(r, levels=30)
-    ex("UPDATE games SET levels=30, tries=0, qc=? WHERE id=?", (_dj(dict(_jl(r["qc"], {}), fix=0, look_n=0, look_fix=0, look_err=0)), r["id"]))
+    code = code_of(_ai_text(_coder().replace("Dưới 14 KB", "Dưới 40 KB").replace("Đúng 5 ván đầu", f"Đủ {DEEP_LV} ván, mảng levels dài sẵn {CAP_LV} phần tử dùng công thức để sau này mở thêm không phải viết lại") + lessons_text(),
+                            f"Game '{r['title']}' (id '{r['slug']}') đã được duyệt. Phát triển sâu: levels[] dài {CAP_LV} phần tử sinh bằng công thức theo chỉ số i (không viết tay từng ván), đủ khó dần; giữ nguyên 5 ván đầu. "
+                            f"Cứ khoảng 10–15 ván thêm một luật mới bắt người chơi phải nghĩ trước (khoá, hẹn giờ, đếm lượt, thế cờ lạ, cần thắng cách biệt...), khai note cho ván đó; xen ván dễ thở sau ván khó. "
+                            f"bot() phải thắng cả {DEEP_LV} ván đầu.\nLượt chơi thử tới nay: {st['b']} lượt, thắng {st['w']}, thua {st['l']}.\n" + (f"Anh Giang dặn: {r['feedback']}\n" if r["feedback"] else "") +
+                            f"\nMã hiện tại:\n```js\n{r['code']}\n```\nTrả về TOÀN BỘ mã mới trong một khối ```js.", 38000, 300))
+    r = dict(r, levels=DEEP_LV)
+    ex("UPDATE games SET levels=?, tries=0, qc=? WHERE id=?", (DEEP_LV, _dj(dict(_jl(r["qc"], {}), fix=0, look_n=0, look_fix=0, look_err=0)), r["id"]))
     return _save_code(r, code, "deep")
+
+
+def due_growth():
+    """Game đang mở hoặc chờ ra mắt mà chưa đủ 300 ván: dưới 50 ván thì mở thêm ngay (duyệt từ trước 27/12/2026), từ 50 trở lên thì mỗi 7 ngày thêm 20 ván.
+    Trạng thái game không đổi: khách vẫn chơi bình thường trong lúc máy thử ván mới. Trả về (game, mã cần thử, thử từ ván, tới ván)."""
+    held = {r["k"][10:] for r in q("SELECT k FROM game_meta WHERE k LIKE 'lock:grow:%' AND at>=?", (now(),))}
+    for r in q("SELECT * FROM games WHERE status IN ('ready','live') AND levels<? ORDER BY levels, id", (CAP_LV,)):
+        i = str(r["id"])
+        if i in held or meta("grow_ask:" + i):
+            continue
+        new, at = meta("grow_code:" + i), _int(meta("grown:" + i), 0, 1 << 40)
+        if not at and r["levels"] >= DEEP_LV:      # vừa đủ 50 ván: đếm 7 ngày từ hôm nay
+            set_meta("grown:" + i, now())
+            continue
+        if new or r["levels"] < DEEP_LV or now() - at >= GROW_DAYS * 86400:
+            return r, new or code_for(r), 1 if new else r["levels"] + 1, min(CAP_LV, DEEP_LV if r["levels"] < DEEP_LV else r["levels"] + GROW_LV)
+    return None
+
+
+def grow_done(r, d):
+    """Máy thử xong các ván mới. Thắng hết thì mở cho khách. Chưa thắng hết thì khách vẫn chơi bản cũ; mã AI viết thì nhờ AI viết lại (tối đa 3 lần), mã làm tay thì hôm sau thử lại."""
+    i, frm, to = str(r["id"]), _int(d.get("from"), 1, CAP_LV, 1), _int(d.get("to"), 1, CAP_LV)
+    new = meta("grow_code:" + i)
+    if to <= r["levels"] or frm > (1 if new else r["levels"] + 1):
+        return "cũ"
+    won = {_int(x.get("n"), 0, 999) for x in _list(d, "levels", CAP_LV) if x.get("win")}
+    errs = [_s(e, 200) for e in (d.get("errors") if isinstance(d.get("errors"), list) else [])[:6]]
+    have = _int((d.get("info") if isinstance(d.get("info"), dict) else {}).get("levels"), 0, 999)
+    if have < to:
+        errs.append(f"mã mới có {have} ván, cần {to}")
+    lost = [n for n in range(frm, to + 1) if n not in won]
+    if lost:
+        errs.append("bot chưa thắng ván " + ", ".join(map(str, lost[:10])))
+    ex("DELETE FROM game_meta WHERE k=?", ("grow_code:" + i,))
+    if not errs:
+        ex("UPDATE games SET levels=?, code=?, error='', updated_at=? WHERE id=?", (to, new or r["code"], now(), r["id"]))
+        set_meta("grown:" + i, now())
+        set_meta("grow_fail:" + i, 0)
+        _unlock("grow:" + i)
+        return "mở thêm"
+    k = _int(meta("grow_fail:" + i), 0, 99) + 1
+    ask = bool(r["code"]) and k <= 3
+    set_meta("grow_fail:" + i, k if ask else 0)
+    if ask:
+        set_meta("grow_ask:" + i, _dj({"to": to, "why": "; ".join(errs)[:800]}))
+    ex("UPDATE game_meta SET at=? WHERE k=?", (0 if ask else now() + (GROW_DAYS if r["code"] else 1) * 86400, "lock:grow:" + i))
+    ex("UPDATE games SET error=? WHERE id=?", ((f"Ván {r['levels'] + 1} đến {to} chưa mở được, khách vẫn chơi {r['levels']} ván cũ: " + "; ".join(errs))[:600], r["id"]))
+    return "chưa mở"
+
+
+def step_grow(r, ask):
+    """AI viết tiếp ván mới cho game đang mở. Bản mới nằm riêng, máy chơi lại từ ván 1 đạt hết mới thay bản khách đang chơi."""
+    i = str(r["id"])
+    ex("DELETE FROM game_meta WHERE k=?", ("grow_ask:" + i,))       # lỗi giữa chừng thì lượt thử kế tiếp sẽ xin lại
+    code = code_of(_ai_text(_coder().replace("Dưới 14 KB", "Dưới 40 KB").replace("Đúng 5 ván đầu", f"levels[] dài {CAP_LV} phần tử, sinh bằng công thức") + lessons_text(),
+                            f"Game '{r['title']}' (id '{r['slug']}') đang mở cho khách với {r['levels']} ván. Cần mở tới ván {ask['to']} nhưng chưa được: {ask['why']}\nSửa cho levels[] dài {CAP_LV} phần tử, khó dần, có luật mới cần mẹo; "
+                            f"GIỮ NGUYÊN {r['levels']} ván đang mở và tên các vật phẩm. bot() phải thắng mọi ván tới {ask['to']}.\nMã hiện tại:\n```js\n{r['code']}\n```\nTrả về TOÀN BỘ mã mới trong một khối ```js.", 38000, 300))
+    bad = lint(code)
+    if bad:
+        ex("UPDATE game_meta SET at=? WHERE k=?", (now() + 86400, "lock:grow:" + i))
+    else:
+        set_meta("grow_code:" + i, code)
+    return {"step": "grow", "game": r["title"], "ok": not bad}
 
 
 def review_lessons(day):
@@ -780,6 +850,11 @@ def work_step():
     r = one("build")
     if r:
         return step_build(r) if r["tries"] < WORK_TRIES else give_up(dict(r, error="AI không viết được mã"))
+    for a in q("SELECT k, v FROM game_meta WHERE k LIKE 'grow_ask:%' ORDER BY at LIMIT 1"):
+        r = q("SELECT * FROM games WHERE id=? AND status IN ('ready','live')", (int(a["k"][9:]),), one=True)
+        if r and r["code"]:
+            return step_grow(r, _jl(a["v"], {}))
+        ex("DELETE FROM game_meta WHERE k=?", (a["k"],))
     if meta("lessons_day") != day:      # chưa rút kinh nghiệm thì chưa nghĩ game mới; lỗi AI thì thử lại, quá ba lần mới bỏ qua để không chặn cả ngày
         k = _int(meta("lessons_try:" + day, "0"), 0, 9) + 1
         set_meta("lessons_try:" + day, k)
@@ -790,11 +865,13 @@ def work_step():
             set_meta("lessons_day", day)
             return out
     n = q("SELECT COUNT(*) n FROM game_scripts WHERE day=?", (day,), one=True)["n"]
-    want, rounds = c["ideas"], _int(meta("rounds:" + day, "0"), 0, 99)
-    done = meta("final_day") == day
+    want, rounds = c["ideas"], _int(meta("ideas_n:" + day, "0"), 0, 99)
+    done = n > 0 and meta("final_day") == day      # chưa có kịch bản nào thì chưa thể gọi là xong ngày
     if not done and n < want and rounds < want // 10 + 4:
-        set_meta("rounds:" + day, rounds + 1)
+        set_meta("ideas_n:" + day, rounds + 1)
         return step_ideas(day, want - n)
+    if not n:
+        return None
     rows = q("SELECT * FROM game_scripts WHERE day=? AND status='idea' ORDER BY id LIMIT 17", (day,))
     if rows and _int(meta("score_try:" + day, "0"), 0, 99) < want // 17 + 6:
         set_meta("score_try:" + day, _int(meta("score_try:" + day, "0"), 0, 99) + 1)
@@ -900,6 +977,10 @@ def worker_next():
             continue
         if _rowcount("UPDATE games SET claimed_at=?, tries=tries+1 WHERE id=? AND claimed_at=? AND status=?", (now(), r["id"], r["claimed_at"], r["status"])) == 1:
             return jsonify(job={"id": r["id"], "slug": r["slug"], "title": r["title"], "levels": r["levels"], "code": code_for(r)})
+    w = due_growth()
+    if w and _lock(f"grow:{w[0]['id']}", 3 * 3600):
+        r, code, frm, to = w
+        return jsonify(job={"id": r["id"], "slug": r["slug"], "title": r["title"], "levels": to, "from": frm, "grow": True, "code": code})
     return jsonify(job=None)
 
 
@@ -937,6 +1018,9 @@ def smooth_of(wk, lv):
 def worker_done():
     from film_studio import MEDIA
     d = request.get_json(silent=True) or {}
+    if d.get("grow"):
+        r = q("SELECT * FROM games WHERE id=? AND status IN ('ready','live')", (_int(d.get("id"), 0, 1 << 40),), one=True)
+        return jsonify(ok=True, status=grow_done(r, d)) if r else (jsonify(error="Game không còn ở bước thêm ván"), 409)
     r = q("SELECT * FROM games WHERE id=? AND status IN ('check','deepcheck')", (_int(d.get("id"), 0, 1 << 40),), one=True)
     if not r:
         return jsonify(error="Game không còn ở bước chơi thử"), 409
@@ -1098,13 +1182,13 @@ def admin_set(gid):
     act, who, fb, qc = d.get("action"), g.user["username"], _s(d.get("feedback"), 800), _jl(r["qc"], {})
     up = lambda st, **k: ex("UPDATE games SET status=?, decided_by=?, updated_at=?" + "".join(f", {c}=?" for c in k) + " WHERE id=?", (st, who, now(), *k.values(), gid))
     clean = dict(qc, fix=0, look_n=0, look_fix=0)
-    if act == "approve":            # duyệt bản test → làm sâu. Game làm tay đã có sẵn 30 ván nên chỉ cần máy chơi hết, trừ khi anh Giang có dặn thêm
+    if act == "approve":            # duyệt bản test → làm sâu. Game làm tay đã có sẵn 50 ván nên chỉ cần máy chơi hết, trừ khi anh Giang có dặn thêm
         if r["status"] != "test":
             return jsonify(error="Game không ở mục Game test"), 409
         if r["code"] or fb and code_for(r):
             up("deep", code=code_for(r), good=code_for(r), feedback=fb, tries=0, error="", qc=_dj(clean))
         else:
-            up("deepcheck", levels=30, feedback=fb, tries=0, claimed_at=0, error="", qc=_dj(clean))
+            up("deepcheck", levels=DEEP_LV, feedback=fb, tries=0, claimed_at=0, error="", qc=_dj(clean))
         kick()
     elif act == "revise":
         if r["status"] not in ("test", "ready", "failed", "hidden", "rejected"):

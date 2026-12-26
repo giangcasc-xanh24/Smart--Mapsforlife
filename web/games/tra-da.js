@@ -5,7 +5,7 @@
   var WHO = ['van_phong', 'chi_ke', 'ong_cu', 'ba_cu', 'chay_bo', 'gym', 'shipper', 'sinh_vien'], ALL = Object.keys(M);
   var LV = [{ menu: 3, need: 8, wait: 26, gap: 3.6, max: 1 }, { menu: 4, need: 12, wait: 25, gap: 3.2, max: 2 }, { menu: 5, need: 15, wait: 24, gap: 3.0, max: 2 }, { menu: 7, need: 18, wait: 25, gap: 3.0, max: 2 }, { menu: 8, need: 22, wait: 25, gap: 2.8, max: 3 }]; for (var i = 6; i <= 30; i++) LV.push({ menu: 8, need: 18 + i % 4 * 3 + Math.floor(i / 5), wait: Math.max(18, 25 - i * .2), gap: Math.max(2.1, 2.9 - i * .025), max: 3 });
   X24Kit.start({
-    id: 'tra-da', name: 'Quán Trà Đá Cô Ba', title: 't/tra_da', scene: 'quan', cover: 'quan_bia', levels: LV, sprites: ALL.map(function (k) { return 'i/' + k; }).concat(['s/quay', 'i/tim', 'c/co_ban_hang'], [].concat.apply([], WHO.map(function (w) { return ['c/' + w, 'c/' + w + '_vui', 'c/' + w + '_buon']; }))),
+    id: 'tra-da', music: 'nha', name: 'Quán Trà Đá Cô Ba', title: 't/tra_da', scene: 'quan', cover: 'quan_bia', levels: LV, sprites: ALL.map(function (k) { return 'i/' + k; }).concat(['s/quay', 'i/tim', 'c/co_ban_hang'], [].concat.apply([], WHO.map(function (w) { return ['c/' + w, 'c/' + w + '_vui', 'c/' + w + '_buon']; }))),
     how: 'Bấm món bên dưới để làm. Món xong hiện trên khay, bấm vào để mời khách.',
     boosters: [{ id: 'mat', name: 'Quạt mát', icon: 'i/nuoc', desc: 'Khách đang đợi vui trở lại như lúc mới tới' }, { id: 'nhanh', name: 'Tay nhanh', icon: 'i/set', desc: 'Làm món xong tức thì trong 20 giây' }],
     cont: { id: 'tiep', name: 'Mời khách quay lại', icon: 'i/tra_da', desc: 'Quán đang đông vui! Thêm 2 lượt lỡ khách để bán tiếp nhé.' },
