@@ -9,7 +9,7 @@ if not PG:
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tmp = tempfile.mkdtemp()
 os.environ.update(XANH24_DATA_DIR=tmp, XANH24_DB=os.path.join(tmp, "t.db"), XANH24_ADMIN_PASSWORD="Admin@2026x",
-                  DATABASE_URL_PARTNER=PG, SEPAY_API_TOKEN="TOK",
+                  DATABASE_URL_PARTNER=PG, XANH24_XU="1", SEPAY_API_TOKEN="TOK",
                   SEPAY_ACCOUNT_NUMBER="8603081688", BANK_WEBHOOK_KEY="K", SEPAY_WEBHOOK_SECRET="HS")
 sys.path.insert(0, os.path.join(ROOT, "server"))
 calls = []
@@ -104,4 +104,19 @@ cur.execute("SELECT status FROM partner.payments WHERE order_id=%s", (oid3,)); c
 # không có mã → bỏ qua
 r = c.post("/api/public/partner/webhook/bank", json={"id": 9, "transferType": "in", "transferAmount": 5, "content": "abc"}, headers={"Authorization": "Apikey K"})
 check(r.status_code == 200 and r.get_json() == {"success": True}, "giao dịch không có mã → success (SePay không gửi lại)")
+# nạp Xu: số tài khoản riêng của đơn → webhook SePay → cộng Xu một lần
+import tui_xu
+with app.app_context():
+    db.set_setting("xu", dict(tui_xu.cfg(), topup_on=True, packs=[20000], vnd_per_xu=100, bank={"bin": "970418", "bank_name": "BIDV", "account_no": "8603081688", "holder": "S"}))
+    db.ex("UPDATE cms_accounts SET birth_date='1990-01-01' WHERE id=?", (acc,))
+for i, by_va in enumerate((False, True)):
+    t = c.post("/api/xu/topup", headers=H, json={"amount_vnd": 20000, "idem": f"xu-va-{i}-{u}"}).get_json()
+    sent = [x for x in calls if x[0] == "POST"][-1][2]
+    check(t["auto"] and sent["order_code"].startswith(t["code"]), "đơn nạp Xu có số tài khoản riêng")
+    hk = {"id": 880000 + i, "transferType": "in", "transferAmount": 20000, "content": "chuyen tien" if by_va else t["code"], "code": None if by_va else sent["order_code"], "subAccount": t["bank"]["account_no"]}
+    for _ in range(2):
+        r = c.post("/api/public/partner/webhook/bank", json=hk, headers={"Authorization": "Apikey K"})
+        check(r.get_json() == {"success": True}, "webhook nạp Xu → success")
+    check(c.get(f"/api/xu/topup/{t['code']}?st=1", headers=H).get_json()["status"] == "PAID", "tự cộng Xu " + ("(mất nội dung, tìm theo số tài khoản riêng)" if by_va else "(theo mã đơn)"))
+check(c.get("/api/xu/me", headers=H).get_json()["xu_mua"] == 400, "gửi trùng không cộng hai lần")
 print("OK")

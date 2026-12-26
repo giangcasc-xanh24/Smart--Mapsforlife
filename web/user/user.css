@@ -67,3 +67,6 @@
 .x24ad-user{margin:22px 0 6px;max-width:880px}
 /* iPhone: ô nhập chữ dưới 16px làm Safari tự phóng to trang khi chạm vào và không thu lại → nội dung bị tràn, cắt mép phải */html{-webkit-text-size-adjust:100%;text-size-adjust:100%}@supports (-webkit-touch-callout:none){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}}
 html,body{max-width:100%;overflow-x:clip}.view,.panel,.xu-list li,.xu-pay-info{min-width:0;overflow-wrap:anywhere}
+/* Đơn nạp Xu đang chờ: Mở QR / Huỷ đơn; cuộn tới khung QR không bị đầu trang che */
+.xu-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.xu-cancel{color:#b42318;border-color:#f0c4bf}.xu-pay{scroll-margin-top:96px}
+@media(max-width:760px){.xu-topup .xu-list li{flex-wrap:wrap}.xu-acts{width:100%;justify-content:flex-start}}

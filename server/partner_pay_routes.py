@@ -306,11 +306,14 @@ def register(app, ctx, h):
         text = (str(data.get("code") or "") + " " + str(data.get("content") or data.get("description") or "")).upper().replace(" ", "")
         m = tui_xu.TOPUP_CODE_RE.search(text)
         tid = str(data.get("id") or data.get("referenceCode") or "")
-        if not m or not tid:
+        if not tid:
             return "ignored"
         try:
+            code = m.group(0) if m else tui_xu.topup_code_of_va(data.get("subAccount"))
+            if not code:
+                return "ignored"
             amount = int(float(data.get("transferAmount") if data.get("transferAmount") is not None else data.get("amount")))
-            return tui_xu.settle_topup(m.group(0), amount, "bank_webhook:" + tid, "bank_webhook")
+            return tui_xu.settle_topup(code, amount, "bank_webhook:" + tid, "bank_webhook")
         except Exception as e:
             h.log("bank_webhook_topup", e)
             return "error"

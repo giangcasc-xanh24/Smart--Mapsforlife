@@ -73,6 +73,7 @@ An toàn: chỉ IPN/webhook đã xác thực chữ ký + khớp số tiền mớ
 trang return chỉ hiển thị. Idempotent nhờ `UNIQUE(provider, provider_txn_id)`. Tiền đến khi đơn đã huỷ/hoàn → không tự đổi trạng thái, ghi sự kiện “CẦN XỬ LÝ”.
 Webhook trả đúng `{"success": true}` (HTTP 200) cho mọi giao dịch đã xác thực, kể cả giao dịch không liên quan, để SePay không gửi lại mãi;
 chỉ lỗi CSDL mới trả 500 để SePay thử lại. Tiền vào có mã nạp Xu `XU…` được chuyển sang Túi Xu.
+Nạp Xu cũng dùng số tài khoản riêng từng đơn như quảng cáo (cột `xu_topups.va`, `tui_xu._topup_va`): đơn thật 26/12/2026 chuyển thẳng vào tài khoản chính không hiện trong SePay dù webhook đã chọn "TK chính", nên QR chuyển khoản thường chỉ là dự phòng và phải xác nhận tay.
 
 ### Cài SePay (một lần)
 1. my.sepay.vn → Ngân hàng: tài khoản BIDV doanh nghiệp 8603081688 đã liên kết, có mục VA theo đơn hàng (BIDV khai báo: mã dịch vụ 05K00F, đầu VA V5A0008, nền tảng SEPAY; chỉ VA động khớp tiền, không VA tĩnh).

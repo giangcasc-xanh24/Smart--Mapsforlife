@@ -57,6 +57,8 @@ def parse_bank_payload(data: dict):
         return None
     full = re.sub(r"[^A-Z0-9]", "", str(data.get("code") or "").upper())
     content = str(data.get("content") or data.get("description") or data.get("transferContent") or "").upper().replace(" ", "")
+    if re.match(r"XU[A-HJ-NP-Z2-9]{7}", full):  # đơn nạp Xu (tui_xu), không phải đơn quảng cáo
+        return None
     m = ORDER_CODE_RE.search(full) or ORDER_CODE_RE.search(content)
     if not m:
         return None

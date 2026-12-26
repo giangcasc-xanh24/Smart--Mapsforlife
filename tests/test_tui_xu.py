@@ -288,4 +288,78 @@ check("xuView" in u and "/api/xu/redeem" in u, "trang cá nhân: Túi Xu, đổi
 adm = open(os.path.join(ROOT, "frontend", "src", "features", "admin", "controller", "admin.js"), encoding="utf-8").read()
 check("/api/admin/xu/welcome/" in adm and "r.matches" in adm, "quản trị: chọn tài khoản khi trùng SĐT/email, nút tặng Xu chào mừng từng khách")
 check("PAGES.xu" in adm and "['xu', 'Quản lý tài chính'" in adm and "/api/admin/xu/ledger" in adm, "quản trị (bản React): mục Quản lý tài chính trong menu, có sổ cái")
+# khách tự huỷ đơn chưa chuyển tiền
+check(c.post(f"/api/xu/topup/{t['code']}/cancel", headers=UC, json={}).status_code == 409, "đơn đã trả thì không huỷ được")
+tx_ = [c.post("/api/xu/topup", headers=UC, json={"amount_vnd": 2000, "idem": f"top-c-x{i}"}).json for i in range(3)]
+check(c.post("/api/xu/topup", headers=UC, json={"amount_vnd": 2000, "idem": "top-c-x9"}).status_code == 409, "đang có 3 đơn chờ → chưa tạo thêm được")
+check(c.post(f"/api/xu/topup/{tx_[0]['code']}/cancel", headers=UA, json={}).status_code == 409 and c.post(f"/api/xu/topup/{tx_[0]['code']}/cancel", json={}).status_code == 401,
+      "người khác / chưa đăng nhập không huỷ được đơn của mình")
+check(all(c.post(f"/api/xu/topup/{x['code']}/cancel", headers=UC, json={}).json["ok"] for x in tx_) and c.get(f"/api/xu/topup/{tx_[0]['code']}", headers=UC).json["status"] == "CANCELLED",
+      "khách tự huỷ đơn đang chờ")
+t9 = c.post("/api/xu/topup", headers=UC, json={"amount_vnd": 2000, "idem": "top-c-x9"}).json
+check(t9["ok"], "huỷ xong thì tạo được đơn mới")
+with app.app_context():
+    mua0 = db.q("SELECT xu_mua FROM xu_wallets WHERE account_id=(SELECT account_id FROM xu_topups WHERE code=?)", (t9["code"],), one=True)["xu_mua"]
+    check(X.settle_topup(tx_[1]["code"], 2000, "SP-LATE", "test") == "ok" and X.settle_topup(tx_[1]["code"], 2000, "SP-LATE", "test") == "duplicate",
+          "khách huỷ rồi vẫn chuyển theo QR đã lưu: tiền về thật thì vẫn cộng Xu, một lần")
+    check(db.q("SELECT xu_mua FROM xu_wallets WHERE account_id=(SELECT account_id FROM xu_topups WHERE code=?)", (t9["code"],), one=True)["xu_mua"] == mua0 + 20, "số dư khớp")
+check(c.post(f"/api/admin/xu/topups/{t9['code']}/cancel", headers=ADMIN, json={"note": "x"}).json["ok"], "admin vẫn huỷ được")
+with app.app_context():
+    check(X.settle_topup(t9["code"], 2000, "SP-ADM", "test") == "bad_status", "đơn admin huỷ thì không tự cộng")
+# đơn nạp có số tài khoản riêng của SePay (giả lập, không gọi mạng)
+import io, urllib.error, urllib.request
+sp, sp_down, real_open = [], [False], urllib.request.urlopen
+def fake_sepay(rq, timeout=0):
+    u = getattr(rq, "full_url", rq)
+    if "userapi.sepay.vn" not in u:
+        return real_open(rq, timeout=timeout)
+    if sp_down[0]:
+        raise urllib.error.URLError("down")
+    b = json.loads(rq.data) if rq.data else None
+    sp.append((rq.get_method(), u, b))
+    if u.endswith("/bank-accounts"):
+        d = {"data": [{"id": "ba1", "account_number": "8603081688", "bank_short_name": "BIDV"}]}
+    elif rq.get_method() == "POST":
+        d = {"data": {"id": "o" + b["order_code"], "va_number": f"V5A0008{len(sp):06d}", "amount": b["amount"], "bank_name": "BIDV", "expired_at": "2099-01-01 10:00:00"}}
+    else:
+        d = {}
+    return io.BytesIO(json.dumps(d).encode())
+urllib.request.urlopen = fake_sepay
+os.environ.update(SEPAY_API_TOKEN="TOK", SEPAY_ACCOUNT_NUMBER="8603081688")
+with app.app_context():
+    s0 = db.get_setting("xu", {}); v0 = db.get_setting("vnpay_qr", {})
+    db.set_setting("vnpay_qr", {**(v0 or {}), "on": False})
+    db.set_setting("xu", {**s0, "bank": {"bin": "970418", "bank_name": "BIDV", "account_no": "8603081688", "holder": "SYNERA"}})
+new = lambda i: c.post("/api/xu/topup", headers=UC, json={"amount_vnd": 2000, "idem": i}).json
+get = lambda k, qs="": c.get(f"/api/xu/topup/{k}{qs}", headers=UC).json
+posts = lambda: [x for x in sp if x[0] == "POST"]
+v1 = new("top-va-1")
+check(v1["auto"] and v1["bank"]["account_no"].startswith("V5A0008") and v1["dl"]["ba"] == v1["bank"]["account_no"] + "@bidv" and posts()[-1][2]["amount"] == 2000
+      and posts()[-1][2]["order_code"].startswith(v1["code"]), "đơn nạp có số tài khoản riêng, đúng số tiền; mở app ngân hàng cũng điền số này")
+check(get(v1["code"])["bank"] == v1["bank"] and "qr" not in get(v1["code"], "?st=1") and len(posts()) == 1, "mở lại đơn dùng đúng số cũ, không xin số mới")
+import partner_payments as pp
+code1 = posts()[-1][2]["order_code"]
+check(pp.parse_bank_payload({"transferType": "in", "code": "XUX24ABCDEFGH", "transferAmount": 2000, "id": 1}) is None, "mã nạp Xu không bị hiểu thành đơn quảng cáo")
+with app.app_context():
+    check(X.topup_code_of_va(v1["bank"]["account_no"]) == v1["code"] and X.topup_code_of_va("V5A0008999999") == "" and X.topup_code_of_va("") == "", "tìm đơn theo số tài khoản riêng")
+    check(X.TOPUP_CODE_RE.search(code1).group(0) == v1["code"] and X.settle_topup(v1["code"], 2000, "SP-VA1", "test") == "ok", "tiền về theo mã SePay thì cộng Xu")
+check(get(v1["code"], "?st=1")["status"] == "PAID", "trang hỏi trạng thái thấy đã cộng")
+v2 = new("top-va-2")
+c.post(f"/api/xu/topup/{v2['code']}/cancel", headers=UC, json={})
+check(sp[-1][0] == "DELETE" and v2["code"] in sp[-1][1], "huỷ đơn thì đóng luôn số tài khoản riêng")
+v3 = new("top-va-3")
+with app.app_context():
+    db.ex("UPDATE xu_topups SET va=? WHERE code=?", (json.dumps({"va": "V5A0008OLD", "exp": "2020-01-01 00:00:00"}), v3["code"]))
+check(get(v3["code"])["bank"]["account_no"] not in ("V5A0008OLD", v3["bank"]["account_no"]), "số hết hạn thì mở lại đơn được số mới")
+check(c.post(f"/api/admin/xu/topups/{v3['code']}/paid", headers=ADMIN, json={"txn": "FT-VA3", "amount_vnd": 2000}).json["ok"] and sp[-1][0] == "DELETE", "admin xác nhận tay thì đóng số riêng, không trả hai lần")
+sp_down[0] = True
+v4 = new("top-va-4")
+check(v4["ok"] and not v4["auto"] and v4["bank"]["account_no"] == "8603081688", "SePay lỗi: vẫn có QR chuyển khoản thường")
+sp_down[0] = False; X._VA_DOWN[0] = 0
+with app.app_context():
+    db.set_setting("xu", {**s0, "bank": {"bin": "970418", "bank_name": "BIDV", "account_no": "999", "holder": "KHAC"}})
+check(get(v4["code"])["bank"]["account_no"] == "999", "tài khoản nhận khác tài khoản SePay: không dùng số riêng")
+urllib.request.urlopen = real_open
+with app.app_context():
+    db.set_setting("xu", s0); db.set_setting("vnpay_qr", v0)
 print(f"\n{ok} kiểm tra đạt")
