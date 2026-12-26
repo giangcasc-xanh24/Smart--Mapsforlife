@@ -67,5 +67,9 @@ ai_usage.budget = real
 db.ex("INSERT INTO mai_qa_cache(scope,lang,question,qnorm,answer,kind,topic,created_at,expires_at) VALUES('_chung','vi','a','a','{}','answer','general',?,?)", (t, t + 9999))
 check(P.sync() is False and db.q("SELECT COUNT(*) n FROM mai_qa_cache", one=True)["n"] == 1, "danh mục không đổi → giữ kho hỏi–đáp")
 P.CATALOG.append(("K99", "Tính năng mới", "/moi", None, "thử"))
-check(P.sync() is True and db.q("SELECT COUNT(*) n FROM mai_qa_cache", one=True)["n"] == 0, "thêm tính năng → bỏ câu trả lời cũ")
+for qq, aa in (("xanh24 có trò chơi không", "Dạ có ạ"), ("có đặt vé tàu được không", "Mai chưa hỗ trợ việc này ạ"), ("cách luộc gà", "Luộc lửa nhỏ 30 phút")):
+    db.ex("INSERT INTO mai_qa_cache(scope,lang,question,qnorm,answer,kind,topic,created_at,expires_at) VALUES('_chung','vi',?,?,?,'answer','general',?,?)", (qq, qq, json.dumps({"text": aa}, ensure_ascii=False), t, t + 9999))
+check(P.sync() is True, "thêm tính năng → dọn kho hỏi–đáp")
+left = [r["question"] for r in db.q("SELECT question FROM mai_qa_cache ORDER BY id")]
+check(left == ["a", "cách luộc gà"], "chỉ bỏ câu nói về Xanh24 hoặc nói chưa làm được, giữ kiến thức chung")
 print(f"OK {ok} kiểm tra")
