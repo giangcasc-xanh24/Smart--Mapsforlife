@@ -113,7 +113,7 @@ _MIN = _pair(r"(?:trong |khoảng |độ |chừng |đúng |sau )*(\d{1,3}|nửa|
 _NUM = {"nua": .5, "mot": 1, "hai": 2, "muoi": 10, "muoi lam": 15, "hai muoi": 20, "ba muoi": 30, "bon muoi lam": 45, "bon lam": 45}
 _CMD = [(c, _pair(r"^(?:(?:mai|cháu|con|em)(?: ơi| à)?,? ?)?(?:(?:hãy|làm ơn|giúp|cho|" + WHO + r"|bật|mở|vặn|chỉnh|để|nghe) )*(?:" + p + r")(?: (?:đi|nào|nhé|nha|ạ|với|giúp|cho|" + WHO + r"|mai|cháu|chút|một chút|tí|một tí|xíu|lên|hơn|nữa|thôi|cái|được không|rồi))*[.!? ]*$")) for c, p in [
     ("small", r"(?:thu nhỏ|thu bé)(?: lại)?(?: (?:video|hình|phim|màn hình|khung))*(?: lại)?|(?:thoát|tắt|bỏ|hết)(?: chế độ)? (?:toàn|full|phóng to)(?: ?màn(?: hình)?)?"),
-    ("full", r"(?:phóng|phóng to|xem|chiếu|mở rộng|to)?(?: (?:to|video|nhạc|phim|hình|nó|này|ra|lên|đang bật|thành|chế độ))* ?(?:toàn|full|kín|hết|đầy)(?: cả)? ?(?:màn(?: hình)?|screen)(?: (?:video|nhạc|phim|hình|bài|này|đang (?:bật|mở|phát|xem|nghe)))*|phóng to(?: (?:video|hình|phim|lên|ra|màn hình))*"),
+    ("full", r"(?:phóng|phóng to|xem|chiếu|mở rộng|to|video|phim|nhạc)?(?: (?:to|video|nhạc|phim|hình|nó|này|ra|lên|đang bật|thành|chế độ))* ?(?:toàn|full|kín|hết|đầy)(?: cả)? ?(?:màn(?: hình)?|screen)(?: (?:video|nhạc|phim|hình|bài|này|đang (?:bật|mở|phát|xem|nghe)))*|phóng to(?: (?:video|hình|phim|lên|ra|màn hình))*"),
     ("pause", r"(?:dừng|ngừng|ngưng)(?: lại)?(?: (?:nhạc|truyện|phim|video|bài(?: hát| này)?))*(?: lại)?|tạm (?:dừng|ngừng|nghỉ)(?: (?:nhạc|phim|video))?|dừng lại một (?:chút|lát)"),
     ("stop", r"(?:tắt|dừng|ngừng|ngưng|thôi)(?: hẳn| luôn)?(?: (?:cái )?(?:nhạc|truyện|phim|bài(?: hát| này)?|đi|tiếng|video|cải lương|bolero))*|(?:không|thôi không) nghe (?:nữa|nhạc nữa)|nghe đủ rồi"),
     ("play", r"(?:nghe|phát|mở|hát|chạy|bật|xem|chiếu)(?: (?:nhạc|phim|video|bài hát))? tiếp(?: (?:nhạc|phim|video|bài hát))?|tiếp tục(?: nghe| phát| nhạc| hát| xem| phim| bật)*|(?:mở|bật|phát) lại(?: (?:nhạc|phim|video))?|(?:mở|bật)? ?(?:nhạc|phim) (?:lên|lại|tiếp)"),
@@ -132,6 +132,7 @@ _LIGHT = [(c, _pair(_HEAD + "(?:" + p + ")" + _END)) for c, p in [
     ("lit", r"tăng (?:độ |ánh )?sáng(?: (?:của )?màn hình| điện thoại)?|(?:cho )?(?:màn hình )?sáng (?:lên|hơn)|màn hình tối quá"),
 ]]
 _SCREEN = re.compile(r"\b(?:mặt|mắt|mặc|mạng|màng|mành|mang|man|bàn|màn) (?:hình|hìn|hỉnh|mình)\b", re.I)  # máy hay nghe "màn hình" thành "mặt hình"
+_FULL = re.compile(r"\b(?:phun|phung|phul|phu|phủ|phú|phùn|ful|fun|fu)(?: kín)? (?=màn hình\b)", re.I)  # "full màn hình" nghe thành "phun màn hình"
 _LEVEL = _pair(W + r"độ sáng(?: \w+){0,4} (\d{1,3}) ?(?:%|phần trăm)?" + E)
 _VOL = _pair(W + r"(?:âm lượng|tiếng|loa)(?: \w+){0,3} (\d{1,3}) ?(?:%|phần trăm)?")
 _TIMER = _pair(W + r"(?:hẹn giờ|hẹn|tự tắt|tắt nhạc sau|tắt sau|nghe thêm|cho nghe thêm|thêm)" + E)
@@ -188,6 +189,7 @@ def command(raw, playing):
     """Lệnh cho trình phát: {"cmd": …, "v": …} hoặc None. Câu cụt ("to lên", "bài khác") chỉ hiểu khi đang mở nhạc."""
     if len(raw) > 70:
         return None
+    raw = _FULL.sub("full ", _SCREEN.sub("màn hình", raw))
     says = bool(_hit(_MUSIC, raw))
     if not (playing or says):
         return None
