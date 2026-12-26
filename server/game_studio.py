@@ -186,7 +186,7 @@ def seed(log=print):
         if x.get("slug"):
             gm = d["games"][x["slug"]]
             ex("INSERT INTO games(script_id,slug,title,how,aud,levels,status,qc,shots,prices,built_at,created_at,updated_at) VALUES(?,?,?,?,?,5,'test',?,?,?,?,?,?)",
-               (sid, x["slug"], x["title"], gm["how"], x["aud"], _dj(gm["qc"]), _dj(hand_shots(x["slug"], d["rev"] if x["slug"] in d["renew"] else 0)), _dj(PRICE[x["slug"]]), t, t, t))
+               (sid, x["slug"], x["title"], gm["how"], x["aud"], _dj(gm["qc"]), _dj(hand_shots(x["slug"], d["renew"].get(x["slug"], 0))), _dj(PRICE[x["slug"]]), t, t, t))
     for k in ("lessons_day", "final_day"):
         set_meta(k, day)
     log(f"  (Xưởng game: nạp {len(d['scripts'])} kịch bản, {len(d['games'])} game của ngày đầu)")
@@ -200,18 +200,22 @@ def hand_shots(slug, rev=0):
 
 def renew_hand(d, log=print):
     """Game làm tay vừa được làm lại trong repo: đưa bản mới lên đúng một lần, bỏ bản AI sửa dở. Game anh Giang đã duyệt thì máy chơi lại đủ 30 ván, game chờ duyệt thì về lại Game test.
-    Không đụng tới game đang mở cho khách, đã ẩn, đã loại, hay bản AI đang làm sâu sau khi anh Giang duyệt."""
-    if _int(meta("hand_rev"), 0, 9999) >= d["rev"]:
+    Không đụng tới game đang mở cho khách, đã ẩn, đã loại, hay bản AI đang làm sâu sau khi anh Giang duyệt.
+    Trừ game nằm trong "swap": anh Giang duyệt kèm lời dặn và bản trong repo đã làm đúng lời dặn đó, nên thay luôn bản AI và chơi lại đủ 30 ván."""
+    had = _int(meta("hand_rev"), 0, 9999)
+    if had >= d["rev"]:
         return 0
     set_meta("hand_rev", d["rev"])
     n = 0
-    for slug in d["renew"]:
-        r = q("SELECT * FROM games WHERE slug=?", (slug,), one=True)
-        if not r or r["status"] in ("live", "hidden", "rejected") or r["code"] and r["status"] in ("deep", "deepcheck", "ready"):
+    for slug, rev in d["renew"].items():
+        if rev <= had:
             continue
-        deep = r["levels"] > 5
-        ex("UPDATE games SET code='', good='', status=?, how=?, qc=?, shots=?, prices=?, error='', tries=0, claimed_at=0, built_at=?, updated_at=? WHERE id=?",
-           ("deepcheck" if deep else "test", d["games"][slug]["how"], _dj(d["games"][slug]["qc"]), _dj(hand_shots(slug, d["rev"])), _dj(PRICE[slug]), now(), now(), r["id"]))
+        r = q("SELECT * FROM games WHERE slug=?", (slug,), one=True)
+        if not r or r["status"] in ("live", "hidden", "rejected") or r["code"] and r["status"] in ("deep", "deepcheck", "ready") and slug not in d["swap"]:
+            continue
+        deep = r["levels"] > 5 or r["status"] == "deep"
+        ex("UPDATE games SET code='', good='', levels=?, status=?, how=?, qc=?, shots=?, prices=?, error='', tries=0, claimed_at=0, built_at=?, updated_at=? WHERE id=?",
+           (30 if deep else 5, "deepcheck" if deep else "test", d["games"][slug]["how"], _dj(d["games"][slug]["qc"]), _dj(hand_shots(slug, rev)), _dj(PRICE[slug]), now(), now(), r["id"]))
         ex("DELETE FROM game_meta WHERE k=?", (f"best:{r['id']}",))
         n += 1
     log(f"  (Xưởng game: đưa {n} game làm tay bản mới lên)")
@@ -537,7 +541,7 @@ def lint(code):
 def step_build(r):
     s = q("SELECT * FROM game_scripts WHERE id=?", (r["script_id"],), one=True)
     ex("UPDATE games SET tries=tries+1, updated_at=? WHERE id=?", (now(), r["id"]))
-    code = code_of(_ai_text(_coder() + lessons_text(), f"Lập trình game này. id: '{r['slug']}', name: '{r['title']}'. Không khai title.\n" + _brief(s) + (f"\nAnh Giang dặn: {r['feedback']}" if r["feedback"] else "") + "\n\nTrả về duy nhất một khối mã ```js.", 16000, 270))
+    code = code_of(_ai_text(_coder() + lessons_text(), f"Lập trình game này. id: '{r['slug']}', name: '{r['title']}'. Không khai title.\n" + _brief(s) + (f"\nAnh Giang dặn: {r['feedback']}" if r["feedback"] else "") + "\n\nTrả về duy nhất một khối mã ```js.", 30000, 270))
     return _save_code(r, code, "build")
 
 
@@ -556,7 +560,7 @@ def step_fix(r):
     qc = dict(_jl(r["qc"], {}), fix=n + 1)
     ex("UPDATE games SET qc=?, updated_at=? WHERE id=?", (_dj(qc), now(), r["id"]))
     code = code_of(_ai_text(_coder() + lessons_text(), f"Game '{r['title']}' (id '{r['slug']}') chưa đạt. Máy chơi thử báo:\n{r['error']}\n" + (f"Anh Giang dặn: {r['feedback']}\n" if r["feedback"] else "") +
-                            f"\nMã hiện tại:\n```js\n{r['code']}\n```\nTìm nguyên nhân gốc rồi sửa, giữ phần đang tốt. Trả về TOÀN BỘ mã mới trong một khối ```js.", 24000, 270))
+                            f"\nMã hiện tại:\n```js\n{r['code']}\n```\nTìm nguyên nhân gốc rồi sửa, giữ phần đang tốt. Trả về TOÀN BỘ mã mới trong một khối ```js.", 38000, 270))
     return _save_code(r, code, "fix")
 
 
@@ -692,7 +696,7 @@ def step_deep(r):
     code = code_of(_ai_text(_coder().replace("Dưới 14 KB", "Dưới 34 KB").replace("Đúng 5 ván đầu", "Đủ 30 ván") + lessons_text(),
                             f"Game '{r['title']}' (id '{r['slug']}') đã được duyệt. Phát triển sâu thành bản hoàn thiện: đủ 30 ván, giữ nguyên 5 ván đầu; cứ 5 ván thêm một yếu tố mới (vật cản, mục tiêu, luật phụ), xen ván dễ thở sau ván khó; đổi cảnh hoặc cách bày cho đỡ nhàm; "
                             f"hiệu ứng thắng thua đã tay hơn. bot() phải thắng cả 30 ván.\nLượt chơi thử tới nay: {st['b']} lượt, thắng {st['w']}, thua {st['l']}.\n" + (f"Anh Giang dặn: {r['feedback']}\n" if r["feedback"] else "") +
-                            f"\nMã hiện tại:\n```js\n{r['code']}\n```\nTrả về TOÀN BỘ mã mới trong một khối ```js.", 24000, 270))
+                            f"\nMã hiện tại:\n```js\n{r['code']}\n```\nTrả về TOÀN BỘ mã mới trong một khối ```js.", 38000, 270))
     r = dict(r, levels=30)
     ex("UPDATE games SET levels=30, tries=0, qc=? WHERE id=?", (_dj(dict(_jl(r["qc"], {}), fix=0, look_n=0, look_fix=0, look_err=0)), r["id"]))
     return _save_code(r, code, "deep")
@@ -880,7 +884,9 @@ def _worker(fn):
 @_worker
 def worker_count():
     set_meta("worker_at", now())
-    return jsonify(n=q("SELECT COUNT(*) n FROM games WHERE " + WAITING, (now() - STALE,), one=True)["n"])
+    import game_play
+    busy = q("SELECT COUNT(*) n FROM games WHERE status IN ('build','fix','look','deep','check','deepcheck')", (), one=True)["n"] if cfg()["on"] else 0      # AI đang viết: máy chơi thử nán lại đợi
+    return jsonify(n=q("SELECT COUNT(*) n FROM games WHERE " + WAITING, (now() - STALE,), one=True)["n"], busy=busy, ver=game_play.kit_ver())
 
 
 @gstudio.route("/api/public/games-studio/worker/next", methods=["POST"])

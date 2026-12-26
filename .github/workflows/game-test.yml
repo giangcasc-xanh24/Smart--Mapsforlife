@@ -1,4 +1,4 @@
-# Máy chơi thử game: mỗi 20 phút lấy game vừa lập trình ở /admin → Xưởng game, để bot chơi hết các ván, báo lỗi và gửi ảnh chụp về.
+# Máy chơi thử game: đặt lịch 20 phút một lần, thực tế GitHub chỉ gọi vài giờ một lần nên mỗi lượt nán lại tới gần 5 giờ khi AI còn đang viết. Lấy game vừa lập trình ở /admin → Xưởng game, để bot chơi hết các ván, báo lỗi và gửi ảnh chụp về.
 # Dùng chung secret STUDIO_WORKER_KEY với máy dựng phim. Chưa có secret thì bỏ qua, không báo lỗi.
 name: Chơi thử game Xanh24
 
@@ -18,7 +18,7 @@ jobs:
   play:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 320
     env:
       X24_SERVER_URL: ${{ vars.X24_SERVER_URL || 'https://www.xanh24.com' }}
       STUDIO_WORKER_KEY: ${{ secrets.STUDIO_WORKER_KEY }}
@@ -27,8 +27,8 @@ jobs:
         id: job
         run: |
           if [ -z "$STUDIO_WORKER_KEY" ]; then echo "Chưa có secret STUDIO_WORKER_KEY"; exit 0; fi
-          n=$(curl -sS --max-time 60 -X POST -H "Authorization: Bearer $STUDIO_WORKER_KEY" "$X24_SERVER_URL/api/public/games-studio/worker/count" | jq -r '.n // 0' || echo 0)
-          echo "Game chờ chơi thử: $n"
+          n=$(curl -sS --max-time 60 -X POST -H "Authorization: Bearer $STUDIO_WORKER_KEY" "$X24_SERVER_URL/api/public/games-studio/worker/count" | jq -r '[.n // 0, .busy // 0] | max' || echo 0)
+          echo "Game chờ chơi thử hoặc AI đang viết: $n"
           if [ "$n" -gt 0 ] 2>/dev/null; then echo "go=1" >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/checkout@v4
